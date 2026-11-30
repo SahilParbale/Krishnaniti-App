@@ -4,6 +4,7 @@ import '../../../../core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
 import '../../common/desktop_modal_dialog.dart';
 import 'package:flutter/material.dart';
+import '../../../../core/services/ward_setup_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../data/models/government_office_model.dart';
@@ -233,14 +234,10 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
                               height: 44,
                               backgroundColor: const Color(0xFFF8FAFC),
                               borderColor: const Color(0xFFE2E8F0),
-                              items: [
-                                DropdownMenuItem(value: 'Municipal PMC', child: Text(_knownCategoryLabel('Municipal PMC', lang)!)),
-                                DropdownMenuItem(value: 'Police', child: Text(_knownCategoryLabel('Police', lang)!)),
-                                DropdownMenuItem(value: 'MSEDCL Electricity', child: Text(_knownCategoryLabel('MSEDCL Electricity', lang)!)),
-                                DropdownMenuItem(value: 'Water Supply', child: Text(_knownCategoryLabel('Water Supply', lang)!)),
-                                DropdownMenuItem(value: 'Health & Hospital', child: Text(_knownCategoryLabel('Health & Hospital', lang)!)),
-                                DropdownMenuItem(value: 'Fire & Disaster', child: Text(_knownCategoryLabel('Fire & Disaster', lang)!)),
-                              ],
+                              items: {
+                                ...ref.watch(wardSetupProvider).officeDepartments,
+                                selectedCategory,
+                              }.map((c) => DropdownMenuItem(value: c, child: Text(_knownCategoryLabel(c, lang) ?? c))).toList(),
                               onChanged: (val) {
                                 if (val != null) setModalState(() => selectedCategory = val);
                               },

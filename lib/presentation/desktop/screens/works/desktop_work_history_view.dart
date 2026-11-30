@@ -4,6 +4,7 @@ import '../../../../core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
 import '../../common/desktop_modal_dialog.dart';
 import 'package:flutter/material.dart';
+import '../../../../core/services/ward_setup_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../../data/models/work_history_model.dart';
@@ -902,7 +903,7 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
             prefixIcon: const Icon(Icons.location_on_outlined, size: 18, color: Color(0xFF94A3B8)),
             backgroundColor: Colors.white,
             borderColor: const Color(0xFFE2E8F0),
-            items: ['All', ..._areaSuggestions.keys].map((area) {
+            items: {'All', ..._areaSuggestions.keys, ...ref.watch(wardSetupProvider).wardNumbers}.map((area) {
               final count = area == 'All' ? _items.length : (_areaSuggestions[area] ?? 0);
               final locCount = AppTranslations.formatDigits(count, lang);
               final areaLabel = area == 'All'

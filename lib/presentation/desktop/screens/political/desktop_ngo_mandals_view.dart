@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/services/ward_setup_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/translation_service.dart';
@@ -282,13 +283,10 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView> {
                               height: 44,
                               backgroundColor: const Color(0xFFF8FAFC),
                               borderColor: const Color(0xFFE2E8F0),
-                              items: [
-                                DropdownMenuItem(value: 'ngo', child: Text(_orgTypeLabel('ngo', lang))),
-                                DropdownMenuItem(value: 'sports_cricket', child: Text(_orgTypeLabel('sports_cricket', lang))),
-                                DropdownMenuItem(value: 'ganpati_mandal', child: Text(_orgTypeLabel('ganpati_mandal', lang))),
-                                DropdownMenuItem(value: 'navratri_mandal', child: Text(_orgTypeLabel('navratri_mandal', lang))),
-                                DropdownMenuItem(value: 'other', child: Text(_orgTypeLabel('other', lang))),
-                              ],
+                              items: {
+                                ...ref.watch(wardSetupProvider).ngoTypes,
+                                type,
+                              }.map((t) => DropdownMenuItem(value: t, child: Text(_orgTypeLabel(t, lang)))).toList(),
                               onChanged: (val) {
                                 if (val != null) setModalState(() => type = val);
                               },

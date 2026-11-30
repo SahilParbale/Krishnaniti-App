@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/services/ward_setup_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -320,9 +321,11 @@ class _DesktopAnalysisStrategyViewState extends ConsumerState<DesktopAnalysisStr
                     prefixIcon: const Icon(Icons.location_on_outlined, size: 16, color: Color(0xFF94A3B8)),
                     backgroundColor: Colors.white,
                     borderColor: const Color(0xFFE2E8F0),
-                    items: _areas
-                        .map((a) => DropdownMenuItem(value: a, child: Text(_localizedArea(a, lang))))
-                        .toList(),
+                    items: {
+                      ..._areas,
+                      ...ref.watch(wardSetupProvider).wardAreas,
+                      _selectedArea,
+                    }.map((a) => DropdownMenuItem(value: a, child: Text(_localizedArea(a, lang)))).toList(),
                     onChanged: (v) {
                       if (v != null) {
                         setState(() => _selectedArea = v);

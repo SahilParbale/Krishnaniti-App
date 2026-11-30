@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/services/ward_setup_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/translation_service.dart';
@@ -218,13 +219,10 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
                               height: 44,
                               backgroundColor: const Color(0xFFF8FAFC),
                               borderColor: const Color(0xFFE2E8F0),
-                              items: [
-                                DropdownMenuItem(value: 'GB', child: Text(_localizeMeetingType('GB', lang))),
-                                DropdownMenuItem(value: 'Standing Committee', child: Text(_localizeMeetingType('Standing Committee', lang))),
-                                DropdownMenuItem(value: 'Ward Committee', child: Text(_localizeMeetingType('Ward Committee', lang))),
-                                DropdownMenuItem(value: 'Special GB', child: Text(_localizeMeetingType('Special GB', lang))),
-                                DropdownMenuItem(value: 'Other', child: Text(_localizeMeetingType('Other', lang))),
-                              ],
+                              items: {
+                                ...ref.watch(wardSetupProvider).meetingTypes,
+                                selectedType,
+                              }.map((t) => DropdownMenuItem(value: t, child: Text(_localizeMeetingType(t, lang)))).toList(),
                               onChanged: (val) {
                                 if (val != null) setModalState(() => selectedType = val);
                               },

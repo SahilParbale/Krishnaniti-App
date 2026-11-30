@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/services/ward_setup_service.dart';
 import '../../common/desktop_responsive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -240,14 +241,10 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView> {
                               height: 44,
                               backgroundColor: const Color(0xFFF8FAFC),
                               borderColor: const Color(0xFFE2E8F0),
-                              items: [
-                                'Complaint',
-                                'Meeting',
-                                'Greeting',
-                                'Donation',
-                                'Help',
-                                'Other',
-                              ].map((p) => DropdownMenuItem(value: p, child: Text(p, style: const TextStyle(fontSize: 13)))).toList(),
+                              items: {
+                                ...ref.watch(wardSetupProvider).visitPurposes,
+                                selectedPurpose,
+                              }.map((p) => DropdownMenuItem(value: p, child: Text(p, style: const TextStyle(fontSize: 13)))).toList(),
                               onChanged: (val) {
                                 if (val != null) {
                                   setModalState(() => selectedPurpose = val);

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/services/ward_setup_service.dart';
 import '../../common/desktop_responsive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_translations.dart';
@@ -183,9 +184,10 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView> {
                   height: 44,
                   backgroundColor: const Color(0xFFF8FAFC),
                   borderColor: const Color(0xFFE2E8F0),
-                  items: _categories
-                      .map((c) => DropdownMenuItem(value: c['id']!, child: Text(c[dlgLang] ?? c['en']!)))
-                      .toList(),
+                  items: {
+                    ...ref.watch(wardSetupProvider).schemeCategories,
+                    category,
+                  }.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
                   onChanged: (val) {
                     if (val != null) setDlgState(() => category = val);
                   },

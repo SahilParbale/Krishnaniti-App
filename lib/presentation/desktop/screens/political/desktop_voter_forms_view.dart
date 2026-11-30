@@ -4,6 +4,7 @@ import '../../../../core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
 import '../../common/desktop_modal_dialog.dart';
 import 'package:flutter/material.dart';
+import '../../../../core/services/ward_setup_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../data/models/voter_application_model.dart';
 import '../../../../data/repositories/voter_applications_repository.dart';
@@ -230,52 +231,10 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView> {
                                 height: 44,
                                 backgroundColor: const Color(0xFFF8FAFC),
                                 borderColor: const Color(0xFFE2E8F0),
-                                items: [
-                                  DropdownMenuItem(
-                                    value: 'Form 6',
-                                    child: Text(
-                                      AppTranslations.pick(
-                                        lang,
-                                        en: 'Form 6 (New Voter)',
-                                        mr: 'फॉर्म ६ (नवीन मतदार)',
-                                        hi: 'फॉर्म ६ (नया मतदाता)',
-                                      ),
-                                    ),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'Form 7',
-                                    child: Text(
-                                      AppTranslations.pick(
-                                        lang,
-                                        en: 'Form 7 (Objection / Deletion)',
-                                        mr: 'फॉर्म ७ (हरकत / नाव वगळणे)',
-                                        hi: 'फॉर्म ७ (आपत्ति / नाम विलोपन)',
-                                      ),
-                                    ),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'Form 8',
-                                    child: Text(
-                                      AppTranslations.pick(
-                                        lang,
-                                        en: 'Form 8 (Correction)',
-                                        mr: 'फॉर्म ८ (तपशील दुरुस्ती)',
-                                        hi: 'फॉर्म ८ (विवरण सुधार)',
-                                      ),
-                                    ),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'Search',
-                                    child: Text(
-                                      AppTranslations.pick(
-                                        lang,
-                                        en: 'Search in Voter List',
-                                        mr: 'मतदार यादीत शोध',
-                                        hi: 'मतदाता सूची में खोजें',
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                                items: {
+                                  ...ref.watch(wardSetupProvider).voterFormTypes,
+                                  formType,
+                                }.map((f) => DropdownMenuItem(value: f, child: Text(f))).toList(),
                                 onChanged: (val) {
                                   if (val != null) setModalState(() => formType = val);
                                 },

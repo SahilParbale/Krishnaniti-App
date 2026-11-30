@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/services/ward_setup_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:nagarsevak_mobile/data/models/complaint_model.dart';
@@ -623,7 +624,11 @@ class _DesktopComplaintsViewState extends ConsumerState<DesktopComplaintsView> {
                   prefixIcon: const Icon(Icons.location_on_outlined, size: 18, color: Color(0xFF94A3B8)),
                   backgroundColor: const Color(0xFFF8FAFC),
                   borderColor: const Color(0xFFE2E8F0),
-                  items: _uniqueAreas.map((area) {
+                  items: {
+                    ..._uniqueAreas,
+                    ...ref.watch(wardSetupProvider).wardNumbers,
+                    ...ref.watch(wardSetupProvider).wardSocieties.values.expand((s) => s),
+                  }.map((area) {
                     return DropdownMenuItem(
                       value: area,
                       child: Text(
