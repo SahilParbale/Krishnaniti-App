@@ -10,6 +10,7 @@ class DeltaSyncCache {
 
   static const String _dataPrefix = 'ns_delta_data_v1_';
   static const String _syncPrefix = 'ns_delta_sync_v1_';
+  static const int maxCachedRows = 500;
 
   static Future<({List<Map<String, dynamic>> rows, String? lastSyncedAt})> load(
     String cacheKey,
@@ -62,7 +63,7 @@ class DeltaSyncCache {
       }
     }
 
-    final merged = order.map((id) => byId[id]!).toList();
+    final merged = order.take(maxCachedRows).map((id) => byId[id]!).toList();
 
     String newSyncAt = DateTime.now().toUtc().toIso8601String();
     for (final row in merged) {
