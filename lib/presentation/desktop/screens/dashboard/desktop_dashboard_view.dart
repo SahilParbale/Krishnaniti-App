@@ -712,8 +712,8 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
               const SizedBox(width: 8),
               Text(
                 lang == 'mr'
-                    ? '+ नवीन तक्रार'
-                    : (lang == 'hi' ? '+ नई शिकायत' : '+ New Request'),
+                    ? 'नवीन तक्रार'
+                    : (lang == 'hi' ? 'नई शिकायत' : 'New Request'),
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
