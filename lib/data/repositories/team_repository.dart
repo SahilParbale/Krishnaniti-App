@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/services/supabase_service.dart';
-import '../../core/services/delta_sync_cache.dart';
 import '../models/team_model.dart';
 
 final teamRepoProvider = Provider((ref) => TeamRepository());
@@ -26,30 +25,35 @@ class TeamRepository {
         dbQuery = dbQuery.eq('tenant_id', _tenantId!);
       }
 
+      List<dynamic> response;
+      try {
+        response = await dbQuery.order('created_at', ascending: false) as List<dynamic>;
+      } catch (_) {
+        response = await dbQuery.order('name') as List<dynamic>;
+      }
+
+      var list = response
+          .map((json) => TeamMemberModel.fromJson(Map<String, dynamic>.from(json as Map)))
+          .toList();
+
       if (category != null && category.isNotEmpty && category != 'All') {
-        dbQuery = dbQuery.eq('category', category);
+        list = list.where((m) {
+          final cat = m.category.trim().isEmpty ? 'Office' : m.category.trim();
+          return cat.toLowerCase() == category.toLowerCase();
+        }).toList();
       }
 
       if (area != null && area.isNotEmpty && area != 'All') {
-        dbQuery = dbQuery.eq('area', area);
+        list = list
+            .where((m) => (m.area ?? '').toLowerCase() == area.toLowerCase())
+            .toList();
       }
 
       if (partyWing != null && partyWing.isNotEmpty && partyWing != 'All') {
-        dbQuery = dbQuery.eq('party_wing', partyWing);
+        list = list
+            .where((m) => (m.partyWing ?? '').toLowerCase() == partyWing.toLowerCase())
+            .toList();
       }
-
-      final cacheKey = 'team_${_tenantId ?? 'default'}';
-      final response = await DeltaSyncCache.sync(cacheKey, (lastSyncedAt) async {
-        var q = dbQuery;
-        if (lastSyncedAt != null) {
-          q = q.gt('updated_at', lastSyncedAt);
-        }
-        final res = await q.order('name');
-        return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      });
-      var list = (response as List<dynamic>)
-          .map((json) => TeamMemberModel.fromJson(json as Map<String, dynamic>))
-          .toList();
 
       if (effectiveQuery != null && effectiveQuery.trim().isNotEmpty) {
         final q = effectiveQuery.trim().toLowerCase();

@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../constants/app_config.dart';
+import 'storage_cap_guard.dart';
 
 class SupabaseService {
   SupabaseService._();
@@ -17,7 +17,12 @@ class SupabaseService {
     _activeTenantId = tenantId ?? AppConfig.defaultTenantId;
   }
 
+  void resetSession() {
+    _activeTenantId = null;
+  }
+
   static SupabaseClient? _fallbackClient;
+  static final StorageCapHttpClient _guardedHttpClient = StorageCapHttpClient();
 
   SupabaseClient get client {
     try {
@@ -26,17 +31,21 @@ class SupabaseService {
       return _fallbackClient ??= SupabaseClient(
         AppConfig.supabaseUrl,
         AppConfig.supabaseAnonKey,
+        httpClient: _guardedHttpClient,
         authOptions: const AuthClientOptions(autoRefreshToken: false),
       );
     }
   }
 
   static Future<void> initialize() async {
+    await StorageCapGuard.instance.init();
     await Supabase.initialize(
       url: AppConfig.supabaseUrl,
       // ignore: deprecated_member_use
       anonKey: AppConfig.supabaseAnonKey,
+      httpClient: _guardedHttpClient,
     );
+    StorageCapGuard.instance.refreshUsageInBackground();
   }
 
   /// Resolves a stored storage path or URL to a valid loadable URL
@@ -172,8 +181,9 @@ class SupabaseService {
     for (final b in bucketsToTry) {
       for (final c in candidates) {
         try {
+          StorageCapGuard.instance.assertAllowed();
           final uri = Uri.parse('${AppConfig.supabaseUrl}/storage/v1/object/sign/$b/$c');
-          final response = await http.post(
+          final response = await _guardedHttpClient.post(
             uri,
             headers: {
               'apikey': AppConfig.supabaseAnonKey,
@@ -213,6 +223,7 @@ class SupabaseService {
     final relativePath = '$tenant/files/$module/$uniqueId';
 
     final bytes = await file.readAsBytes();
+    StorageCapGuard.instance.assertAllowed(additionalBytes: bytes.length);
     await client.storage.from(bucket).uploadBinary(
       relativePath,
       bytes,

@@ -10,62 +10,6 @@ class VisitorsRepository {
 
   String? get _tenantId => SupabaseService.instance.activeTenantId;
 
-  List<VisitorModel> _getFallbackVisitors() {
-    final now = DateTime.now();
-    return [
-      VisitorModel(
-        id: 'vis-1',
-        name: 'Rajesh More',
-        mobile: '9822012345',
-        purpose: 'Complaint',
-        area: 'Shivaji Chowk',
-        remarks: 'Regarding irregular water supply timing',
-        visitDate: now.subtract(const Duration(hours: 1)),
-        status: 'CheckedIn',
-      ),
-      VisitorModel(
-        id: 'vis-2',
-        name: 'Snehal Patil',
-        mobile: '9833054321',
-        purpose: 'Meeting',
-        area: 'Sector 4',
-        remarks: 'Discussion regarding ward festival arrangements',
-        visitDate: now.subtract(const Duration(hours: 3)),
-        status: 'CheckedIn',
-      ),
-      VisitorModel(
-        id: 'vis-3',
-        name: 'Dr. Anant Joshi',
-        mobile: '9876543210',
-        purpose: 'Greeting',
-        area: 'Gandhi Nagar',
-        remarks: 'Invitation for Annual School Health Camp',
-        visitDate: now.subtract(const Duration(hours: 5)),
-        status: 'Completed',
-      ),
-      VisitorModel(
-        id: 'vis-4',
-        name: 'Kavita Shinde',
-        mobile: '9765432109',
-        purpose: 'Help',
-        area: 'Market Road',
-        remarks: 'Application for medical relief fund',
-        visitDate: now.subtract(const Duration(days: 1, hours: 2)),
-        status: 'Completed',
-      ),
-      VisitorModel(
-        id: 'vis-5',
-        name: 'Vijay Pawar',
-        mobile: '9123456780',
-        purpose: 'Meeting',
-        area: 'Station Road',
-        remarks: 'Discussion regarding drainage cleaning before monsoon',
-        visitDate: now.subtract(const Duration(days: 1, hours: 4)),
-        status: 'Completed',
-      ),
-    ];
-  }
-
   Future<List<VisitorModel>> getVisitors({
     String? search,
     String? purpose,
@@ -101,9 +45,9 @@ class VisitorsRepository {
 
       final list = mergedRows.map((item) => VisitorModel.fromJson(item)).toList();
 
-      return list.isNotEmpty ? list : _getFallbackVisitors();
+      return list;
     } catch (_) {
-      return _getFallbackVisitors();
+      return [];
     }
   }
 
@@ -150,19 +94,16 @@ class VisitorsRepository {
 
       final total = response.count;
 
-      final resultItems = items.isNotEmpty ? items : _getFallbackVisitors();
-
       return PaginatedResult<VisitorModel>(
-        items: resultItems,
-        totalCount: total > 0 ? total : resultItems.length,
+        items: items,
+        totalCount: total > 0 ? total : items.length,
         currentPage: page,
         pageSize: pageSize,
       );
     } catch (_) {
-      final fallback = _getFallbackVisitors();
       return PaginatedResult<VisitorModel>(
-        items: fallback,
-        totalCount: fallback.length,
+        items: const <VisitorModel>[],
+        totalCount: 0,
         currentPage: 1,
         pageSize: pageSize,
       );

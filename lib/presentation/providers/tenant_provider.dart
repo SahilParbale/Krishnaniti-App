@@ -73,38 +73,6 @@ class TenantNotifier extends Notifier<TenantState> {
     state = state.copyWith(isLoading: true, featureAccessReady: false);
     final repo = ref.read(tenantRepositoryProvider);
 
-    final cleanEmail = (email ?? '').toLowerCase();
-    final isDemo = cleanEmail == 'demo_nagarsevak@demo.com' ||
-        cleanEmail.contains('demo') ||
-        cleanEmail.contains('krishnaniti') ||
-        userId == 'demo-krishnaniti-user';
-
-    // In demo mode or quota restriction, immediately serve the in-memory advanced tenant
-    if (isDemo) {
-      const demoTenant = TenantModel(
-        id: AppConfig.defaultTenantId,
-        name: 'Krishnaniti Nagarsevak',
-        subdomain: 'default',
-        tier: 'nagarsevak',
-        plan: 'advance',
-        config: {
-          'nagarsevak_name_english': 'Nagar Sevak Office',
-          'nagarsevak_name_marathi': 'नगरसेवक कार्यालय',
-          'ward_name': 'Prabhag 12',
-          'party_name': 'Janata Party',
-        },
-      );
-      SupabaseService.instance.setActiveTenant(demoTenant.id);
-      state = TenantState(
-        tenant: demoTenant,
-        featureOverrides: const {},
-        isLoading: false,
-        featureAccessReady: true,
-        lastFetchedUserId: userId,
-      );
-      return;
-    }
-
     try {
       String? targetTenantId;
 

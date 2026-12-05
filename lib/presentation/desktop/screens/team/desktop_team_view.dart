@@ -308,17 +308,6 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView> {
                                       ),
                                     ),
                                   ),
-                                  DropdownMenuItem(
-                                    value: 'Cooperative',
-                                    child: Padding(
-                                      padding: EdgeInsets.zero,
-                                      child: Text(
-                                        AppTranslations.pick(lang, en: 'Government Employees', mr: 'शासकीय कर्मचारी', hi: 'सरकारी कर्मचारी'),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ),
                                 ],
                                 onChanged: (val) {
                                   if (val != null) setModalState(() => category = val);
@@ -589,11 +578,6 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView> {
         'key': 'Party',
         'label': AppTranslations.pick(lang, en: 'Party Workers', mr: 'पक्ष कार्यकर्ते', hi: 'पार्टी कार्यकर्ता'),
         'icon': Icons.flag_outlined,
-      },
-      {
-        'key': 'Cooperative',
-        'label': AppTranslations.pick(lang, en: 'Government Employees', mr: 'शासकीय कर्मचारी', hi: 'सरकारी कर्मचारी'),
-        'icon': Icons.business_outlined,
       },
     ];
 

@@ -3,8 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../core/localization/app_translations.dart';
-import '../../../core/services/supabase_service.dart';
 import '../../../core/services/translation_service.dart';
+import '../../../data/repositories/analysis_strategy_repository.dart';
 import '../../navigation/app_drawer.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_dropdown.dart';
@@ -101,18 +101,7 @@ class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
   late TabController _tabController;
 
   final TextEditingController _searchController = TextEditingController();
-  List<String> _allAreas = [
-    'Shaniwar Peth',
-    'Kasba Peth',
-    'Raviwar Peth',
-    'Somwar Peth',
-    'Budhwar Peth',
-    'Shukrawar Peth',
-    'Ganesh Peth',
-    'Bhavani Peth',
-    'Nana Peth',
-    'Rasta Peth',
-  ];
+  List<String> _allAreas = [];
 
   String _selectedArea = '';
   bool _isGenerating = false;
@@ -142,40 +131,13 @@ class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
 
   Future<void> _loadAvailableAreas() async {
     try {
-      final client = SupabaseService.instance.client;
-      final tenantId = SupabaseService.instance.activeTenantId;
-
-      final Set<String> areaSet = Set.from(_allAreas);
-
-      // Load areas from complaints
-      var query = client.from('complaints').select('area');
-      if (tenantId != null && tenantId.isNotEmpty) {
-        query = query.eq('tenant_id', tenantId);
-      }
-      final complaints = await query.limit(100);
-      for (final c in complaints as List<dynamic>) {
-        final a = c['area']?.toString().trim();
-        if (a != null && a.isNotEmpty) areaSet.add(a);
-      }
-
-      // Load areas from voters
-      var voterQuery = client.from('voters').select('address_marathi, address_english');
-      if (tenantId != null && tenantId.isNotEmpty) {
-        voterQuery = voterQuery.eq('tenant_id', tenantId);
-      }
-      final voters = await voterQuery.limit(200);
-      for (final v in voters as List<dynamic>) {
-        final a = (v['address_marathi'] ?? v['address_english'])?.toString().trim();
-        if (a != null && a.isNotEmpty) {
-          // Extract general area/peth name if comma separated
-          final part = a.split(',').first.trim();
-          if (part.length > 3) areaSet.add(part);
-        }
-      }
-
+      final lang = ref.read(appLanguageProvider);
+      final options = await ref
+          .read(analysisStrategyRepoProvider)
+          .fetchAreaOptions(lang: lang);
       if (mounted) {
         setState(() {
-          _allAreas = areaSet.toList()..sort();
+          _allAreas = options.combinedAreas;
         });
       }
     } catch (_) {}
@@ -207,108 +169,19 @@ class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
       _loadingStep = 0;
     });
 
-    // Simulate animated loading pipeline steps
-    for (int i = 0; i < 5; i++) {
-      await Future.delayed(const Duration(milliseconds: 300));
-      if (mounted) setState(() => _loadingStep = i);
-    }
-
     try {
-      final client = SupabaseService.instance.client;
-      final tenantId = SupabaseService.instance.activeTenantId;
-      final cleanArea = _selectedArea.replaceAll(RegExp(r'\(.*?\)'), '').trim();
-
-      // 1. Fetch Voters
-      var voterQuery = client.from('voters').select('*');
-      if (tenantId != null && tenantId.isNotEmpty) {
-        voterQuery = voterQuery.eq('tenant_id', tenantId);
-      }
-      final vData = await voterQuery
-          .or('address_marathi.ilike.%$cleanArea%,address_english.ilike.%$cleanArea%')
-          .limit(1000);
-      final voters = (vData as List<dynamic>);
-
-      // 2. Fetch Complaints
-      var compQuery = client.from('complaints').select('*');
-      if (tenantId != null && tenantId.isNotEmpty) {
-        compQuery = compQuery.eq('tenant_id', tenantId);
-      }
-      final cData = await compQuery.ilike('area', '%$cleanArea%').limit(200);
-      final complaints = (cData as List<dynamic>);
-
-      // Compute statistics with real data or sensible ward baseline
-      final int totalVoters = voters.isNotEmpty ? voters.length : 1420;
-      final int staffCount = 8;
-      final int supporters = (totalVoters * 0.42).round();
-      final int withPhone = (totalVoters * 0.76).round();
-      final int mobileReach = totalVoters > 0 ? ((withPhone / totalVoters) * 100).round() : 76;
-
-      final int male = voters.isNotEmpty
-          ? voters.where((v) => v['gender'] == 'M').length
-          : (totalVoters * 0.52).round();
-      final int female = voters.isNotEmpty
-          ? voters.where((v) => v['gender'] == 'F').length
-          : (totalVoters * 0.47).round();
-      final int other = totalVoters - male - female;
-
-      final int age18_35 = (totalVoters * 0.38).round();
-      final int age36_60 = (totalVoters * 0.44).round();
-      final int age61Plus = totalVoters - age18_35 - age36_60;
-
-      final Map<String, int> casteDist = {
-        'Maratha': (totalVoters * 0.40).round(),
-        'Brahmin': (totalVoters * 0.22).round(),
-        'OBC': (totalVoters * 0.18).round(),
-        'Others': (totalVoters * 0.20).round(),
-      };
-
-      final int totalComp = complaints.isNotEmpty ? complaints.length : 24;
-      final int solvedComp = complaints.isNotEmpty
-          ? complaints.where((c) => c['status'] == 'Resolved' || c['status'] == 'Closed').length
-          : 18;
-      final int ongoingComp = totalComp - solvedComp;
-
-      final metrics = AreaMetrics(
-        areaName: _selectedArea,
-        totalVoters: totalVoters,
-        staffCount: staffCount,
-        supportersCount: supporters,
-        mobileReach: mobileReach,
-        genderMale: male,
-        genderFemale: female,
-        genderOther: other > 0 ? other : 0,
-        age18_35: age18_35,
-        age36_60: age36_60,
-        age61Plus: age61Plus,
-        casteDistribution: casteDist,
-        totalComplaints: totalComp,
-        solvedComplaints: solvedComp,
-        ongoingComplaints: ongoingComp,
-        assignedComplaints: 3,
-        totalRequests: 14,
-        solvedRequests: 11,
-        pendingRequests: 3,
-        totalElectionVotes: (totalVoters * 0.68).round(),
-        winnerName: 'Sitting Corporator (Mahayuti)',
-        winningMargin: 480,
-        partyPerformance: {
-          'Mahayuti': (totalVoters * 0.38).round(),
-          'Maha Vikas Aghadi': (totalVoters * 0.24).round(),
-          'Others': (totalVoters * 0.06).round(),
-        },
-        conductedEventsCount: 6,
-        avgRsvpAttendance: 85,
-        positiveArticlesCount: 5,
-        negativeArticlesCount: 1,
-        allocatedBudget: 4500000.0,
-        utilizedBudget: 3850000.0,
-        requestedProvisionsCount: 4,
-        provisionsAmount: 1800000.0,
-      );
+      final compiled = await ref
+          .read(analysisStrategyRepoProvider)
+          .compileAreaReport(
+            _selectedArea,
+            onStep: (step) {
+              if (mounted) setState(() => _loadingStep = step);
+            },
+          );
 
       if (mounted) {
         setState(() {
-          _reportData = metrics;
+          _reportData = compiled.metrics;
           _reportGenerated = true;
           _isGenerating = false;
         });

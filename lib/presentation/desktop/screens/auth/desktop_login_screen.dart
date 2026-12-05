@@ -21,8 +21,8 @@ class _DesktopLoginScreenState extends ConsumerState<DesktopLoginScreen> {
   String? _activeTab;
   String _subRole = 'nagarsevak'; // 'nagarsevak' or 'staff'
 
-  final TextEditingController _emailController = TextEditingController(text: 'demo_nagarsevak@demo.com');
-  final TextEditingController _passwordController = TextEditingController(text: 'Password@123');
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
   bool _showPassword = false;
   bool _loading = false;
 
@@ -78,46 +78,6 @@ class _DesktopLoginScreenState extends ConsumerState<DesktopLoginScreen> {
           en: 'Sign in failed: ',
           mr: 'लॉगिन अयशस्वी: ',
           hi: 'साइन इन विफल: ',
-        );
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: AppTranslatedText(
-              '$prefix$rawMsg',
-              targetLanguage: lang,
-              style: const TextStyle(color: Colors.white),
-            ),
-            backgroundColor: const Color(0xFFDC2626),
-          ),
-        );
-      }
-    }
-  }
-
-  Future<void> _signInDemo(String role) async {
-    setState(() => _loading = true);
-    try {
-      await ref.read(authStateProvider.notifier).signIn(
-        'demo_nagarsevak@demo.com',
-        'Password@123',
-        role: role,
-        isStaff: false,
-      );
-      if (mounted) {
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const AdaptiveScaffold()),
-          (route) => false,
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _loading = false);
-        final lang = ref.read(appLanguageProvider);
-        final rawMsg = e.toString().replaceFirst('Exception: ', '');
-        final prefix = AppTranslations.pick(
-          lang,
-          en: 'Demo sign-in failed: ',
-          mr: 'डेमो लॉगिन अयशस्वी: ',
-          hi: 'डेमो साइन इन विफल: ',
         );
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -255,30 +215,6 @@ class _DesktopLoginScreenState extends ConsumerState<DesktopLoginScreen> {
                                         _buildRoleButton('minister', AppTranslations.getRoleName('minister', lang)),
                                       ],
                                     ),
-                                    const SizedBox(height: 16),
-                                    SizedBox(
-                                      width: double.infinity,
-                                      height: 44,
-                                      child: ElevatedButton.icon(
-                                        onPressed: _loading ? null : () => _signInDemo('nagarsevak'),
-                                        icon: const Icon(Icons.flash_on_rounded, size: 18),
-                                        label: Text(
-                                          AppTranslations.pick(
-                                            lang,
-                                            en: 'Instant Demo Login (demo_nagarsevak@demo.com)',
-                                            mr: 'त्वरित डेमो लॉगिन (demo_nagarsevak@demo.com)',
-                                            hi: 'तुरंत डेमो लॉगिन (demo_nagarsevak@demo.com)',
-                                          ),
-                                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-                                        ),
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: const Color(0xFF0284C7),
-                                          foregroundColor: Colors.white,
-                                          elevation: 1,
-                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                                        ),
-                                      ),
-                                    ),
                                   ] else ...[
                                     // STEP 2: Login Form (matching Login.tsx lines 240-340)
                                     _buildLoginForm(lang),
@@ -331,10 +267,6 @@ class _DesktopLoginScreenState extends ConsumerState<DesktopLoginScreen> {
       onTap: () {
         setState(() {
           _activeTab = roleKey;
-          if (_emailController.text.trim().isEmpty) {
-            _emailController.text = 'demo_nagarsevak@demo.com';
-            _passwordController.text = 'Password@123';
-          }
         });
       },
       borderRadius: BorderRadius.circular(20),
@@ -541,6 +473,7 @@ class _DesktopLoginScreenState extends ConsumerState<DesktopLoginScreen> {
                 child: TextField(
                   controller: _passwordController,
                   obscureText: !_showPassword,
+                  onSubmitted: (_) => _handleLogin(),
                   style: const TextStyle(fontSize: 13.5, color: Color(0xFF0F172A)),
                   decoration: InputDecoration(
                     border: InputBorder.none,
@@ -599,24 +532,6 @@ class _DesktopLoginScreenState extends ConsumerState<DesktopLoginScreen> {
                       const Icon(Icons.arrow_forward_rounded, size: 16),
                     ],
                   ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
-          width: double.infinity,
-          height: 38,
-          child: TextButton.icon(
-            onPressed: _loading ? null : () => _signInDemo(_activeTab ?? 'nagarsevak'),
-            icon: const Icon(Icons.flash_on_rounded, size: 16, color: Color(0xFF0284C7)),
-            label: Text(
-              AppTranslations.pick(
-                lang,
-                en: 'One-Click Demo Access (Skip Server)',
-                mr: 'एक-क्लिक डेमो प्रवेश (सर्व्हर वगळून)',
-                hi: 'एक-क्लिक डेमो एक्सेस (सर्वर छोड़कर)',
-              ),
-              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF0284C7)),
-            ),
           ),
         ),
       ],
