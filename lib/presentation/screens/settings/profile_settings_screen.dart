@@ -12,11 +12,11 @@ import '../../../core/services/cache_service.dart';
 import '../../../core/services/delta_sync_cache.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/services/translation_service.dart';
+import '../../navigation/adaptive_scaffold.dart';
 import '../../navigation/app_drawer.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/custom_navigation_provider.dart';
 import '../../providers/language_provider.dart';
-import '../landing/landing_screen.dart';
 import 'bar_customization_screen.dart';
 
 /// Professional, fully responsive Profile & Settings screen.
@@ -980,10 +980,10 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
       ),
     );
     if (confirm == true) {
-      ref.read(authStateProvider.notifier).signOut();
+      await ref.read(authStateProvider.notifier).signOut();
       if (mounted) {
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const LandingScreen()),
+        Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const AdaptiveLandingScreen()),
           (route) => false,
         );
       }

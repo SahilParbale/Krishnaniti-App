@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_translations.dart';
-import '../../../core/services/supabase_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/models/user_model.dart';
 import '../common/desktop_modal_dialog.dart';
+import '../../navigation/adaptive_scaffold.dart';
 import '../../providers/navigation_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/tenant_provider.dart';
@@ -792,7 +792,13 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
             ),
             onPressed: () async {
               Navigator.of(ctx).pop();
-              await SupabaseService.instance.client.auth.signOut();
+              await ref.read(authStateProvider.notifier).signOut();
+              if (context.mounted) {
+                Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+                  MaterialPageRoute(builder: (_) => const AdaptiveLandingScreen()),
+                  (route) => false,
+                );
+              }
             },
             child: Text(signOutTitle, style: const TextStyle(fontWeight: FontWeight.bold)),
           ),

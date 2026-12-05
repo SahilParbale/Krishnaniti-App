@@ -126,44 +126,6 @@ class _LandingScreenState extends ConsumerState<LandingScreen> {
     }
   }
 
-  Future<void> _handleDirectDemoLogin() async {
-    HapticFeedback.mediumImpact();
-    try {
-      await ref.read(authStateProvider.notifier).signIn(
-        'demo_nagarsevak@demo.com',
-        'Password@123',
-        role: 'nagarsevak',
-      );
-      if (mounted) {
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const AdaptiveScaffold()),
-          (route) => false,
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        final lang = ref.read(appLanguageProvider);
-        final errorMsg = e.toString().replaceFirst('Exception: ', '');
-        final prefix = AppTranslations.pick(
-          lang,
-          en: 'Sign in failed: ',
-          mr: 'लॉगिन अयशस्वी: ',
-          hi: 'साइन इन विफल: ',
-        );
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: AppTranslatedText(
-              '$prefix$errorMsg',
-              targetLanguage: lang,
-              style: const TextStyle(color: Colors.white),
-            ),
-            backgroundColor: const Color(0xFFDC2626),
-          ),
-        );
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final lang = ref.watch(appLanguageProvider);
@@ -375,30 +337,6 @@ class _LandingScreenState extends ConsumerState<LandingScreen> {
                             const SizedBox(width: 8),
                             const Icon(Icons.arrow_forward_rounded, size: 18),
                           ],
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 8),
-
-                    // Quick Demo Login Chip
-                    InkWell(
-                      onTap: _handleDirectDemoLogin,
-                      borderRadius: BorderRadius.circular(8),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
-                        child: Text(
-                          AppTranslations.pick(
-                            lang,
-                            en: 'Explore with Demo Account →',
-                            mr: 'डेमो खात्याद्वारे थेट पहा →',
-                            hi: 'डेमो खाते से तुरंत देखें →',
-                          ),
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF0284C7),
-                          ),
                         ),
                       ),
                     ),

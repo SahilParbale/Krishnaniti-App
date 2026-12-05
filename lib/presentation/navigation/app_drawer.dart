@@ -8,7 +8,7 @@ import '../providers/navigation_provider.dart';
 import '../providers/custom_navigation_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/language_provider.dart';
-import '../screens/landing/landing_screen.dart';
+import 'adaptive_scaffold.dart';
 
 bool _groupHasPermittedItem(UserModel? user, List<String> moduleKeys) {
   if (user == null || user.isAdmin) return true;
@@ -884,13 +884,15 @@ class _NagarsevakAppDrawerState extends ConsumerState<NagarsevakAppDrawer> {
                 _DrawerSingleItem(
                   icon: Icons.logout_rounded,
                   title: 'Sign Out',
-                  onTap: () {
+                  onTap: () async {
                     Navigator.of(context).pop();
-                    ref.read(authStateProvider.notifier).signOut();
-                    Navigator.of(context).pushAndRemoveUntil(
-                      MaterialPageRoute(builder: (_) => const LandingScreen()),
-                      (route) => false,
-                    );
+                    await ref.read(authStateProvider.notifier).signOut();
+                    if (context.mounted) {
+                      Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+                        MaterialPageRoute(builder: (_) => const AdaptiveLandingScreen()),
+                        (route) => false,
+                      );
+                    }
                   },
                 ),
 
