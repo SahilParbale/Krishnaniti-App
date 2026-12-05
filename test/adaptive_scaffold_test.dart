@@ -8,6 +8,7 @@ import 'package:nagarsevak_mobile/presentation/desktop/screens/dashboard/desktop
 import 'package:nagarsevak_mobile/presentation/desktop/screens/complaints/desktop_complaints_view.dart';
 import 'package:nagarsevak_mobile/presentation/desktop/screens/letters/desktop_letters_view.dart';
 import 'package:nagarsevak_mobile/presentation/desktop/screens/auth/desktop_login_screen.dart';
+import 'package:nagarsevak_mobile/presentation/desktop/screens/political/desktop_analysis_strategy_view.dart';
 import 'package:nagarsevak_mobile/presentation/screens/letters/letter_type_manager_sheet.dart';
 import 'package:nagarsevak_mobile/presentation/screens/complaints/new_complaint_bottom_sheet.dart';
 import 'package:nagarsevak_mobile/presentation/screens/complaints/complaint_detail_screen.dart';
@@ -129,7 +130,7 @@ void main() {
     expect(find.text('Download Report'), findsWidgets);
   });
 
-  testWidgets('DesktopLoginScreen Instant Demo Login triggers authentication cleanly', (WidgetTester tester) async {
+  testWidgets('DesktopLoginScreen renders role selection without demo login button', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1366, 768);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
@@ -143,10 +144,28 @@ void main() {
     );
     await tester.pump();
 
-    final demoBtn = find.text('Instant Demo Login (demo_nagarsevak@demo.com)');
-    expect(demoBtn, findsOneWidget);
-    await tester.tap(demoBtn);
-    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(DesktopLoginScreen), findsOneWidget);
+    expect(find.text('Instant Demo Login (demo_nagarsevak@demo.com)'), findsNothing);
+    expect(find.text('Nagarsevak'), findsOneWidget);
+  });
+
+  testWidgets('DesktopAnalysisStrategyView renders area selector cleanly', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1366, 768);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(
+          home: DesktopAnalysisStrategyView(),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(DesktopAnalysisStrategyView), findsOneWidget);
+    expect(find.text('Select or Search Area'), findsOneWidget);
+    expect(find.text('Generate Intelligence Report'), findsOneWidget);
   });
 
   testWidgets('ComplaintDetailScreen renders responsive layout matching web version', (WidgetTester tester) async {

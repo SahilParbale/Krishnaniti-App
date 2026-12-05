@@ -463,10 +463,6 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                                       value: 'Party',
                                       child: Text(AppTranslations.pick(lang, en: 'Party Cadre', mr: 'पक्ष पदाधिकारी / कार्यकर्ते', hi: 'पार्टी कार्यकर्ता'), style: const TextStyle(fontSize: 12.5)),
                                     ),
-                                    DropdownMenuItem(
-                                      value: 'Cooperative',
-                                      child: Text(AppTranslations.pick(lang, en: 'Municipal / Co-op', mr: 'महापालिका / इतर संस्था', hi: 'नगर निगम / सहकारी'), style: const TextStyle(fontSize: 12.5)),
-                                    ),
                                   ],
                                   onChanged: (val) {
                                     if (val != null) setModalState(() => category = val);
@@ -1274,7 +1270,6 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
       {'key': 'All', 'label': AppTranslations.pick(lang, en: 'All Team', mr: 'सर्व टीम', hi: 'पूरी टीम')},
       {'key': 'Office', 'label': AppTranslations.pick(lang, en: 'Office Team', mr: 'कार्यालयीन टीम', hi: 'कार्यालय टीम')},
       {'key': 'Party', 'label': AppTranslations.pick(lang, en: 'Party Cadre', mr: 'पक्ष कार्यकर्ते', hi: 'पार्टी कार्यकर्ता')},
-      {'key': 'Cooperative', 'label': AppTranslations.pick(lang, en: 'Municipal / Coop', mr: 'महापालिका / सहकार', hi: 'नगर निगम / सहकारी')},
     ];
 
     return Row(
