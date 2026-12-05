@@ -107,7 +107,7 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView> {
     final currentLang = ref.read(desktopLanguageProvider);
     final nameController = TextEditingController(text: item?.displayNameFor(currentLang) ?? '');
     final mobileController = TextEditingController(
-      text: item != null ? AppTranslations.formatDigits(item.mobile, currentLang) : '',
+      text: item != null ? AppTranslations.formatDigits(item.localMobileDigits, currentLang) : '',
     );
     final roleController = TextEditingController(
       text: item?.role ??
@@ -122,7 +122,15 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView> {
       text: item?.area ?? AppTranslations.getAreaName('Ward 12', currentLang),
     );
     final emailController = TextEditingController(text: item?.email ?? '');
+    final passwordController = TextEditingController();
+    bool showPassword = false;
+    bool isSaving = false;
+    String? formError;
     String category = item?.category ?? _activeTab;
+    if (category != 'Office' && category != 'Party' && category != 'Cooperative') {
+      category = 'Office';
+    }
+    bool canAssignWork = item?.canAssignWork ?? false;
     String? nameError;
     List<String> selectedPermissions = item?.permissions != null
         ? List<String>.from(item!.permissions!)
@@ -161,8 +169,18 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView> {
             {'id': 'surveys', 'label': AppTranslations.pick(lang, en: 'Surveys', mr: 'जनमत चाचण्या', hi: 'सर्वेक्षण')},
             {'id': 'voters', 'label': AppTranslations.pick(lang, en: 'Voter Search', mr: 'मतदार यादी शोध', hi: 'मतदाता खोज')},
             {'id': 'social_organizations', 'label': AppTranslations.pick(lang, en: 'NGO & Mandals Info', mr: 'मंडळ व संस्था', hi: 'एनजीओ व मंडल जानकारी')},
+            {'id': 'housing_societies', 'label': AppTranslations.pick(lang, en: 'Society Chairmans & Voters', mr: 'सोसायटी अध्यक्ष व मतदार', hi: 'सोसायटी अध्यक्ष व मतदाता')},
+            {'id': 'voter_forms', 'label': AppTranslations.pick(lang, en: 'Voter Forms', mr: 'मतदार अर्ज', hi: 'मतदाता फॉर्म')},
+            {'id': 'karyakarta_work', 'label': AppTranslations.pick(lang, en: 'Karyakarta Work Management', mr: 'कार्यकर्ता काम व्यवस्थापन', hi: 'कार्यकर्ता कार्य प्रबंधन')},
+            {'id': 'opposition', 'label': AppTranslations.pick(lang, en: 'Opposition Info', mr: 'विरोधी पक्ष माहिती', hi: 'विपक्ष जानकारी')},
             {'id': 'staff', 'label': AppTranslations.pick(lang, en: 'Staff Management', mr: 'संघ व्यवस्थापन', hi: 'टीम प्रबंधन')},
             {'id': 'public_comm', 'label': AppTranslations.pick(lang, en: 'Public Communication (All)', mr: 'जनसंपर्क (सर्व)', hi: 'जनसंपर्क (सभी)')},
+            {'id': 'sms', 'label': AppTranslations.pick(lang, en: 'Send SMS', mr: 'SMS पाठवा', hi: 'SMS भेजें')},
+            {'id': 'whatsapp', 'label': AppTranslations.pick(lang, en: 'WhatsApp Message', mr: 'व्हॉट्सॲप संदेश', hi: 'व्हाट्सएप संदेश')},
+            {'id': 'voice_call', 'label': AppTranslations.pick(lang, en: 'Voice Call', mr: 'व्हॉइस कॉल', hi: 'वॉइस कॉल')},
+            {'id': 'ai_voice_call', 'label': AppTranslations.pick(lang, en: 'AI Voice Call', mr: 'AI व्हॉइस कॉल', hi: 'AI वॉइस कॉल')},
+            {'id': 'conference_room', 'label': AppTranslations.pick(lang, en: 'Conference Room', mr: 'कॉन्फरन्स रूम', hi: 'कॉन्फ्रेंस रूम')},
+            {'id': 'whatsapp_call', 'label': AppTranslations.pick(lang, en: 'WhatsApp Call', mr: 'व्हॉट्सॲप कॉल', hi: 'व्हाट्सएप कॉल')},
             {'id': 'analysis', 'label': AppTranslations.pick(lang, en: 'Analysis Strategy', mr: 'विश्लेषण धोरण', hi: 'विश्लेषण रणनीति')},
             {'id': 'profile_settings', 'label': AppTranslations.pick(lang, en: 'Profile Settings', mr: 'प्रोफाइल सेटिंग्ज', hi: 'प्रोफाइल सेटिंग्स')},
           ];
@@ -183,14 +201,16 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView> {
                 ),
                 icon: Icons.badge_rounded,
                 width: 600,
-                onClose: () => Navigator.pop(ctx),
+                onClose: isSaving ? null : () => Navigator.pop(ctx),
                 actions: [
                   DesktopModalDialog.cancelButton(
                     ctx,
                     text: AppTranslations.pick(lang, en: 'Cancel', mr: 'रद्द करा', hi: 'रद्द करें'),
+                    onPressed: isSaving ? () {} : null,
                   ),
                   const SizedBox(width: 12),
                   DesktopModalDialog.primaryButton(
+                    isLoading: isSaving,
                     text: item == null
                         ? AppTranslations.pick(lang, en: 'Add Member', mr: 'सदस्य जोडा', hi: 'सदस्य जोड़ें')
                         : AppTranslations.pick(lang, en: 'Save Changes', mr: 'बदल जतन करा', hi: 'परिवर्तन सहेजें'),
@@ -206,26 +226,144 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView> {
                         });
                         return;
                       }
+
+                      final cleanDigits = AppTranslations.normalizeAsciiDigits(mobileController.text.trim())
+                          .replaceAll(RegExp(r'[^0-9]'), '');
+                      if (cleanDigits.length != 10) {
+                        setModalState(() {
+                          formError = AppTranslations.pick(
+                            lang,
+                            en: 'Please enter a valid 10-digit mobile number.',
+                            mr: 'कृपया वैध १० अंकी मोबाईल नंबर प्रविष्ट करा.',
+                            hi: 'कृपया मान्य १० अंकों का मोबाइल नंबर दर्ज करें।',
+                          );
+                        });
+                        return;
+                      }
+                      final fullMobile = '+91$cleanDigits';
+
+                      if (roleController.text.trim().isEmpty) {
+                        setModalState(() {
+                          formError = AppTranslations.pick(
+                            lang,
+                            en: 'Please enter role / designation.',
+                            mr: 'कृपया पद / हुद्दा प्रविष्ट करा.',
+                            hi: 'कृपया पद / भूमिका दर्ज करें।',
+                          );
+                        });
+                        return;
+                      }
+
+                      if (item == null) {
+                        final cleanEmail = emailController.text.trim();
+                        final password = passwordController.text;
+                        if (cleanEmail.isEmpty || password.isEmpty) {
+                          setModalState(() {
+                            formError = AppTranslations.pick(
+                              lang,
+                              en: 'Email and Password are required for new staff.',
+                              mr: 'नवीन सदस्यासाठी ईमेल आणि पासवर्ड आवश्यक आहे.',
+                              hi: 'नए स्टाफ के लिए ईमेल और पासवर्ड आवश्यक हैं।',
+                            );
+                          });
+                          return;
+                        }
+                        if (password.length < 6) {
+                          setModalState(() {
+                            formError = AppTranslations.pick(
+                              lang,
+                              en: 'Password must be at least 6 characters long.',
+                              mr: 'पासवर्ड किमान ६ अक्षरांचा असावा.',
+                              hi: 'पासवर्ड कम से कम ६ अक्षरों का होना चाहिए।',
+                            );
+                          });
+                          return;
+                        }
+                        final emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
+                        if (!emailRegex.hasMatch(cleanEmail)) {
+                          setModalState(() {
+                            formError = AppTranslations.pick(
+                              lang,
+                              en: 'Please enter a valid Email address.',
+                              mr: 'कृपया वैध ईमेल पत्ता प्रविष्ट करा.',
+                              hi: 'कृपया मान्य ईमेल पता दर्ज करें।',
+                            );
+                          });
+                          return;
+                        }
+                      }
+
+                      final validPermissions = tenantState.featureAccessReady
+                          ? selectedPermissions.where((p) => tenantState.hasFeature(p)).toList()
+                          : selectedPermissions;
+                      if (validPermissions.isEmpty) {
+                        setModalState(() {
+                          formError = AppTranslations.pick(
+                            lang,
+                            en: 'Please select at least one permission.',
+                            mr: 'कृपया किमान एक परवानगी निवडा.',
+                            hi: 'कृपया कम से कम एक अनुमति चुनें।',
+                          );
+                        });
+                        return;
+                      }
+
                       final newMember = TeamMemberModel(
-                        id: item?.id ?? 'stf-${DateTime.now().millisecondsSinceEpoch}',
+                        id: item?.id ?? '',
                         name: nameController.text.trim(),
                         nameMarathi: nameController.text.trim(),
-                        mobile: AppTranslations.normalizeAsciiDigits(mobileController.text.trim()),
+                        mobile: fullMobile,
                         role: roleController.text.trim(),
                         area: AppTranslations.normalizeAsciiDigits(areaController.text.trim()),
                         category: category,
                         email: emailController.text.trim().isNotEmpty ? emailController.text.trim() : null,
-                        permissions: selectedPermissions,
+                        keywords: item?.keywords ?? const [],
+                        permissions: validPermissions,
+                        paksh: item?.paksh,
+                        partyWing: item?.partyWing,
+                        pad: item?.pad,
+                        societyName: item?.societyName,
+                        canAssignWork: canAssignWork,
+                        tenantId: item?.tenantId ?? tenantState.tenant?.id,
+                        joinedDate: item?.joinedDate ?? DateTime.now(),
                       );
 
-                      final repo = ref.read(teamRepoProvider);
-                      if (item == null) {
-                        await repo.addTeamMember(newMember);
-                      } else {
-                        await repo.updateTeamMember(newMember);
+                      setModalState(() {
+                        isSaving = true;
+                        formError = null;
+                      });
+
+                      try {
+                        final messenger = ScaffoldMessenger.of(context);
+                        final repo = ref.read(teamRepoProvider);
+                        if (item == null) {
+                          await repo.createStaffUser(
+                            member: newMember,
+                            email: emailController.text.trim(),
+                            password: passwordController.text,
+                          );
+                        } else {
+                          await repo.updateTeamMember(newMember);
+                        }
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (!mounted) return;
+                        _fetchTeam();
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              item == null
+                                  ? AppTranslations.pick(lang, en: 'New member added successfully!', mr: 'नवीन सदस्य यशस्वीरित्या जोडला गेला!', hi: 'नया सदस्य सफलतापूर्वक जोड़ा गया!')
+                                  : AppTranslations.pick(lang, en: 'Member updated successfully!', mr: 'सदस्याची माहिती अद्यतनित केली!', hi: 'सदस्य की जानकारी अपडेट की गई!'),
+                            ),
+                            backgroundColor: const Color(0xFF16A34A),
+                          ),
+                        );
+                      } catch (e) {
+                        setModalState(() {
+                          isSaving = false;
+                          formError = TeamRepository.formatCreateStaffError(e);
+                        });
                       }
-                      if (ctx.mounted) Navigator.pop(ctx);
-                      _fetchTeam();
                     },
                   ),
                 ],
@@ -233,6 +371,29 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (formError != null) ...[
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 14),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFFECACA)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.error_outline_rounded, size: 18, color: Color(0xFFDC2626)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                formError!,
+                                style: const TextStyle(fontSize: 12.5, color: Color(0xFFB91C1C), fontWeight: FontWeight.w500),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     // Name
                     Text(
                       AppTranslations.pick(lang, en: 'Full Name *', mr: 'पूर्ण नाव *', hi: 'पूरा नाम *'),
@@ -242,8 +403,11 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView> {
                     TextField(
                       controller: nameController,
                       onChanged: (_) {
-                        if (nameError != null) {
-                          setModalState(() => nameError = null);
+                        if (nameError != null || formError != null) {
+                          setModalState(() {
+                            nameError = null;
+                            formError = null;
+                          });
                         }
                       },
                       decoration: desktopInputDecoration(
@@ -273,8 +437,16 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView> {
                               TextField(
                                 controller: mobileController,
                                 keyboardType: TextInputType.phone,
+                                maxLength: 10,
+                                onChanged: (_) {
+                                  if (formError != null) setModalState(() => formError = null);
+                                },
                                 decoration: desktopInputDecoration(
-                                  hintText: AppTranslations.formatDigits('98XXXXXXXX', lang),
+                                  hintText: AppTranslations.formatDigits('9876543210', lang),
+                                ).copyWith(
+                                  counterText: '',
+                                  prefixText: AppTranslations.formatDigits('+91 ', lang),
+                                  prefixStyle: const TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.w600),
                                 ),
                               ),
                             ],
@@ -292,6 +464,9 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView> {
                               const SizedBox(height: 6),
                               TextField(
                                 controller: roleController,
+                                onChanged: (_) {
+                                  if (formError != null) setModalState(() => formError = null);
+                                },
                                 decoration: desktopInputDecoration(
                                   hintText: AppTranslations.pick(
                                     lang,
@@ -348,6 +523,17 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView> {
                                       ),
                                     ),
                                   ),
+                                  DropdownMenuItem(
+                                    value: 'Cooperative',
+                                    child: Padding(
+                                      padding: EdgeInsets.zero,
+                                      child: Text(
+                                        AppTranslations.pick(lang, en: 'Govt & Cooperative', mr: 'शासकीय व सहकार', hi: 'सरकारी और सहकार'),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ),
                                 ],
                                 onChanged: (val) {
                                   if (val != null) setModalState(() => category = val);
@@ -384,17 +570,65 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Email
-                    Text(
-                      AppTranslations.pick(lang, en: 'Email Address', mr: 'ईमेल पत्ता', hi: 'ईमेल पता'),
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                    ),
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: emailController,
-                      decoration: desktopInputDecoration(hintText: 'staff@office.gov.in'),
-                    ),
-                    const SizedBox(height: 18),
+                    // Email & Password for New Users (matching web StaffList.tsx)
+                    if (item == null) ...[
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  AppTranslations.pick(lang, en: 'Email (Login ID) *', mr: 'ईमेल (Login ID) *', hi: 'ईमेल (Login ID) *'),
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                                ),
+                                const SizedBox(height: 6),
+                                TextField(
+                                  controller: emailController,
+                                  keyboardType: TextInputType.emailAddress,
+                                  onChanged: (_) {
+                                    if (formError != null) setModalState(() => formError = null);
+                                  },
+                                  decoration: desktopInputDecoration(hintText: 'staff@example.com'),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  AppTranslations.pick(lang, en: 'Password *', mr: 'पासवर्ड *', hi: 'पासवर्ड *'),
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                                ),
+                                const SizedBox(height: 6),
+                                TextField(
+                                  controller: passwordController,
+                                  obscureText: !showPassword,
+                                  onChanged: (_) {
+                                    if (formError != null) setModalState(() => formError = null);
+                                  },
+                                  decoration: desktopInputDecoration(
+                                    hintText: '••••••••',
+                                    suffixIcon: IconButton(
+                                      icon: Icon(
+                                        showPassword ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                                        size: 18,
+                                        color: const Color(0xFF64748B),
+                                      ),
+                                      onPressed: () => setModalState(() => showPassword = !showPassword),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                    ],
 
                     // Permissions (Access Control / Features) matching web StaffList.tsx
                     Row(
@@ -504,6 +738,52 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView> {
                               ),
                             );
                           }).toList(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Management Access: Assign Work to Other Staff (matching web StaffList.tsx)
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF9C3),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFFEF08A)),
+                      ),
+                      child: InkWell(
+                        onTap: () => setModalState(() => canAssignWork = !canAssignWork),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Checkbox(
+                              value: canAssignWork,
+                              activeColor: const Color(0xFF0284C7),
+                              onChanged: (val) => setModalState(() => canAssignWork = val ?? false),
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    AppTranslations.pick(lang, en: 'Assign Work to Other Staff', mr: 'इतर कर्मचाऱ्यांना काम सोपवण्याची परवानगी द्या', hi: 'अन्य कर्मचारियों को कार्य सौंपने की अनुमति दें'),
+                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF713F12)),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    AppTranslations.pick(
+                                      lang,
+                                      en: 'Allow this user to delegate tasks and citizen complaints to other staff members.',
+                                      mr: 'या युझरला इतर कर्मचाऱ्यांना तक्रारी व कार्ये वाटप करण्याचे अधिकार मिळतील.',
+                                      hi: 'इस उपयोगकर्ता को अन्य कर्मचारियों को शिकायतें और कार्य आवंटित करने की अनुमति मिलेगी।',
+                                    ),
+                                    style: const TextStyle(fontSize: 11.5, color: Color(0xFF854D0E)),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -1040,7 +1320,7 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView> {
                       const Icon(Icons.phone_outlined, size: 14, color: Color(0xFF94A3B8)),
                       const SizedBox(width: 6),
                       Text(
-                        AppTranslations.formatDigits(item.mobile, lang),
+                        AppTranslations.formatDigits(item.displayMobile, lang),
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                       ),
                     ],

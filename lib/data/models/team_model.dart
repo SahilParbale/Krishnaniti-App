@@ -41,6 +41,29 @@ class TeamMemberModel {
 
   String get displayName => (nameMarathi != null && nameMarathi!.isNotEmpty) ? nameMarathi! : name;
 
+  /// Returns normalized ASCII digits for the member's 10-digit local mobile number.
+  String get localMobileDigits {
+    const devanagariDigits = ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'];
+    var ascii = mobile.trim();
+    for (var i = 0; i < devanagariDigits.length; i++) {
+      ascii = ascii.replaceAll(devanagariDigits[i], '$i');
+    }
+    final digits = ascii.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.length > 10 && digits.startsWith('91')) {
+      return digits.substring(digits.length - 10);
+    }
+    return digits;
+  }
+
+  /// Displays the mobile number with a single +91 prefix.
+  String get displayMobile {
+    final trimmed = mobile.trim();
+    if (trimmed.isEmpty) return '';
+    final digits = localMobileDigits;
+    if (digits.length == 10) return '+91 $digits';
+    return trimmed.startsWith('+') ? trimmed : '+91 $trimmed';
+  }
+
   String displayNameFor(String lang) {
     if (lang == 'en') {
       return name.trim().isNotEmpty ? name : (nameMarathi ?? '');
