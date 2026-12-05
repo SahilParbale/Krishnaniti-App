@@ -303,15 +303,7 @@ class VotersRepository {
       if (res > 0) return res;
     } catch (_) {}
 
-    // 2. Direct count query on 'voters' table without tenant filter (single-tenant mode)
-    try {
-      final res = await _client
-          .from('voters')
-          .count(CountOption.exact);
-      if (res > 0) return res;
-    } catch (_) {}
-
-    // 3. Check 'tenants' table for 'citizenCount' or config['total_citizens'] in Supabase
+    // 2. Check 'tenants' table for 'citizenCount' or config['total_citizens'] in Supabase
     try {
       final tRes = await _client
           .from('tenants')
@@ -347,8 +339,7 @@ class VotersRepository {
       if (sCount > 0) return sCount;
     } catch (_) {}
 
-    // 5. If remote database is restricted or offline in demo mode, return 2450
-    return 2450;
+    return 0;
   }
 
   Future<void> addVoter(VoterModel voter) async {

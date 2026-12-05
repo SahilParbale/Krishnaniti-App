@@ -36,7 +36,7 @@ class AuthNotifier extends Notifier<AsyncValue<UserModel?>> {
 
   void _listenToStaffChanges(String userId) {
     // Platform.environment is unsupported and throws on web; demo users have no remote staff channel
-    if (kIsWeb || userId == 'demo-krishnaniti-user' || userId.startsWith('demo')) return;
+    if (kIsWeb) return;
     try {
       if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) return;
     } catch (_) {

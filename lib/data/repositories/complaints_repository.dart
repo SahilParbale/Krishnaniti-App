@@ -11,76 +11,6 @@ import '../models/staff_model.dart';
 final complaintsRepoProvider = Provider((ref) => ComplaintsRepository());
 
 class ComplaintsRepository {
-  List<ComplaintModel> _getFallbackComplaints() {
-    final now = DateTime.now();
-    return [
-      ComplaintModel(
-        id: '101',
-        title: 'Water Pipeline Leakage at Ward 12 Main Road',
-        description: 'Main drinking water pipeline is leaking continuously near the bus stop.',
-        category: 'Water Supply',
-        status: 'Pending',
-        ward: 'Prabhag 12',
-        area: 'Shivaji Chowk, Main Road',
-        citizenName: 'Ramesh Patil',
-        citizenMobile: '9822012345',
-        createdAt: now.subtract(const Duration(hours: 3)),
-        updatedAt: now.subtract(const Duration(hours: 3)),
-      ),
-      ComplaintModel(
-        id: '102',
-        title: 'Streetlight Replacement near Market Chowk',
-        description: 'Two streetlights are non-functional causing darkness during evening hours.',
-        category: 'Electrical',
-        status: 'InProgress',
-        ward: 'Prabhag 12',
-        area: 'Market Chowk',
-        citizenName: 'Sunita Deshmukh',
-        citizenMobile: '9833054321',
-        createdAt: now.subtract(const Duration(hours: 7)),
-        updatedAt: now.subtract(const Duration(hours: 2)),
-      ),
-      ComplaintModel(
-        id: '103',
-        title: 'Garbage Disposal & Sanitation in Sector 4',
-        description: 'Regular garbage collection van missed the morning round today.',
-        category: 'Sanitation',
-        status: 'Resolved',
-        ward: 'Prabhag 12',
-        area: 'Sector 4, Near School',
-        citizenName: 'Amit Shinde',
-        citizenMobile: '9876543210',
-        createdAt: now.subtract(const Duration(days: 1)),
-        updatedAt: now.subtract(const Duration(hours: 4)),
-      ),
-      ComplaintModel(
-        id: '104',
-        title: 'Road Pothole Filling near Bus Depot',
-        description: 'Deep potholes causing traffic disruption and minor two-wheeler accidents.',
-        category: 'Roads & Works',
-        status: 'InProgress',
-        ward: 'Prabhag 12',
-        area: 'Bus Depot Road',
-        citizenName: 'Ganesh Kadam',
-        citizenMobile: '9765432109',
-        createdAt: now.subtract(const Duration(days: 2)),
-        updatedAt: now.subtract(const Duration(days: 1)),
-      ),
-      ComplaintModel(
-        id: '105',
-        title: 'Storm Water Drainage Cleaning Request',
-        description: 'Drainage channel choked with plastic waste before upcoming monsoon.',
-        category: 'Drainage',
-        status: 'Pending',
-        ward: 'Prabhag 12',
-        area: 'Gandhi Nagar',
-        citizenName: 'Pooja Joshi',
-        citizenMobile: '9123456780',
-        createdAt: now.subtract(const Duration(days: 2)),
-        updatedAt: now.subtract(const Duration(days: 2)),
-      ),
-    ];
-  }
   final SupabaseClient _client = SupabaseService.instance.client;
 
   String? get _tenantId => SupabaseService.instance.activeTenantId;
@@ -128,9 +58,9 @@ class ComplaintsRepository {
       final list = (response as List<dynamic>)
           .map((item) => ComplaintModel.fromJson(item as Map<String, dynamic>))
           .toList();
-      return list.isNotEmpty ? list : _getFallbackComplaints();
+      return list;
     } catch (e) {
-      return _getFallbackComplaints();
+      return [];
     }
   }
 
@@ -190,19 +120,17 @@ class ComplaintsRepository {
           .toList();
 
       final total = response.count;
-      final resultItems = items.isNotEmpty ? items : _getFallbackComplaints();
 
       return PaginatedResult<ComplaintModel>(
-        items: resultItems,
-        totalCount: total > 0 ? total : resultItems.length,
+        items: items,
+        totalCount: total > 0 ? total : items.length,
         currentPage: page,
         pageSize: pageSize,
       );
     } catch (_) {
-      final fallback = _getFallbackComplaints();
       return PaginatedResult<ComplaintModel>(
-        items: fallback,
-        totalCount: fallback.length,
+        items: const <ComplaintModel>[],
+        totalCount: 0,
         currentPage: 1,
         pageSize: pageSize,
       );
@@ -245,9 +173,12 @@ class ComplaintsRepository {
   }
 
   List<StaffModel>? _cachedStaff;
+  String? _cachedStaffTenantId;
 
   Future<List<StaffModel>> getStaffList({bool forceRefresh = false}) async {
-    if (!forceRefresh && _cachedStaff != null && _cachedStaff!.isNotEmpty) {
+    if (!forceRefresh &&
+        _cachedStaff != null &&
+        _cachedStaffTenantId == _tenantId) {
       return _cachedStaff!;
     }
     try {
@@ -256,30 +187,15 @@ class ComplaintsRepository {
         query = query.eq('tenant_id', _tenantId!);
       }
       final response = await query.order('name');
-      var list = (response as List<dynamic>)
+      final list = (response as List<dynamic>)
           .map((item) => StaffModel.fromJson(item as Map<String, dynamic>))
           .toList();
 
-      if (list.isEmpty) {
-        // Fallback without tenant filter if tenant-filtered returned empty
-        final fallbackRes = await _client.from('staff').select('*').order('name');
-        list = (fallbackRes as List<dynamic>)
-            .map((item) => StaffModel.fromJson(item as Map<String, dynamic>))
-            .toList();
-      }
-
       _cachedStaff = list;
+      _cachedStaffTenantId = _tenantId;
       return _cachedStaff!;
     } catch (_) {
-      try {
-        final fallbackRes = await _client.from('staff').select('*').order('name');
-        _cachedStaff = (fallbackRes as List<dynamic>)
-            .map((item) => StaffModel.fromJson(item as Map<String, dynamic>))
-            .toList();
-        return _cachedStaff!;
-      } catch (_) {
-        return _cachedStaff ?? [];
-      }
+      return _cachedStaffTenantId == _tenantId ? (_cachedStaff ?? []) : [];
     }
   }
 

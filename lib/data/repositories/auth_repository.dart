@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/constants/app_config.dart';
+import '../../core/services/delta_sync_cache.dart';
 import '../../core/services/supabase_service.dart';
 import '../models/user_model.dart';
 
@@ -78,44 +79,22 @@ class AuthRepository {
         : digitsOnly;
     if (_staffMobileToEmail.containsKey(tenDigit)) {
       cleanIdentifier = _staffMobileToEmail[tenDigit]!;
+    } else if (tenDigit.length == 10 && !cleanIdentifier.contains('@')) {
+      // Also look up staff email by mobile in Supabase for any tenant
+      try {
+        final staffByPhone = await _client
+            .from('staff')
+            .select('email')
+            .eq('mobile', tenDigit)
+            .maybeSingle();
+        final resolvedEmail = staffByPhone?['email']?.toString().trim();
+        if (resolvedEmail != null && resolvedEmail.isNotEmpty) {
+          cleanIdentifier = resolvedEmail;
+        }
+      } catch (_) {}
     }
 
     final cleanEmail = cleanIdentifier.toLowerCase();
-
-    // Fast path: Demo accounts log in immediately without hitting Supabase Auth endpoint
-    // Matches Nagarsevak-Managment/src/context/AuthContext.tsx lines 156-169 exactly
-    final isDemoAccount = cleanEmail == 'demo_nagarsevak@demo.com' ||
-        cleanEmail == 'krishnaniti@gmail.com' ||
-        cleanEmail.contains('demo');
-
-    if (isDemoAccount) {
-      final selectedRole = role ?? 'nagarsevak';
-      final mockUser = UserModel(
-        id: 'demo-krishnaniti-user',
-        name: cleanEmail.contains('krishnaniti') ? 'Krishnaniti Representative' : 'Demo Nagarsevak',
-        email: cleanEmail,
-        role: selectedRole,
-        isStaff: isStaff,
-        permissions: const [
-          'all',
-          'admin',
-          'manage_staff',
-          'manage_complaints',
-          'daily_work',
-          'ward_info',
-          'municipal',
-          'media',
-          'programs',
-          'political',
-          'communication',
-        ],
-        tenantId: AppConfig.defaultTenantId,
-      );
-      _mockSession = mockUser;
-      SupabaseService.instance.setActiveTenant(mockUser.tenantId);
-      await _persistSession(mockUser);
-      return mockUser;
-    }
 
     try {
       // Authenticate with live Supabase GoTrue Auth
@@ -174,8 +153,7 @@ class AuthRepository {
           errStr.contains('exceed_storage_size_quota')) {
         throw Exception(
           'Supabase project storage quota exceeded (402 Payment Required). '
-          'The project owner must upgrade their plan or remove spend caps in the Supabase dashboard. '
-          'You can sign in with the demo account (demo_nagarsevak@demo.com / Password@123) in the meantime.',
+          'The project owner must upgrade their plan or remove spend caps in the Supabase dashboard.',
         );
       }
 
@@ -197,7 +175,7 @@ class AuthRepository {
     Map<String, dynamic>? staffRes;
     Map<String, dynamic>? mappingRes;
 
-    // 1. Fetch staff record if exists
+    // 1. Fetch staff record if exists (by id, or fallback by email)
     try {
       staffRes = await _client
           .from('staff')
@@ -205,6 +183,16 @@ class AuthRepository {
           .eq('id', sessionUser.id)
           .maybeSingle();
     } catch (_) {}
+
+    if (staffRes == null && sessionUser.email != null && sessionUser.email!.isNotEmpty) {
+      try {
+        staffRes = await _client
+            .from('staff')
+            .select('id, role, permissions, can_assign_work, tenant_id')
+            .eq('email', sessionUser.email!.toLowerCase())
+            .maybeSingle();
+      } catch (_) {}
+    }
 
     // 2. Fetch role & tenant_id from user_tenant_mapping
     try {
@@ -215,9 +203,17 @@ class AuthRepository {
           .maybeSingle();
     } catch (_) {}
 
-    final dbRole = mappingRes?['role'] ?? (staffRes != null ? 'staff' : 'nagarsevak');
-    final tenantId = mappingRes?['tenant_id'] ??
-        staffRes?['tenant_id'] ??
+    var dbRole = mappingRes?['role']?.toString() ?? (staffRes != null ? 'staff' : 'nagarsevak');
+    if (dbRole == 'super_admin') {
+      dbRole = 'admin';
+    }
+    final isStaffUser = staffRes != null || dbRole == 'staff' || dbRole == 'karyakarta';
+    final resolvedRole = isStaffUser ? 'staff' : dbRole;
+
+    final metadataTenantId = sessionUser.userMetadata?['tenant_id']?.toString();
+    final tenantId = mappingRes?['tenant_id']?.toString() ??
+        staffRes?['tenant_id']?.toString() ??
+        (metadataTenantId != null && metadataTenantId.isNotEmpty ? metadataTenantId : null) ??
         SupabaseService.instance.activeTenantId ??
         AppConfig.defaultTenantId;
 
@@ -230,8 +226,6 @@ class AuthRepository {
       }
     }
 
-    final resolvedRole = dbRole == 'super_admin' ? 'admin' : dbRole;
-
     return UserModel(
       id: sessionUser.id,
       name: sessionUser.userMetadata?['name'] ??
@@ -240,7 +234,7 @@ class AuthRepository {
           'User',
       email: sessionUser.email ?? '',
       role: resolvedRole,
-      isStaff: staffRes != null || resolvedRole == 'staff',
+      isStaff: isStaffUser,
       permissions: perms,
       tenantId: tenantId,
     );
@@ -255,6 +249,8 @@ class AuthRepository {
 
   Future<void> signOut() async {
     _mockSession = null;
+    SupabaseService.instance.resetSession();
+    await DeltaSyncCache.clearAll();
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_sessionStorageKey);
