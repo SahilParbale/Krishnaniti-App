@@ -105,15 +105,18 @@ class AppLanguageSegmentedSelector extends ConsumerWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _buildItem(ref, 'en', 'EN', 'English', currentLang == 'en'),
-          const SizedBox(width: 2),
-          _buildItem(ref, 'mr', 'मराठी', 'मराठी (Marathi)', currentLang == 'mr'),
-          const SizedBox(width: 2),
-          _buildItem(ref, 'hi', 'हिंदी', 'हिंदी (Hindi)', currentLang == 'hi'),
-        ],
+      child: Material(
+        color: Colors.transparent,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildItem(ref, 'en', 'EN', 'English', currentLang == 'en'),
+            const SizedBox(width: 2),
+            _buildItem(ref, 'mr', 'मराठी', 'मराठी (Marathi)', currentLang == 'mr'),
+            const SizedBox(width: 2),
+            _buildItem(ref, 'hi', 'हिंदी', 'हिंदी (Hindi)', currentLang == 'hi'),
+          ],
+        ),
       ),
     );
   }

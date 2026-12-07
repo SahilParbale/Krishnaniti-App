@@ -102,7 +102,7 @@ class _DesktopLoginScreenState extends ConsumerState<DesktopLoginScreen> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Container(
-            width: 1000, // max-w-[1000px]
+            constraints: const BoxConstraints(maxWidth: 1000), // max-w-[1000px]
             height: 600, // md:h-[600px]
             decoration: BoxDecoration(
               color: Colors.white,
@@ -117,10 +117,14 @@ class _DesktopLoginScreenState extends ConsumerState<DesktopLoginScreen> {
             ),
             clipBehavior: Clip.antiAlias,
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // 1. Left Side - Visual / Brand Hero (hidden md:flex w-1/2 matching Login.tsx)
                 Expanded(
                   child: Container(
+                    width: double.infinity,
+                    height: double.infinity,
+                    clipBehavior: Clip.hardEdge,
                     decoration: const BoxDecoration(
                       color: Colors.white,
                       border: Border(
@@ -129,10 +133,14 @@ class _DesktopLoginScreenState extends ConsumerState<DesktopLoginScreen> {
                     ),
                     child: Image.asset(
                       'assets/images/login_hero.png',
+                      width: double.infinity,
+                      height: double.infinity,
                       fit: BoxFit.cover,
                       alignment: Alignment.centerLeft,
-                      errorBuilder: (_, __, ___) => Image.asset(
+                      errorBuilder: (_, _, _) => Image.asset(
                         'assets/images/login_hero.jpg',
+                        width: double.infinity,
+                        height: double.infinity,
                         fit: BoxFit.cover,
                         alignment: Alignment.centerLeft,
                       ),
@@ -153,104 +161,110 @@ class _DesktopLoginScreenState extends ConsumerState<DesktopLoginScreen> {
                         end: Alignment.bottomRight,
                       ),
                     ),
-                    padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 36),
-                    child: Stack(
+                    padding: const EdgeInsets.fromLTRB(48, 20, 48, 16),
+                    child: Column(
                       children: [
-                        // 3-Language Switcher (top-right)
+                        // 3-Language Switcher (top-right, outside scroll view so taps are never blocked)
                         const Align(
                           alignment: Alignment.topRight,
                           child: AppLanguageSegmentedSelector(isCompact: true),
                         ),
+                        const SizedBox(height: 4),
 
-                        // Form Content (max-w-sm mx-auto w-full mt-14 matching Login.tsx)
-                        Center(
-                          child: SingleChildScrollView(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 380),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  // Logo + Title Header
-                                  const KrishnanitiLogo(size: 60),
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    AppTranslations.pick(lang, en: 'Krishnaniti', mr: 'कृष्णनीती', hi: 'कृष्णनीति'),
-                                    style: const TextStyle(
-                                      fontSize: 26,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFF0F172A), // slate-900
-                                      letterSpacing: -0.5,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    AppTranslations.pick(
-                                      lang,
-                                      en: 'Sign in to access your administrative portal',
-                                      mr: 'तुमच्या प्रशासकीय पोर्टलवर प्रवेश करण्यासाठी साइन इन करा',
-                                      hi: 'अपने प्रशासनिक पोर्टल तक पहुँचने के लिए साइन इन करें',
-                                    ),
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      color: Color(0xFF64748B), // slate-500
-                                    ),
-                                    textAlign: TextAlign.center,
-                                  ),
+                        // Form Content (max-w-sm mx-auto w-full matching Login.tsx)
+                        Expanded(
+                          child: Center(
+                            child: ScrollConfiguration(
+                              behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+                              child: SingleChildScrollView(
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(maxWidth: 380),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      // Logo + Title Header
+                                      const KrishnanitiLogo(size: 52),
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        AppTranslations.pick(lang, en: 'Krishnaniti', mr: 'कृष्णनीती', hi: 'कृष्णनीति'),
+                                        style: const TextStyle(
+                                          fontSize: 25,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFF0F172A), // slate-900
+                                          letterSpacing: -0.5,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        AppTranslations.pick(
+                                          lang,
+                                          en: 'Sign in to access your administrative portal',
+                                          mr: 'तुमच्या प्रशासकीय पोर्टलवर प्रवेश करण्यासाठी साइन इन करा',
+                                          hi: 'अपने प्रशासनिक पोर्टल तक पहुँचने के लिए साइन इन करें',
+                                        ),
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          color: Color(0xFF64748B), // slate-500
+                                        ),
+                                        textAlign: TextAlign.center,
+                                      ),
 
-                                  const SizedBox(height: 28),
+                                      const SizedBox(height: 18),
 
-                                  // STEP 1: Role Selection (matching Login.tsx lines 180-230)
-                                  if (_activeTab == null) ...[
-                                    GridView.count(
-                                      crossAxisCount: 2,
-                                      shrinkWrap: true,
-                                      crossAxisSpacing: 12,
-                                      mainAxisSpacing: 12,
-                                      childAspectRatio: 1.45,
-                                      physics: const NeverScrollableScrollPhysics(),
-                                      children: [
-                                        _buildRoleButton('nagarsevak', AppTranslations.getRoleName('nagarsevak', lang)),
-                                        _buildRoleButton('amdar', AppTranslations.getRoleName('amdar', lang)),
-                                        _buildRoleButton('khasdar', AppTranslations.getRoleName('khasdar', lang)),
-                                        _buildRoleButton('minister', AppTranslations.getRoleName('minister', lang)),
+                                      // STEP 1: Role Selection (matching Login.tsx lines 180-230)
+                                      if (_activeTab == null) ...[
+                                        GridView.count(
+                                          crossAxisCount: 2,
+                                          shrinkWrap: true,
+                                          crossAxisSpacing: 12,
+                                          mainAxisSpacing: 12,
+                                          childAspectRatio: 1.45,
+                                          physics: const NeverScrollableScrollPhysics(),
+                                          children: [
+                                            _buildRoleButton('nagarsevak', AppTranslations.getRoleName('nagarsevak', lang)),
+                                            _buildRoleButton('amdar', AppTranslations.getRoleName('amdar', lang)),
+                                            _buildRoleButton('khasdar', AppTranslations.getRoleName('khasdar', lang)),
+                                            _buildRoleButton('minister', AppTranslations.getRoleName('minister', lang)),
+                                          ],
+                                        ),
+                                      ] else ...[
+                                        // STEP 2: Login Form (matching Login.tsx lines 240-340)
+                                        _buildLoginForm(lang),
                                       ],
-                                    ),
-                                  ] else ...[
-                                    // STEP 2: Login Form (matching Login.tsx lines 240-340)
-                                    _buildLoginForm(lang),
-                                  ],
 
-                                  const SizedBox(height: 24),
+                                      const SizedBox(height: 14),
 
-                                  // Footer Security Note (matching Login.tsx lines 345-350)
-                                  Container(
-                                    padding: const EdgeInsets.only(top: 16),
-                                    decoration: const BoxDecoration(
-                                      border: Border(
-                                        top: BorderSide(color: Color(0xFFF1F5F9)), // border-slate-100
+                                      // Footer Security Note (matching Login.tsx lines 345-350)
+                                      Container(
+                                        padding: const EdgeInsets.only(top: 12),
+                                        decoration: const BoxDecoration(
+                                          border: Border(
+                                            top: BorderSide(color: Color(0xFFF1F5F9)), // border-slate-100
+                                          ),
+                                        ),
+                                        child: Text(
+                                          AppTranslations.pick(
+                                            lang,
+                                            en: 'Protected by enterprise-grade security.\nUnauthorized access is strictly prohibited.',
+                                            mr: 'उच्च-स्तरीय सुरक्षिततेने संरक्षित.\nअनधिकृत प्रवेश सक्त निषिद्ध आहे.',
+                                            hi: 'एंटरप्राइज़-स्तरीय सुरक्षा द्वारा सुरक्षित।\nअनधिकृत पहुँच सख्ती से वर्जित है।',
+                                          ),
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            color: Color(0xFF94A3B8), // slate-400
+                                            height: 1.3,
+                                          ),
+                                          textAlign: TextAlign.center,
+                                        ),
                                       ),
-                                    ),
-                                    child: Text(
-                                      AppTranslations.pick(
-                                        lang,
-                                        en: 'Protected by enterprise-grade security.\nUnauthorized access is strictly prohibited.',
-                                        mr: 'उच्च-स्तरीय सुरक्षिततेने संरक्षित.\nअनधिकृत प्रवेश सक्त निषिद्ध आहे.',
-                                        hi: 'एंटरप्राइज़-स्तरीय सुरक्षा द्वारा सुरक्षित।\nअनधिकृत पहुँच सख्ती से वर्जित है।',
-                                      ),
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        color: Color(0xFF94A3B8), // slate-400
-                                        height: 1.35,
-                                      ),
-                                      textAlign: TextAlign.center,
-                                    ),
+                                    ],
                                   ),
-                                ],
+                                ),
                               ),
                             ),
                           ),
                         ),
-                    ],
+                      ],
                     ),
                   ),
                 ),
@@ -325,7 +339,7 @@ class _DesktopLoginScreenState extends ConsumerState<DesktopLoginScreen> {
           ),
         ),
 
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
 
         // Sub-role toggle for Nagarsevak (Nagarsevak | Staff) (matching Login.tsx lines 252-276)
         if (_activeTab == 'nagarsevak') ...[
@@ -405,17 +419,17 @@ class _DesktopLoginScreenState extends ConsumerState<DesktopLoginScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
         ],
 
         // Email Label & Input (matching Login.tsx lines 285-305)
         Text(
           AppTranslations.pick(lang, en: 'Email / Username', mr: 'ईमेल / युझरनेम', hi: 'ईमेल / उपयोगकर्ता नाम'),
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 5),
         Container(
-          height: 42,
+          height: 40,
           decoration: BoxDecoration(
             color: const Color(0xFFF8FAFC), // bg-slate-50
             borderRadius: BorderRadius.circular(10),
@@ -448,16 +462,16 @@ class _DesktopLoginScreenState extends ConsumerState<DesktopLoginScreen> {
           ),
         ),
 
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
 
         // Password Label & Input (matching Login.tsx lines 310-335)
         Text(
           AppTranslations.pick(lang, en: 'Password', mr: 'पासवर्ड', hi: 'पासवर्ड'),
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 5),
         Container(
-          height: 42,
+          height: 40,
           decoration: BoxDecoration(
             color: const Color(0xFFF8FAFC), // bg-slate-50
             borderRadius: BorderRadius.circular(10),
@@ -500,12 +514,12 @@ class _DesktopLoginScreenState extends ConsumerState<DesktopLoginScreen> {
           ),
         ),
 
-        const SizedBox(height: 18),
+        const SizedBox(height: 14),
 
         // Submit Button (matching Login.tsx lines 340-355: bg-brand-600 hover:bg-brand-700)
         SizedBox(
           width: double.infinity,
-          height: 46,
+          height: 44,
           child: ElevatedButton(
             onPressed: _loading ? null : _handleLogin,
             style: ElevatedButton.styleFrom(
