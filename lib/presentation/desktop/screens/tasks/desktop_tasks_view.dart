@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../common/desktop_overview_card.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/translation_service.dart';
@@ -288,40 +289,55 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView> {
 
             const SizedBox(height: 16),
 
-            // 2. Filters Grid (matching Tasks.tsx lines 395-468)
-            _buildFilterBar(lang),
-
-            const SizedBox(height: 16),
-
-            // 3. View Mode & Date Navigator Bar (matching Tasks.tsx lines 471-525)
-            _buildViewModeBar(lang),
-
-            const SizedBox(height: 20),
-
-            // 4. Content Area
-            if (_loading)
-              _buildLoadingGrid()
-            else if (items.isEmpty)
-              _buildEmptyState(lang)
-            else if (_viewMode == 'grid')
-              _build3x3TaskGrid(visibleItems, lang)
-            else if (_viewMode == 'timeline')
-              _buildTimelineView(items, lang)
-            else
-              _buildReportView(visibleItems, lang),
-
-            // 5. Pagination Load More Footer
-            if (!_loading && items.isNotEmpty && _viewMode != 'timeline')
-              AppLoadMoreFooter(
-                currentCount: visibleItems.length,
-                totalCount: items.length,
-                pageSize: 20,
-                onLoadMore: () {
-                  setState(() => _displayedLimit += 20);
-                },
-                label: lang == 'mr' ? 'कामे' : (lang == 'hi' ? 'कार्य' : 'tasks'),
-                isMarathi: lang == 'mr',
+            DesktopOverviewCard(
+              title: AppTranslations.pick(
+                lang,
+                en: 'Tasks Overview',
+                mr: 'कामे आढावा',
+                hi: 'कार्य अवलोकन',
               ),
+              count: items.length,
+              lang: lang,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 2. Filters Grid (matching Tasks.tsx lines 395-468)
+                  _buildFilterBar(lang),
+
+                  const SizedBox(height: 16),
+
+                  // 3. View Mode & Date Navigator Bar (matching Tasks.tsx lines 471-525)
+                  _buildViewModeBar(lang),
+
+                  const SizedBox(height: 20),
+
+                  // 4. Content Area
+                  if (_loading)
+                    _buildLoadingGrid()
+                  else if (items.isEmpty)
+                    _buildEmptyState(lang)
+                  else if (_viewMode == 'grid')
+                    _build3x3TaskGrid(visibleItems, lang)
+                  else if (_viewMode == 'timeline')
+                    _buildTimelineView(items, lang)
+                  else
+                    _buildReportView(visibleItems, lang),
+
+                  // 5. Pagination Load More Footer
+                  if (!_loading && items.isNotEmpty && _viewMode != 'timeline')
+                    AppLoadMoreFooter(
+                      currentCount: visibleItems.length,
+                      totalCount: items.length,
+                      pageSize: 20,
+                      onLoadMore: () {
+                        setState(() => _displayedLimit += 20);
+                      },
+                      label: lang == 'mr' ? 'कामे' : (lang == 'hi' ? 'कार्य' : 'tasks'),
+                      isMarathi: lang == 'mr',
+                    ),
+                ],
+              ),
+            ),
           ],
         ),
       ),

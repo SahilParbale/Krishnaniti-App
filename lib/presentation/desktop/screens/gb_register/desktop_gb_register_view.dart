@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../common/desktop_overview_card.dart';
 import '../../../../core/services/ward_setup_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
@@ -575,33 +576,48 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
           _buildHeader(filtered.length, lang),
           const SizedBox(height: 16),
 
-          // Filters Row
-          _buildFilterRow(lang),
-          const SizedBox(height: 16),
-
-          // Status Pills
-          _buildStatusTabs(lang),
-          const SizedBox(height: 24),
-
-          // Content
-          if (_loading)
-            _buildLoadingGrid()
-          else if (_viewMode == 'table')
-            _buildReportTable(visible, lang)
-          else
-            _buildCardGrid(visible, lang),
-
-          if (!_loading && filtered.isNotEmpty)
-            AppLoadMoreFooter(
-              currentCount: visible.length,
-              totalCount: filtered.length,
-              pageSize: 20,
-              onLoadMore: () {
-                setState(() => _displayedLimit += 20);
-              },
-              label: 'entries',
-              isMarathi: lang == 'mr',
+          DesktopOverviewCard(
+            title: AppTranslations.pick(
+              lang,
+              en: 'GB Register Overview',
+              mr: 'जीबी रजिस्टर आढावा',
+              hi: 'जीबी रजिस्टर अवलोकन',
             ),
+            count: filtered.length,
+            lang: lang,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Filters Row
+                _buildFilterRow(lang),
+                const SizedBox(height: 16),
+
+                // Status Pills
+                _buildStatusTabs(lang),
+                const SizedBox(height: 24),
+
+                // Content
+                if (_loading)
+                  _buildLoadingGrid()
+                else if (_viewMode == 'table')
+                  _buildReportTable(visible, lang)
+                else
+                  _buildCardGrid(visible, lang),
+
+                if (!_loading && filtered.isNotEmpty)
+                  AppLoadMoreFooter(
+                    currentCount: visible.length,
+                    totalCount: filtered.length,
+                    pageSize: 20,
+                    onLoadMore: () {
+                      setState(() => _displayedLimit += 20);
+                    },
+                    label: 'entries',
+                    isMarathi: lang == 'mr',
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );

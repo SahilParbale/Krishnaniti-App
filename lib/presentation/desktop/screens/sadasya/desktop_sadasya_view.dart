@@ -3,6 +3,7 @@ import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
 import '../../common/desktop_modal_dialog.dart';
+import '../../common/desktop_overview_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../data/models/sadasya_model.dart';
@@ -455,29 +456,44 @@ class _DesktopSadasyaViewState extends ConsumerState<DesktopSadasyaView> {
           _buildHeader(filtered.length, lang),
           const SizedBox(height: 20),
 
-          // Search and Filters Bar
-          _buildFiltersBar(lang),
-          const SizedBox(height: 24),
-
-          // Content Grid or Table
-          if (_loading)
-            _buildLoadingGrid()
-          else if (_viewMode == 'table')
-            _buildReportTable(visible, lang)
-          else
-            _buildCardGrid(visible, lang),
-
-          if (!_loading && filtered.isNotEmpty)
-            AppLoadMoreFooter(
-              currentCount: visible.length,
-              totalCount: filtered.length,
-              pageSize: 20,
-              onLoadMore: () {
-                setState(() => _displayedLimit += 20);
-              },
-              label: AppTranslations.pick(lang, en: 'members', mr: 'सदस्य', hi: 'सदस्य'),
-              isMarathi: lang == 'mr',
+          DesktopOverviewCard(
+            title: AppTranslations.pick(
+              lang,
+              en: 'Sadasya Overview',
+              mr: 'सदस्य आढावा',
+              hi: 'सदस्य अवलोकन',
             ),
+            count: filtered.length,
+            lang: lang,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Search and Filters Bar
+                _buildFiltersBar(lang),
+                const SizedBox(height: 24),
+
+                // Content Grid or Table
+                if (_loading)
+                  _buildLoadingGrid()
+                else if (_viewMode == 'table')
+                  _buildReportTable(visible, lang)
+                else
+                  _buildCardGrid(visible, lang),
+
+                if (!_loading && filtered.isNotEmpty)
+                  AppLoadMoreFooter(
+                    currentCount: visible.length,
+                    totalCount: filtered.length,
+                    pageSize: 20,
+                    onLoadMore: () {
+                      setState(() => _displayedLimit += 20);
+                    },
+                    label: AppTranslations.pick(lang, en: 'members', mr: 'सदस्य', hi: 'सदस्य'),
+                    isMarathi: lang == 'mr',
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );

@@ -8,6 +8,7 @@ import '../../../providers/language_provider.dart';
 import '../../../../data/models/ward_budget_model.dart';
 import '../../../../data/repositories/ward_budget_repository.dart';
 import '../../common/desktop_modal_dialog.dart';
+import '../../common/desktop_overview_card.dart';
 import '../../../screens/ward_budget/ward_budget_report_generator.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
@@ -439,27 +440,42 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView> {
           _buildStatCards(lang),
           const SizedBox(height: 24),
 
-          // Filters Row
-          _buildFilterRow(lang),
-          const SizedBox(height: 24),
-
-          // Content Grid
-          if (_loading)
-            _buildLoadingGrid()
-          else
-            _buildCardGrid(visible, lang),
-
-          if (!_loading && filtered.isNotEmpty)
-            AppLoadMoreFooter(
-              currentCount: visible.length,
-              totalCount: filtered.length,
-              pageSize: 20,
-              onLoadMore: () {
-                setState(() => _displayedLimit += 20);
-              },
-              label: AppTranslations.pick(lang, en: 'provisions', mr: 'तरतुदी', hi: 'प्रावधान'),
-              isMarathi: lang == 'mr',
+          DesktopOverviewCard(
+            title: AppTranslations.pick(
+              lang,
+              en: 'Ward Budget Overview',
+              mr: 'प्रभाग निधी आढावा',
+              hi: 'वार्ड बजट अवलोकन',
             ),
+            count: filtered.length,
+            lang: lang,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Filters Row
+                _buildFilterRow(lang),
+                const SizedBox(height: 24),
+
+                // Content Grid
+                if (_loading)
+                  _buildLoadingGrid()
+                else
+                  _buildCardGrid(visible, lang),
+
+                if (!_loading && filtered.isNotEmpty)
+                  AppLoadMoreFooter(
+                    currentCount: visible.length,
+                    totalCount: filtered.length,
+                    pageSize: 20,
+                    onLoadMore: () {
+                      setState(() => _displayedLimit += 20);
+                    },
+                    label: AppTranslations.pick(lang, en: 'provisions', mr: 'तरतुदी', hi: 'प्रावधान'),
+                    isMarathi: lang == 'mr',
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );

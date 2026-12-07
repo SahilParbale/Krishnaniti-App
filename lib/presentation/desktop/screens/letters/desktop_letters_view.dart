@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/services/ward_setup_service.dart';
+import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -172,36 +173,51 @@ class _DesktopLettersViewState extends ConsumerState<DesktopLettersView> {
 
             const SizedBox(height: 16),
 
-            // 2. Tabs & View Toggle
-            _buildTabsAndViewToggle(lang),
-
-            const SizedBox(height: 16),
-
-            // 3. Search & Filter Bar
-            _buildFilterBar(lang),
-
-            const SizedBox(height: 20),
-
-            // 4. Main Content: Grid vs Table
-            if (_loading)
-              _buildLoadingState()
-            else if (_viewMode == 'table')
-              _buildLettersTable(visibleItems, lang)
-            else
-              _buildMainGrid(visibleItems, lang),
-
-            // 5. Pagination Load More Footer
-            if (!_loading && items.isNotEmpty)
-              AppLoadMoreFooter(
-                currentCount: visibleItems.length,
-                totalCount: items.length,
-                pageSize: 20,
-                onLoadMore: () {
-                  setState(() => _displayedLimit += 20);
-                },
-                label: lang == 'mr' ? 'पत्रे' : (lang == 'hi' ? 'पत्र' : 'letters'),
-                isMarathi: lang == 'mr',
+            DesktopOverviewCard(
+              title: AppTranslations.pick(
+                lang,
+                en: 'Letters Overview',
+                mr: 'पत्रव्यवहार आढावा',
+                hi: 'पत्र अवलोकन',
               ),
+              count: items.length,
+              lang: lang,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 2. Tabs & View Toggle
+                  _buildTabsAndViewToggle(lang),
+
+                  const SizedBox(height: 16),
+
+                  // 3. Search & Filter Bar
+                  _buildFilterBar(lang),
+
+                  const SizedBox(height: 20),
+
+                  // 4. Main Content: Grid vs Table
+                  if (_loading)
+                    _buildLoadingState()
+                  else if (_viewMode == 'table')
+                    _buildLettersTable(visibleItems, lang)
+                  else
+                    _buildMainGrid(visibleItems, lang),
+
+                  // 5. Pagination Load More Footer
+                  if (!_loading && items.isNotEmpty)
+                    AppLoadMoreFooter(
+                      currentCount: visibleItems.length,
+                      totalCount: items.length,
+                      pageSize: 20,
+                      onLoadMore: () {
+                        setState(() => _displayedLimit += 20);
+                      },
+                      label: lang == 'mr' ? 'पत्रे' : (lang == 'hi' ? 'पत्र' : 'letters'),
+                      isMarathi: lang == 'mr',
+                    ),
+                ],
+              ),
+            ),
           ],
         ),
       ),

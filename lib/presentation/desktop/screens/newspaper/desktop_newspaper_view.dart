@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../common/desktop_overview_card.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -614,33 +615,48 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView> {
           _buildHeader(lang),
           const SizedBox(height: 20),
 
-          // Positive vs Negative Tabs
-          _buildSectionTabs(lang),
-          const SizedBox(height: 20),
-
-          // Filter Row
-          _buildFilterRow(lang),
-          const SizedBox(height: 24),
-
-          // Content
-          if (_loading)
-            _buildLoadingGrid()
-          else if (_viewMode == 'table')
-            _buildReportTable(visible, lang)
-          else
-            _buildCardGrid(visible, lang),
-
-          if (!_loading && filtered.isNotEmpty)
-            AppLoadMoreFooter(
-              currentCount: visible.length,
-              totalCount: filtered.length,
-              pageSize: 20,
-              onLoadMore: () {
-                setState(() => _displayedLimit += 20);
-              },
-              label: AppTranslations.pick(lang, en: 'clippings', mr: 'कात्रणे', hi: 'कतरनें'),
-              isMarathi: lang == 'mr',
+          DesktopOverviewCard(
+            title: AppTranslations.pick(
+              lang,
+              en: 'Newspaper Clippings Overview',
+              mr: 'वृत्तपत्र कात्रणे आढावा',
+              hi: 'समाचार पत्र कतरन अवलोकन',
             ),
+            count: filtered.length,
+            lang: lang,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Positive vs Negative Tabs
+                _buildSectionTabs(lang),
+                const SizedBox(height: 20),
+
+                // Filter Row
+                _buildFilterRow(lang),
+                const SizedBox(height: 24),
+
+                // Content
+                if (_loading)
+                  _buildLoadingGrid()
+                else if (_viewMode == 'table')
+                  _buildReportTable(visible, lang)
+                else
+                  _buildCardGrid(visible, lang),
+
+                if (!_loading && filtered.isNotEmpty)
+                  AppLoadMoreFooter(
+                    currentCount: visible.length,
+                    totalCount: filtered.length,
+                    pageSize: 20,
+                    onLoadMore: () {
+                      setState(() => _displayedLimit += 20);
+                    },
+                    label: AppTranslations.pick(lang, en: 'clippings', mr: 'कात्रणे', hi: 'कतरनें'),
+                    isMarathi: lang == 'mr',
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );

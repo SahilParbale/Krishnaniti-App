@@ -3,6 +3,7 @@ import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
 import '../../common/desktop_modal_dialog.dart';
+import '../../common/desktop_overview_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../data/models/opposition_model.dart';
@@ -504,32 +505,47 @@ class _DesktopOppositionViewState extends ConsumerState<DesktopOppositionView> {
           _buildStatsRow(candidateCount, workerCount, lang),
           const SizedBox(height: 24),
 
-          // Search & Filter
-          _buildFilterBar(lang),
-          const SizedBox(height: 24),
-
-          // Content Grid
-          if (_loading)
-            _buildLoadingGrid()
-          else
-            _buildCardGrid(visible, lang),
-
-          if (!_loading && filtered.isNotEmpty)
-            AppLoadMoreFooter(
-              currentCount: visible.length,
-              totalCount: filtered.length,
-              pageSize: 20,
-              onLoadMore: () {
-                setState(() => _displayedLimit += 20);
-              },
-              label: AppTranslations.pick(
-                lang,
-                en: 'opposition members',
-                mr: 'विरोधी सदस्य',
-                hi: 'विपक्षी सदस्य',
-              ),
-              isMarathi: lang == 'mr',
+          DesktopOverviewCard(
+            title: AppTranslations.pick(
+              lang,
+              en: 'Opposition Overview',
+              mr: 'विरोधी पक्ष आढावा',
+              hi: 'विपक्ष अवलोकन',
             ),
+            count: filtered.length,
+            lang: lang,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Search & Filter
+                _buildFilterBar(lang),
+                const SizedBox(height: 24),
+
+                // Content Grid
+                if (_loading)
+                  _buildLoadingGrid()
+                else
+                  _buildCardGrid(visible, lang),
+
+                if (!_loading && filtered.isNotEmpty)
+                  AppLoadMoreFooter(
+                    currentCount: visible.length,
+                    totalCount: filtered.length,
+                    pageSize: 20,
+                    onLoadMore: () {
+                      setState(() => _displayedLimit += 20);
+                    },
+                    label: AppTranslations.pick(
+                      lang,
+                      en: 'opposition members',
+                      mr: 'विरोधी सदस्य',
+                      hi: 'विपक्षी सदस्य',
+                    ),
+                    isMarathi: lang == 'mr',
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );

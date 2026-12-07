@@ -7,6 +7,7 @@ import '../../../../data/models/voter_model.dart';
 import '../../../../data/repositories/voters_repository.dart';
 import '../../../screens/voters/voter_slip_generator.dart';
 import '../../common/desktop_modal_dialog.dart';
+import '../../common/desktop_overview_card.dart';
 import '../../../widgets/app_dropdown.dart';
 
 class DesktopVotersView extends ConsumerStatefulWidget {
@@ -464,21 +465,36 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView> {
           _buildHeader(lang),
           const SizedBox(height: 20),
 
-          // Filters Row
-          _buildFiltersRow(lang),
-          const SizedBox(height: 24),
+          DesktopOverviewCard(
+            title: AppTranslations.pick(
+              lang,
+              en: 'Voters Overview',
+              mr: 'मतदार आढावा',
+              hi: 'मतदाता अवलोकन',
+            ),
+            count: _totalCount,
+            lang: lang,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Filters Row
+                _buildFiltersRow(lang),
+                const SizedBox(height: 24),
 
-          // Grid or Table View
-          if (_loading)
-            _buildLoadingGrid()
-          else if (_viewMode == 'table')
-            _buildTableView(lang)
-          else
-            _buildGridView(lang),
+                // Grid or Table View
+                if (_loading)
+                  _buildLoadingGrid()
+                else if (_viewMode == 'table')
+                  _buildTableView(lang)
+                else
+                  _buildGridView(lang),
 
-          const SizedBox(height: 24),
-          // Pagination Controls
-          _buildPaginationControls(lang),
+                const SizedBox(height: 24),
+                // Pagination Controls
+                _buildPaginationControls(lang),
+              ],
+            ),
+          ),
         ],
       ),
     );

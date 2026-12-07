@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../common/desktop_overview_card.dart';
 import 'package:nagarsevak_mobile/core/localization/app_translations.dart';
 import 'package:nagarsevak_mobile/core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
@@ -111,7 +112,17 @@ class _DesktopResultAnalysisViewState extends ConsumerState<DesktopResultAnalysi
             const SizedBox(height: 24),
 
             // Detailed Booth Performance Table
-            _buildBoothPerformanceTable(lang),
+            DesktopOverviewCard(
+              title: AppTranslations.pick(
+                lang,
+                en: 'Election Results Overview',
+                mr: 'निवडणूक निकाल आढावा',
+                hi: 'चुनाव परिणाम अवलोकन',
+              ),
+              count: _results.length,
+              lang: lang,
+              child: _buildBoothPerformanceTable(lang),
+            ),
           ],
         ],
       ),

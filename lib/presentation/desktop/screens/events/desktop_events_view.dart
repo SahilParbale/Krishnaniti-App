@@ -8,6 +8,7 @@ import '../../../providers/language_provider.dart';
 import '../../../../data/models/event_model.dart';
 import '../../../../data/repositories/events_repository.dart';
 import '../../common/desktop_modal_dialog.dart';
+import '../../common/desktop_overview_card.dart';
 import '../../../screens/events/event_invite_modal.dart';
 import '../../../screens/events/event_report_generator.dart';
 import '../../../widgets/app_dropdown.dart';
@@ -513,33 +514,48 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView> {
           _buildHeader(filtered.length, lang),
           const SizedBox(height: 20),
 
-          // Search & Filter Row
-          _buildFilterRow(lang),
-          const SizedBox(height: 16),
-
-          // Event Type Pills
-          _buildTypePills(lang),
-          const SizedBox(height: 24),
-
-          // Content Grid or Table
-          if (_loading)
-            _buildLoadingGrid()
-          else if (_viewMode == 'table')
-            _buildReportTable(visible, lang)
-          else
-            _buildCardGrid(visible, lang),
-
-          if (!_loading && filtered.isNotEmpty)
-            AppLoadMoreFooter(
-              currentCount: visible.length,
-              totalCount: filtered.length,
-              pageSize: 20,
-              onLoadMore: () {
-                setState(() => _displayedLimit += 20);
-              },
-              label: 'events',
-              isMarathi: lang == 'mr',
+          DesktopOverviewCard(
+            title: AppTranslations.pick(
+              lang,
+              en: 'Events Overview',
+              mr: 'कार्यक्रम आढावा',
+              hi: 'कार्यक्रम अवलोकन',
             ),
+            count: filtered.length,
+            lang: lang,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Search & Filter Row
+                _buildFilterRow(lang),
+                const SizedBox(height: 16),
+
+                // Event Type Pills
+                _buildTypePills(lang),
+                const SizedBox(height: 24),
+
+                // Content Grid or Table
+                if (_loading)
+                  _buildLoadingGrid()
+                else if (_viewMode == 'table')
+                  _buildReportTable(visible, lang)
+                else
+                  _buildCardGrid(visible, lang),
+
+                if (!_loading && filtered.isNotEmpty)
+                  AppLoadMoreFooter(
+                    currentCount: visible.length,
+                    totalCount: filtered.length,
+                    pageSize: 20,
+                    onLoadMore: () {
+                      setState(() => _displayedLimit += 20);
+                    },
+                    label: 'events',
+                    isMarathi: lang == 'mr',
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );

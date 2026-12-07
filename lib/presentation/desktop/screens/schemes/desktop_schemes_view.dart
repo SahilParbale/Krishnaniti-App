@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/services/ward_setup_service.dart';
+import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_translations.dart';
@@ -290,41 +291,56 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView> {
 
             const SizedBox(height: 16),
 
-            // 2. Tabs: Schemes vs Applications (matching lines 200-210)
-            _buildTabRow(lang),
-
-            const SizedBox(height: 16),
-
-            // 3. Category Filter Pills & Search (matching lines 212-276)
-            if (_activeTab == 'schemes') ...[
-              _buildCategoryPills(lang),
-              const SizedBox(height: 16),
-              _buildSearchBar(lang),
-              const SizedBox(height: 16),
-            ],
-
-            // 4. Content Area
-            if (_loading)
-              _buildLoadingGrid()
-            else if (items.isEmpty)
-              _buildEmptyState(lang)
-            else if (_viewMode == 'grid')
-              _buildSchemesGrid(visibleItems, lang)
-            else
-              _buildReportTable(visibleItems, lang),
-
-            // 5. Pagination Load More Footer
-            if (!_loading && items.isNotEmpty)
-              AppLoadMoreFooter(
-                currentCount: visibleItems.length,
-                totalCount: items.length,
-                pageSize: 20,
-                onLoadMore: () {
-                  setState(() => _displayedLimit += 20);
-                },
-                label: lang == 'mr' ? 'योजना' : (lang == 'hi' ? 'योजनाएं' : 'schemes'),
-                isMarathi: lang == 'mr',
+            DesktopOverviewCard(
+              title: AppTranslations.pick(
+                lang,
+                en: 'Schemes Overview',
+                mr: 'योजना आढावा',
+                hi: 'योजना अवलोकन',
               ),
+              count: items.length,
+              lang: lang,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 2. Tabs: Schemes vs Applications (matching lines 200-210)
+                  _buildTabRow(lang),
+
+                  const SizedBox(height: 16),
+
+                  // 3. Category Filter Pills & Search (matching lines 212-276)
+                  if (_activeTab == 'schemes') ...[
+                    _buildCategoryPills(lang),
+                    const SizedBox(height: 16),
+                    _buildSearchBar(lang),
+                    const SizedBox(height: 16),
+                  ],
+
+                  // 4. Content Area
+                  if (_loading)
+                    _buildLoadingGrid()
+                  else if (items.isEmpty)
+                    _buildEmptyState(lang)
+                  else if (_viewMode == 'grid')
+                    _buildSchemesGrid(visibleItems, lang)
+                  else
+                    _buildReportTable(visibleItems, lang),
+
+                  // 5. Pagination Load More Footer
+                  if (!_loading && items.isNotEmpty)
+                    AppLoadMoreFooter(
+                      currentCount: visibleItems.length,
+                      totalCount: items.length,
+                      pageSize: 20,
+                      onLoadMore: () {
+                        setState(() => _displayedLimit += 20);
+                      },
+                      label: lang == 'mr' ? 'योजना' : (lang == 'hi' ? 'योजनाएं' : 'schemes'),
+                      isMarathi: lang == 'mr',
+                    ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
