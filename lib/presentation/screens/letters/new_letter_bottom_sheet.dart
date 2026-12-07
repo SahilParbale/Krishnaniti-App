@@ -1928,8 +1928,11 @@ class _VoterSearchModalSheetState extends ConsumerState<_VoterSearchModalSheet> 
 
     return Container(
       constraints: BoxConstraints(
-        maxHeight: isDesktop ? 700 : MediaQuery.of(context).size.height * 0.85,
+        maxHeight: isDesktop
+            ? (MediaQuery.of(context).size.height * 0.85).clamp(320.0, 680.0)
+            : MediaQuery.of(context).size.height * 0.85,
       ),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: isDesktop
@@ -2082,6 +2085,7 @@ class _VoterSearchModalSheetState extends ConsumerState<_VoterSearchModalSheet> 
                         ),
                       )
                     : ListView.separated(
+                        padding: const EdgeInsets.only(bottom: 16),
                         itemCount: _results.length,
                         separatorBuilder: (_, _) => Divider(height: 1, color: Colors.grey.shade100),
                         itemBuilder: (context, idx) {
@@ -2108,7 +2112,10 @@ class _VoterSearchModalSheetState extends ConsumerState<_VoterSearchModalSheet> 
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 const SizedBox(height: 2),
-                                Row(
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
@@ -2121,18 +2128,15 @@ class _VoterSearchModalSheetState extends ConsumerState<_VoterSearchModalSheet> 
                                         style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF475569)),
                                       ),
                                     ),
-                                    const SizedBox(width: 6),
                                     Text(
                                       AppTranslations.formatDigits('EPIC: ${v.epicNo}', lang),
                                       style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                                     ),
-                                    if (v.mobile != null && v.mobile!.isNotEmpty) ...[
-                                      const SizedBox(width: 6),
+                                    if (v.mobile != null && v.mobile!.isNotEmpty)
                                       Text(
                                         AppTranslations.formatDigits('| ${v.mobile}', lang),
                                         style: const TextStyle(fontSize: 11, color: Color(0xFF0284C7)),
                                       ),
-                                    ],
                                   ],
                                 ),
                                 const SizedBox(height: 2),
