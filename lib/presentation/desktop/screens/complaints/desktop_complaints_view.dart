@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../common/desktop_overview_card.dart';
 import '../../../../core/services/ward_setup_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -193,38 +194,53 @@ class _DesktopComplaintsViewState extends ConsumerState<DesktopComplaintsView> {
 
             const SizedBox(height: 16),
 
-            // 2. Tabs & View Toggle Row
-            _buildTabsAndViewToggle(lang),
-
-            const SizedBox(height: 16),
-
-            // 3. Search and Filters Card
-            _buildFilterCard(lang),
-
-            const SizedBox(height: 24),
-
-            // 4. Content: Loading / Empty / Grid or Table
-            if (_loading)
-              _buildLoadingGrid()
-            else if (items.isEmpty)
-              _buildEmptyState(lang)
-            else if (_viewMode == 'table')
-              _buildComplaintTable(visibleItems, lang)
-            else
-              _buildComplaintGrid(visibleItems, lang),
-
-            // 5. Pagination Load More Footer
-            if (!_loading && items.isNotEmpty)
-              AppLoadMoreFooter(
-                currentCount: visibleItems.length,
-                totalCount: items.length,
-                pageSize: 20,
-                onLoadMore: () {
-                  setState(() => _displayedLimit += 20);
-                },
-                label: lang == 'mr' ? 'तक्रारी' : (lang == 'hi' ? 'शिकायतें' : 'complaints'),
-                isMarathi: lang == 'mr',
+            DesktopOverviewCard(
+              title: AppTranslations.pick(
+                lang,
+                en: 'Complaints Overview',
+                mr: 'तक्रारी आढावा',
+                hi: 'शिकायत अवलोकन',
               ),
+              count: items.length,
+              lang: lang,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 2. Tabs & View Toggle Row
+                  _buildTabsAndViewToggle(lang),
+
+                  const SizedBox(height: 16),
+
+                  // 3. Search and Filters Card
+                  _buildFilterCard(lang),
+
+                  const SizedBox(height: 24),
+
+                  // 4. Content: Loading / Empty / Grid or Table
+                  if (_loading)
+                    _buildLoadingGrid()
+                  else if (items.isEmpty)
+                    _buildEmptyState(lang)
+                  else if (_viewMode == 'table')
+                    _buildComplaintTable(visibleItems, lang)
+                  else
+                    _buildComplaintGrid(visibleItems, lang),
+
+                  // 5. Pagination Load More Footer
+                  if (!_loading && items.isNotEmpty)
+                    AppLoadMoreFooter(
+                      currentCount: visibleItems.length,
+                      totalCount: items.length,
+                      pageSize: 20,
+                      onLoadMore: () {
+                        setState(() => _displayedLimit += 20);
+                      },
+                      label: lang == 'mr' ? 'तक्रारी' : (lang == 'hi' ? 'शिकायतें' : 'complaints'),
+                      isMarathi: lang == 'mr',
+                    ),
+                ],
+              ),
+            ),
           ],
         ),
       ),

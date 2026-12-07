@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_translations.dart';
@@ -170,28 +171,43 @@ class _DesktopDuplicateVotersViewState extends ConsumerState<DesktopDuplicateVot
           _buildStatsRow(_groups.length, totalAffected, estExtra, lang),
           const SizedBox(height: 24),
 
-          // Search and Action Bar
-          _buildFilterBar(lang),
-          const SizedBox(height: 24),
-
-          // Content Groups List
-          if (_loading)
-            _buildLoadingState()
-          else if (_groups.isEmpty)
-            _buildEmptyState(lang)
-          else ...[
-            _buildGroupsList(lang),
-            AppLoadMoreFooter(
-              currentCount: _visibleGroups.length,
-              totalCount: _groups.length,
-              pageSize: 20,
-              onLoadMore: () {
-                setState(() => _displayedLimit += 20);
-              },
-              label: AppTranslations.pick(lang, en: 'records', mr: 'नोंदी', hi: 'रिकॉर्ड'),
-              isMarathi: lang == 'mr',
+          DesktopOverviewCard(
+            title: AppTranslations.pick(
+              lang,
+              en: 'Duplicate Voters Overview',
+              mr: 'दुबार मतदार आढावा',
+              hi: 'डुप्लीकेट मतदाता अवलोकन',
             ),
-          ],
+            count: _groups.length,
+            lang: lang,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Search and Action Bar
+                _buildFilterBar(lang),
+                const SizedBox(height: 24),
+
+                // Content Groups List
+                if (_loading)
+                  _buildLoadingState()
+                else if (_groups.isEmpty)
+                  _buildEmptyState(lang)
+                else ...[
+                  _buildGroupsList(lang),
+                  AppLoadMoreFooter(
+                    currentCount: _visibleGroups.length,
+                    totalCount: _groups.length,
+                    pageSize: 20,
+                    onLoadMore: () {
+                      setState(() => _displayedLimit += 20);
+                    },
+                    label: AppTranslations.pick(lang, en: 'records', mr: 'नोंदी', hi: 'रिकॉर्ड'),
+                    isMarathi: lang == 'mr',
+                  ),
+                ],
+              ],
+            ),
+          ),
         ],
       ),
     );

@@ -3,6 +3,7 @@ import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
 import '../../common/desktop_modal_dialog.dart';
+import '../../common/desktop_overview_card.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/services/ward_setup_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -398,32 +399,47 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView> {
           _buildActionCards(lang),
           const SizedBox(height: 24),
 
-          // Filter Row
-          _buildFilterRow(lang),
-          const SizedBox(height: 24),
-
-          // Table / Grid of logged applications
-          if (_loading)
-            _buildLoadingState()
-          else
-            _buildApplicationsTable(_visibleApplications, lang),
-
-          if (!_loading && _applications.isNotEmpty)
-            AppLoadMoreFooter(
-              currentCount: _visibleApplications.length,
-              totalCount: _applications.length,
-              pageSize: 20,
-              onLoadMore: () {
-                setState(() => _displayedLimit += 20);
-              },
-              label: AppTranslations.pick(
-                lang,
-                en: 'applications',
-                mr: 'अर्ज',
-                hi: 'आवेदन',
-              ),
-              isMarathi: lang == 'mr',
+          DesktopOverviewCard(
+            title: AppTranslations.pick(
+              lang,
+              en: 'Voter Forms Overview',
+              mr: 'मतदार अर्ज आढावा',
+              hi: 'मतदाता फॉर्म अवलोकन',
             ),
+            count: _applications.length,
+            lang: lang,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Filter Row
+                _buildFilterRow(lang),
+                const SizedBox(height: 24),
+
+                // Table / Grid of logged applications
+                if (_loading)
+                  _buildLoadingState()
+                else
+                  _buildApplicationsTable(_visibleApplications, lang),
+
+                if (!_loading && _applications.isNotEmpty)
+                  AppLoadMoreFooter(
+                    currentCount: _visibleApplications.length,
+                    totalCount: _applications.length,
+                    pageSize: 20,
+                    onLoadMore: () {
+                      setState(() => _displayedLimit += 20);
+                    },
+                    label: AppTranslations.pick(
+                      lang,
+                      en: 'applications',
+                      mr: 'अर्ज',
+                      hi: 'आवेदन',
+                    ),
+                    isMarathi: lang == 'mr',
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );

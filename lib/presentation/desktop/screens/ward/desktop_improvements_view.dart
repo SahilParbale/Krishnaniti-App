@@ -12,6 +12,7 @@ import '../../../screens/ward_improvements/improvement_report_generator.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
 import '../../common/desktop_modal_dialog.dart';
+import '../../common/desktop_overview_card.dart';
 
 class DesktopImprovementsView extends ConsumerStatefulWidget {
   const DesktopImprovementsView({super.key});
@@ -476,33 +477,48 @@ class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsVie
           _buildHeader(lang),
           const SizedBox(height: 16),
 
-          // Search Filters
-          _buildFilterRow(lang),
-          const SizedBox(height: 16),
-
-          // Status Tabs
-          _buildStatusTabs(lang),
-          const SizedBox(height: 24),
-
-          // Content
-          if (_loading)
-            _buildLoadingGrid()
-          else if (_viewMode == 'table')
-            _buildReportTable(visible, lang)
-          else
-            _buildCardGrid(visible, lang),
-
-          if (!_loading && filtered.isNotEmpty)
-            AppLoadMoreFooter(
-              currentCount: visible.length,
-              totalCount: filtered.length,
-              pageSize: 20,
-              onLoadMore: () {
-                setState(() => _displayedLimit += 20);
-              },
-              label: AppTranslations.pick(lang, en: 'improvements', mr: 'सुधारणा', hi: 'सुधार'),
-              isMarathi: lang == 'mr',
+          DesktopOverviewCard(
+            title: AppTranslations.pick(
+              lang,
+              en: 'Improvements Overview',
+              mr: 'सुधारणा आढावा',
+              hi: 'सुधार अवलोकन',
             ),
+            count: filtered.length,
+            lang: lang,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Search Filters
+                _buildFilterRow(lang),
+                const SizedBox(height: 16),
+
+                // Status Tabs
+                _buildStatusTabs(lang),
+                const SizedBox(height: 24),
+
+                // Content
+                if (_loading)
+                  _buildLoadingGrid()
+                else if (_viewMode == 'table')
+                  _buildReportTable(visible, lang)
+                else
+                  _buildCardGrid(visible, lang),
+
+                if (!_loading && filtered.isNotEmpty)
+                  AppLoadMoreFooter(
+                    currentCount: visible.length,
+                    totalCount: filtered.length,
+                    pageSize: 20,
+                    onLoadMore: () {
+                      setState(() => _displayedLimit += 20);
+                    },
+                    label: AppTranslations.pick(lang, en: 'improvements', mr: 'सुधारणा', hi: 'सुधार'),
+                    isMarathi: lang == 'mr',
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );

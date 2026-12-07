@@ -3,6 +3,7 @@ import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
 import '../../common/desktop_modal_dialog.dart';
+import '../../common/desktop_overview_card.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/services/ward_setup_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -500,33 +501,55 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
           _buildHeader(lang),
           const SizedBox(height: 18),
 
-          // Two Options: Government Offices & Government Employees
-          _buildTabBar(lang),
-          const SizedBox(height: 18),
+          DesktopOverviewCard(
+            title: isOffices
+                ? AppTranslations.pick(
+                    lang,
+                    en: 'Government Offices Overview',
+                    mr: 'शासकीय कार्यालये आढावा',
+                    hi: 'सरकारी कार्यालय अवलोकन',
+                  )
+                : AppTranslations.pick(
+                    lang,
+                    en: 'Government Employees Overview',
+                    mr: 'शासकीय कर्मचारी आढावा',
+                    hi: 'सरकारी कर्मचारी अवलोकन',
+                  ),
+            count: filteredCount,
+            lang: lang,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Two Options: Government Offices & Government Employees
+                _buildTabBar(lang),
+                const SizedBox(height: 18),
 
-          // Search Bar
-          _buildSearchBar(lang),
-          const SizedBox(height: 24),
+                // Search Bar
+                _buildSearchBar(lang),
+                const SizedBox(height: 24),
 
-          // Content Grid
-          if (_loading)
-            _buildLoadingGrid()
-          else if (isOffices)
-            _buildOfficeGrid(visibleOffices, lang)
-          else
-            _buildEmployeeGrid(visibleEmployees, lang),
+                // Content Grid
+                if (_loading)
+                  _buildLoadingGrid()
+                else if (isOffices)
+                  _buildOfficeGrid(visibleOffices, lang)
+                else
+                  _buildEmployeeGrid(visibleEmployees, lang),
 
-          if (!_loading && filteredCount > 0)
-            AppLoadMoreFooter(
-              currentCount: isOffices ? visibleOffices.length : visibleEmployees.length,
-              totalCount: filteredCount,
-              pageSize: 20,
-              onLoadMore: () {
-                setState(() => _displayedLimit += 20);
-              },
-              label: isOffices ? 'offices' : 'employees',
-              isMarathi: lang == 'mr',
+                if (!_loading && filteredCount > 0)
+                  AppLoadMoreFooter(
+                    currentCount: isOffices ? visibleOffices.length : visibleEmployees.length,
+                    totalCount: filteredCount,
+                    pageSize: 20,
+                    onLoadMore: () {
+                      setState(() => _displayedLimit += 20);
+                    },
+                    label: isOffices ? 'offices' : 'employees',
+                    isMarathi: lang == 'mr',
+                  ),
+              ],
             ),
+          ),
         ],
       ),
     );

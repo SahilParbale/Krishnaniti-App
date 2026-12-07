@@ -3,6 +3,7 @@ import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../shell/desktop_sidebar.dart';
 import '../../common/desktop_modal_dialog.dart';
+import '../../common/desktop_overview_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../data/models/team_model.dart';
@@ -580,32 +581,47 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView> {
           _buildHeader(filtered.length, lang),
           const SizedBox(height: 20),
 
-          // Tab Bar
-          _buildTabBar(lang),
-          const SizedBox(height: 16),
-
-          // Search Row
-          _buildSearchRow(lang),
-          const SizedBox(height: 24),
-
-          // Grid
-          if (_loading)
-            _buildLoadingGrid()
-          else
-            _buildCardGrid(visible, lang),
-
-          // Load More Footer
-          if (!_loading && filtered.isNotEmpty)
-            AppLoadMoreFooter(
-              currentCount: visible.length,
-              totalCount: filtered.length,
-              pageSize: 20,
-              onLoadMore: () {
-                setState(() => _displayedLimit += 20);
-              },
-              label: 'members',
-              isMarathi: lang == 'mr',
+          DesktopOverviewCard(
+            title: AppTranslations.pick(
+              lang,
+              en: 'Team Overview',
+              mr: 'टीम आढावा',
+              hi: 'टीम अवलोकन',
             ),
+            count: filtered.length,
+            lang: lang,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Tab Bar
+                _buildTabBar(lang),
+                const SizedBox(height: 16),
+
+                // Search Row
+                _buildSearchRow(lang),
+                const SizedBox(height: 24),
+
+                // Grid
+                if (_loading)
+                  _buildLoadingGrid()
+                else
+                  _buildCardGrid(visible, lang),
+
+                // Load More Footer
+                if (!_loading && filtered.isNotEmpty)
+                  AppLoadMoreFooter(
+                    currentCount: visible.length,
+                    totalCount: filtered.length,
+                    pageSize: 20,
+                    onLoadMore: () {
+                      setState(() => _displayedLimit += 20);
+                    },
+                    label: 'members',
+                    isMarathi: lang == 'mr',
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );

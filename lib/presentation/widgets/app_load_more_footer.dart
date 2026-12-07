@@ -78,25 +78,22 @@ class AppLoadMoreFooter extends StatelessWidget {
         }
 
         return Container(
-          margin: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-          padding: const EdgeInsets.all(14),
+          width: double.infinity,
+          margin: const EdgeInsets.only(top: 16, bottom: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(12),
             border: Border.all(color: const Color(0xFFE2E8F0)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.03),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 10,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Flexible(
                     child: Text(
@@ -107,7 +104,7 @@ class AppLoadMoreFooter extends StatelessWidget {
                         hi: '$locTotal में से $locCurrent $locLabel दिखाए जा रहे हैं',
                       ),
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w600,
                         color: Color(0xFF64748B),
                       ),
@@ -118,8 +115,9 @@ class AppLoadMoreFooter extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEFF6FF),
-                      borderRadius: BorderRadius.circular(6),
+                      color: const Color(0xFFF0F9FF),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFFBAE6FD)),
                     ),
                     child: Text(
                       AppTranslations.pick(
@@ -130,32 +128,31 @@ class AppLoadMoreFooter extends StatelessWidget {
                       ),
                       style: const TextStyle(
                         fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF0284C7),
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF0369A1),
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
               SizedBox(
-                width: double.infinity,
-                height: 42,
+                height: 34,
                 child: ElevatedButton.icon(
                   onPressed: isLoading ? null : onLoadMore,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF0284C7),
                     foregroundColor: Colors.white,
                     elevation: 0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                   icon: isLoading
                       ? const SizedBox(
-                          width: 16,
-                          height: 16,
+                          width: 13,
+                          height: 13,
                           child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                         )
-                      : const Icon(Icons.arrow_downward_rounded, size: 16),
+                      : const Icon(Icons.arrow_downward_rounded, size: 14),
                   label: Text(
                     isLoading
                         ? AppTranslations.pick(lang, en: 'Loading...', mr: 'लोड होत आहे...', hi: 'लोड हो रहा है...')
@@ -165,7 +162,7 @@ class AppLoadMoreFooter extends StatelessWidget {
                             mr: 'पुढील $locNext $locLabel दाखवा',
                             hi: 'अगले $locNext $locLabel दिखाएं',
                           ),
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                   ),
                 ),
               ),

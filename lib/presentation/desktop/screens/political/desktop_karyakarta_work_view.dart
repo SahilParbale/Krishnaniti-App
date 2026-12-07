@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../common/desktop_overview_card.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -301,27 +302,42 @@ class _DesktopKaryakartaWorkViewState extends ConsumerState<DesktopKaryakartaWor
           _buildStatsRow(lang),
           const SizedBox(height: 24),
 
-          // Tab Bar & Search
-          _buildTabBar(lang),
-          const SizedBox(height: 20),
-
-          // Grid of Staff Workload Cards
-          if (_loading)
-            _buildLoadingGrid()
-          else
-            _buildWorkloadGrid(_visibleWorkloads, lang),
-
-          if (!_loading && _workloads.isNotEmpty)
-            AppLoadMoreFooter(
-              currentCount: _visibleWorkloads.length,
-              totalCount: _workloads.length,
-              pageSize: 20,
-              onLoadMore: () {
-                setState(() => _displayedLimit += 20);
-              },
-              label: AppTranslations.pick(lang, en: 'workers', mr: 'कार्यकर्ते', hi: 'कार्यकर्ता'),
-              isMarathi: lang == 'mr',
+          DesktopOverviewCard(
+            title: AppTranslations.pick(
+              lang,
+              en: 'Karyakarta Work Overview',
+              mr: 'कार्यकर्ता काम आढावा',
+              hi: 'कार्यकर्ता कार्य अवलोकन',
             ),
+            count: _workloads.length,
+            lang: lang,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Tab Bar & Search
+                _buildTabBar(lang),
+                const SizedBox(height: 20),
+
+                // Grid of Staff Workload Cards
+                if (_loading)
+                  _buildLoadingGrid()
+                else
+                  _buildWorkloadGrid(_visibleWorkloads, lang),
+
+                if (!_loading && _workloads.isNotEmpty)
+                  AppLoadMoreFooter(
+                    currentCount: _visibleWorkloads.length,
+                    totalCount: _workloads.length,
+                    pageSize: 20,
+                    onLoadMore: () {
+                      setState(() => _displayedLimit += 20);
+                    },
+                    label: AppTranslations.pick(lang, en: 'workers', mr: 'कार्यकर्ते', hi: 'कार्यकर्ता'),
+                    isMarathi: lang == 'mr',
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );

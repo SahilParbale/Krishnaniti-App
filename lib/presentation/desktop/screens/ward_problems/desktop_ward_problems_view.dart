@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nagarsevak_mobile/core/localization/app_translations.dart';
@@ -176,38 +177,53 @@ class _DesktopWardProblemsViewState extends ConsumerState<DesktopWardProblemsVie
 
             const SizedBox(height: 16),
 
-            // 2. Filter Toolbar (matching lines 358-472)
-            _buildFilterCard(lang),
-
-            const SizedBox(height: 24),
-
-            // 3. Main Content: 3x3 Card Grid or Report Table
-            if (_loading)
-              _buildLoadingGrid()
-            else if (items.isEmpty)
-              _buildEmptyState(lang)
-            else if (_viewMode == 'grid')
-              _build3x3Grid(visibleItems, lang)
-            else
-              _buildReportTable(visibleItems, lang),
-
-            // 4. Pagination Load More Footer
-            if (!_loading && items.isNotEmpty)
-              AppLoadMoreFooter(
-                currentCount: visibleItems.length,
-                totalCount: items.length,
-                pageSize: 20,
-                onLoadMore: () {
-                  setState(() => _displayedLimit += 20);
-                },
-                label: AppTranslations.pick(
-                  lang,
-                  en: 'problems',
-                  mr: 'समस्या',
-                  hi: 'समस्याएं',
-                ),
-                isMarathi: isMr,
+            DesktopOverviewCard(
+              title: AppTranslations.pick(
+                lang,
+                en: 'Ward Problems Overview',
+                mr: 'प्रभाग समस्या आढावा',
+                hi: 'वार्ड समस्या अवलोकन',
               ),
+              count: items.length,
+              lang: lang,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 2. Filter Toolbar (matching lines 358-472)
+                  _buildFilterCard(lang),
+
+                  const SizedBox(height: 24),
+
+                  // 3. Main Content: 3x3 Card Grid or Report Table
+                  if (_loading)
+                    _buildLoadingGrid()
+                  else if (items.isEmpty)
+                    _buildEmptyState(lang)
+                  else if (_viewMode == 'grid')
+                    _build3x3Grid(visibleItems, lang)
+                  else
+                    _buildReportTable(visibleItems, lang),
+
+                  // 4. Pagination Load More Footer
+                  if (!_loading && items.isNotEmpty)
+                    AppLoadMoreFooter(
+                      currentCount: visibleItems.length,
+                      totalCount: items.length,
+                      pageSize: 20,
+                      onLoadMore: () {
+                        setState(() => _displayedLimit += 20);
+                      },
+                      label: AppTranslations.pick(
+                        lang,
+                        en: 'problems',
+                        mr: 'समस्या',
+                        hi: 'समस्याएं',
+                      ),
+                      isMarathi: isMr,
+                    ),
+                ],
+              ),
+            ),
           ],
         ),
       ),

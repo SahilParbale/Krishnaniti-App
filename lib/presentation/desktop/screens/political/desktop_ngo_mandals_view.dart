@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../common/desktop_overview_card.dart';
 import '../../../../core/services/ward_setup_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_translations.dart';
@@ -514,31 +515,46 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView> {
           _buildHeader(filtered.length, lang),
           const SizedBox(height: 20),
 
-          // Type Pills Row
-          _buildTypePills(lang),
-          const SizedBox(height: 16),
-
-          // Search Row
-          _buildSearchRow(lang),
-          const SizedBox(height: 24),
-
-          // Content Grid
-          if (_loading)
-            _buildLoadingGrid()
-          else
-            _buildCardGrid(visible, lang),
-
-          if (!_loading && filtered.isNotEmpty)
-            AppLoadMoreFooter(
-              currentCount: visible.length,
-              totalCount: filtered.length,
-              pageSize: 20,
-              onLoadMore: () {
-                setState(() => _displayedLimit += 20);
-              },
-              label: AppTranslations.pick(lang, en: 'organizations', mr: 'संस्था', hi: 'संगठन'),
-              isMarathi: lang == 'mr',
+          DesktopOverviewCard(
+            title: AppTranslations.pick(
+              lang,
+              en: 'NGO & Mandals Overview',
+              mr: 'NGO व मंडळे आढावा',
+              hi: 'एनजीओ और मंडल अवलोकन',
             ),
+            count: filtered.length,
+            lang: lang,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Type Pills Row
+                _buildTypePills(lang),
+                const SizedBox(height: 16),
+
+                // Search Row
+                _buildSearchRow(lang),
+                const SizedBox(height: 24),
+
+                // Content Grid
+                if (_loading)
+                  _buildLoadingGrid()
+                else
+                  _buildCardGrid(visible, lang),
+
+                if (!_loading && filtered.isNotEmpty)
+                  AppLoadMoreFooter(
+                    currentCount: visible.length,
+                    totalCount: filtered.length,
+                    pageSize: 20,
+                    onLoadMore: () {
+                      setState(() => _displayedLimit += 20);
+                    },
+                    label: AppTranslations.pick(lang, en: 'organizations', mr: 'संस्था', hi: 'संगठन'),
+                    isMarathi: lang == 'mr',
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );

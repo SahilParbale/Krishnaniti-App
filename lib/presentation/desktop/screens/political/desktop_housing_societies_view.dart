@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../common/desktop_overview_card.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -608,27 +609,42 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
           _buildStatsRow(filtered.length, totalVoters, favVoters, avgSupport, lang),
           const SizedBox(height: 24),
 
-          // Filter bar
-          _buildFilterBar(lang),
-          const SizedBox(height: 24),
-
-          // Content Grid
-          if (_loading)
-            _buildLoadingGrid()
-          else
-            _buildCardGrid(visible, lang),
-
-          if (!_loading && filtered.isNotEmpty)
-            AppLoadMoreFooter(
-              currentCount: visible.length,
-              totalCount: filtered.length,
-              pageSize: 20,
-              onLoadMore: () {
-                setState(() => _displayedLimit += 20);
-              },
-              label: AppTranslations.pick(lang, en: 'societies', mr: 'सोसायटी', hi: 'सोसायटियाँ'),
-              isMarathi: lang == 'mr',
+          DesktopOverviewCard(
+            title: AppTranslations.pick(
+              lang,
+              en: 'Housing Societies Overview',
+              mr: 'सोसायटी आढावा',
+              hi: 'हाउसिंग सोसायटी अवलोकन',
             ),
+            count: filtered.length,
+            lang: lang,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Filter bar
+                _buildFilterBar(lang),
+                const SizedBox(height: 24),
+
+                // Content Grid
+                if (_loading)
+                  _buildLoadingGrid()
+                else
+                  _buildCardGrid(visible, lang),
+
+                if (!_loading && filtered.isNotEmpty)
+                  AppLoadMoreFooter(
+                    currentCount: visible.length,
+                    totalCount: filtered.length,
+                    pageSize: 20,
+                    onLoadMore: () {
+                      setState(() => _displayedLimit += 20);
+                    },
+                    label: AppTranslations.pick(lang, en: 'societies', mr: 'सोसायटी', hi: 'सोसायटियाँ'),
+                    isMarathi: lang == 'mr',
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );
