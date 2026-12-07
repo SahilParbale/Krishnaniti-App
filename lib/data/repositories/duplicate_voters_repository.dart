@@ -20,14 +20,18 @@ class DuplicateVotersRepository {
         query = query.eq('tenant_id', _tenantId!);
       }
       final cacheKey = 'duplicate_voters_${_tenantId ?? 'default'}';
-      final response = await DeltaSyncCache.sync(cacheKey, (lastSyncedAt) async {
-        var q = query;
-        if (lastSyncedAt != null) {
-          q = q.gt('updated_at', lastSyncedAt);
-        }
-        final res = await q.order('serial_no', ascending: true);
-        return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      });
+      final response = await DeltaSyncCache.sync(
+        cacheKey,
+        (lastSyncedAt) async {
+          var q = query;
+          if (lastSyncedAt != null) {
+            q = q.gt('created_at', lastSyncedAt);
+          }
+          final res = await q.order('serial_no', ascending: true);
+          return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        },
+        updatedField: 'created_at',
+      );
       return (response as List<dynamic>)
           .map((item) => VoterModel.fromJson(item as Map<String, dynamic>))
           .toList();

@@ -102,23 +102,42 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
             onPressed: () async {
               Navigator.pop(ctx);
               setState(() => _isDeleting = true);
-              final repo = ref.read(workHistoryRepoProvider);
-              await repo.deleteWork(_currentWork.id);
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      AppTranslations.pick(
-                        lang,
-                        en: 'Work record deleted successfully',
-                        mr: 'कामाची नोंद यशस्वीरित्या हटवली',
-                        hi: 'कार्य रिकॉर्ड सफलतापूर्वक हटाया गया',
+              try {
+                final repo = ref.read(workHistoryRepoProvider);
+                await repo.deleteWork(_currentWork.id);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        AppTranslations.pick(
+                          lang,
+                          en: 'Work record deleted successfully',
+                          mr: 'कामाची नोंद यशस्वीरित्या हटवली',
+                          hi: 'कार्य रिकॉर्ड सफलतापूर्वक हटाया गया',
+                        ),
                       ),
+                      backgroundColor: Colors.red,
                     ),
-                    backgroundColor: Colors.red,
-                  ),
-                );
-                Navigator.pop(context, true);
+                  );
+                  Navigator.pop(context, true);
+                }
+              } catch (e) {
+                if (mounted) {
+                  setState(() => _isDeleting = false);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        AppTranslations.pick(
+                          lang,
+                          en: 'Failed to delete work: $e',
+                          mr: 'काम हटवण्यात अयशस्वी: $e',
+                          hi: 'कार्य हटाने में विफल: $e',
+                        ),
+                      ),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
               }
             },
             child: Text(AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएँ')),
@@ -352,6 +371,16 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
                             onPressed: () async {
+                              if (titleCtrl.text.trim().isEmpty) {
+                                ScaffoldMessenger.of(sheetCtx).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      AppTranslations.pick(lang, en: 'Please enter project title', mr: 'कृपया कामाचे नाव प्रविष्ट करा', hi: 'कृपया कार्य का नाम दर्ज करें'),
+                                    ),
+                                  ),
+                                );
+                                return;
+                              }
                               final updated = _currentWork.copyWith(
                                 title: titleCtrl.text.trim(),
                                 description: descCtrl.text.trim(),
@@ -364,23 +393,41 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
                               );
 
                               final repo = ref.read(workHistoryRepoProvider);
-                              await repo.updateWork(updated);
-                              if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                              if (mounted) {
-                                setState(() => _currentWork = updated);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      AppTranslations.pick(
-                                        lang,
-                                        en: 'Project updated successfully',
-                                        mr: 'प्रकल्प यशस्वीरित्या अद्यतनित केला!',
-                                        hi: 'परियोजना सफलतापूर्वक अपडेट की गई!',
+                              try {
+                                await repo.updateWork(updated);
+                                if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                                if (mounted) {
+                                  setState(() => _currentWork = updated);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        AppTranslations.pick(
+                                          lang,
+                                          en: 'Project updated successfully',
+                                          mr: 'प्रकल्प यशस्वीरित्या अद्यतनित केला!',
+                                          hi: 'परियोजना सफलतापूर्वक अपडेट की गई!',
+                                        ),
                                       ),
+                                      backgroundColor: const Color(0xFF16A34A),
                                     ),
-                                    backgroundColor: const Color(0xFF16A34A),
-                                  ),
-                                );
+                                  );
+                                }
+                              } catch (e) {
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        AppTranslations.pick(
+                                          lang,
+                                          en: 'Failed to update project: $e',
+                                          mr: 'प्रकल्प अद्यतनित करताना त्रुटी: $e',
+                                          hi: 'परियोजना अपडेट करने में विफल: $e',
+                                        ),
+                                      ),
+                                      backgroundColor: Colors.red,
+                                    ),
+                                  );
+                                }
                               }
                             },
                             child: Row(
@@ -548,23 +595,34 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
                                 );
 
                                 final repo = ref.read(workHistoryRepoProvider);
-                                await repo.addFeedback(_currentWork.id, fb);
-                                await _refreshWorkDetails();
-                                if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                                if (mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        AppTranslations.pick(
-                                          lang,
-                                          en: 'Feedback added successfully!',
-                                          mr: 'प्रतिक्रिया यशस्वीरित्या जोडली गेली!',
-                                          hi: 'प्रतिक्रिया सफलतापूर्वक जोड़ी गई!',
+                                try {
+                                  await repo.addFeedback(_currentWork.id, fb);
+                                  await _refreshWorkDetails();
+                                  if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          AppTranslations.pick(
+                                            lang,
+                                            en: 'Feedback added successfully!',
+                                            mr: 'प्रतिक्रिया यशस्वीरित्या जोडली गेली!',
+                                            hi: 'प्रतिक्रिया सफलतापूर्वक जोड़ी गई!',
+                                          ),
                                         ),
+                                        backgroundColor: const Color(0xFF16A34A),
                                       ),
-                                      backgroundColor: const Color(0xFF16A34A),
-                                    ),
-                                  );
+                                    );
+                                  }
+                                } catch (e) {
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text('Failed to submit feedback: $e'),
+                                        backgroundColor: Colors.red,
+                                      ),
+                                    );
+                                  }
                                 }
                               },
                               child: Text(

@@ -1,3 +1,5 @@
+import '../../core/utils/db_payload_utils.dart';
+
 /// Represents a public activity, protest, or campaign event logged for an opposition member
 class OppositionActivityModel {
   final String id;
@@ -216,7 +218,7 @@ class OppositionMemberModel {
 
   Map<String, dynamic> toJson() {
     return {
-      'id': id,
+      if (DbPayloadUtils.isUuid(id)) 'id': id,
       'name': name,
       'mobile': mobile,
       'party': party,
@@ -228,7 +230,7 @@ class OppositionMemberModel {
       'constituency': isCandidate ? constituency : null,
       'opposing_candidate': isCandidate ? opposingCandidate : null,
       'candidacy_status': isCandidate ? candidacyStatus : null,
-      'candidate_id': !isCandidate ? candidateId : null,
+      'candidate_id': !isCandidate ? DbPayloadUtils.nullableUuid(candidateId) : null,
       'activities': activities.map((a) => a.toJson()).toList(),
       'negative_stories': negativeStories.map((s) => s.toJson()).toList(),
       'created_at': createdAt.toIso8601String(),

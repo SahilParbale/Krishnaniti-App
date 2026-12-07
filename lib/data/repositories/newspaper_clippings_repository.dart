@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/services/supabase_service.dart';
@@ -30,14 +31,18 @@ class NewspaperClippingsRepository {
       }
 
       final cacheKey = 'newspaper_clippings_${_tenantId ?? 'default'}';
-      final response = await DeltaSyncCache.sync(cacheKey, (lastSyncedAt) async {
-        var q = dbQuery;
-        if (lastSyncedAt != null) {
-          q = q.gt('updated_at', lastSyncedAt);
-        }
-        final res = await q.order('date', ascending: false);
-        return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      });
+      final response = await DeltaSyncCache.sync(
+        cacheKey,
+        (lastSyncedAt) async {
+          var q = dbQuery;
+          if (lastSyncedAt != null) {
+            q = q.gt('created_at', lastSyncedAt);
+          }
+          final res = await q.order('date', ascending: false);
+          return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        },
+        updatedField: 'created_at',
+      );
       final rawList = response as List<dynamic>;
 
       final List<NewspaperClippingModel> list = [];
@@ -94,6 +99,15 @@ class NewspaperClippingsRepository {
     }
   }
 
+  Future<String> uploadImageBytes(Uint8List bytes, String fileName) {
+    return SupabaseService.instance.uploadBytes(
+      bucket: 'app-assets',
+      module: 'gallery',
+      bytes: bytes,
+      fileName: fileName,
+    );
+  }
+
   Future<NewspaperClippingModel> addClipping(NewspaperClippingModel clipping) async {
     final effectiveTitle = clipping.title.isNotEmpty ? clipping.title : clipping.titleMarathi;
     final effectiveDesc = clipping.newspaper.isNotEmpty
@@ -112,6 +126,7 @@ class NewspaperClippingsRepository {
     };
 
     final res = await _client.from('gallery').insert(payload).select().single();
+    await DeltaSyncCache.clear('newspaper_clippings_${_tenantId ?? 'default'}');
     return NewspaperClippingModel.fromJson(Map<String, dynamic>.from(res));
   }
 
@@ -127,7 +142,6 @@ class NewspaperClippingsRepository {
       'sentiment': clipping.sentiment,
       'image_url': clipping.imageUrl,
       'description': effectiveDesc,
-      'updated_at': DateTime.now().toIso8601String(),
     };
 
     var query = _client.from('gallery').update(payload).eq('id', clipping.id);
@@ -135,20 +149,18 @@ class NewspaperClippingsRepository {
       query = query.eq('tenant_id', _tenantId!);
     }
     await query;
+    await DeltaSyncCache.clear('newspaper_clippings_${_tenantId ?? 'default'}');
     return clipping;
   }
 
   Future<bool> deleteClipping(String id) async {
-    try {
-      var query = _client.from('gallery').delete().eq('id', id);
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        query = query.eq('tenant_id', _tenantId!);
-      }
-      await query;
-      return true;
-    } catch (_) {
-      return false;
+    var query = _client.from('gallery').delete().eq('id', id);
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
+      query = query.eq('tenant_id', _tenantId!);
     }
+    await query;
+    await DeltaSyncCache.clear('newspaper_clippings_${_tenantId ?? 'default'}');
+    return true;
   }
 
   Future<Map<String, dynamic>> getStatistics() async {

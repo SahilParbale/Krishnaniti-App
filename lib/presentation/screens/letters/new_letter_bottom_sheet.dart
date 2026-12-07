@@ -425,7 +425,12 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
       setState(() => _isSubmitting = true);
       try {
         final repo = ref.read(lettersRepoProvider);
-        final attachments = _pickedFiles.map((f) => f.path).toList();
+        final attachments = <String>[];
+        for (final f in _pickedFiles) {
+          final bytes = await f.readAsBytes();
+          final uploadedPath = await repo.uploadLetterBytes(bytes, f.name);
+          attachments.add(uploadedPath);
+        }
 
         final Map<String, dynamic> additionalDetails = {};
         for (final key in _activeDynamicFieldKeys) {
@@ -499,7 +504,16 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
       setState(() => _isSubmitting = true);
       try {
         final repo = ref.read(lettersRepoProvider);
-        final fileUrl = _pickedFiles.isNotEmpty ? _pickedFiles.first.path : '';
+        var fileUrl = '';
+        var fileType = 'image/jpeg';
+        if (_pickedFiles.isNotEmpty) {
+          final f = _pickedFiles.first;
+          final bytes = await f.readAsBytes();
+          fileUrl = await repo.uploadLetterBytes(bytes, f.name);
+          if (f.name.toLowerCase().endsWith('.pdf')) {
+            fileType = 'application/pdf';
+          }
+        }
 
         await repo.uploadIncomingLetter(
           title: title,
@@ -507,7 +521,7 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
           area: _incomingAreaCtrl.text.trim().isNotEmpty ? _incomingAreaCtrl.text.trim() : null,
           receivedDate: _receivedDate,
           fileUrl: fileUrl,
-          fileType: fileUrl.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg',
+          fileType: fileType,
           bearerName: bearerName.isNotEmpty ? bearerName : null,
           bearerMobile: bearerMobile.isNotEmpty ? bearerMobile : null,
           addedByStaffId: _selectedStaffId,

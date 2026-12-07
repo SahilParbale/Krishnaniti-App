@@ -38,14 +38,18 @@ class WardBudgetRepository {
       }
 
       final cacheKey = 'ward_budget_${_tenantId ?? 'default'}';
-      final response = await DeltaSyncCache.sync(cacheKey, (lastSyncedAt) async {
-        var q = dbQuery;
-        if (lastSyncedAt != null) {
-          q = q.gt('updated_at', lastSyncedAt);
-        }
-        final res = await q.order('created_at', ascending: false);
-        return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      });
+      final response = await DeltaSyncCache.sync(
+        cacheKey,
+        (lastSyncedAt) async {
+          var q = dbQuery;
+          if (lastSyncedAt != null) {
+            q = q.gt('created_at', lastSyncedAt);
+          }
+          final res = await q.order('created_at', ascending: false);
+          return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        },
+        updatedField: 'created_at',
+      );
       var list = (response as List<dynamic>)
           .map((item) => WardBudgetModel.fromJson(item as Map<String, dynamic>))
           .toList();
@@ -93,6 +97,8 @@ class WardBudgetRepository {
     };
 
     final res = await _client.from('ward_provisions').insert(payload).select().single();
+    await DeltaSyncCache.clear('ward_budget_${_tenantId ?? 'default'}');
+    await DeltaSyncCache.clear('ward_provisions_${_tenantId ?? 'default'}');
     return WardBudgetModel.fromJson(res);
   }
 
@@ -105,7 +111,6 @@ class WardBudgetRepository {
       'requested_amount': updatedBudget.utilizedAmount,
       'area': updatedBudget.area,
       'status': updatedBudget.status,
-      'updated_at': DateTime.now().toIso8601String(),
     };
 
     var query = _client.from('ward_provisions').update(payload).eq('id', updatedBudget.id);
@@ -113,33 +118,32 @@ class WardBudgetRepository {
       query = query.eq('tenant_id', _tenantId!);
     }
     await query;
+    await DeltaSyncCache.clear('ward_budget_${_tenantId ?? 'default'}');
+    await DeltaSyncCache.clear('ward_provisions_${_tenantId ?? 'default'}');
     return updatedBudget;
   }
 
   Future<void> updateUtilization(String id, double newAmount) async {
-    try {
-      var query = _client.from('ward_provisions').update({
-        'requested_amount': newAmount,
-        'updated_at': DateTime.now().toIso8601String(),
-      }).eq('id', id);
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        query = query.eq('tenant_id', _tenantId!);
-      }
-      await query;
-    } catch (_) {}
+    var query = _client.from('ward_provisions').update({
+      'requested_amount': newAmount,
+    }).eq('id', id);
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
+      query = query.eq('tenant_id', _tenantId!);
+    }
+    await query;
+    await DeltaSyncCache.clear('ward_budget_${_tenantId ?? 'default'}');
+    await DeltaSyncCache.clear('ward_provisions_${_tenantId ?? 'default'}');
   }
 
   Future<bool> deleteBudget(String id) async {
-    try {
-      var query = _client.from('ward_provisions').delete().eq('id', id);
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        query = query.eq('tenant_id', _tenantId!);
-      }
-      await query;
-      return true;
-    } catch (_) {
-      return false;
+    var query = _client.from('ward_provisions').delete().eq('id', id);
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
+      query = query.eq('tenant_id', _tenantId!);
     }
+    await query;
+    await DeltaSyncCache.clear('ward_budget_${_tenantId ?? 'default'}');
+    await DeltaSyncCache.clear('ward_provisions_${_tenantId ?? 'default'}');
+    return true;
   }
 
   Future<Map<String, dynamic>> getBudgetSummary({String? year}) async {

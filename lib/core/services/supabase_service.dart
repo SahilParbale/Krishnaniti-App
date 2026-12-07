@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:cross_file/cross_file.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../constants/app_config.dart';
@@ -273,5 +274,25 @@ class SupabaseService {
       returnSignedUrl: returnSignedUrl,
       compressionConfig: compressionConfig,
     );
+  }
+
+  /// Compresses and uploads raw bytes to tenant-isolated storage path across mobile & web.
+  Future<String> uploadBytes({
+    required String bucket,
+    required String module,
+    required Uint8List bytes,
+    required String fileName,
+    CompressionConfig compressionConfig = const CompressionConfig(),
+  }) async {
+    final result = await MediaStorageService.instance.uploadBytes(
+      bytes: bytes,
+      fileName: fileName,
+      module: module,
+      bucket: bucket,
+      tenantId: activeTenantId ?? AppConfig.defaultTenantId,
+      upsert: true,
+      compressionConfig: compressionConfig,
+    );
+    return result.storageKey;
   }
 }

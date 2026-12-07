@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/delta_sync_cache.dart';
+import '../../core/utils/db_payload_utils.dart';
 import '../models/karyakarta_work_model.dart';
 
 final karyakartaWorkRepoProvider = Provider<KaryakartaWorkRepository>((ref) {
@@ -24,14 +25,18 @@ class KaryakartaWorkRepository {
         dbQuery = dbQuery.eq('tenant_id', _tenantId!);
       }
       final cacheKey = 'karyakarta_work_${_tenantId ?? 'default'}';
-      final response = await DeltaSyncCache.sync(cacheKey, (lastSyncedAt) async {
-        var q = dbQuery;
-        if (lastSyncedAt != null) {
-          q = q.gt('updated_at', lastSyncedAt);
-        }
-        final res = await q.order('name', ascending: true);
-        return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      });
+      final response = await DeltaSyncCache.sync(
+        cacheKey,
+        (lastSyncedAt) async {
+          var q = dbQuery;
+          if (lastSyncedAt != null) {
+            q = q.gt('created_at', lastSyncedAt);
+          }
+          final res = await q.order('name', ascending: true);
+          return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        },
+        updatedField: 'created_at',
+      );
       final list = (response as List<dynamic>)
           .map((item) => KaryakartaWorkStaff.fromJson(item as Map<String, dynamic>))
           .toList();
@@ -183,25 +188,31 @@ class KaryakartaWorkRepository {
     String? dueTime,
     String? address,
   }) async {
+    final validStaffId = DbPayloadUtils.nullableUuid(staffId);
     final payload = {
       'title': title,
       'description': description,
       'priority': priority,
       'status': 'Pending',
-      'due_date': (dueDate ?? DateTime.now().add(const Duration(days: 1))).toIso8601String(),
-      'due_time': dueTime ?? '10:00',
-      'address': address,
+      'due_date': (dueDate ?? DateTime.now().add(const Duration(days: 1)))
+          .toIso8601String()
+          .split('T')
+          .first,
+      'due_time': DbPayloadUtils.nullableTime24(dueTime) ?? '10:00:00',
+      'address': DbPayloadUtils.nullableText(address),
       'assigned_to': staffId,
-      'assigned_staff_id': staffId,
-      'tenant_id': _tenantId,
+      if (validStaffId != null) 'assigned_staff_id': validStaffId,
+      if (_tenantId != null && _tenantId!.isNotEmpty) 'tenant_id': _tenantId,
       'created_at': DateTime.now().toIso8601String(),
     };
 
     await _client.from('tasks').insert(payload);
+    await DeltaSyncCache.clear('tasks_${_tenantId ?? 'default'}');
   }
 
   Future<void> updateTaskStatus(String taskId, String newStatus) async {
-    var query = _client.from('tasks').update({'status': newStatus}).eq('id', taskId);
+    final normalizedStatus = newStatus == 'InProgress' ? 'In Progress' : newStatus;
+    var query = _client.from('tasks').update({'status': normalizedStatus}).eq('id', taskId);
     if (_tenantId != null && _tenantId!.isNotEmpty) {
       query = query.eq('tenant_id', _tenantId!);
     }

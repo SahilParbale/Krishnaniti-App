@@ -1027,36 +1027,45 @@ class _SocialOrganizationsScreenState extends ConsumerState<SocialOrganizationsS
 
                               final messenger = ScaffoldMessenger.of(context);
                               final repo = ref.read(socialOrgRepoProvider);
-                              if (orgToEdit == null) {
-                                await repo.addOrganization(newOrg);
-                              } else {
-                                await repo.updateOrganization(newOrg);
-                              }
+                              try {
+                                if (orgToEdit == null) {
+                                  await repo.addOrganization(newOrg);
+                                } else {
+                                  await repo.updateOrganization(newOrg);
+                                }
 
-                              if (ctx.mounted) Navigator.pop(ctx);
-                              if (!mounted) return;
-                              _loadOrganizations();
+                                if (ctx.mounted) Navigator.pop(ctx);
+                                if (!mounted) return;
+                                _loadOrganizations();
 
-                              messenger.showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    orgToEdit == null
-                                        ? AppTranslations.pick(
-                                            lang,
-                                            en: 'Organization registered successfully!',
-                                            mr: 'नवीन संस्था नोंदणी यशस्वी झाली!',
-                                            hi: 'संगठन सफलतापूर्वक पंजीकृत हो गया!',
-                                          )
-                                        : AppTranslations.pick(
-                                            lang,
-                                            en: 'Details updated successfully!',
-                                            mr: 'संस्थेची माहिती अद्यतनित केली!',
-                                            hi: 'विवरण सफलतापूर्वक अपडेट किया गया!',
-                                          ),
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      orgToEdit == null
+                                          ? AppTranslations.pick(
+                                              lang,
+                                              en: 'Organization registered successfully!',
+                                              mr: 'नवीन संस्था नोंदणी यशस्वी झाली!',
+                                              hi: 'संगठन सफलतापूर्वक पंजीकृत हो गया!',
+                                            )
+                                          : AppTranslations.pick(
+                                              lang,
+                                              en: 'Details updated successfully!',
+                                              mr: 'संस्थेची माहिती अद्यतनित केली!',
+                                              hi: 'विवरण सफलतापूर्वक अपडेट किया गया!',
+                                            ),
+                                    ),
+                                    backgroundColor: const Color(0xFF16A34A),
                                   ),
-                                  backgroundColor: const Color(0xFF16A34A),
-                                ),
-                              );
+                                );
+                              } catch (e) {
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content: Text('Failed to save organization: $e'),
+                                    backgroundColor: Colors.red,
+                                  ),
+                                );
+                              }
                             },
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF0284C7),
@@ -1123,23 +1132,31 @@ class _SocialOrganizationsScreenState extends ConsumerState<SocialOrganizationsS
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(ctx);
-              final repo = ref.read(socialOrgRepoProvider);
-              await repo.deleteOrganization(org.id);
-              _loadOrganizations();
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      AppTranslations.pick(
-                        lang,
-                        en: 'Record deleted successfully!',
-                        mr: 'नोंद यशस्वीरित्या हटवली!',
-                        hi: 'रिकॉर्ड सफलतापूर्वक हटा दिया गया!',
+              try {
+                final repo = ref.read(socialOrgRepoProvider);
+                await repo.deleteOrganization(org.id);
+                _loadOrganizations();
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        AppTranslations.pick(
+                          lang,
+                          en: 'Record deleted successfully!',
+                          mr: 'नोंद यशस्वीरित्या हटवली!',
+                          hi: 'रिकॉर्ड सफलतापूर्वक हटा दिया गया!',
+                        ),
                       ),
+                      backgroundColor: const Color(0xFFDC2626),
                     ),
-                    backgroundColor: const Color(0xFFDC2626),
-                  ),
-                );
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Failed to delete record: $e'), backgroundColor: Colors.red),
+                  );
+                }
               }
             },
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),

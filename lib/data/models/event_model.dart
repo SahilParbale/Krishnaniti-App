@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../core/localization/app_translations.dart';
+import '../../core/utils/db_payload_utils.dart';
 
 /// Supported Event Types
 enum EventType {
@@ -183,6 +184,7 @@ extension RsvpStatusX on RsvpStatus {
 /// RSVP Record
 class EventRsvpModel {
   final String id;
+  final String? voterId;
   final String voterName;
   final String voterNameMr;
   final String mobile;
@@ -193,6 +195,7 @@ class EventRsvpModel {
 
   const EventRsvpModel({
     required this.id,
+    this.voterId,
     required this.voterName,
     required this.voterNameMr,
     required this.mobile,
@@ -204,6 +207,7 @@ class EventRsvpModel {
 
   EventRsvpModel copyWith({
     String? id,
+    String? voterId,
     String? voterName,
     String? voterNameMr,
     String? mobile,
@@ -214,6 +218,7 @@ class EventRsvpModel {
   }) {
     return EventRsvpModel(
       id: id ?? this.id,
+      voterId: voterId ?? this.voterId,
       voterName: voterName ?? this.voterName,
       voterNameMr: voterNameMr ?? this.voterNameMr,
       mobile: mobile ?? this.mobile,
@@ -227,9 +232,9 @@ class EventRsvpModel {
   factory EventRsvpModel.fromJson(Map<String, dynamic> json) {
     RsvpStatus parseStatus(String? s) {
       if (s == null) return RsvpStatus.going;
-      final lower = s.toLowerCase();
-      if (lower.contains('not')) return RsvpStatus.notGoing;
-      if (lower.contains('maybe')) return RsvpStatus.maybe;
+      final lower = s.trim().toLowerCase();
+      if (lower == 'no' || lower.contains('not')) return RsvpStatus.notGoing;
+      if (lower == 'maybe' || lower == 'pending') return RsvpStatus.maybe;
       return RsvpStatus.going;
     }
 
@@ -239,27 +244,56 @@ class EventRsvpModel {
       return DateTime.tryParse(d.toString()) ?? DateTime.now();
     }
 
+    final voter = json['voter'] is Map
+        ? Map<String, dynamic>.from(json['voter'] as Map)
+        : (json['voters'] is Map
+            ? Map<String, dynamic>.from(json['voters'] as Map)
+            : null);
+
     return EventRsvpModel(
       id: json['id']?.toString() ?? '',
-      voterName: json['voter_name']?.toString() ?? json['name']?.toString() ?? '',
-      voterNameMr: json['voter_name_mr']?.toString() ?? json['voter_name']?.toString() ?? '',
-      mobile: json['mobile']?.toString() ?? '',
-      address: json['address']?.toString() ?? '',
+      voterId: json['voter_id']?.toString(),
+      voterName: json['voter_name']?.toString() ??
+          voter?['name_english']?.toString() ??
+          voter?['name_marathi']?.toString() ??
+          json['name']?.toString() ??
+          '',
+      voterNameMr: json['voter_name_mr']?.toString() ??
+          voter?['name_marathi']?.toString() ??
+          json['voter_name']?.toString() ??
+          '',
+      mobile: json['mobile']?.toString() ?? voter?['mobile']?.toString() ?? '',
+      address: json['address']?.toString() ??
+          voter?['address_english']?.toString() ??
+          voter?['address_marathi']?.toString() ??
+          '',
       status: parseStatus(json['status']?.toString()),
       responseSource: json['response_source']?.toString() ?? 'Direct',
       respondedAt: parseDate(json['responded_at'] ?? json['created_at']),
     );
   }
 
+  static String toDbStatus(RsvpStatus status) {
+    switch (status) {
+      case RsvpStatus.going:
+        return 'Yes';
+      case RsvpStatus.notGoing:
+        return 'No';
+      case RsvpStatus.maybe:
+        return 'Maybe';
+    }
+  }
+
   Map<String, dynamic> toJson({String? tenantId, String? eventId}) {
+    final parsedEventId = DbPayloadUtils.nullableInt(eventId);
+    final parsedVoterId = DbPayloadUtils.nullableInt(voterId);
+    final cleanTenantId = DbPayloadUtils.nullableUuid(tenantId);
     return {
-      if (eventId != null) 'event_id': eventId,
-      'voter_name': voterName,
-      'mobile': mobile,
-      'address': address,
-      'status': status.id,
+      if (parsedEventId != null) 'event_id': parsedEventId,
+      if (parsedVoterId != null) 'voter_id': parsedVoterId,
+      'status': toDbStatus(status),
       'response_source': responseSource,
-      if (tenantId != null) 'tenant_id': tenantId,
+      if (cleanTenantId != null) 'tenant_id': cleanTenantId,
     };
   }
 }
@@ -343,17 +377,19 @@ class EventModel {
   }
 
   Map<String, dynamic> toJson({String? tenantId}) {
+    final cleanTenantId = DbPayloadUtils.nullableUuid(tenantId);
+    final formattedTime = DbPayloadUtils.nullableTime24(eventTime);
     return {
       'title': title,
       'description': description,
       'event_date': eventDate.toIso8601String().split('T')[0],
-      'event_time': eventTime,
+      'event_time': formattedTime,
       'location': location,
       'type': type.id,
       'status': status,
       'area': area,
       'target_audience': targetAudience,
-      if (tenantId != null) 'tenant_id': tenantId,
+      if (cleanTenantId != null) 'tenant_id': cleanTenantId,
     };
   }
 

@@ -441,35 +441,46 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
                         final cleanInward = AppTranslations.normalizeAsciiDigits(inwardCtrl.text.trim());
                         final cleanOutward = AppTranslations.normalizeAsciiDigits(outwardCtrl.text.trim());
 
-                        if (existing != null) {
-                          await repo.updateFileTracker(
-                            id: existing.id,
-                            title: title,
-                            subject: subject,
-                            department: dept,
-                            inwardNumber: cleanInward,
-                            outwardNumber: cleanOutward,
-                            currentStatus: status,
-                            description: descCtrl.text.trim(),
-                          );
-                        } else {
-                          await repo.createFileTracker(
-                            title: title,
-                            subject: subject,
-                            department: dept,
-                            inwardNumber: cleanInward,
-                            outwardNumber: cleanOutward,
-                            currentStatus: status,
-                            description: descCtrl.text.trim(),
-                            initialStageName: initialStageCtrl.text.trim().isNotEmpty ? initialStageCtrl.text.trim() : null,
-                            initialLocation: initialLocationCtrl.text.trim().isNotEmpty ? initialLocationCtrl.text.trim() : null,
-                            updatedBy: user?.name,
-                          );
-                        }
+                        try {
+                          if (existing != null) {
+                            await repo.updateFileTracker(
+                              id: existing.id,
+                              title: title,
+                              subject: subject,
+                              department: dept,
+                              inwardNumber: cleanInward,
+                              outwardNumber: cleanOutward,
+                              currentStatus: status,
+                              description: descCtrl.text.trim(),
+                            );
+                          } else {
+                            await repo.createFileTracker(
+                              title: title,
+                              subject: subject,
+                              department: dept,
+                              inwardNumber: cleanInward,
+                              outwardNumber: cleanOutward,
+                              currentStatus: status,
+                              description: descCtrl.text.trim(),
+                              initialStageName: initialStageCtrl.text.trim().isNotEmpty ? initialStageCtrl.text.trim() : null,
+                              initialLocation: initialLocationCtrl.text.trim().isNotEmpty ? initialLocationCtrl.text.trim() : null,
+                              updatedBy: user?.id,
+                            );
+                          }
 
-                        if (mounted) {
-                          Navigator.pop(bottomCtx);
-                          _fetchTrackers();
+                          if (mounted) {
+                            Navigator.pop(bottomCtx);
+                            _fetchTrackers();
+                          }
+                        } catch (e) {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Failed to save file tracker: $e'),
+                                backgroundColor: const Color(0xFFDC2626),
+                              ),
+                            );
+                          }
                         }
                       },
                       style: ElevatedButton.styleFrom(
@@ -855,10 +866,27 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
                             ),
                           );
                           if (confirm == true) {
-                            await repo.deleteFileTracker(fullItem.id);
-                            if (mounted) {
-                              Navigator.pop(sheetCtx);
-                              _fetchTrackers();
+                            try {
+                              await repo.deleteFileTracker(fullItem.id);
+                              if (mounted) {
+                                Navigator.pop(sheetCtx);
+                                _fetchTrackers();
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('File tracker deleted'),
+                                    backgroundColor: Colors.red,
+                                  ),
+                                );
+                              }
+                            } catch (e) {
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Failed to delete file tracker: $e'),
+                                    backgroundColor: Colors.red,
+                                  ),
+                                );
+                              }
                             }
                           }
                         },
@@ -1004,18 +1032,29 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
               final repo = ref.read(fileTrackerRepoProvider);
               final user = ref.read(currentUserProvider);
 
-              await repo.addMovementStage(
-                workTrackerId: trackerId,
-                stageName: stageName,
-                location: locCtrl.text.trim(),
-                statusDescription: descCtrl.text.trim(),
-                updatedBy: user?.name,
-                newTrackerStatus: newStatus,
-              );
+              try {
+                await repo.addMovementStage(
+                  workTrackerId: trackerId,
+                  stageName: stageName,
+                  location: locCtrl.text.trim(),
+                  statusDescription: descCtrl.text.trim(),
+                  updatedBy: user?.id,
+                  newTrackerStatus: newStatus,
+                );
 
-              if (mounted) {
-                Navigator.pop(ctx);
-                onAdded();
+                if (mounted) {
+                  Navigator.pop(ctx);
+                  onAdded();
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Failed to add stage: $e'),
+                      backgroundColor: const Color(0xFFDC2626),
+                    ),
+                  );
+                }
               }
             },
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0284C7), foregroundColor: Colors.white),

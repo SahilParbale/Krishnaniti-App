@@ -144,21 +144,34 @@ class _EventInviteModalState extends ConsumerState<EventInviteModal> {
 
       // Add RSVP automatically
       final repo = ref.read(eventsRepoProvider);
-      for (final mob in _selectedMobiles) {
-        final voter = _allVoters.firstWhere((v) => v.mobile == mob);
-        await repo.addRsvp(
-          event.id,
-          EventRsvpModel(
-            id: 'rsvp-${DateTime.now().millisecondsSinceEpoch}-${voter.id}',
-            voterName: voter.name,
-            voterNameMr: voter.nameMr,
-            mobile: voter.mobile,
-            address: voter.address,
-            status: RsvpStatus.going,
-            responseSource: 'WhatsApp Broadcast',
-            respondedAt: DateTime.now(),
-          ),
-        );
+      try {
+        for (final mob in _selectedMobiles) {
+          final voter = _allVoters.firstWhere((v) => v.mobile == mob);
+          await repo.addRsvp(
+            event.id,
+            EventRsvpModel(
+              id: '',
+              voterId: voter.id,
+              voterName: voter.name,
+              voterNameMr: voter.nameMr,
+              mobile: voter.mobile,
+              address: voter.address,
+              status: RsvpStatus.going,
+              responseSource: 'WhatsApp Broadcast',
+              respondedAt: DateTime.now(),
+            ),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Failed to save RSVPs to Supabase: $e'),
+              backgroundColor: const Color(0xFFDC2626),
+            ),
+          );
+        }
+        return;
       }
 
       if (mounted) {

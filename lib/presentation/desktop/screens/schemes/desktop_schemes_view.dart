@@ -185,9 +185,17 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView> {
                     documents: docCtrl.text.trim(),
                     category: category,
                   );
-                  await ref.read(schemesRepoProvider).createScheme(newScheme);
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  _loadSchemes();
+                  try {
+                    await ref.read(schemesRepoProvider).createScheme(newScheme);
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    _loadSchemes();
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Failed to create scheme: $e'), backgroundColor: Colors.red),
+                      );
+                    }
+                  }
                 },
               ),
             ],
@@ -1509,11 +1517,20 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView> {
                           notes: notesCtrl.text.trim().isEmpty ? null : notesCtrl.text.trim(),
                           createdAt: DateTime.now(),
                         );
-                        await ref.read(schemesRepoProvider).createApplication(app);
-                        if (ctx.mounted) Navigator.pop(ctx);
-                        if (mounted) {
-                          setState(() => _activeTab = 'applications');
-                          _loadSchemes();
+                        try {
+                          await ref.read(schemesRepoProvider).createApplication(app);
+                          if (ctx.mounted) Navigator.pop(ctx);
+                          if (mounted) {
+                            setState(() => _activeTab = 'applications');
+                            _loadSchemes();
+                          }
+                        } catch (e) {
+                          setDlgState(() => saving = false);
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Failed to submit application: $e'), backgroundColor: Colors.red),
+                            );
+                          }
                         }
                       },
               ),

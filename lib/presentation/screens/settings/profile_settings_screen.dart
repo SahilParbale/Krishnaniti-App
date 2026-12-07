@@ -811,7 +811,6 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
       final user = ref.read(currentUserProvider);
 
       final newTicket = {
-        'id': 'TKT-${DateTime.now().millisecondsSinceEpoch % 10000}',
         'title': title,
         'description': desc,
         'priority': _supportPriority,
@@ -822,12 +821,10 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
         'created_at': DateTime.now().toIso8601String(),
       };
 
-      try {
-        await client.from('support_tickets').insert(newTicket);
-      } catch (_) {}
+      final inserted = await client.from('support_tickets').insert(newTicket).select().single();
 
       setState(() {
-        _supportTickets.insert(0, newTicket);
+        _supportTickets.insert(0, Map<String, dynamic>.from(inserted));
         _supportTitleCtrl.clear();
         _supportDescCtrl.clear();
         _supportPriority = 'Medium';
@@ -845,6 +842,15 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
               ),
             ),
             backgroundColor: const Color(0xFF0284C7),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to submit ticket: $e'),
+            backgroundColor: const Color(0xFFDC2626),
           ),
         );
       }

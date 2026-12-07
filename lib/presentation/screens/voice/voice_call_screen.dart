@@ -92,7 +92,11 @@ class _VoiceCallScreenState extends ConsumerState<VoiceCallScreen> with SingleTi
       final client = SupabaseService.instance.client;
       final tenantId = SupabaseService.instance.activeTenantId;
 
-      var query = client.from('message_logs').select('*').eq('channel', 'call');
+      var query = client
+          .from('message_logs')
+          .select('*')
+          .eq('channel', 'sms')
+          .ilike('message', '[Voice Call]%');
       if (tenantId != null && tenantId.isNotEmpty) {
         query = query.eq('tenant_id', tenantId);
       }
@@ -162,20 +166,31 @@ class _VoiceCallScreenState extends ConsumerState<VoiceCallScreen> with SingleTi
       );
 
       try {
-        await client.from('message_logs').insert({
-          'tenant_id': tenantId,
-          'channel': 'call',
-          'message': 'Direct phone call placed to $voterName ($phone)',
+        final inserted = await client.from('message_logs').insert({
+          if (tenantId != null && tenantId.isNotEmpty) 'tenant_id': tenantId,
+          'channel': 'sms',
+          'message': '[Voice Call] Direct phone call placed to $voterName ($phone)',
           'recipients': 1,
           'sent_count': 1,
           'failed_count': 0,
           'sent_at': DateTime.now().toIso8601String(),
+        }).select().single();
+        setState(() {
+          _callHistory.insert(0, WhatsAppBroadcastModel.fromJson(Map<String, dynamic>.from(inserted)));
         });
-      } catch (_) {}
-
-      setState(() {
-        _callHistory.insert(0, newLog);
-      });
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Call started, but failed to log in Supabase: $e'),
+              backgroundColor: const Color(0xFFDC2626),
+            ),
+          );
+        }
+        setState(() {
+          _callHistory.insert(0, newLog);
+        });
+      }
     } else {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

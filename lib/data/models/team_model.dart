@@ -1,3 +1,5 @@
+import '../../core/utils/db_payload_utils.dart';
+
 class TeamMemberModel {
   final String id;
   final String name;
@@ -349,16 +351,17 @@ class TeamTaskModel {
   }
 
   Map<String, dynamic> toJson() {
+    final validStaffId = DbPayloadUtils.nullableUuid(staffId);
+    final normalizedStatus = status == 'InProgress' ? 'In Progress' : status;
     return {
-      'id': id,
-      'staff_id': staffId,
+      if (validStaffId != null) 'assigned_staff_id': validStaffId,
+      'assigned_to': staffId,
       'title': title,
       'description': description,
       'priority': priority,
-      'status': status,
-      'due_date': dueDate?.toIso8601String(),
-      'location': location,
-      'created_at': createdAt.toIso8601String(),
+      'status': normalizedStatus,
+      'due_date': dueDate?.toIso8601String().split('T').first,
+      'address': DbPayloadUtils.nullableText(location),
     };
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import '../../../data/models/work_history_model.dart';
 import '../../../data/repositories/work_history_repository.dart';
@@ -251,6 +252,7 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen> {
     final benCtrl = TextEditingController();
     final amtCtrl = TextEditingController();
     String status = 'Planned';
+    XFile? pickedWorkImage;
 
     InputDecoration inputDec({String? hint, String? prefixText}) {
       return InputDecoration(
@@ -473,7 +475,8 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen> {
                           ),
                           isRequired: false,
                           isMarathi: lang == 'mr',
-                          onFilesChanged: (_) {},
+                          initialFiles: pickedWorkImage != null ? [pickedWorkImage!] : const [],
+                          onFilesChanged: (files) => setModalState(() => pickedWorkImage = files.isNotEmpty ? files.first : null),
                         ),
                         const SizedBox(height: 20),
 
@@ -522,42 +525,70 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen> {
                                     return;
                                   }
 
-                                  final newWork = WorkHistoryModel(
-                                    id: 'work-${DateTime.now().millisecondsSinceEpoch}',
-                                    source: 'Manual',
-                                    title: titleCtrl.text.trim(),
-                                    description: descCtrl.text.trim().isNotEmpty
-                                        ? descCtrl.text.trim()
-                                        : 'Development work initiated for Prabhag residents.',
-                                    location: locCtrl.text.trim().isNotEmpty ? locCtrl.text.trim() : 'Ward 12',
-                                    area: areaCtrl.text.trim().isNotEmpty ? areaCtrl.text.trim() : 'Ward 12',
-                                    status: status,
-                                    date: AppTranslations.normalizeAsciiDigits(dateCtrl.text.trim()),
-                                    peopleBenefited: int.tryParse(AppTranslations.normalizeAsciiDigits(benCtrl.text.trim())),
-                                    amount: double.tryParse(AppTranslations.normalizeAsciiDigits(amtCtrl.text.trim())),
-                                    feedbackRating: 5.0,
-                                    feedbackCount: 0,
-                                  );
-
                                   final repo = ref.read(workHistoryRepoProvider);
-                                  await repo.addWork(newWork);
-                                  await _fetchData();
+                                  try {
+                                    String? uploadedImagePath;
+                                    if (pickedWorkImage != null) {
+                                      final bytes = await pickedWorkImage!.readAsBytes();
+                                      final safeName = pickedWorkImage!.name.isNotEmpty
+                                          ? pickedWorkImage!.name
+                                          : 'work.jpg';
+                                      uploadedImagePath = await repo.uploadImageBytes(bytes, safeName);
+                                    }
 
-                                  if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                                  if (mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          AppTranslations.pick(
-                                            lang,
-                                            en: 'New work project added successfully!',
-                                            mr: 'नवीन विकास काम यशस्वीरित्या जोडले गेले!',
-                                            hi: 'नया विकास कार्य सफलतापूर्वक जोड़ा गया!',
-                                          ),
-                                        ),
-                                        backgroundColor: const Color(0xFF16A34A),
-                                      ),
+                                    final newWork = WorkHistoryModel(
+                                      id: 'work-${DateTime.now().millisecondsSinceEpoch}',
+                                      source: 'Manual',
+                                      title: titleCtrl.text.trim(),
+                                      description: descCtrl.text.trim().isNotEmpty
+                                          ? descCtrl.text.trim()
+                                          : 'Development work initiated for Prabhag residents.',
+                                      location: locCtrl.text.trim().isNotEmpty ? locCtrl.text.trim() : 'Ward 12',
+                                      area: areaCtrl.text.trim().isNotEmpty ? areaCtrl.text.trim() : 'Ward 12',
+                                      status: status,
+                                      date: AppTranslations.normalizeAsciiDigits(dateCtrl.text.trim()),
+                                      peopleBenefited: int.tryParse(AppTranslations.normalizeAsciiDigits(benCtrl.text.trim())),
+                                      amount: double.tryParse(AppTranslations.normalizeAsciiDigits(amtCtrl.text.trim())),
+                                      imageUrl: uploadedImagePath,
+                                      feedbackRating: 5.0,
+                                      feedbackCount: 0,
                                     );
+
+                                    await repo.addWork(newWork);
+                                    await _fetchData();
+
+                                    if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            AppTranslations.pick(
+                                              lang,
+                                              en: 'New work project added successfully!',
+                                              mr: 'नवीन विकास काम यशस्वीरित्या जोडले गेले!',
+                                              hi: 'नया विकास कार्य सफलतापूर्वक जोड़ा गया!',
+                                            ),
+                                          ),
+                                          backgroundColor: const Color(0xFF16A34A),
+                                        ),
+                                      );
+                                    }
+                                  } catch (e) {
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            AppTranslations.pick(
+                                              lang,
+                                              en: 'Failed to save work: $e',
+                                              mr: 'काम जतन करताना त्रुटी: $e',
+                                              hi: 'कार्य सहेजने में विफल: $e',
+                                            ),
+                                          ),
+                                          backgroundColor: Colors.red,
+                                        ),
+                                      );
+                                    }
                                   }
                                 },
                               ),

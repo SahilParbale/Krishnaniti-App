@@ -54,20 +54,15 @@ class GovernmentOfficeModel {
 
   Map<String, dynamic> toJson() {
     return {
-      'id': id,
+      if (id.isNotEmpty) 'id': id,
       'name': name,
       'officer_name': officerName,
       'contact_number': contactNumber,
-      'secondary_contact': secondaryContact,
       'address': address,
-      'area': area,
-      'category': category,
-      'timing': timing,
-      'email': email,
-      'latitude': latitude,
-      'longitude': longitude,
-      'is_emergency': isEmergency,
-      'created_at': createdAt,
+      if (area.trim().isNotEmpty) 'area': area.trim(),
+      if (latitude != null) 'latitude': latitude,
+      if (longitude != null) 'longitude': longitude,
+      if (createdAt.trim().isNotEmpty) 'created_at': createdAt.trim(),
     };
   }
 

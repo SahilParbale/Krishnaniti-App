@@ -677,38 +677,44 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen> with Single
                                 );
 
                                 final repo = ref.read(voterApplicationsRepoProvider);
-                                if (appToEdit == null) {
-                                  await repo.addApplication(appModel);
-                                } else {
-                                  await repo.updateApplication(appModel);
-                                }
+                                try {
+                                  if (appToEdit == null) {
+                                    await repo.addApplication(appModel);
+                                  } else {
+                                    await repo.updateApplication(appModel);
+                                  }
 
-                                if (ctx.mounted) {
-                                  Navigator.pop(ctx);
-                                }
-                                if (!mounted) return;
-                                _loadApplications();
+                                  if (ctx.mounted) {
+                                    Navigator.pop(ctx);
+                                  }
+                                  if (!mounted) return;
+                                  _loadApplications();
 
-                                messenger.showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      appToEdit == null
-                                          ? AppTranslations.pick(
-                                              lang,
-                                              en: 'Application logged successfully!',
-                                              mr: 'अर्ज यशस्वीरित्या नोंदवला गेला!',
-                                              hi: 'आवेदन सफलतापूर्वक दर्ज किया गया!',
-                                            )
-                                          : AppTranslations.pick(
-                                              lang,
-                                              en: 'Application details updated!',
-                                              mr: 'अर्जाचे तपशील अद्यतनित केले!',
-                                              hi: 'आवेदन विवरण अपडेट किया गया!',
-                                            ),
+                                  messenger.showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        appToEdit == null
+                                            ? AppTranslations.pick(
+                                                lang,
+                                                en: 'Application logged successfully!',
+                                                mr: 'अर्ज यशस्वीरित्या नोंदवला गेला!',
+                                                hi: 'आवेदन सफलतापूर्वक दर्ज किया गया!',
+                                              )
+                                            : AppTranslations.pick(
+                                                lang,
+                                                en: 'Application details updated!',
+                                                mr: 'अर्जाचे तपशील अद्यतनित केले!',
+                                                hi: 'आवेदन विवरण अपडेट किया गया!',
+                                              ),
+                                      ),
+                                      backgroundColor: const Color(0xFF16A34A),
                                     ),
-                                    backgroundColor: const Color(0xFF16A34A),
-                                  ),
-                                );
+                                  );
+                                } catch (e) {
+                                  messenger.showSnackBar(
+                                    SnackBar(content: Text('Failed to save application: $e'), backgroundColor: Colors.red),
+                                  );
+                                }
                               },
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xFF0284C7),
@@ -778,21 +784,27 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen> with Single
               Navigator.pop(ctx);
               final messenger = ScaffoldMessenger.of(context);
               final repo = ref.read(voterApplicationsRepoProvider);
-              await repo.deleteApplication(app.id);
-              if (!mounted) return;
-              _loadApplications();
-              messenger.showSnackBar(
-                SnackBar(
-                  content: Text(
-                    AppTranslations.pick(
-                      lang,
-                      en: 'Application deleted successfully.',
-                      mr: 'अर्ज यशस्वीरित्या हटवला.',
-                      hi: 'आवेदन सफलतापूर्वक हटा दिया गया।',
+              try {
+                await repo.deleteApplication(app.id);
+                if (!mounted) return;
+                _loadApplications();
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      AppTranslations.pick(
+                        lang,
+                        en: 'Application deleted successfully.',
+                        mr: 'अर्ज यशस्वीरित्या हटवला.',
+                        hi: 'आवेदन सफलतापूर्वक हटा दिया गया।',
+                      ),
                     ),
                   ),
-                ),
-              );
+                );
+              } catch (e) {
+                messenger.showSnackBar(
+                  SnackBar(content: Text('Failed to delete application: $e'), backgroundColor: Colors.red),
+                );
+              }
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
             child: Text(AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएं')),

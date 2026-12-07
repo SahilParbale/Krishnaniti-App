@@ -1,3 +1,5 @@
+import '../../core/utils/db_payload_utils.dart';
+
 /// Question types matching Nagarsevak-Managment
 enum SurveyQuestionType {
   yesNo,
@@ -216,11 +218,14 @@ class SurveyResponseModel {
     );
   }
 
-  Map<String, dynamic> toJson() {
+  Map<String, dynamic> toJson({String? tenantId}) {
+    final parsedVoterId = DbPayloadUtils.nullableInt(voterId);
+    final cleanTenantId = DbPayloadUtils.nullableUuid(tenantId);
     return {
-      'id': id,
+      if (DbPayloadUtils.isUuid(id)) 'id': id,
       'survey_id': surveyId,
-      'voter_id': voterId,
+      if (parsedVoterId != null) 'voter_id': parsedVoterId,
+      if (cleanTenantId != null) 'tenant_id': cleanTenantId,
       'answers': answers,
       'created_at': submittedAt.toIso8601String(),
     };

@@ -61,9 +61,19 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
 
     try {
       await ref.read(lettersRepoProvider).updateLetterStatus(_letter.id, newStatus);
-    } catch (_) {
-      // Revert if error
-      if (mounted) setState(() => _letter = _letter.copyWith(status: previousStatus));
+    } catch (e) {
+      // Revert and report error
+      if (mounted) {
+        setState(() => _letter = _letter.copyWith(status: previousStatus));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to update letter status: $e'),
+            backgroundColor: const Color(0xFFDC2626),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
     } finally {
       if (mounted) setState(() => _isProcessing = false);
     }
@@ -140,12 +150,21 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
             onPressed: () async {
-              Navigator.pop(ctx);
               try {
                 await ref.read(lettersRepoProvider).deleteLetter(_letter.id, isIncoming: _letter.isIncoming);
-              } catch (_) {}
-              if (mounted) {
-                Navigator.pop(context, true);
+                if (mounted) {
+                  Navigator.pop(context, true);
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Failed to delete letter: $e'),
+                      backgroundColor: const Color(0xFFDC2626),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
               }
             },
             child: Text(AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएँ')),

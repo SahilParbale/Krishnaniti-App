@@ -727,7 +727,7 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
                                         );
 
                                         final newMeeting = ConferenceMeetingModel(
-                                          id: 'conf-${DateTime.now().millisecondsSinceEpoch}',
+                                          id: '',
                                           title: titleController.text.trim(),
                                           meetLink: generatedLink,
                                           scheduledAt: scheduled,
@@ -737,19 +737,35 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
                                           notes: notesController.text.trim().isEmpty ? null : notesController.text.trim(),
                                         );
 
+                                        ConferenceMeetingModel? savedMeeting;
                                         try {
                                           final client = SupabaseService.instance.client;
                                           final tenantId = SupabaseService.instance.activeTenantId;
-                                          try {
-                                            await client.from('conference_rooms').insert(newMeeting.toJson(tenantId: tenantId));
-                                          } catch (_) {
-                                            await client.from('conference_meetings').insert(newMeeting.toJson(tenantId: tenantId));
+                                          final res = await client
+                                              .from('conference_rooms')
+                                              .insert(newMeeting.toJson(tenantId: tenantId))
+                                              .select()
+                                              .single();
+                                          savedMeeting = ConferenceMeetingModel.fromJson(
+                                            Map<String, dynamic>.from(res),
+                                          );
+                                        } catch (e) {
+                                          setDlgState(() => isSaving = false);
+                                          if (mounted) {
+                                            messenger.showSnackBar(
+                                              SnackBar(
+                                                content: Text('Failed to create conference meeting: $e'),
+                                                backgroundColor: const Color(0xFFDC2626),
+                                              ),
+                                            );
                                           }
-                                        } catch (_) {}
+                                          return;
+                                        }
 
+                                        final created = savedMeeting;
                                         if (mounted) {
                                           setState(() {
-                                            _meetings.insert(0, newMeeting);
+                                            _meetings.insert(0, created);
                                           });
                                         }
 
@@ -772,7 +788,7 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
                                             ),
                                           );
                                           // Immediately open Invite Voters modal just like web app
-                                          _showInviteVoterModal(newMeeting);
+                                          _showInviteVoterModal(created);
                                         }
                                       },
                                 style: ElevatedButton.styleFrom(
@@ -1284,12 +1300,20 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
                                 try {
                                   final client = SupabaseService.instance.client;
                                   final newCount = meeting.invitedCount + count;
-                                  try {
-                                    await client.from('conference_rooms').update({'invited_count': newCount}).eq('id', meeting.id);
-                                  } catch (_) {
-                                    await client.from('conference_meetings').update({'invited_count': newCount}).eq('id', meeting.id);
+                                  await client
+                                      .from('conference_rooms')
+                                      .update({'invited_count': newCount})
+                                      .eq('id', meeting.id);
+                                } catch (e) {
+                                  if (mounted) {
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text('Failed to update invite count: $e'),
+                                        backgroundColor: const Color(0xFFDC2626),
+                                      ),
+                                    );
                                   }
-                                } catch (_) {}
+                                }
 
                                 if (mounted) {
                                   setState(() {

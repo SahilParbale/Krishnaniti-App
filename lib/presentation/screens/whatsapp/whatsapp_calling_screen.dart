@@ -88,7 +88,11 @@ class _WhatsAppCallingScreenState extends ConsumerState<WhatsAppCallingScreen>
       final client = SupabaseService.instance.client;
       final tenantId = SupabaseService.instance.activeTenantId;
 
-      var query = client.from('message_logs').select('*').eq('channel', 'wa_call');
+      var query = client
+          .from('message_logs')
+          .select('*')
+          .eq('channel', 'whatsapp')
+          .ilike('message', '[WhatsApp Call]%');
       if (tenantId != null && tenantId.isNotEmpty) {
         query = query.eq('tenant_id', tenantId);
       }
@@ -162,20 +166,31 @@ class _WhatsAppCallingScreenState extends ConsumerState<WhatsAppCallingScreen>
       );
 
       try {
-        await client.from('message_logs').insert({
-          'tenant_id': tenantId,
-          'channel': 'wa_call',
-          'message': 'WhatsApp Call initiated to $voterName (+$phone)',
+        final inserted = await client.from('message_logs').insert({
+          if (tenantId != null && tenantId.isNotEmpty) 'tenant_id': tenantId,
+          'channel': 'whatsapp',
+          'message': '[WhatsApp Call] WhatsApp Call initiated to $voterName (+$phone)',
           'recipients': 1,
           'sent_count': 1,
           'failed_count': 0,
           'sent_at': DateTime.now().toIso8601String(),
+        }).select().single();
+        setState(() {
+          _callLogs.insert(0, WhatsAppBroadcastModel.fromJson(Map<String, dynamic>.from(inserted)));
         });
-      } catch (_) {}
-
-      setState(() {
-        _callLogs.insert(0, newLog);
-      });
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Call opened, but failed to log in Supabase: $e'),
+              backgroundColor: const Color(0xFFDC2626),
+            ),
+          );
+        }
+        setState(() {
+          _callLogs.insert(0, newLog);
+        });
+      }
     } else {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

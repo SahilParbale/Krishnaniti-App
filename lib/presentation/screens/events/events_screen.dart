@@ -589,7 +589,21 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                         height: 48,
                         child: ElevatedButton(
                           onPressed: () async {
-                            if (titleCtrl.text.trim().isEmpty) return;
+                            if (titleCtrl.text.trim().isEmpty) {
+                              ScaffoldMessenger.of(ctx).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    AppTranslations.pick(
+                                      lang,
+                                      en: 'Please enter event title',
+                                      mr: 'कृपया कार्यक्रमाचे नाव प्रविष्ट करा',
+                                      hi: 'कृपया कार्यक्रम का शीर्षक दर्ज करें',
+                                    ),
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
                             final newEvent = EventModel(
                               id: 'evt-${DateTime.now().millisecondsSinceEpoch}',
                               title: titleCtrl.text.trim(),
@@ -609,25 +623,43 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                             );
 
                             final repo = ref.read(eventsRepoProvider);
-                            await repo.createEvent(newEvent);
-                            if (ctx.mounted) {
-                              Navigator.pop(ctx);
-                            }
-                            if (mounted) {
-                              _loadEvents();
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    AppTranslations.pick(
-                                      lang,
-                                      en: 'New event created successfully!',
-                                      mr: 'नवीन कार्यक्रम यशस्वीरित्या तयार केला!',
-                                      hi: 'नया कार्यक्रम सफलतापूर्वक बनाया गया!',
+                            try {
+                              await repo.createEvent(newEvent);
+                              if (ctx.mounted) {
+                                Navigator.pop(ctx);
+                              }
+                              if (mounted) {
+                                _loadEvents();
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      AppTranslations.pick(
+                                        lang,
+                                        en: 'New event created successfully!',
+                                        mr: 'नवीन कार्यक्रम यशस्वीरित्या तयार केला!',
+                                        hi: 'नया कार्यक्रम सफलतापूर्वक बनाया गया!',
+                                      ),
                                     ),
+                                    backgroundColor: const Color(0xFF16A34A),
                                   ),
-                                  backgroundColor: const Color(0xFF16A34A),
-                                ),
-                              );
+                                );
+                              }
+                            } catch (e) {
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      AppTranslations.pick(
+                                        lang,
+                                        en: 'Failed to create event: $e',
+                                        mr: 'कार्यक्रम जतन करताना त्रुटी: $e',
+                                        hi: 'कार्यक्रम बनाने में विफल: $e',
+                                      ),
+                                    ),
+                                    backgroundColor: Colors.red,
+                                  ),
+                                );
+                              }
                             }
                           },
                           style: ElevatedButton.styleFrom(

@@ -419,29 +419,42 @@ class _LetterTypeManagerSheetState extends ConsumerState<LetterTypeManagerSheet>
 
                                       setDlgState(() => isSubmitting = true);
                                       final repo = ref.read(lettersRepoProvider);
+                                      try {
+                                        if (existingType != null) {
+                                          final updated = existingType.copyWith(
+                                            name: name,
+                                            nameMarathi: nameMrCtrl.text.trim().isNotEmpty ? nameMrCtrl.text.trim() : null,
+                                            description: descCtrl.text.trim().isNotEmpty ? descCtrl.text.trim() : null,
+                                            templateContent: templateCtrl.text.trim().isNotEmpty ? templateCtrl.text.trim() : null,
+                                          );
+                                          await repo.updateLetterType(updated);
+                                        } else {
+                                          await repo.createLetterType(
+                                            name: name,
+                                            nameMarathi: nameMrCtrl.text.trim().isNotEmpty ? nameMrCtrl.text.trim() : null,
+                                            description: descCtrl.text.trim().isNotEmpty ? descCtrl.text.trim() : null,
+                                            templateContent: templateCtrl.text.trim().isNotEmpty ? templateCtrl.text.trim() : null,
+                                          );
+                                        }
 
-                                      if (existingType != null) {
-                                        final updated = existingType.copyWith(
-                                          name: name,
-                                          nameMarathi: nameMrCtrl.text.trim().isNotEmpty ? nameMrCtrl.text.trim() : null,
-                                          description: descCtrl.text.trim().isNotEmpty ? descCtrl.text.trim() : null,
-                                          templateContent: templateCtrl.text.trim().isNotEmpty ? templateCtrl.text.trim() : null,
-                                        );
-                                        await repo.updateLetterType(updated);
-                                      } else {
-                                        await repo.createLetterType(
-                                          name: name,
-                                          nameMarathi: nameMrCtrl.text.trim().isNotEmpty ? nameMrCtrl.text.trim() : null,
-                                          description: descCtrl.text.trim().isNotEmpty ? descCtrl.text.trim() : null,
-                                          templateContent: templateCtrl.text.trim().isNotEmpty ? templateCtrl.text.trim() : null,
-                                        );
-                                      }
-
-                                      if (dialogCtx.mounted) {
-                                        Navigator.pop(dialogCtx);
-                                      }
-                                      if (mounted) {
-                                        _fetchTypes();
+                                        if (dialogCtx.mounted) {
+                                          Navigator.pop(dialogCtx);
+                                        }
+                                        if (mounted) {
+                                          _fetchTypes();
+                                        }
+                                      } catch (e) {
+                                        if (dialogCtx.mounted) {
+                                          setDlgState(() => isSubmitting = false);
+                                        }
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text('Failed to save letter type: $e'),
+                                              backgroundColor: Colors.red,
+                                            ),
+                                          );
+                                        }
                                       }
                                     },
                               icon: const Icon(Icons.save_outlined, size: 16),
@@ -624,29 +637,42 @@ class _LetterTypeManagerSheetState extends ConsumerState<LetterTypeManagerSheet>
 
                           setDlgState(() => isSubmitting = true);
                           final repo = ref.read(lettersRepoProvider);
+                          try {
+                            if (existingType != null) {
+                              final updated = existingType.copyWith(
+                                name: name,
+                                nameMarathi: nameMrCtrl.text.trim().isNotEmpty ? nameMrCtrl.text.trim() : null,
+                                description: descCtrl.text.trim().isNotEmpty ? descCtrl.text.trim() : null,
+                                templateContent: templateCtrl.text.trim().isNotEmpty ? templateCtrl.text.trim() : null,
+                              );
+                              await repo.updateLetterType(updated);
+                            } else {
+                              await repo.createLetterType(
+                                name: name,
+                                nameMarathi: nameMrCtrl.text.trim().isNotEmpty ? nameMrCtrl.text.trim() : null,
+                                description: descCtrl.text.trim().isNotEmpty ? descCtrl.text.trim() : null,
+                                templateContent: templateCtrl.text.trim().isNotEmpty ? templateCtrl.text.trim() : null,
+                              );
+                            }
 
-                          if (existingType != null) {
-                            final updated = existingType.copyWith(
-                              name: name,
-                              nameMarathi: nameMrCtrl.text.trim().isNotEmpty ? nameMrCtrl.text.trim() : null,
-                              description: descCtrl.text.trim().isNotEmpty ? descCtrl.text.trim() : null,
-                              templateContent: templateCtrl.text.trim().isNotEmpty ? templateCtrl.text.trim() : null,
-                            );
-                            await repo.updateLetterType(updated);
-                          } else {
-                            await repo.createLetterType(
-                              name: name,
-                              nameMarathi: nameMrCtrl.text.trim().isNotEmpty ? nameMrCtrl.text.trim() : null,
-                              description: descCtrl.text.trim().isNotEmpty ? descCtrl.text.trim() : null,
-                              templateContent: templateCtrl.text.trim().isNotEmpty ? templateCtrl.text.trim() : null,
-                            );
-                          }
-
-                          if (dialogCtx.mounted) {
-                            Navigator.pop(dialogCtx);
-                          }
-                          if (mounted) {
-                            _fetchTypes();
+                            if (dialogCtx.mounted) {
+                              Navigator.pop(dialogCtx);
+                            }
+                            if (mounted) {
+                              _fetchTypes();
+                            }
+                          } catch (e) {
+                            if (dialogCtx.mounted) {
+                              setDlgState(() => isSubmitting = false);
+                            }
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Failed to save letter type: $e'),
+                                  backgroundColor: Colors.red,
+                                ),
+                              );
+                            }
                           }
                         },
                   style: ElevatedButton.styleFrom(
@@ -820,9 +846,20 @@ class _LetterTypeManagerSheetState extends ConsumerState<LetterTypeManagerSheet>
     }
 
     if (confirm == true) {
-      final repo = ref.read(lettersRepoProvider);
-      await repo.deleteLetterType(type.id);
-      _fetchTypes();
+      try {
+        final repo = ref.read(lettersRepoProvider);
+        await repo.deleteLetterType(type.id);
+        _fetchTypes();
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Failed to delete letter type: $e'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
     }
   }
 

@@ -1,0 +1,302 @@
+name: Krishnaniti Coordinated Mobile & Desktop Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release semver without leading v (e.g. 1.0.1)'
+        required: true
+        type: string
+      build_number:
+        description: 'Numeric build number (defaults to GitHub run number if blank)'
+        required: false
+        default: ''
+        type: string
+      prerelease:
+        description: 'Mark GitHub release as pre-release'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+env:
+  FLUTTER_VERSION: '3.44.0'
+  JAVA_VERSION: '17'
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # 1. Synchronize version & build number across Desktop and Mobile artifacts
+  # ---------------------------------------------------------------------------
+  prepare:
+    name: Prepare Synchronized Release Metadata
+    runs-on: ubuntu-latest
+    outputs:
+      tag_name: ${{ steps.meta.outputs.tag_name }}
+      build_name: ${{ steps.meta.outputs.build_name }}
+      build_number: ${{ steps.meta.outputs.build_number }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+    steps:
+      - name: Compute synchronized version
+        id: meta
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            RAW_VER="${{ github.event.inputs.version }}"
+            BUILD_NAME="${RAW_VER#v}"
+            TAG_NAME="v${BUILD_NAME}"
+            BUILD_NUM="${{ github.event.inputs.build_number }}"
+            [ -z "$BUILD_NUM" ] && BUILD_NUM="${{ github.run_number }}"
+            PRERELEASE="${{ github.event.inputs.prerelease }}"
+          else
+            TAG_NAME="${{ github.ref_name }}"
+            BUILD_NAME="${TAG_NAME#v}"
+            BUILD_NUM="${{ github.run_number }}"
+            if [[ "$BUILD_NAME" == *-* ]]; then
+              PRERELEASE=true
+            else
+              PRERELEASE=false
+            fi
+          fi
+          echo "tag_name=$TAG_NAME" >> "$GITHUB_OUTPUT"
+          echo "build_name=$BUILD_NAME" >> "$GITHUB_OUTPUT"
+          echo "build_number=$BUILD_NUM" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
+
+  # ---------------------------------------------------------------------------
+  # 2. Full Verification Gate before shipping any Desktop or Mobile binary
+  # ---------------------------------------------------------------------------
+  quality-gate:
+    name: Release Quality Gate
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+
+      - run: |
+          [ -f lib/core/constants/app_config.dart ] || cp lib/core/constants/app_config.example.dart lib/core/constants/app_config.dart
+          flutter pub get
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings lib test
+      - run: flutter test --reporter expanded
+
+  # ---------------------------------------------------------------------------
+  # 3. Mobile Android Release (APK + AAB)
+  # ---------------------------------------------------------------------------
+  release-mobile-android:
+    name: Release Mobile (Android)
+    needs: [prepare, quality-gate]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: 'gradle'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+
+      - run: |
+          [ -f lib/core/constants/app_config.dart ] || cp lib/core/constants/app_config.example.dart lib/core/constants/app_config.dart
+          flutter pub get
+
+      - name: Configure Android signing keystore if provided
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/release-keystore.jks
+            cat <<EOF > android/key.properties
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=release-keystore.jks
+          EOF
+          fi
+
+      - name: Build versioned APK & AAB
+        run: |
+          flutter build apk --release \
+            --build-name=${{ needs.prepare.outputs.build_name }} \
+            --build-number=${{ needs.prepare.outputs.build_number }}
+          flutter build appbundle --release \
+            --build-name=${{ needs.prepare.outputs.build_name }} \
+            --build-number=${{ needs.prepare.outputs.build_number }}
+
+      - name: Rename release artifacts
+        run: |
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/krishnaniti-mobile-v${{ needs.prepare.outputs.build_name }}.apk"
+          cp build/app/outputs/bundle/release/app-release.aab "dist/krishnaniti-mobile-v${{ needs.prepare.outputs.build_name }}.aab"
+
+      - name: Deploy AAB to Google Play Internal Track (optional)
+        if: ${{ vars.ENABLE_PLAY_DEPLOY == 'true' && secrets.PLAY_STORE_SERVICE_ACCOUNT_JSON != '' }}
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_STORE_SERVICE_ACCOUNT_JSON }}
+          packageName: in.krishnaniti.nagarsevak_mobile
+          releaseFiles: dist/*.aab
+          track: internal
+          status: completed
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-mobile-android
+          path: dist/*
+
+  # ---------------------------------------------------------------------------
+  # 4. Mobile iOS Release (unsigned IPA ready for App Store signing)
+  # ---------------------------------------------------------------------------
+  release-mobile-ios:
+    name: Release Mobile (iOS)
+    needs: [prepare, quality-gate]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+
+      - run: |
+          [ -f lib/core/constants/app_config.dart ] || cp lib/core/constants/app_config.example.dart lib/core/constants/app_config.dart
+          flutter pub get
+
+      - name: Build versioned iOS bundle
+        run: |
+          flutter build ios --release --no-codesign \
+            --build-name=${{ needs.prepare.outputs.build_name }} \
+            --build-number=${{ needs.prepare.outputs.build_number }}
+          mkdir -p Payload dist
+          cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
+          zip -r "dist/krishnaniti-mobile-v${{ needs.prepare.outputs.build_name }}-unsigned.ipa" Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-mobile-ios
+          path: dist/*
+
+  # ---------------------------------------------------------------------------
+  # 5. Desktop Windows Release (.zip)
+  # ---------------------------------------------------------------------------
+  release-desktop-windows:
+    name: Release Desktop (Windows)
+    needs: [prepare, quality-gate]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+
+      - run: |
+          [ -f lib/core/constants/app_config.dart ] || cp lib/core/constants/app_config.example.dart lib/core/constants/app_config.dart
+          flutter config --enable-windows-desktop
+          flutter pub get
+
+      - name: Build versioned Windows Desktop Release
+        run: |
+          flutter build windows --release `
+            --build-name=${{ needs.prepare.outputs.build_name }} `
+            --build-number=${{ needs.prepare.outputs.build_number }}
+
+      - name: Package Windows Desktop ZIP
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Compress-Archive -Path "build/windows/x64/runner/Release/*" -DestinationPath "dist/krishnaniti-desktop-windows-v${{ needs.prepare.outputs.build_name }}.zip" -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-desktop-windows
+          path: dist/*
+
+  # ---------------------------------------------------------------------------
+  # 6. Desktop Web Release (.tar.gz)
+  # ---------------------------------------------------------------------------
+  release-desktop-web:
+    name: Release Desktop (Web)
+    needs: [prepare, quality-gate]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+
+      - run: |
+          [ -f lib/core/constants/app_config.dart ] || cp lib/core/constants/app_config.example.dart lib/core/constants/app_config.dart
+          flutter pub get
+
+      - name: Build versioned Flutter Web bundle
+        run: |
+          flutter build web --release \
+            --build-name=${{ needs.prepare.outputs.build_name }} \
+            --build-number=${{ needs.prepare.outputs.build_number }}
+          mkdir -p dist
+          tar -czf "dist/krishnaniti-desktop-web-v${{ needs.prepare.outputs.build_name }}.tar.gz" -C build/web .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-desktop-web
+          path: dist/*
+
+  # ---------------------------------------------------------------------------
+  # 7. Publish Unified GitHub Release (Desktop + Mobile in Lockstep)
+  # ---------------------------------------------------------------------------
+  publish-release:
+    name: Publish Coordinated Release
+    needs:
+      - prepare
+      - release-mobile-android
+      - release-mobile-ios
+      - release-desktop-windows
+      - release-desktop-web
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all Desktop & Mobile artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA-256 Checksums
+        run: |
+          cd release-assets
+          sha256sum * > SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag_name }}
+          name: "Krishnaniti ${{ needs.prepare.outputs.tag_name }} (Desktop + Mobile)"
+          prerelease: ${{ needs.prepare.outputs.prerelease == 'true' }}
+          generate_release_notes: true
+          files: release-assets/*
+

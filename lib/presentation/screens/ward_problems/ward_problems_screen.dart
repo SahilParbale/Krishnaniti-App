@@ -233,6 +233,7 @@ class _WardProblemsScreenState extends ConsumerState<WardProblemsScreen> {
     NewComplaintBottomSheet.show(
       context,
       initialTab: 'Complaints',
+      initialCategory: 'SelfIdentified',
       hidePersonalHelp: true,
     ).then((val) {
       if (val == true) {

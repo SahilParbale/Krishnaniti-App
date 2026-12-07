@@ -161,28 +161,36 @@ class _PossibleImprovementsScreenState extends ConsumerState<PossibleImprovement
   Future<void> _handleVote(ImprovementModel imp) async {
     final lang = ref.read(appLanguageProvider);
     final repo = ref.read(improvementsRepoProvider);
-    final newVotes = await repo.voteImprovement(imp.id);
-    if (mounted) {
-      setState(() {
-        final idx = _improvements.indexWhere((i) => i.id == imp.id);
-        if (idx != -1) {
-          _improvements[idx] = _improvements[idx].copyWith(votes: newVotes);
-        }
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Vote registered successfully!',
-              mr: 'तुमचे मत यशस्वीरित्या नोंदवले गेले!',
-              hi: 'आपका मत सफलतापूर्वक दर्ज किया गया!',
+    try {
+      final newVotes = await repo.voteImprovement(imp.id);
+      if (mounted) {
+        setState(() {
+          final idx = _improvements.indexWhere((i) => i.id == imp.id);
+          if (idx != -1) {
+            _improvements[idx] = _improvements[idx].copyWith(votes: newVotes);
+          }
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppTranslations.pick(
+                lang,
+                en: 'Vote registered successfully!',
+                mr: 'तुमचे मत यशस्वीरित्या नोंदवले गेले!',
+                hi: 'आपका मत सफलतापूर्वक दर्ज किया गया!',
+              ),
             ),
+            backgroundColor: const Color(0xFF16A34A),
+            duration: const Duration(seconds: 2),
           ),
-          backgroundColor: const Color(0xFF16A34A),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to vote: $e'), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 
@@ -545,30 +553,41 @@ class _PossibleImprovementsScreenState extends ConsumerState<PossibleImprovement
                                 area: areaCtrl.text.trim().isNotEmpty ? areaCtrl.text.trim() : 'Ward 12',
                                 status: status,
                                 votes: 1,
-                                completionDate: dateCtrl.text.trim(),
-                                peopleBenefited: int.tryParse(benCtrl.text.trim()),
+                                completionDate: AppTranslations.normalizeAsciiDigits(dateCtrl.text.trim()),
+                                peopleBenefited: int.tryParse(AppTranslations.normalizeAsciiDigits(benCtrl.text.trim())),
                                 createdAt: DateTime.now().toIso8601String(),
                               );
 
                               final repo = ref.read(improvementsRepoProvider);
-                              await repo.addImprovement(newImp);
-                              await _fetchData();
+                              try {
+                                await repo.addImprovement(newImp);
+                                await _fetchData();
 
-                              if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                              if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      AppTranslations.pick(
-                                        lang,
-                                        en: 'Improvement proposed successfully!',
-                                        mr: 'सुधारणा प्रस्ताव यशस्वीरित्या सादर केला!',
-                                        hi: 'सुधार प्रस्ताव सफलतापूर्वक प्रस्तुत किया गया!',
+                                if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        AppTranslations.pick(
+                                          lang,
+                                          en: 'Improvement proposed successfully!',
+                                          mr: 'सुधारणा प्रस्ताव यशस्वीरित्या सादर केला!',
+                                          hi: 'सुधार प्रस्ताव सफलतापूर्वक प्रस्तुत किया गया!',
+                                        ),
                                       ),
+                                      backgroundColor: const Color(0xFF16A34A),
                                     ),
-                                    backgroundColor: const Color(0xFF16A34A),
-                                  ),
-                                );
+                                  );
+                                }
+                              } catch (e) {
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Failed to submit proposal: $e'),
+                                      backgroundColor: Colors.red,
+                                    ),
+                                  );
+                                }
                               }
                             },
                             child: Text(

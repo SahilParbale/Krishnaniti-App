@@ -708,18 +708,29 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                                 documents: docCtrl.text.trim(),
                                 createdAt: DateTime.now(),
                               );
-                              Navigator.pop(sheetCtx);
-                              final created = await ref.read(schemesRepoProvider).createScheme(newScheme);
-                              setState(() {
-                                _schemes.insert(0, created);
-                              });
-                              if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(AppTranslations.pick(lang, en: 'Scheme added successfully!', mr: 'योजना यशस्वीरित्या जोडली!', hi: 'योजना सफलतापूर्वक जोड़ी गई!')),
-                                    backgroundColor: const Color(0xFF16A34A),
-                                  ),
-                                );
+                              try {
+                                final created = await ref.read(schemesRepoProvider).createScheme(newScheme);
+                                if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                                if (mounted) {
+                                  setState(() {
+                                    _schemes.insert(0, created);
+                                  });
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(AppTranslations.pick(lang, en: 'Scheme added successfully!', mr: 'योजना यशस्वीरित्या जोडली!', hi: 'योजना सफलतापूर्वक जोड़ी गई!')),
+                                      backgroundColor: const Color(0xFF16A34A),
+                                    ),
+                                  );
+                                }
+                              } catch (e) {
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Failed to add scheme: $e'),
+                                      backgroundColor: const Color(0xFFDC2626),
+                                    ),
+                                  );
+                                }
                               }
                             },
                             child: Text(
@@ -902,29 +913,40 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
                             onPressed: () async {
-                              Navigator.pop(sheetCtx);
-                              await ref.read(schemesRepoProvider).updateApplicationStatus(
-                                    app.id,
-                                    currentStatus,
-                                    benefit: benefitCtrl.text.trim().isNotEmpty ? benefitCtrl.text.trim() : null,
-                                    rejectionReason: reasonCtrl.text.trim().isNotEmpty ? reasonCtrl.text.trim() : null,
-                                    notes: notesCtrl.text.trim().isNotEmpty ? notesCtrl.text.trim() : null,
-                                  );
-                              _loadData();
-                              if (mounted) {
-                                final localizedSt = AppTranslations.getStatus(currentStatus, lang);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      AppTranslations.pick(
-                                        lang,
-                                        en: 'Application updated to $localizedSt',
-                                        mr: 'अर्जाची स्थिती अद्यतनित केली: $localizedSt',
-                                        hi: 'आवेदन की स्थिति अपडेट की गई: $localizedSt',
+                              try {
+                                await ref.read(schemesRepoProvider).updateApplicationStatus(
+                                      app.id,
+                                      currentStatus,
+                                      benefit: benefitCtrl.text.trim().isNotEmpty ? benefitCtrl.text.trim() : null,
+                                      rejectionReason: reasonCtrl.text.trim().isNotEmpty ? reasonCtrl.text.trim() : null,
+                                      notes: notesCtrl.text.trim().isNotEmpty ? notesCtrl.text.trim() : null,
+                                    );
+                                if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                                _loadData();
+                                if (mounted) {
+                                  final localizedSt = AppTranslations.getStatus(currentStatus, lang);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        AppTranslations.pick(
+                                          lang,
+                                          en: 'Application updated to $localizedSt',
+                                          mr: 'अर्जाची स्थिती अद्यतनित केली: $localizedSt',
+                                          hi: 'आवेदन की स्थिति अपडेट की गई: $localizedSt',
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                );
+                                  );
+                                }
+                              } catch (e) {
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Failed to update application: $e'),
+                                      backgroundColor: const Color(0xFFDC2626),
+                                    ),
+                                  );
+                                }
                               }
                             },
                             child: Text(
@@ -966,13 +988,24 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),
             onPressed: () async {
-              Navigator.pop(dlgCtx);
-              await ref.read(schemesRepoProvider).deleteApplication(id);
-              _loadData();
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(AppTranslations.pick(lang, en: 'Application removed.', mr: 'अर्ज हटवला.', hi: 'आवेदन हटाया गया।'))),
-                );
+              try {
+                await ref.read(schemesRepoProvider).deleteApplication(id);
+                if (dlgCtx.mounted) Navigator.pop(dlgCtx);
+                _loadData();
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(AppTranslations.pick(lang, en: 'Application removed.', mr: 'अर्ज हटवला.', hi: 'आवेदन हटाया गया।'))),
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Failed to remove application: $e'),
+                      backgroundColor: const Color(0xFFDC2626),
+                    ),
+                  );
+                }
               }
             },
             child: Text(AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएँ')),

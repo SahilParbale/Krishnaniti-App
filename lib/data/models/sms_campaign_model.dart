@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import '../../core/utils/db_payload_utils.dart';
 
 class SmsCampaignStats {
   final int queued;
@@ -84,18 +85,31 @@ class SmsCampaignModel {
     );
   }
 
-  Map<String, dynamic> toJson({String? tenantId}) => {
-    'id': id,
-    'name': name,
-    'message': message,
-    'status': status,
-    'total_recipients': totalRecipients,
-    'created_at': createdAt.toIso8601String(),
-    'stats': stats.toJson(),
-    if (targetCriteria != null) 'target_criteria': targetCriteria,
-    if (dltTemplateId != null) 'dlt_template_id': dltTemplateId,
-    if (tenantId != null) 'tenant_id': tenantId,
-  };
+  Map<String, dynamic> toJson({
+    String? tenantId,
+    String? connectionId,
+    String? idempotencyKey,
+    String? createdByUserId,
+  }) {
+    final cleanTenantId = DbPayloadUtils.nullableUuid(tenantId);
+    final cleanConnectionId = DbPayloadUtils.nullableUuid(connectionId);
+    final cleanCreatedBy = DbPayloadUtils.nullableUuid(createdByUserId ?? createdBy);
+    return {
+      if (DbPayloadUtils.isUuid(id)) 'id': id,
+      'name': name,
+      'message_body': message,
+      'status': status,
+      'total_recipients': totalRecipients,
+      'sent_count': stats.sent,
+      'failed_count': stats.failed,
+      if (cleanConnectionId != null) 'connection_id': cleanConnectionId,
+      if (idempotencyKey != null && idempotencyKey.isNotEmpty)
+        'idempotency_key': idempotencyKey,
+      if (cleanCreatedBy != null) 'created_by': cleanCreatedBy,
+      if (cleanTenantId != null) 'tenant_id': cleanTenantId,
+      'created_at': createdAt.toIso8601String(),
+    };
+  }
 }
 
 class SmsTemplateModel {

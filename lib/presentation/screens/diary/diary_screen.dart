@@ -584,11 +584,10 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
                                 return;
                               }
 
-                              Navigator.pop(ctx);
                               final timeStr = '${selectedTime.hour.toString().padLeft(2, '0')}:${selectedTime.minute.toString().padLeft(2, '0')}';
 
                               final newTask = DiaryTaskModel(
-                                id: 'TASK-${DateTime.now().millisecondsSinceEpoch % 10000}',
+                                id: '',
                                 title: title,
                                 description: descCtrl.text.trim(),
                                 priority: selectedPriority,
@@ -602,14 +601,14 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
                                 createdAt: DateTime.now(),
                               );
 
-                              setState(() {
-                                _allTasks.insert(0, newTask);
-                              });
-
                               try {
                                 final repo = ref.read(diaryTasksRepoProvider);
-                                await repo.addTask(newTask);
+                                final saved = await repo.addTask(newTask);
+                                if (ctx.mounted) Navigator.pop(ctx);
                                 if (mounted) {
+                                  setState(() {
+                                    _allTasks.insert(0, saved ?? newTask);
+                                  });
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
                                       content: Text(
@@ -624,7 +623,16 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
                                     ),
                                   );
                                 }
-                              } catch (_) {}
+                              } catch (e) {
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Failed to add task: $e'),
+                                      backgroundColor: const Color(0xFFDC2626),
+                                    ),
+                                  );
+                                }
+                              }
                             },
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF0284C7),

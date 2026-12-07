@@ -21,6 +21,7 @@ import '../../widgets/app_dropdown.dart';
 /// (ComplaintForm.tsx & PersonalRequestForm.tsx).
 class NewComplaintBottomSheet extends ConsumerStatefulWidget {
   final String initialTab; // 'Complaints' or 'Personal Help'
+  final String initialCategory;
   final bool hidePersonalHelp;
   final String? prefillVoterId;
   final String? prefillVoterName;
@@ -28,6 +29,7 @@ class NewComplaintBottomSheet extends ConsumerStatefulWidget {
   const NewComplaintBottomSheet({
     super.key,
     this.initialTab = 'Complaints',
+    this.initialCategory = 'Other',
     this.hidePersonalHelp = false,
     this.prefillVoterId,
     this.prefillVoterName,
@@ -36,6 +38,7 @@ class NewComplaintBottomSheet extends ConsumerStatefulWidget {
   static Future<bool?> show(
     BuildContext context, {
     String initialTab = 'Complaints',
+    String initialCategory = 'Other',
     bool hidePersonalHelp = false,
     String? prefillVoterId,
     String? prefillVoterName,
@@ -68,6 +71,7 @@ class NewComplaintBottomSheet extends ConsumerStatefulWidget {
             ),
             child: NewComplaintBottomSheet(
               initialTab: initialTab,
+              initialCategory: initialCategory,
               hidePersonalHelp: hidePersonalHelp,
               prefillVoterId: prefillVoterId,
               prefillVoterName: prefillVoterName,
@@ -84,6 +88,7 @@ class NewComplaintBottomSheet extends ConsumerStatefulWidget {
       barrierColor: Colors.black54,
       builder: (_) => NewComplaintBottomSheet(
         initialTab: initialTab,
+        initialCategory: initialCategory,
         hidePersonalHelp: hidePersonalHelp,
         prefillVoterId: prefillVoterId,
         prefillVoterName: prefillVoterName,
@@ -147,7 +152,7 @@ class _NewComplaintBottomSheetState
     _activeTab = widget.hidePersonalHelp
         ? 'Complaints'
         : (widget.initialTab == 'Personal Help' ? 'Personal Help' : 'Complaints');
-    _selectedCategory = 'Other';
+    _selectedCategory = widget.initialCategory;
     _selectedPersonalType = 'Personal Help';
 
     if (widget.prefillVoterId != null) {
@@ -324,26 +329,7 @@ class _NewComplaintBottomSheetState
       setState(() => _isSubmitting = true);
       try {
         final repo = ref.read(complaintsRepoProvider);
-        final uploadedAttachments = <ComplaintAttachment>[];
-        final imagePaths = <String>[];
-        int totalOrigBytes = 0;
-        int totalCompBytes = 0;
-        for (final file in _pickedFiles) {
-          final uploaded = await repo.uploadAttachmentFile(file);
-          totalOrigBytes += uploaded.compression.originalSizeBytes;
-          totalCompBytes += uploaded.compression.compressedSizeBytes;
-          final attachment = ComplaintAttachment(
-            url: uploaded.storageKey,
-            type: uploaded.compression.mimeType,
-            name: uploaded.compression.fileName,
-            size: uploaded.compression.compressedSizeBytes,
-            originalSize: uploaded.compression.originalSizeBytes,
-          );
-          uploadedAttachments.add(attachment);
-          if (attachment.isImage) {
-            imagePaths.add(uploaded.storageKey);
-          }
-        }
+        final uploaded = await _uploadPickedAttachments(repo);
 
         await repo.createComplaint(
           title: title,
@@ -360,16 +346,16 @@ class _NewComplaintBottomSheetState
           peopleAffected: _peopleAffectedController.text.trim().isNotEmpty
               ? _peopleAffectedController.text.trim()
               : null,
-          photos: imagePaths,
-          attachments: uploadedAttachments,
+          photos: uploaded.imagePaths,
+          attachments: uploaded.attachments,
         );
 
         if (mounted) {
           final baseMsg = lang == 'mr'
               ? 'तक्रार यशस्वीरित्या दाखल केली गेली!'
               : (lang == 'hi' ? 'शिकायत सफलतापूर्वक दर्ज की गई!' : 'Complaint submitted successfully!');
-          final compSummary = totalCompBytes > 0
-              ? ' (${StorageCapGuard.formatBytes(totalOrigBytes)} → ${StorageCapGuard.formatBytes(totalCompBytes)})'
+          final compSummary = uploaded.totalCompBytes > 0
+              ? ' (${StorageCapGuard.formatBytes(uploaded.totalOrigBytes)} → ${StorageCapGuard.formatBytes(uploaded.totalCompBytes)})'
               : '';
           _showToast('$baseMsg$compSummary');
           Navigator.pop(context, true);
@@ -433,26 +419,7 @@ class _NewComplaintBottomSheetState
       setState(() => _isSubmitting = true);
       try {
         final repo = ref.read(complaintsRepoProvider);
-        final uploadedAttachments = <ComplaintAttachment>[];
-        final imagePaths = <String>[];
-        int totalOrigBytes = 0;
-        int totalCompBytes = 0;
-        for (final file in _pickedFiles) {
-          final uploaded = await repo.uploadAttachmentFile(file);
-          totalOrigBytes += uploaded.compression.originalSizeBytes;
-          totalCompBytes += uploaded.compression.compressedSizeBytes;
-          final attachment = ComplaintAttachment(
-            url: uploaded.storageKey,
-            type: uploaded.compression.mimeType,
-            name: uploaded.compression.fileName,
-            size: uploaded.compression.compressedSizeBytes,
-            originalSize: uploaded.compression.originalSizeBytes,
-          );
-          uploadedAttachments.add(attachment);
-          if (attachment.isImage) {
-            imagePaths.add(uploaded.storageKey);
-          }
-        }
+        final uploaded = await _uploadPickedAttachments(repo);
 
         await repo.createPersonalRequest(
           reporterName: fullName,
@@ -461,16 +428,16 @@ class _NewComplaintBottomSheetState
           description: description,
           voterId: _selectedVoterId,
           addedByStaffId: _selectedStaffId,
-          photos: imagePaths,
-          attachments: uploadedAttachments,
+          photos: uploaded.imagePaths,
+          attachments: uploaded.attachments,
         );
 
         if (mounted) {
           final baseMsg = lang == 'mr'
               ? 'वैयक्तिक मदत विनंती यशस्वीरित्या जतन झाली!'
               : (lang == 'hi' ? 'व्यक्तिगत सहायता अनुरोध सफलतापूर्वक दर्ज किया गया!' : 'Personal Help Request submitted successfully!');
-          final compSummary = totalCompBytes > 0
-              ? ' (${StorageCapGuard.formatBytes(totalOrigBytes)} → ${StorageCapGuard.formatBytes(totalCompBytes)})'
+          final compSummary = uploaded.totalCompBytes > 0
+              ? ' (${StorageCapGuard.formatBytes(uploaded.totalOrigBytes)} → ${StorageCapGuard.formatBytes(uploaded.totalCompBytes)})'
               : '';
           _showToast('$baseMsg$compSummary');
           Navigator.pop(context, true);
@@ -488,6 +455,37 @@ class _NewComplaintBottomSheetState
         if (mounted) setState(() => _isSubmitting = false);
       }
     }
+  }
+
+  Future<({List<String> imagePaths, List<ComplaintAttachment> attachments, int totalOrigBytes, int totalCompBytes})> _uploadPickedAttachments(
+    ComplaintsRepository repo,
+  ) async {
+    final imagePaths = <String>[];
+    final attachments = <ComplaintAttachment>[];
+    int totalOrigBytes = 0;
+    int totalCompBytes = 0;
+    for (final f in _pickedFiles) {
+      final uploaded = await repo.uploadAttachmentFile(f);
+      totalOrigBytes += uploaded.compression.originalSizeBytes;
+      totalCompBytes += uploaded.compression.compressedSizeBytes;
+      final attachment = ComplaintAttachment(
+        url: uploaded.storageKey,
+        type: uploaded.compression.mimeType,
+        name: uploaded.compression.fileName,
+        size: uploaded.compression.compressedSizeBytes,
+        originalSize: uploaded.compression.originalSizeBytes,
+      );
+      attachments.add(attachment);
+      if (attachment.isImage) {
+        imagePaths.add(uploaded.storageKey);
+      }
+    }
+    return (
+      imagePaths: imagePaths,
+      attachments: attachments,
+      totalOrigBytes: totalOrigBytes,
+      totalCompBytes: totalCompBytes,
+    );
   }
 
   void _showToast(String message, {bool isError = false}) {

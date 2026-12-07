@@ -222,8 +222,50 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
     return '';
   }
 
+  Future<List<ComplaintAttachment>> _uploadPendingAttachments(
+    List<ComplaintAttachment> attachments,
+  ) async {
+    final repo = ref.read(complaintsRepoProvider);
+    final uploaded = <ComplaintAttachment>[];
+    for (final att in attachments) {
+      final url = att.url.trim();
+      final isAlreadyRemote = url.startsWith('http://') ||
+          url.startsWith('https://') ||
+          url.startsWith('data:') ||
+          url.contains('/complaints/');
+      if (isAlreadyRemote) {
+        uploaded.add(att);
+        continue;
+      }
+      final xfile = XFile(url);
+      final bytes = await xfile.readAsBytes();
+      final storagePath = await repo.uploadMediaBytes(bytes, att.name.isNotEmpty ? att.name : 'attachment.jpg');
+      uploaded.add(
+        ComplaintAttachment(
+          url: storagePath,
+          type: att.type,
+          name: att.name,
+          size: bytes.length,
+        ),
+      );
+    }
+    return uploaded;
+  }
+
+  void _showErrorSnackBar(Object error) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Failed to update Supabase: $error'),
+        backgroundColor: const Color(0xFFDC2626),
+      ),
+    );
+  }
+
   // 1. Assign Staff Action
   Future<void> _assignStaff(StaffModel staff) async {
+    final previousComplaint = _complaint;
+    final previousStaffId = _assignedStaffId;
     setState(() {
       _assignedStaffId = staff.id;
       _complaint = _complaint.copyWith(
@@ -236,7 +278,16 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
 
     try {
       await ref.read(complaintsRepoProvider).assignStaff(_complaint.id, staff.id);
-    } catch (_) {}
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _assignedStaffId = previousStaffId;
+          _complaint = previousComplaint;
+        });
+      }
+      _showErrorSnackBar(e);
+      return;
+    }
 
     if (mounted) {
       final lang = ref.read(appLanguageProvider);
@@ -329,34 +380,46 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
     final user = ref.read(currentUserProvider);
     final updaterName = user?.name ?? user?.email ?? 'Staff Member';
     final timestamp = DateTime.now();
-
-    final newLog = ComplaintProgressUpdate(
-      note: note,
-      status: status,
-      timestamp: timestamp,
-      updatedBy: updaterName,
-      images: images,
-    );
-
-    setState(() {
-      final currentUpdates = List<ComplaintProgressUpdate>.from(_complaint.progressUpdates)..add(newLog);
-      _complaint = _complaint.copyWith(
-        status: status,
-        progressUpdates: currentUpdates,
-        workInProgress: status == 'InProgress' ? newLog : _complaint.workInProgress,
-        resolutionDetails: status == 'Resolved' ? newLog : _complaint.resolutionDetails,
-      );
-    });
+    final previousComplaint = _complaint;
 
     try {
+      final uploadedImages = await _uploadPendingAttachments(images);
+      final newLog = ComplaintProgressUpdate(
+        note: note,
+        status: status,
+        timestamp: timestamp,
+        updatedBy: updaterName,
+        images: uploadedImages,
+      );
+
       await ref.read(complaintsRepoProvider).addProgressLog(
             complaintId: _complaint.id,
             note: note,
             status: status,
             updatedBy: updaterName,
-            images: images,
+            images: uploadedImages,
           );
-    } catch (_) {}
+
+      if (!mounted) return;
+      final currentUpdates = List<ComplaintProgressUpdate>.from(_complaint.progressUpdates)..add(newLog);
+      final resolvedLocal = await _resolveComplaintAttachments(
+        _complaint.copyWith(
+          status: status,
+          progressUpdates: currentUpdates,
+          workInProgress: status == 'InProgress' ? newLog : _complaint.workInProgress,
+          resolutionDetails: status == 'Resolved' ? newLog : _complaint.resolutionDetails,
+        ),
+      );
+      if (mounted) {
+        setState(() => _complaint = resolvedLocal);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _complaint = previousComplaint);
+      }
+      _showErrorSnackBar(e);
+      return;
+    }
 
     if (mounted) {
       final lang = ref.read(appLanguageProvider);
@@ -424,7 +487,16 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                 final user = ref.read(currentUserProvider);
                 final updaterName = user?.name ?? user?.email ?? update.updatedBy ?? 'Staff';
 
-                setState(() {
+                try {
+                  final uploadedImages = await _uploadPendingAttachments(images);
+                  await ref.read(complaintsRepoProvider).editProgressLog(
+                        complaintId: _complaint.id,
+                        logIndex: index,
+                        note: note,
+                        status: status,
+                        updatedBy: updaterName,
+                        images: uploadedImages,
+                      );
                   final list = List<ComplaintProgressUpdate>.from(_complaint.progressUpdates);
                   if (index >= 0 && index < list.length) {
                     list[index] = ComplaintProgressUpdate(
@@ -432,22 +504,16 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                       status: status,
                       timestamp: list[index].timestamp,
                       updatedBy: updaterName,
-                      images: images,
+                      images: uploadedImages,
                     );
                   }
-                  _complaint = _complaint.copyWith(progressUpdates: list);
-                });
-
-                try {
-                  await ref.read(complaintsRepoProvider).editProgressLog(
-                        complaintId: _complaint.id,
-                        logIndex: index,
-                        note: note,
-                        status: status,
-                        updatedBy: updaterName,
-                        images: images,
-                      );
-                } catch (_) {}
+                  final resolved = await _resolveComplaintAttachments(_complaint.copyWith(progressUpdates: list));
+                  if (mounted) {
+                    setState(() => _complaint = resolved);
+                  }
+                } catch (e) {
+                  _showErrorSnackBar(e);
+                }
               },
             ),
           ),
@@ -470,7 +536,16 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
             final user = ref.read(currentUserProvider);
             final updaterName = user?.name ?? user?.email ?? update.updatedBy ?? 'Staff';
 
-            setState(() {
+            try {
+              final uploadedImages = await _uploadPendingAttachments(images);
+              await ref.read(complaintsRepoProvider).editProgressLog(
+                    complaintId: _complaint.id,
+                    logIndex: index,
+                    note: note,
+                    status: status,
+                    updatedBy: updaterName,
+                    images: uploadedImages,
+                  );
               final list = List<ComplaintProgressUpdate>.from(_complaint.progressUpdates);
               if (index >= 0 && index < list.length) {
                 list[index] = ComplaintProgressUpdate(
@@ -478,22 +553,16 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                   status: status,
                   timestamp: list[index].timestamp,
                   updatedBy: updaterName,
-                  images: images,
+                  images: uploadedImages,
                 );
               }
-              _complaint = _complaint.copyWith(progressUpdates: list);
-            });
-
-            try {
-              await ref.read(complaintsRepoProvider).editProgressLog(
-                    complaintId: _complaint.id,
-                    logIndex: index,
-                    note: note,
-                    status: status,
-                    updatedBy: updaterName,
-                    images: images,
-                  );
-            } catch (_) {}
+              final resolved = await _resolveComplaintAttachments(_complaint.copyWith(progressUpdates: list));
+              if (mounted) {
+                setState(() => _complaint = resolved);
+              }
+            } catch (e) {
+              _showErrorSnackBar(e);
+            }
           },
         ),
       );
@@ -589,19 +658,23 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                         ),
                         onPressed: () async {
                           Navigator.pop(ctx);
-                          setState(() {
-                            final list = List<ComplaintProgressUpdate>.from(_complaint.progressUpdates);
-                            if (index >= 0 && index < list.length) {
-                              list.removeAt(index);
-                            }
-                            _complaint = _complaint.copyWith(progressUpdates: list);
-                          });
                           try {
                             await ref.read(complaintsRepoProvider).deleteProgressLog(
                                   complaintId: _complaint.id,
                                   logIndex: index,
                                 );
-                          } catch (_) {}
+                            if (mounted) {
+                              setState(() {
+                                final list = List<ComplaintProgressUpdate>.from(_complaint.progressUpdates);
+                                if (index >= 0 && index < list.length) {
+                                  list.removeAt(index);
+                                }
+                                _complaint = _complaint.copyWith(progressUpdates: list);
+                              });
+                            }
+                          } catch (e) {
+                            _showErrorSnackBar(e);
+                          }
                         },
                         child: Text(deleteText, style: const TextStyle(fontWeight: FontWeight.bold)),
                       ),
@@ -655,19 +728,23 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
             ),
             onPressed: () async {
               Navigator.pop(ctx);
-              setState(() {
-                final list = List<ComplaintProgressUpdate>.from(_complaint.progressUpdates);
-                if (index >= 0 && index < list.length) {
-                  list.removeAt(index);
-                }
-                _complaint = _complaint.copyWith(progressUpdates: list);
-              });
               try {
                 await ref.read(complaintsRepoProvider).deleteProgressLog(
                       complaintId: _complaint.id,
                       logIndex: index,
                     );
-              } catch (_) {}
+                if (mounted) {
+                  setState(() {
+                    final list = List<ComplaintProgressUpdate>.from(_complaint.progressUpdates);
+                    if (index >= 0 && index < list.length) {
+                      list.removeAt(index);
+                    }
+                    _complaint = _complaint.copyWith(progressUpdates: list);
+                  });
+                }
+              } catch (e) {
+                _showErrorSnackBar(e);
+              }
             },
             child: Text(deleteText),
           ),
@@ -847,20 +924,24 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                             final newText = descController.text.trim();
                             Navigator.pop(dialogCtx);
                             if (newText.isNotEmpty) {
-                              setState(() {
-                                _complaint = _complaint.copyWith(
-                                  description: newText,
-                                  title: newText.split('\n').first,
-                                  category: selectedCategory,
-                                );
-                              });
                               try {
                                 await ref.read(complaintsRepoProvider).updateComplaint(
                                       complaintId: _complaint.id,
                                       problem: newText,
                                       category: selectedCategory,
                                     );
-                              } catch (_) {}
+                                if (mounted) {
+                                  setState(() {
+                                    _complaint = _complaint.copyWith(
+                                      description: newText,
+                                      title: newText.split('\n').first,
+                                      category: selectedCategory,
+                                    );
+                                  });
+                                }
+                              } catch (e) {
+                                _showErrorSnackBar(e);
+                              }
                             }
                           },
                           child: Text(saveText, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
@@ -944,20 +1025,24 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                 final newText = descController.text.trim();
                 Navigator.pop(ctx);
                 if (newText.isNotEmpty) {
-                  setState(() {
-                    _complaint = _complaint.copyWith(
-                      description: newText,
-                      title: newText.split('\n').first,
-                      category: selectedCategory,
-                    );
-                  });
                   try {
                     await ref.read(complaintsRepoProvider).updateComplaint(
                           complaintId: _complaint.id,
                           problem: newText,
                           category: selectedCategory,
                         );
-                  } catch (_) {}
+                    if (mounted) {
+                      setState(() {
+                        _complaint = _complaint.copyWith(
+                          description: newText,
+                          title: newText.split('\n').first,
+                          category: selectedCategory,
+                        );
+                      });
+                    }
+                  } catch (e) {
+                    _showErrorSnackBar(e);
+                  }
                 }
               },
               child: Text(saveText),
@@ -1059,13 +1144,15 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                           Navigator.pop(ctx);
                           try {
                             await ref.read(complaintsRepoProvider).deleteComplaint(_complaint.id);
-                          } catch (_) {}
-                          if (mounted) {
-                            if (widget.onBack != null) {
-                              widget.onBack!();
-                            } else {
-                              Navigator.pop(context, true);
+                            if (mounted) {
+                              if (widget.onBack != null) {
+                                widget.onBack!();
+                              } else {
+                                Navigator.pop(context, true);
+                              }
                             }
+                          } catch (e) {
+                            _showErrorSnackBar(e);
                           }
                         },
                         child: Text(deleteText, style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -1124,13 +1211,15 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
               Navigator.pop(ctx);
               try {
                 await ref.read(complaintsRepoProvider).deleteComplaint(_complaint.id);
-              } catch (_) {}
-              if (mounted) {
-                if (widget.onBack != null) {
-                  widget.onBack!();
-                } else {
-                  Navigator.pop(context, true); // Pop back to list with refresh signal
+                if (mounted) {
+                  if (widget.onBack != null) {
+                    widget.onBack!();
+                  } else {
+                    Navigator.pop(context, true); // Pop back to list with refresh signal
+                  }
                 }
+              } catch (e) {
+                _showErrorSnackBar(e);
               }
             },
             child: Text(deleteText),

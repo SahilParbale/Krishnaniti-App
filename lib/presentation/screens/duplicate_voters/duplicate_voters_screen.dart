@@ -176,23 +176,29 @@ class _DuplicateVotersScreenState extends ConsumerState<DuplicateVotersScreen> {
     if (result == true && mounted) {
       final messenger = ScaffoldMessenger.of(context);
       final repo = ref.read(duplicateVotersRepoProvider);
-      await repo.deleteVoter(voter.id);
-      _loadDuplicates();
+      try {
+        await repo.deleteVoter(voter.id);
+        _loadDuplicates();
 
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Duplicate record for $tName deleted successfully.',
-              mr: '$tName यांची दुबार नोंद यशस्वीरित्या हटवली.',
-              hi: '$tName का डुप्लिकेट रिकॉर्ड सफलतापूर्वक हटा दिया गया।',
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              AppTranslations.pick(
+                lang,
+                en: 'Duplicate record for $tName deleted successfully.',
+                mr: '$tName यांची दुबार नोंद यशस्वीरित्या हटवली.',
+                hi: '$tName का डुप्लिकेट रिकॉर्ड सफलतापूर्वक हटा दिया गया।',
+              ),
             ),
+            backgroundColor: const Color(0xFF16A34A),
+            duration: const Duration(seconds: 2),
           ),
-          backgroundColor: const Color(0xFF16A34A),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+        );
+      } catch (e) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Failed to delete duplicate voter: $e'), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 

@@ -134,7 +134,11 @@ class _DesktopWardProblemsViewState extends ConsumerState<DesktopWardProblemsVie
             color: Colors.white,
             borderRadius: BorderRadius.circular(20),
           ),
-          child: const NewComplaintScreen(),
+          child: const NewComplaintScreen(
+            initialTab: 'Complaints',
+            initialCategory: 'SelfIdentified',
+            hidePersonalHelp: true,
+          ),
         ),
       ),
     ).then((res) {

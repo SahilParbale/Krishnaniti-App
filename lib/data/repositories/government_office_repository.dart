@@ -45,14 +45,18 @@ class GovernmentOfficeRepository {
       }
 
       final cacheKey = 'government_office_${_tenantId ?? 'default'}';
-      final response = await DeltaSyncCache.sync(cacheKey, (lastSyncedAt) async {
-        var q = dbQuery;
-        if (lastSyncedAt != null) {
-          q = q.gt('updated_at', lastSyncedAt);
-        }
-        final res = await q.order('created_at', ascending: false);
-        return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      });
+      final response = await DeltaSyncCache.sync(
+        cacheKey,
+        (lastSyncedAt) async {
+          var q = dbQuery;
+          if (lastSyncedAt != null) {
+            q = q.gt('created_at', lastSyncedAt);
+          }
+          final res = await q.order('created_at', ascending: false);
+          return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        },
+        updatedField: 'created_at',
+      );
       return (response as List<dynamic>)
           .map((item) => GovernmentOfficeModel.fromJson(item as Map<String, dynamic>))
           .toList();
@@ -88,30 +92,30 @@ class GovernmentOfficeRepository {
         .select()
         .single();
 
+    await DeltaSyncCache.clear('government_office_${_tenantId ?? 'default'}');
     return GovernmentOfficeModel.fromJson(res);
   }
 
   Future<GovernmentOfficeModel> updateOffice(GovernmentOfficeModel office) async {
     final payload = office.toJson();
     payload.remove('id');
+    payload.remove('created_at');
     var query = _client.from('government_offices').update(payload).eq('id', office.id);
     if (_tenantId != null && _tenantId!.isNotEmpty) {
       query = query.eq('tenant_id', _tenantId!);
     }
     await query;
+    await DeltaSyncCache.clear('government_office_${_tenantId ?? 'default'}');
     return office;
   }
 
   Future<bool> deleteOffice(String id) async {
-    try {
-      var query = _client.from('government_offices').delete().eq('id', id);
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        query = query.eq('tenant_id', _tenantId!);
-      }
-      await query;
-      return true;
-    } catch (_) {
-      return false;
+    var query = _client.from('government_offices').delete().eq('id', id);
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
+      query = query.eq('tenant_id', _tenantId!);
     }
+    await query;
+    await DeltaSyncCache.clear('government_office_${_tenantId ?? 'default'}');
+    return true;
   }
 }

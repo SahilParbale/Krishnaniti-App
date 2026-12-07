@@ -92,6 +92,7 @@ class HousingSocietyRepository {
         .select()
         .single();
 
+    await DeltaSyncCache.clear('housing_society_${_tenantId ?? 'default'}');
     return HousingSocietyModel.fromJson(res);
   }
 
@@ -103,6 +104,7 @@ class HousingSocietyRepository {
       query = query.eq('tenant_id', _tenantId!);
     }
     await query;
+    await DeltaSyncCache.clear('housing_society_${_tenantId ?? 'default'}');
   }
 
   Future<void> deleteSociety(String id) async {
@@ -111,6 +113,7 @@ class HousingSocietyRepository {
       query = query.eq('tenant_id', _tenantId!);
     }
     await query;
+    await DeltaSyncCache.clear('housing_society_${_tenantId ?? 'default'}');
   }
 
   Future<Map<String, dynamic>> getStatistics() async {

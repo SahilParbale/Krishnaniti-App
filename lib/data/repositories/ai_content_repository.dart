@@ -84,14 +84,18 @@ class AiContentRepository {
         query = query.eq('tenant_id', _tenantId!);
       }
       final cacheKey = 'ai_content_${_tenantId ?? 'default'}';
-      final response = await DeltaSyncCache.sync(cacheKey, (lastSyncedAt) async {
-        var q = query;
-        if (lastSyncedAt != null) {
-          q = q.gt('updated_at', lastSyncedAt);
-        }
-        final res = await q.order('created_at', ascending: false);
-        return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      });
+      final response = await DeltaSyncCache.sync(
+        cacheKey,
+        (lastSyncedAt) async {
+          var q = query;
+          if (lastSyncedAt != null) {
+            q = q.gt('created_at', lastSyncedAt);
+          }
+          final res = await q.order('created_at', ascending: false);
+          return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        },
+        updatedField: 'created_at',
+      );
       return (response as List<dynamic>).map((item) {
         final map = Map<String, dynamic>.from(item as Map);
         final itemId = map['id']?.toString() ?? '';
@@ -129,31 +133,18 @@ class AiContentRepository {
       'created_at': DateTime.now().toIso8601String(),
     };
 
-    try {
-      final res = await _client.from('ai_history').insert(payload).select().single();
-      return AiContentHistoryItem.fromJson(res);
-    } catch (_) {
-      return AiContentHistoryItem(
-        id: 'ai-gen-${DateTime.now().millisecondsSinceEpoch}',
-        title: topic.trim(),
-        contentType: type,
-        tone: tone,
-        language: language,
-        generatedContent: generatedText,
-        createdAt: DateTime.now(),
-        isFavorite: false,
-      );
-    }
+    final res = await _client.from('ai_history').insert(payload).select().single();
+    await DeltaSyncCache.clear('ai_content_${_tenantId ?? 'default'}');
+    return AiContentHistoryItem.fromJson(res);
   }
 
   Future<void> deleteHistoryItem(String id) async {
-    try {
-      var query = _client.from('ai_history').delete().eq('id', id);
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        query = query.eq('tenant_id', _tenantId!);
-      }
-      await query;
-    } catch (_) {}
+    var query = _client.from('ai_history').delete().eq('id', id);
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
+      query = query.eq('tenant_id', _tenantId!);
+    }
+    await query;
+    await DeltaSyncCache.clear('ai_content_${_tenantId ?? 'default'}');
   }
 
   Future<bool> toggleFavorite(String id) async {

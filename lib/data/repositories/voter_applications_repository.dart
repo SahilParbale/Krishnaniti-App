@@ -87,17 +87,20 @@ class VoterApplicationsRepository {
         .select()
         .single();
 
+    await DeltaSyncCache.clear('voter_applications_${_tenantId ?? 'default'}');
     return VoterApplicationModel.fromJson(res);
   }
 
   Future<void> updateApplication(VoterApplicationModel application) async {
     final data = application.toJson();
     data.remove('id');
+    data['updated_at'] = DateTime.now().toIso8601String();
     var query = _client.from('voter_applications').update(data).eq('id', application.id);
     if (_tenantId != null && _tenantId!.isNotEmpty) {
       query = query.eq('tenant_id', _tenantId!);
     }
     await query;
+    await DeltaSyncCache.clear('voter_applications_${_tenantId ?? 'default'}');
   }
 
   Future<void> deleteApplication(String id) async {
@@ -106,6 +109,7 @@ class VoterApplicationsRepository {
       query = query.eq('tenant_id', _tenantId!);
     }
     await query;
+    await DeltaSyncCache.clear('voter_applications_${_tenantId ?? 'default'}');
   }
 
   Future<List<VoterModel>> searchVoters(String query) async {

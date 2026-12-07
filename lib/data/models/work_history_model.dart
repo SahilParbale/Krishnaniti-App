@@ -49,6 +49,7 @@ class WorkHistoryModel {
   final String? citizenName;
   final double? amount;
   final int? peopleBenefited;
+  final String? imageUrl;
   final double feedbackRating;
   final int feedbackCount;
   final List<WorkFeedbackModel> feedbacks;
@@ -65,6 +66,7 @@ class WorkHistoryModel {
     this.citizenName,
     this.amount,
     this.peopleBenefited,
+    this.imageUrl,
     this.feedbackRating = 4.8,
     this.feedbackCount = 0,
     this.feedbacks = const [],
@@ -108,6 +110,7 @@ class WorkHistoryModel {
       citizenName: json['citizen_name']?.toString() ?? json['citizenName']?.toString(),
       amount: amount,
       peopleBenefited: peopleBenefited,
+      imageUrl: json['image_url']?.toString() ?? json['imageUrl']?.toString(),
       feedbackRating: (json['feedback_rating'] as num?)?.toDouble() ?? 4.8,
       feedbackCount: (json['feedback_count'] as num?)?.toInt() ?? parsedFeedbacks.length,
       feedbacks: parsedFeedbacks,
@@ -127,6 +130,7 @@ class WorkHistoryModel {
       'citizen_name': citizenName,
       'amount': amount,
       'people_benefited': peopleBenefited,
+      if (imageUrl != null && imageUrl!.isNotEmpty) 'image_url': imageUrl,
       'feedback_rating': feedbackRating,
       'feedback_count': feedbackCount,
       'feedbacks': feedbacks.map((f) => f.toJson()).toList(),
@@ -145,6 +149,7 @@ class WorkHistoryModel {
     String? citizenName,
     double? amount,
     int? peopleBenefited,
+    String? imageUrl,
     double? feedbackRating,
     int? feedbackCount,
     List<WorkFeedbackModel>? feedbacks,
@@ -161,6 +166,7 @@ class WorkHistoryModel {
       citizenName: citizenName ?? this.citizenName,
       amount: amount ?? this.amount,
       peopleBenefited: peopleBenefited ?? this.peopleBenefited,
+      imageUrl: imageUrl ?? this.imageUrl,
       feedbackRating: feedbackRating ?? this.feedbackRating,
       feedbackCount: feedbackCount ?? this.feedbackCount,
       feedbacks: feedbacks ?? this.feedbacks,

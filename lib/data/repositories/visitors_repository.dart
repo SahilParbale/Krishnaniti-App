@@ -32,7 +32,7 @@ class VisitorsRepository {
         query = query.eq('tenant_id', _tenantId!);
       }
       if (canUseDelta && cached.lastSyncedAt != null && cached.rows.isNotEmpty) {
-        query = query.gt('updated_at', cached.lastSyncedAt!);
+        query = query.gt('visit_date', cached.lastSyncedAt!);
       }
 
       final response = await query.order('visit_date', ascending: false).limit(200);
@@ -40,7 +40,12 @@ class VisitorsRepository {
           .map((item) => Map<String, dynamic>.from(item as Map))
           .toList();
       final mergedRows = canUseDelta
-          ? await DeltaSyncCache.mergeAndSave(cacheKey, cached.rows, deltaRows)
+          ? await DeltaSyncCache.mergeAndSave(
+              cacheKey,
+              cached.rows,
+              deltaRows,
+              updatedField: 'visit_date',
+            )
           : deltaRows;
 
       final list = mergedRows.map((item) => VisitorModel.fromJson(item)).toList();
@@ -123,37 +128,32 @@ class VisitorsRepository {
   }
 
   Future<VisitorModel?> addVisitor(VisitorModel visitor) async {
-    try {
-      final payload = visitor.toJson(tenantId: _tenantId);
-      final response = await _client.from('visitors').insert(payload).select().single();
-      return VisitorModel.fromJson(response);
-    } catch (_) {
-      return null;
-    }
+    final payload = visitor.toJson(tenantId: _tenantId);
+    final response = await _client.from('visitors').insert(payload).select().single();
+    await DeltaSyncCache.clear('visitors_${_tenantId ?? 'default'}');
+    return VisitorModel.fromJson(response);
   }
 
   Future<void> updateVisitor(String id, Map<String, dynamic> updates) async {
-    try {
-      var query = _client.from('visitors').update(updates).eq('id', id);
+    var query = _client.from('visitors').update(updates).eq('id', id);
 
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        query = query.eq('tenant_id', _tenantId!);
-      }
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
+      query = query.eq('tenant_id', _tenantId!);
+    }
 
-      await query;
-    } catch (_) {}
+    await query;
+    await DeltaSyncCache.clear('visitors_${_tenantId ?? 'default'}');
   }
 
   Future<void> deleteVisitor(String id) async {
-    try {
-      var query = _client.from('visitors').delete().eq('id', id);
+    var query = _client.from('visitors').delete().eq('id', id);
 
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        query = query.eq('tenant_id', _tenantId!);
-      }
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
+      query = query.eq('tenant_id', _tenantId!);
+    }
 
-      await query;
-    } catch (_) {}
+    await query;
+    await DeltaSyncCache.clear('visitors_${_tenantId ?? 'default'}');
   }
 }
 

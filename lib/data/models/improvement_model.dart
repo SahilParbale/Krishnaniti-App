@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/utils/db_payload_utils.dart';
 
 class ImprovementModel {
   final String id;
@@ -42,27 +43,34 @@ class ImprovementModel {
       peopleBenefited: (json['metadata']?['people_benefited'] as num?)?.toInt() ??
           (json['people_benefited'] as num?)?.toInt() ??
           (json['peopleBenefited'] as num?)?.toInt(),
-      estimatedBudget: (json['estimated_budget'] as num?)?.toDouble() ??
+      estimatedBudget: (json['metadata']?['estimated_budget'] as num?)?.toDouble() ??
+          (json['estimated_budget'] as num?)?.toDouble() ??
           (json['budget'] as num?)?.toDouble(),
       createdAt: json['created_at'] ?? json['createdAt'] ?? '',
-      proposedBy: json['proposed_by'] ?? json['proposedBy'],
+      proposedBy: json['metadata']?['proposed_by']?.toString() ??
+          json['proposed_by'] ??
+          json['proposedBy'],
     );
   }
 
-  Map<String, dynamic> toJson() {
+  Map<String, dynamic> toJson({String? tenantId}) {
+    final cleanDate = DbPayloadUtils.nullableDate(completionDate);
+    final cleanTenantId = DbPayloadUtils.nullableUuid(tenantId);
     return {
-      'id': id,
       'title': title,
       'description': description,
       'votes': votes,
       'location': location,
       'area': area,
       'status': status,
-      'completion_date': completionDate,
-      'people_benefited': peopleBenefited,
-      'estimated_budget': estimatedBudget,
-      'created_at': createdAt,
-      'proposed_by': proposedBy,
+      'completion_date': cleanDate,
+      'metadata': {
+        if (peopleBenefited != null) 'people_benefited': peopleBenefited,
+        if (estimatedBudget != null) 'estimated_budget': estimatedBudget,
+        if (DbPayloadUtils.nullableText(proposedBy) != null) 'proposed_by': proposedBy!.trim(),
+      },
+      if (cleanTenantId != null) 'tenant_id': cleanTenantId,
+      if (createdAt.trim().isNotEmpty) 'created_at': createdAt.trim(),
     };
   }
 

@@ -1,3 +1,5 @@
+import '../../core/utils/db_payload_utils.dart';
+
 class VoterModel {
   final String id;
   final String nameMarathi;
@@ -202,23 +204,27 @@ class VoterModel {
   }
 
   Map<String, dynamic> toJson() {
+    final partNo = DbPayloadUtils.nullableInt(booth);
+    final cleanTenantId = DbPayloadUtils.nullableUuid(tenantId);
     return {
       'name_marathi': nameMarathi,
       'name_english': nameEnglish,
       'epic_no': epicNo,
-      'booth': booth,
-      'serial_no': serialNo,
+      if (partNo != null) 'part_no': partNo,
+      if (serialNo != null) 'serial_no': serialNo.toString(),
       'address_marathi': address,
-      'house_no': houseNo,
+      'address_english': address,
+      'house_no': DbPayloadUtils.nullableText(houseNo),
       'age': age,
       'gender': gender,
-      'mobile': mobile,
-      'caste': caste,
-      'favour': favour,
+      'mobile': DbPayloadUtils.nullableText(mobile),
+      'caste': DbPayloadUtils.nullableText(caste),
+      'favour': DbPayloadUtils.nullableText(favour),
       'is_friend_relative': isFriendRelative,
-      'tenant_id': tenantId,
-      'polling_station': pollingStation,
-      'relation_type': relationType,
+      if (cleanTenantId != null) 'tenant_id': cleanTenantId,
+      if (DbPayloadUtils.nullableText(pollingStation) != null)
+        'ward_no': pollingStation!.trim(),
+      'relation_type': DbPayloadUtils.nullableText(relationType),
     };
   }
 }

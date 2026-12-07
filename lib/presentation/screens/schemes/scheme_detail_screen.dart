@@ -277,21 +277,33 @@ class _SchemeDetailScreenState extends ConsumerState<SchemeDetailScreen> {
                                       eligibility: eligCtrl.text.trim(),
                                       documents: docCtrl.text.trim(),
                                     );
-                                    Navigator.pop(sheetCtx);
-                                    setState(() {
-                                      _scheme = updated;
-                                      _isSaving = true;
-                                    });
-                                    await ref.read(schemesRepoProvider).updateScheme(updated);
-                                    if (mounted) {
-                                      setState(() => _isSaving = false);
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(
-                                          content: Text(AppTranslations.pick(lang, en: 'Scheme updated successfully!', mr: 'योजना माहिती अद्यतनित केली!', hi: 'योजना विवरण सफलतापूर्वक अपडेट किया गया!')),
-                                          backgroundColor: const Color(0xFF16A34A),
-                                        ),
-                                      );
-                                      if (widget.onSchemeUpdated != null) widget.onSchemeUpdated!();
+                                    setState(() => _isSaving = true);
+                                    try {
+                                      await ref.read(schemesRepoProvider).updateScheme(updated);
+                                      if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                                      if (mounted) {
+                                        setState(() {
+                                          _scheme = updated;
+                                          _isSaving = false;
+                                        });
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text(AppTranslations.pick(lang, en: 'Scheme updated successfully!', mr: 'योजना माहिती अद्यतनित केली!', hi: 'योजना विवरण सफलतापूर्वक अपडेट किया गया!')),
+                                            backgroundColor: const Color(0xFF16A34A),
+                                          ),
+                                        );
+                                        if (widget.onSchemeUpdated != null) widget.onSchemeUpdated!();
+                                      }
+                                    } catch (e) {
+                                      if (mounted) {
+                                        setState(() => _isSaving = false);
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text('Failed to update scheme: $e'),
+                                            backgroundColor: Colors.red,
+                                          ),
+                                        );
+                                      }
                                     }
                                   },
                             child: Text(
@@ -341,13 +353,21 @@ class _SchemeDetailScreenState extends ConsumerState<SchemeDetailScreen> {
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),
             onPressed: () async {
               Navigator.pop(dlgCtx);
-              await ref.read(schemesRepoProvider).deleteScheme(_scheme.id);
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(AppTranslations.pick(lang, en: 'Scheme deleted.', mr: 'योजना हटवली.', hi: 'योजना हटाई गई।'))),
-                );
-                if (widget.onSchemeUpdated != null) widget.onSchemeUpdated!();
-                Navigator.pop(context);
+              try {
+                await ref.read(schemesRepoProvider).deleteScheme(_scheme.id);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(AppTranslations.pick(lang, en: 'Scheme deleted.', mr: 'योजना हटवली.', hi: 'योजना हटाई गई।'))),
+                  );
+                  if (widget.onSchemeUpdated != null) widget.onSchemeUpdated!();
+                  Navigator.pop(context);
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Failed to delete scheme: $e'), backgroundColor: Colors.red),
+                  );
+                }
               }
             },
             child: Text(AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएँ')),
@@ -1155,11 +1175,23 @@ class _SchemeApplicationSheetState extends ConsumerState<_SchemeApplicationSheet
                               createdAt: DateTime.now(),
                             );
 
-                            await ref.read(schemesRepoProvider).createApplication(app);
-                            if (!mounted) return;
-                            setState(() => _isSubmitting = false);
-                            nav.pop();
-                            widget.onApplied();
+                            try {
+                              await ref.read(schemesRepoProvider).createApplication(app);
+                              if (!mounted) return;
+                              setState(() => _isSubmitting = false);
+                              nav.pop();
+                              widget.onApplied();
+                            } catch (e) {
+                              if (mounted) {
+                                setState(() => _isSubmitting = false);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Failed to submit application: $e'),
+                                    backgroundColor: Colors.red,
+                                  ),
+                                );
+                              }
+                            }
                           },
                     child: _isSubmitting
                         ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))

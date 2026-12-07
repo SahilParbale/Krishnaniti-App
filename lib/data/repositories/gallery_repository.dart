@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/services/supabase_service.dart';
@@ -25,14 +26,18 @@ class GalleryRepository {
       }
 
       final cacheKey = 'gallery_${_tenantId ?? 'default'}';
-      final response = await DeltaSyncCache.sync(cacheKey, (lastSyncedAt) async {
-        var q = query;
-        if (lastSyncedAt != null) {
-          q = q.gt('updated_at', lastSyncedAt);
-        }
-        final res = await q.order('date', ascending: false);
-        return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      });
+      final response = await DeltaSyncCache.sync(
+        cacheKey,
+        (lastSyncedAt) async {
+          var q = query;
+          if (lastSyncedAt != null) {
+            q = q.gt('created_at', lastSyncedAt);
+          }
+          final res = await q.order('date', ascending: false);
+          return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        },
+        updatedField: 'created_at',
+      );
       final rawList = response as List<dynamic>;
 
       final List<GalleryItemModel> items = [];
@@ -76,9 +81,19 @@ class GalleryRepository {
     }
   }
 
+  Future<String> uploadImageBytes(Uint8List bytes, String fileName) {
+    return SupabaseService.instance.uploadBytes(
+      bucket: 'app-assets',
+      module: 'gallery',
+      bytes: bytes,
+      fileName: fileName,
+    );
+  }
+
   Future<GalleryItemModel> addGalleryItem(GalleryItemModel item) async {
     final payload = item.toJson(tenantId: _tenantId);
     final res = await _client.from('gallery').insert(payload).select().single();
+    await DeltaSyncCache.clear('gallery_${_tenantId ?? 'default'}');
     return GalleryItemModel.fromJson(Map<String, dynamic>.from(res));
   }
 
@@ -89,17 +104,17 @@ class GalleryRepository {
       query = query.eq('tenant_id', _tenantId!);
     }
     await query;
+    await DeltaSyncCache.clear('gallery_${_tenantId ?? 'default'}');
     return item;
   }
 
   Future<void> deleteGalleryItem(String id) async {
-    try {
-      var query = _client.from('gallery').delete().eq('id', id);
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        query = query.eq('tenant_id', _tenantId!);
-      }
-      await query;
-    } catch (_) {}
+    var query = _client.from('gallery').delete().eq('id', id);
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
+      query = query.eq('tenant_id', _tenantId!);
+    }
+    await query;
+    await DeltaSyncCache.clear('gallery_${_tenantId ?? 'default'}');
   }
 
   Future<bool> toggleFavorite(String id) async {

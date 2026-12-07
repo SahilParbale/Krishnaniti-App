@@ -329,16 +329,24 @@ class _AiContentStudioScreenState extends ConsumerState<AiContentStudioScreen>
     );
 
     if (confirmed == true) {
-      final repo = ref.read(aiContentRepoProvider);
-      await repo.deleteHistoryItem(id);
-      final updated = await repo.getHistory();
-      if (mounted) {
-        setState(() {
-          _allHistory = updated;
-          if (_lastGeneratedItem?.id == id) {
-            _lastGeneratedItem = null;
-          }
-        });
+      try {
+        final repo = ref.read(aiContentRepoProvider);
+        await repo.deleteHistoryItem(id);
+        final updated = await repo.getHistory();
+        if (mounted) {
+          setState(() {
+            _allHistory = updated;
+            if (_lastGeneratedItem?.id == id) {
+              _lastGeneratedItem = null;
+            }
+          });
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Failed to delete item: $e'), backgroundColor: Colors.red),
+          );
+        }
       }
     }
   }

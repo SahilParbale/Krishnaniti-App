@@ -675,9 +675,17 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
                   category: 'Cooperative',
                   societyName: deptController.text.trim().isEmpty ? null : deptController.text.trim(),
                 );
-                await ref.read(teamRepoProvider).addTeamMember(member);
-                if (ctx.mounted) Navigator.pop(ctx);
-                _fetchOffices();
+                try {
+                  await ref.read(teamRepoProvider).addTeamMember(member);
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  _fetchOffices();
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Failed to add employee: $e'), backgroundColor: Colors.red),
+                    );
+                  }
+                }
               },
             ),
           ],

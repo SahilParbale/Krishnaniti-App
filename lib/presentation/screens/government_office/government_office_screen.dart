@@ -480,25 +480,37 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
                                   );
 
                                   final repo = ref.read(governmentOfficeRepoProvider);
-                                  await repo.addOffice(newOffice);
-                                  await _loadData();
+                                  try {
+                                    await repo.addOffice(newOffice);
+                                    await _loadData();
 
-                                  if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                                  if (mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          AppTranslations.pick(
-                                            lang,
-                                            en: 'Office added successfully!',
-                                            mr: 'सरकारी कार्यालय यशस्वीरित्या जोडले गेले!',
-                                            hi: 'सरकारी कार्यालय सफलतापूर्वक जोड़ा गया!',
+                                    if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            AppTranslations.pick(
+                                              lang,
+                                              en: 'Office added successfully!',
+                                              mr: 'सरकारी कार्यालय यशस्वीरित्या जोडले गेले!',
+                                              hi: 'सरकारी कार्यालय सफलतापूर्वक जोड़ा गया!',
+                                            ),
                                           ),
+                                          backgroundColor: const Color(0xFF16A34A),
+                                          behavior: SnackBarBehavior.floating,
                                         ),
-                                        backgroundColor: const Color(0xFF16A34A),
-                                        behavior: SnackBarBehavior.floating,
-                                      ),
-                                    );
+                                      );
+                                    }
+                                  } catch (e) {
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text('Failed to add office: $e'),
+                                          backgroundColor: Colors.red,
+                                          behavior: SnackBarBehavior.floating,
+                                        ),
+                                      );
+                                    }
                                   }
                                 },
                                 label: Text(
@@ -754,57 +766,68 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
                                       .toList();
 
                                   final teamRepo = ref.read(teamRepoProvider);
+                                  try {
+                                    if (editingStaff != null) {
+                                      final updated = editingStaff.copyWith(
+                                        name: staffNameCtrl.text.trim(),
+                                        mobile: fullMobile,
+                                        role: staffRoleCtrl.text.trim(),
+                                        area: staffAreaCtrl.text.trim().isNotEmpty ? staffAreaCtrl.text.trim() : null,
+                                        category: 'Cooperative',
+                                        keywords: keywordsList,
+                                      );
+                                      await teamRepo.updateTeamMember(updated);
+                                    } else {
+                                      final newStaff = TeamMemberModel(
+                                        id: 'stf-${DateTime.now().millisecondsSinceEpoch}',
+                                        name: staffNameCtrl.text.trim(),
+                                        mobile: fullMobile,
+                                        role: staffRoleCtrl.text.trim(),
+                                        area: staffAreaCtrl.text.trim().isNotEmpty ? staffAreaCtrl.text.trim() : null,
+                                        category: 'Cooperative',
+                                        keywords: keywordsList,
+                                        joinedDate: DateTime.now(),
+                                        canAssignWork: false,
+                                      );
+                                      await teamRepo.addTeamMember(newStaff);
+                                    }
 
-                                  if (editingStaff != null) {
-                                    final updated = editingStaff.copyWith(
-                                      name: staffNameCtrl.text.trim(),
-                                      mobile: fullMobile,
-                                      role: staffRoleCtrl.text.trim(),
-                                      area: staffAreaCtrl.text.trim().isNotEmpty ? staffAreaCtrl.text.trim() : null,
-                                      category: 'Cooperative',
-                                      keywords: keywordsList,
-                                    );
-                                    await teamRepo.updateTeamMember(updated);
-                                  } else {
-                                    final newStaff = TeamMemberModel(
-                                      id: 'stf-${DateTime.now().millisecondsSinceEpoch}',
-                                      name: staffNameCtrl.text.trim(),
-                                      mobile: fullMobile,
-                                      role: staffRoleCtrl.text.trim(),
-                                      area: staffAreaCtrl.text.trim().isNotEmpty ? staffAreaCtrl.text.trim() : null,
-                                      category: 'Cooperative',
-                                      keywords: keywordsList,
-                                      joinedDate: DateTime.now(),
-                                      canAssignWork: false,
-                                    );
-                                    await teamRepo.addTeamMember(newStaff);
-                                  }
+                                    await _loadData();
 
-                                  await _loadData();
-
-                                  if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                                  if (mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          editingStaff != null
-                                              ? AppTranslations.pick(
-                                                  lang,
-                                                  en: 'Worker updated successfully!',
-                                                  mr: 'कर्मचारी माहिती अद्यतनित केली!',
-                                                  hi: 'कर्मचारी जानकारी अपडेट की गई!',
-                                                )
-                                              : AppTranslations.pick(
-                                                  lang,
-                                                  en: 'Worker added successfully!',
-                                                  mr: 'कर्मचारी यशस्वीरित्या जोडला गेला!',
-                                                  hi: 'कर्मचारी सफलतापूर्वक जोड़ा गया!',
-                                                ),
+                                    if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            editingStaff != null
+                                                ? AppTranslations.pick(
+                                                    lang,
+                                                    en: 'Worker updated successfully!',
+                                                    mr: 'कर्मचारी माहिती अद्यतनित केली!',
+                                                    hi: 'कर्मचारी जानकारी अपडेट की गई!',
+                                                  )
+                                                : AppTranslations.pick(
+                                                    lang,
+                                                    en: 'Worker added successfully!',
+                                                    mr: 'कर्मचारी यशस्वीरित्या जोडला गेला!',
+                                                    hi: 'कर्मचारी सफलतापूर्वक जोड़ा गया!',
+                                                  ),
+                                          ),
+                                          backgroundColor: const Color(0xFF16A34A),
+                                          behavior: SnackBarBehavior.floating,
                                         ),
-                                        backgroundColor: const Color(0xFF16A34A),
-                                        behavior: SnackBarBehavior.floating,
-                                      ),
-                                    );
+                                      );
+                                    }
+                                  } catch (e) {
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text('Failed to save worker: $e'),
+                                          backgroundColor: Colors.red,
+                                          behavior: SnackBarBehavior.floating,
+                                        ),
+                                      );
+                                    }
                                   }
                                 },
                                 label: Text(
@@ -888,24 +911,36 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
             ),
             onPressed: () async {
               Navigator.pop(ctx);
-              final repo = ref.read(governmentOfficeRepoProvider);
-              await repo.deleteOffice(item.id);
-              await _loadData();
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      AppTranslations.pick(
-                        lang,
-                        en: 'Office entry deleted',
-                        mr: 'कार्यालय हटवले गेले',
-                        hi: 'कार्यालय हटाया गया',
+              try {
+                final repo = ref.read(governmentOfficeRepoProvider);
+                await repo.deleteOffice(item.id);
+                await _loadData();
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        AppTranslations.pick(
+                          lang,
+                          en: 'Office entry deleted',
+                          mr: 'कार्यालय हटवले गेले',
+                          hi: 'कार्यालय हटाया गया',
+                        ),
                       ),
+                      backgroundColor: Colors.red,
+                      behavior: SnackBarBehavior.floating,
                     ),
-                    backgroundColor: Colors.red,
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Failed to delete office: $e'),
+                      backgroundColor: Colors.red,
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
               }
             },
             child: Text(
@@ -971,24 +1006,36 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
             ),
             onPressed: () async {
               Navigator.pop(ctx);
-              final teamRepo = ref.read(teamRepoProvider);
-              await teamRepo.deleteTeamMember(member.id);
-              await _loadData();
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      AppTranslations.pick(
-                        lang,
-                        en: 'Worker deleted successfully',
-                        mr: 'कर्मचारी हटवला गेला',
-                        hi: 'कर्मचारी सफलतापूर्वक हटाया गया',
+              try {
+                final teamRepo = ref.read(teamRepoProvider);
+                await teamRepo.deleteTeamMember(member.id);
+                await _loadData();
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        AppTranslations.pick(
+                          lang,
+                          en: 'Worker deleted successfully',
+                          mr: 'कर्मचारी हटवला गेला',
+                          hi: 'कर्मचारी सफलतापूर्वक हटाया गया',
+                        ),
                       ),
+                      backgroundColor: Colors.red,
+                      behavior: SnackBarBehavior.floating,
                     ),
-                    backgroundColor: Colors.red,
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Failed to delete worker: $e'),
+                      backgroundColor: Colors.red,
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
               }
             },
             child: Text(

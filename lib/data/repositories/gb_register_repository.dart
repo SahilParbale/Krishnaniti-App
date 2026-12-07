@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/delta_sync_cache.dart';
+import '../../core/utils/db_payload_utils.dart';
 import '../models/gb_register_entry_model.dart';
 
 final gbRegisterRepoProvider = Provider<GbRegisterRepository>((ref) {
@@ -52,7 +53,8 @@ class GbRegisterRepository {
 
   Future<GbRegisterEntryModel> addEntry(GbRegisterEntryModel entry) async {
     final payload = {
-      'meeting_date': entry.meetingDate,
+      'meeting_date': DbPayloadUtils.nullableDate(entry.meetingDate) ??
+          DateTime.now().toIso8601String().split('T').first,
       'meeting_type': entry.meetingType,
       'subject': entry.subject,
       'description': entry.description,
@@ -62,18 +64,18 @@ class GbRegisterRepository {
       'beneficiaries': entry.beneficiaries,
       'response': entry.response,
       'tags': entry.tags,
-      if (entry.resolutionNo != null) 'resolution_no': entry.resolutionNo,
-      'tenant_id': _tenantId,
+      if (_tenantId != null && _tenantId!.isNotEmpty) 'tenant_id': _tenantId,
       'created_at': DateTime.now().toIso8601String(),
     };
 
     final res = await _client.from('gb_diary').insert(payload).select().single();
+    await DeltaSyncCache.clear('gb_register_${_tenantId ?? 'default'}');
     return GbRegisterEntryModel.fromJson(Map<String, dynamic>.from(res));
   }
 
   Future<GbRegisterEntryModel> updateEntry(GbRegisterEntryModel updatedEntry) async {
     final payload = {
-      'meeting_date': updatedEntry.meetingDate,
+      'meeting_date': DbPayloadUtils.nullableDate(updatedEntry.meetingDate),
       'meeting_type': updatedEntry.meetingType,
       'subject': updatedEntry.subject,
       'description': updatedEntry.description,
@@ -83,7 +85,6 @@ class GbRegisterRepository {
       'beneficiaries': updatedEntry.beneficiaries,
       'response': updatedEntry.response,
       'tags': updatedEntry.tags,
-      if (updatedEntry.resolutionNo != null) 'resolution_no': updatedEntry.resolutionNo,
       'updated_at': DateTime.now().toIso8601String(),
     };
 
@@ -92,19 +93,17 @@ class GbRegisterRepository {
       query = query.eq('tenant_id', _tenantId!);
     }
     await query;
+    await DeltaSyncCache.clear('gb_register_${_tenantId ?? 'default'}');
     return updatedEntry;
   }
 
   Future<bool> deleteEntry(String id) async {
-    try {
-      var query = _client.from('gb_diary').delete().eq('id', id);
-      if (_tenantId != null) {
-        query = query.eq('tenant_id', _tenantId!);
-      }
-      await query;
-      return true;
-    } catch (_) {
-      return false;
+    var query = _client.from('gb_diary').delete().eq('id', id);
+    if (_tenantId != null) {
+      query = query.eq('tenant_id', _tenantId!);
     }
+    await query;
+    await DeltaSyncCache.clear('gb_register_${_tenantId ?? 'default'}');
+    return true;
   }
 }
