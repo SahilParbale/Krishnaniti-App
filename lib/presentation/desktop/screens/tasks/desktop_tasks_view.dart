@@ -1033,6 +1033,8 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView> {
       ),
       child: DesktopFullWidthTable(
         child: DataTable(
+          dataRowMinHeight: 56,
+          dataRowMaxHeight: double.infinity,
           columns: [
             DataColumn(label: Text(AppTranslations.getReportColumn('title', lang), style: const TextStyle(fontWeight: FontWeight.w700))),
             DataColumn(label: Text(AppTranslations.getReportColumn('priority', lang), style: const TextStyle(fontWeight: FontWeight.w700))),
@@ -1045,16 +1047,32 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView> {
             return DataRow(
               cells: [
                 DataCell(
-                  AppTranslatedText(
-                    task.title,
-                    targetLanguage: lang,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 280),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: AppTranslatedText(
+                        task.title,
+                        targetLanguage: lang,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
                   ),
                 ),
                 DataCell(_buildPriorityBadge(task.priority, lang)),
                 DataCell(Text(AppTranslations.getStatus(task.status, lang))),
                 DataCell(Text(_formatTaskDate(task, lang))),
-                DataCell(_buildLocalizedLocationText(locRaw, lang)),
+                DataCell(
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 200),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: _buildLocalizedLocationText(locRaw, lang),
+                    ),
+                  ),
+                ),
               ],
             );
           }).toList(),

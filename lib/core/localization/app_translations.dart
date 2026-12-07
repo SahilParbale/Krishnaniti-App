@@ -666,7 +666,20 @@ class AppTranslations {
 
   /// Helper to get report column title in given language
   static String getReportColumn(String columnKey, String lang) {
-    return t('common.report_columns.$columnKey', lang: lang);
+    final val = t('common.report_columns.$columnKey', lang: lang);
+    if (val != 'common.report_columns.$columnKey') return val;
+    switch (columnKey) {
+      case 'work_title':
+        return pick(lang, en: 'Work Title', mr: 'कामाचे शीर्षक', hi: 'कार्य शीर्षक');
+      case 'location':
+        return pick(lang, en: 'Location', mr: 'ठिकाण', hi: 'स्थान');
+      case 'actions':
+        return pick(lang, en: 'Actions', mr: 'कृती', hi: 'कार्रवाई');
+      case '#':
+        return pick(lang, en: '#', mr: 'क्र.', hi: 'क्र.');
+      default:
+        return val;
+    }
   }
 
   /// Helper to get navigation title in given language across all 39 screens & groups

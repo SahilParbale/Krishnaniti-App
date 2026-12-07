@@ -1126,6 +1126,8 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView> {
         child: DesktopFullWidthTable(
           child: DataTable(
           headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
+          dataRowMinHeight: 56,
+          dataRowMaxHeight: double.infinity,
           columnSpacing: 24,
           horizontalMargin: 20,
           columns: [
@@ -1176,25 +1178,35 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView> {
                   ),
                 ),
                 DataCell(
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      AppTranslatedText(
-                        displayTitle,
-                        targetLanguage: lang,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0F172A)),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 320),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AppTranslatedText(
+                            displayTitle,
+                            targetLanguage: lang,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0F172A)),
+                          ),
+                          if (item.description.trim().isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            AppTranslatedText(
+                              item.description,
+                              targetLanguage: lang,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B), height: 1.35),
+                            ),
+                          ],
+                        ],
                       ),
-                      AppTranslatedText(
-                        item.description,
-                        targetLanguage: lang,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
                 DataCell(

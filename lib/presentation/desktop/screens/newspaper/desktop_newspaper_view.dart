@@ -1217,6 +1217,8 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView> {
         child: DesktopFullWidthTable(
           child: DataTable(
           headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
+          dataRowMinHeight: 56,
+          dataRowMaxHeight: double.infinity,
           columnSpacing: 24,
           horizontalMargin: 20,
           columns: [
@@ -1270,25 +1272,32 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView> {
                 DataCell(
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 320),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        AppTranslatedText(
-                          item.titleFor(lang),
-                          targetLanguage: lang,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0F172A)),
-                        ),
-                        AppTranslatedText(
-                          item.descriptionFor(lang),
-                          targetLanguage: lang,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                        ),
-                      ],
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AppTranslatedText(
+                            item.titleFor(lang),
+                            targetLanguage: lang,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0F172A)),
+                          ),
+                          if (item.descriptionFor(lang).trim().isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            AppTranslatedText(
+                              item.descriptionFor(lang),
+                              targetLanguage: lang,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B), height: 1.35),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
