@@ -30,16 +30,22 @@ class DesktopSchemesView extends ConsumerStatefulWidget {
 class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView> {
   String _activeTab = 'schemes'; // 'schemes' | 'applications'
   String _activeCategory = 'All';
+  String _appStatusFilter = 'All'; // 'All' | 'Pending' | 'Approved' | 'Rejected'
   String _viewMode = 'grid'; // 'grid' | 'table'
   String _searchQuery = '';
+  String _appSearchQuery = '';
   int? _expandedSchemeId;
   int _displayedLimit = 20;
 
   bool _loading = true;
   List<SchemeModel> _schemes = [];
+  List<SchemeApplicationModel> _applications = [];
 
   List<SchemeModel> get _visibleSchemes =>
       _filteredSchemes.take(_displayedLimit).toList();
+
+  List<SchemeApplicationModel> get _visibleApplications =>
+      _filteredApplications.take(_displayedLimit).toList();
 
   static const List<Map<String, String>> _categories = [
     {'id': 'All', 'en': 'All', 'mr': 'सर्व', 'hi': 'सभी'},
@@ -62,10 +68,14 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView> {
     setState(() => _loading = true);
     try {
       final repo = ref.read(schemesRepoProvider);
-      final list = await repo.getSchemes();
+      final schemesFuture = repo.getSchemes();
+      final appsFuture = repo.getApplications();
+      final list = await schemesFuture;
+      final apps = await appsFuture;
       if (mounted) {
         setState(() {
           _schemes = list;
+          _applications = apps;
           _loading = false;
         });
       }
@@ -87,6 +97,33 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView> {
         final matchDesc = s.description.toLowerCase().contains(q);
         final matchBenefits = s.benefits.toLowerCase().contains(q);
         if (!matchName && !matchDesc && !matchBenefits) return false;
+      }
+      return true;
+    }).toList();
+  }
+
+  List<SchemeApplicationModel> get _filteredApplications {
+    return _applications.where((app) {
+      if (_appStatusFilter != 'All' &&
+          app.status.toLowerCase() != _appStatusFilter.toLowerCase()) {
+        return false;
+      }
+      if (_appSearchQuery.trim().isNotEmpty) {
+        final q = _appSearchQuery.toLowerCase().trim();
+        final matchName = app.applicantName.toLowerCase().contains(q);
+        final matchMobile = app.mobile.toLowerCase().contains(q);
+        final matchAddress = app.address.toLowerCase().contains(q);
+        final matchScheme = (app.schemeName ?? '').toLowerCase().contains(q);
+        final matchNotes = (app.notes ?? '').toLowerCase().contains(q);
+        final matchBenefit = (app.benefit ?? '').toLowerCase().contains(q);
+        if (!matchName &&
+            !matchMobile &&
+            !matchAddress &&
+            !matchScheme &&
+            !matchNotes &&
+            !matchBenefit) {
+          return false;
+        }
       }
       return true;
     }).toList();
@@ -188,7 +225,7 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView> {
                   items: {
                     ...ref.watch(wardSetupProvider).schemeCategories,
                     category,
-                  }.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
+                  }.map((c) => DropdownMenuItem(value: c, child: Text(_localizedCategory(c, dlgLang)))).toList(),
                   onChanged: (val) {
                     if (val != null) setDlgState(() => category = val);
                   },
@@ -276,8 +313,12 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView> {
   @override
   Widget build(BuildContext context) {
     final lang = ref.watch(appLanguageProvider);
+    final isApps = _activeTab == 'applications';
     final items = _filteredSchemes;
     final visibleItems = _visibleSchemes;
+    final appItems = _filteredApplications;
+    final visibleApps = _visibleApplications;
+    final currentTotal = isApps ? appItems.length : items.length;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -287,18 +328,25 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // 1. Header (matching SchemeList.tsx lines 180-200)
-            _buildHeader(lang, items.length),
+            _buildHeader(lang, currentTotal),
 
             const SizedBox(height: 16),
 
             DesktopOverviewCard(
-              title: AppTranslations.pick(
-                lang,
-                en: 'Schemes Overview',
-                mr: 'योजना आढावा',
-                hi: 'योजना अवलोकन',
-              ),
-              count: items.length,
+              title: isApps
+                  ? AppTranslations.pick(
+                      lang,
+                      en: 'Applications Overview',
+                      mr: 'अर्ज आढावा',
+                      hi: 'आवेदन अवलोकन',
+                    )
+                  : AppTranslations.pick(
+                      lang,
+                      en: 'Schemes Overview',
+                      mr: 'योजना आढावा',
+                      hi: 'योजना अवलोकन',
+                    ),
+              count: currentTotal,
               lang: lang,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -308,36 +356,70 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView> {
 
                   const SizedBox(height: 16),
 
-                  // 3. Category Filter Pills & Search (matching lines 212-276)
-                  if (_activeTab == 'schemes') ...[
+                  if (!isApps) ...[
+                    // 3. Category Filter Pills & Search (matching lines 212-276)
                     _buildCategoryPills(lang),
                     const SizedBox(height: 16),
                     _buildSearchBar(lang),
                     const SizedBox(height: 16),
+
+                    // 4. Content Area (Schemes)
+                    if (_loading)
+                      _buildLoadingGrid()
+                    else if (items.isEmpty)
+                      _buildEmptyState(lang)
+                    else if (_viewMode == 'grid')
+                      _buildSchemesGrid(visibleItems, lang)
+                    else
+                      _buildReportTable(visibleItems, lang),
+
+                    // 5. Pagination Load More Footer
+                    if (!_loading && items.isNotEmpty)
+                      AppLoadMoreFooter(
+                        currentCount: visibleItems.length,
+                        totalCount: items.length,
+                        pageSize: 20,
+                        onLoadMore: () {
+                          setState(() => _displayedLimit += 20);
+                        },
+                        label: lang == 'mr' ? 'योजना' : (lang == 'hi' ? 'योजनाएं' : 'schemes'),
+                        isMarathi: lang == 'mr',
+                      ),
+                  ] else ...[
+                    // 3. Status Filter Pills & Search (Applications)
+                    _buildApplicationStatusPills(lang),
+                    const SizedBox(height: 16),
+                    _buildAppSearchBar(lang),
+                    const SizedBox(height: 16),
+
+                    // 4. Content Area (Applications)
+                    if (_loading)
+                      _buildLoadingGrid()
+                    else if (appItems.isEmpty)
+                      _buildEmptyApplicationsState(lang)
+                    else if (_viewMode == 'grid')
+                      _buildApplicationsGrid(visibleApps, lang)
+                    else
+                      _buildApplicationsTable(visibleApps, lang),
+
+                    // 5. Pagination Load More Footer
+                    if (!_loading && appItems.isNotEmpty)
+                      AppLoadMoreFooter(
+                        currentCount: visibleApps.length,
+                        totalCount: appItems.length,
+                        pageSize: 20,
+                        onLoadMore: () {
+                          setState(() => _displayedLimit += 20);
+                        },
+                        label: AppTranslations.pick(
+                          lang,
+                          en: 'applications',
+                          mr: 'अर्ज',
+                          hi: 'आवेदन',
+                        ),
+                        isMarathi: lang == 'mr',
+                      ),
                   ],
-
-                  // 4. Content Area
-                  if (_loading)
-                    _buildLoadingGrid()
-                  else if (items.isEmpty)
-                    _buildEmptyState(lang)
-                  else if (_viewMode == 'grid')
-                    _buildSchemesGrid(visibleItems, lang)
-                  else
-                    _buildReportTable(visibleItems, lang),
-
-                  // 5. Pagination Load More Footer
-                  if (!_loading && items.isNotEmpty)
-                    AppLoadMoreFooter(
-                      currentCount: visibleItems.length,
-                      totalCount: items.length,
-                      pageSize: 20,
-                      onLoadMore: () {
-                        setState(() => _displayedLimit += 20);
-                      },
-                      label: lang == 'mr' ? 'योजना' : (lang == 'hi' ? 'योजनाएं' : 'schemes'),
-                      isMarathi: lang == 'mr',
-                    ),
                 ],
               ),
             ),
@@ -430,7 +512,9 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView> {
             ),
             const SizedBox(width: 8),
             ElevatedButton(
-              onPressed: _openAddSchemeDialog,
+              onPressed: _activeTab == 'applications'
+                  ? () => _openAddApplicationDialog()
+                  : _openAddSchemeDialog,
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF0284C7),
                 foregroundColor: Colors.white,
@@ -444,7 +528,14 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView> {
                   const Icon(Icons.add, size: 16, color: Colors.white),
                   const SizedBox(width: 8),
                   Text(
-                    AppTranslations.t('schemes.add_scheme', lang: lang),
+                    _activeTab == 'applications'
+                        ? AppTranslations.pick(
+                            lang,
+                            en: 'New Application',
+                            mr: 'नवीन अर्ज',
+                            hi: 'नया आवेदन',
+                          )
+                        : AppTranslations.t('schemes.add_scheme', lang: lang),
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
@@ -802,7 +893,7 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView> {
                           ),
                           const SizedBox(width: 8),
                           ElevatedButton.icon(
-                            onPressed: () {},
+                            onPressed: () => _openAddApplicationDialog(initialScheme: scheme),
                             icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
                             label: Text(
                               AppTranslations.pick(
@@ -866,6 +957,8 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView> {
       ),
       child: DesktopFullWidthTable(
         child: DataTable(
+          dataRowMinHeight: 56,
+          dataRowMaxHeight: double.infinity,
           columns: [
             DataColumn(label: Text(AppTranslations.getReportColumn('sr_no', lang), style: const TextStyle(fontWeight: FontWeight.w700))),
             DataColumn(label: Text(AppTranslations.getReportColumn('scheme_name', lang), style: const TextStyle(fontWeight: FontWeight.w700))),
@@ -880,29 +973,782 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView> {
               cells: [
                 DataCell(Text(AppTranslations.formatDigits(idx, lang))),
                 DataCell(
-                  AppTranslatedText(
-                    s.localizedNameFor(lang),
-                    targetLanguage: lang,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 220),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: AppTranslatedText(
+                        s.localizedNameFor(lang),
+                        targetLanguage: lang,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
                   ),
                 ),
                 DataCell(Text(_localizedCategory(s.category, lang))),
                 DataCell(
-                  AppTranslatedText(
-                    s.localizedEligibilityFor(lang),
-                    targetLanguage: lang,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 280),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: AppTranslatedText(
+                        s.localizedEligibilityFor(lang),
+                        targetLanguage: lang,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12, height: 1.35),
+                      ),
+                    ),
                   ),
                 ),
                 DataCell(
-                  AppTranslatedText(
-                    s.localizedBenefitsFor(lang),
-                    targetLanguage: lang,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 280),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: AppTranslatedText(
+                        s.localizedBenefitsFor(lang),
+                        targetLanguage: lang,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12, height: 1.35),
+                      ),
+                    ),
                   ),
                 ),
               ],
             );
           }).toList(),
         ),
+      ),
+    );
+  }
+
+  // --- Applications Tab UI & Actions ---
+  String _localizedAppStatus(String status, String lang) {
+    switch (status.toLowerCase()) {
+      case 'approved':
+        return AppTranslations.pick(lang, en: 'Approved', mr: 'मंजूर', hi: 'स्वीकृत');
+      case 'rejected':
+        return AppTranslations.pick(lang, en: 'Rejected', mr: 'नाकारले', hi: 'अस्वीकृत');
+      case 'pending':
+      default:
+        return AppTranslations.pick(lang, en: 'Pending', mr: 'प्रलंबित', hi: 'लंबित');
+    }
+  }
+
+  Widget _buildApplicationStatusPills(String lang) {
+    final statuses = [
+      {'id': 'All', 'en': 'All', 'mr': 'सर्व', 'hi': 'सभी'},
+      {'id': 'Pending', 'en': 'Pending', 'mr': 'प्रलंबित', 'hi': 'लंबित'},
+      {'id': 'Approved', 'en': 'Approved', 'mr': 'मंजूर', 'hi': 'स्वीकृत'},
+      {'id': 'Rejected', 'en': 'Rejected', 'mr': 'नाकारले', 'hi': 'अस्वीकृत'},
+    ];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: statuses.map((s) {
+          final isSelected = _appStatusFilter == s['id'];
+          final label = s[lang] ?? s['en']!;
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: InkWell(
+              onTap: () => setState(() {
+                _appStatusFilter = s['id']!;
+                _displayedLimit = 20;
+              }),
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                decoration: BoxDecoration(
+                  color: isSelected ? const Color(0xFF0284C7) : Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: isSelected ? const Color(0xFF0284C7) : const Color(0xFFE2E8F0),
+                  ),
+                ),
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                    color: isSelected ? Colors.white : const Color(0xFF475569),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _buildAppSearchBar(String lang) {
+    return TextField(
+      onChanged: (v) => setState(() {
+        _appSearchQuery = v;
+        _displayedLimit = 20;
+      }),
+      decoration: InputDecoration(
+        hintText: AppTranslations.pick(
+          lang,
+          en: 'Search applications by applicant, mobile, scheme, address...',
+          mr: 'अर्जदाराचे नाव, मोबाईल, योजना, पत्त्यानुसार शोधा...',
+          hi: 'आवेदक, मोबाइल, योजना, पते से खोजें...',
+        ),
+        prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF94A3B8)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        filled: true,
+        fillColor: Colors.white,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildApplicationsGrid(List<SchemeApplicationModel> apps, String lang) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = constraints.maxWidth >= 980
+            ? 3
+            : (constraints.maxWidth >= 620 ? 2 : 1);
+        final cardWidth = (constraints.maxWidth - (cols - 1) * 16) / cols;
+        return Wrap(
+          spacing: 16,
+          runSpacing: 16,
+          children: apps.map((app) {
+            final rawSchemeTitle = app.schemeName != null && app.schemeName!.isNotEmpty
+                ? SchemeModel.extractLocalized(app.schemeName!, lang != 'en')
+                : (_schemes
+                        .where((s) => s.id == app.schemeId)
+                        .map((s) => s.localizedNameFor(lang))
+                        .firstOrNull ??
+                    AppTranslations.pick(lang, en: 'Scheme', mr: 'योजना', hi: 'योजना'));
+            return SizedBox(
+              width: cardWidth,
+              child: Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: AppTranslatedText(
+                            app.applicantName,
+                            targetLanguage: lang,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: app.statusBgColor,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            _localizedAppStatus(app.status, lang),
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: app.statusColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    AppTranslatedText(
+                      rawSchemeTitle,
+                      targetLanguage: lang,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF0369A1),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        const Icon(Icons.phone_outlined, size: 14, color: Color(0xFF64748B)),
+                        const SizedBox(width: 6),
+                        Text(
+                          app.mobile.isNotEmpty ? AppTranslations.formatDigits(app.mobile, lang) : '-',
+                          style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
+                        ),
+                      ],
+                    ),
+                    if (app.address.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(Icons.location_on_outlined, size: 14, color: Color(0xFF64748B)),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: AppTranslatedText(
+                              app.address,
+                              targetLanguage: lang,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    if ((app.benefit ?? '').isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF0FDF4),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFBBF7D0)),
+                        ),
+                        child: AppTranslatedText(
+                          '${AppTranslations.pick(lang, en: 'Benefit', mr: 'लाभ', hi: 'लाभ')}: ${app.benefit}',
+                          targetLanguage: lang,
+                          style: const TextStyle(fontSize: 12, color: Color(0xFF15803D)),
+                        ),
+                      ),
+                    ],
+                    if ((app.rejectionReason ?? '').isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFFECACA)),
+                        ),
+                        child: AppTranslatedText(
+                          '${AppTranslations.pick(lang, en: 'Reason', mr: 'कारण', hi: 'कारण')}: ${app.rejectionReason}',
+                          targetLanguage: lang,
+                          style: const TextStyle(fontSize: 12, color: Color(0xFFB91C1C)),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        TextButton.icon(
+                          onPressed: () => _openUpdateApplicationStatusDialog(app),
+                          icon: const Icon(Icons.edit_outlined, size: 15),
+                          label: Text(
+                            AppTranslations.pick(
+                              lang,
+                              en: 'Update Status',
+                              mr: 'स्थिती बदला',
+                              hi: 'स्थिति बदलें',
+                            ),
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                          ),
+                          style: TextButton.styleFrom(
+                            foregroundColor: const Color(0xFF0284C7),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => _confirmDeleteApplication(app),
+                          icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFDC2626)),
+                          tooltip: AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएं'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }).toList(),
+        );
+      },
+    );
+  }
+
+  Widget _buildApplicationsTable(List<SchemeApplicationModel> apps, String lang) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: DesktopFullWidthTable(
+        child: DataTable(
+          dataRowMinHeight: 56,
+          dataRowMaxHeight: double.infinity,
+          columns: [
+            DataColumn(label: Text(AppTranslations.getReportColumn('sr_no', lang), style: const TextStyle(fontWeight: FontWeight.w700))),
+            DataColumn(label: Text(AppTranslations.pick(lang, en: 'Applicant', mr: 'अर्जदार', hi: 'आवेदक'), style: const TextStyle(fontWeight: FontWeight.w700))),
+            DataColumn(label: Text(AppTranslations.pick(lang, en: 'Mobile', mr: 'मोबाईल', hi: 'मोबाइल'), style: const TextStyle(fontWeight: FontWeight.w700))),
+            DataColumn(label: Text(AppTranslations.getReportColumn('scheme_name', lang), style: const TextStyle(fontWeight: FontWeight.w700))),
+            DataColumn(label: Text(AppTranslations.pick(lang, en: 'Address', mr: 'पत्ता', hi: 'पता'), style: const TextStyle(fontWeight: FontWeight.w700))),
+            DataColumn(label: Text(AppTranslations.pick(lang, en: 'Status', mr: 'स्थिती', hi: 'स्थिति'), style: const TextStyle(fontWeight: FontWeight.w700))),
+            DataColumn(label: Text(AppTranslations.pick(lang, en: 'Actions', mr: 'कृती', hi: 'कार्रवाई'), style: const TextStyle(fontWeight: FontWeight.w700))),
+          ],
+          rows: apps.asMap().entries.map((entry) {
+            final idx = entry.key + 1;
+            final app = entry.value;
+            final schemeTitle = app.schemeName != null && app.schemeName!.isNotEmpty
+                ? SchemeModel.extractLocalized(app.schemeName!, lang != 'en')
+                : (_schemes
+                        .where((s) => s.id == app.schemeId)
+                        .map((s) => s.localizedNameFor(lang))
+                        .firstOrNull ??
+                    '-');
+            return DataRow(
+              cells: [
+                DataCell(Text(AppTranslations.formatDigits(idx, lang))),
+                DataCell(
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 180),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: AppTranslatedText(
+                        app.applicantName,
+                        targetLanguage: lang,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ),
+                ),
+                DataCell(Text(app.mobile.isNotEmpty ? AppTranslations.formatDigits(app.mobile, lang) : '-')),
+                DataCell(
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 220),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: AppTranslatedText(
+                        schemeTitle,
+                        targetLanguage: lang,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ),
+                DataCell(
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 220),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: app.address.isNotEmpty
+                          ? AppTranslatedText(
+                              app.address,
+                              targetLanguage: lang,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12, height: 1.35),
+                            )
+                          : const Text('-'),
+                    ),
+                  ),
+                ),
+                DataCell(
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: app.statusBgColor,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      _localizedAppStatus(app.status, lang),
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: app.statusColor),
+                    ),
+                  ),
+                ),
+                DataCell(
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        onPressed: () => _openUpdateApplicationStatusDialog(app),
+                        icon: const Icon(Icons.edit_outlined, size: 18, color: Color(0xFF0284C7)),
+                        tooltip: AppTranslations.pick(lang, en: 'Update Status', mr: 'स्थिती बदला', hi: 'स्थिति बदलें'),
+                      ),
+                      IconButton(
+                        onPressed: () => _confirmDeleteApplication(app),
+                        icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFDC2626)),
+                        tooltip: AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएं'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyApplicationsState(String lang) {
+    final emptyMsg = AppTranslations.pick(
+      lang,
+      en: 'No scheme applications found',
+      mr: 'कोणतेही योजना अर्ज आढळले नाहीत',
+      hi: 'कोई योजना आवेदन नहीं मिला',
+    );
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 40),
+      alignment: Alignment.center,
+      child: Column(
+        children: [
+          const Icon(Icons.assignment_outlined, size: 40, color: Color(0xFF94A3B8)),
+          const SizedBox(height: 10),
+          Text(emptyMsg, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF475569))),
+        ],
+      ),
+    );
+  }
+
+  void _openAddApplicationDialog({SchemeModel? initialScheme}) {
+    final lang = ref.read(appLanguageProvider);
+    if (_schemes.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppTranslations.pick(
+              lang,
+              en: 'Please add a government scheme first.',
+              mr: 'कृपया प्रथम शासकीय योजना जोडा.',
+              hi: 'कृपया पहले एक सरकारी योजना जोड़ें।',
+            ),
+          ),
+        ),
+      );
+      return;
+    }
+
+    int selectedSchemeId = initialScheme?.id ?? _schemes.first.id;
+    final nameCtrl = TextEditingController();
+    final mobileCtrl = TextEditingController();
+    final addressCtrl = TextEditingController();
+    final notesCtrl = TextEditingController();
+    bool saving = false;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) {
+          final dlgLang = ref.read(appLanguageProvider);
+          return DesktopModalDialog(
+            title: AppTranslations.pick(
+              dlgLang,
+              en: 'New Scheme Application',
+              mr: 'नवीन योजना अर्ज',
+              hi: 'नया योजना आवेदन',
+            ),
+            subtitle: AppTranslations.pick(
+              dlgLang,
+              en: 'Register a citizen application for a government scheme',
+              mr: 'शासकीय योजनेसाठी नागरिकाचा अर्ज नोंदवा',
+              hi: 'सरकारी योजना के लिए नागरिक का आवेदन दर्ज करें',
+            ),
+            icon: Icons.assignment_ind_rounded,
+            width: 520,
+            onClose: () => Navigator.pop(ctx),
+            actions: [
+              DesktopModalDialog.cancelButton(ctx),
+              const SizedBox(width: 12),
+              DesktopModalDialog.primaryButton(
+                text: AppTranslations.pick(
+                  dlgLang,
+                  en: saving ? 'Saving...' : 'Submit Application',
+                  mr: saving ? 'जतन करत आहे...' : 'अर्ज सबमिट करा',
+                  hi: saving ? 'सहेजा जा रहा है...' : 'आवेदन जमा करें',
+                ),
+                onPressed: saving
+                    ? () {}
+                    : () async {
+                        if (nameCtrl.text.trim().isEmpty || mobileCtrl.text.trim().isEmpty) {
+                          return;
+                        }
+                        setDlgState(() => saving = true);
+                        final selectedScheme = _schemes
+                            .where((s) => s.id == selectedSchemeId)
+                            .firstOrNull;
+                        final app = SchemeApplicationModel(
+                          id: 0,
+                          schemeId: selectedSchemeId,
+                          schemeName: selectedScheme?.name,
+                          applicantName: nameCtrl.text.trim(),
+                          mobile: mobileCtrl.text.trim(),
+                          address: addressCtrl.text.trim(),
+                          status: 'Pending',
+                          notes: notesCtrl.text.trim().isEmpty ? null : notesCtrl.text.trim(),
+                          createdAt: DateTime.now(),
+                        );
+                        await ref.read(schemesRepoProvider).createApplication(app);
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (mounted) {
+                          setState(() => _activeTab = 'applications');
+                          _loadSchemes();
+                        }
+                      },
+              ),
+            ],
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  AppTranslations.pick(dlgLang, en: 'Select Scheme *', mr: 'योजना निवडा *', hi: 'योजना चुनें *'),
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                ),
+                const SizedBox(height: 6),
+                AppDropdown<int>(
+                  value: selectedSchemeId,
+                  height: 44,
+                  backgroundColor: const Color(0xFFF8FAFC),
+                  borderColor: const Color(0xFFE2E8F0),
+                  items: _schemes
+                      .map((s) => DropdownMenuItem(
+                            value: s.id,
+                            child: AppTranslatedText(
+                              s.localizedNameFor(dlgLang),
+                              targetLanguage: dlgLang,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ))
+                      .toList(),
+                  onChanged: (val) {
+                    if (val != null) setDlgState(() => selectedSchemeId = val);
+                  },
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  AppTranslations.pick(dlgLang, en: 'Applicant Name *', mr: 'अर्जदाराचे नाव *', hi: 'आवेदक का नाम *'),
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                ),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: nameCtrl,
+                  decoration: desktopInputDecoration(
+                    hintText: AppTranslations.pick(dlgLang, en: 'Full name of citizen', mr: 'नागरिकाचे पूर्ण नाव', hi: 'नागरिक का पूरा नाम'),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  AppTranslations.pick(dlgLang, en: 'Mobile Number *', mr: 'मोबाईल क्रमांक *', hi: 'मोबाइल नंबर *'),
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                ),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: mobileCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration: desktopInputDecoration(hintText: '98XXXXXXXX'),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  AppTranslations.pick(dlgLang, en: 'Address', mr: 'पत्ता', hi: 'पता'),
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                ),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: addressCtrl,
+                  maxLines: 2,
+                  decoration: desktopInputDecoration(
+                    hintText: AppTranslations.pick(dlgLang, en: 'Ward / Area / House no.', mr: 'प्रभाग / परिसर / घर क्र.', hi: 'वार्ड / क्षेत्र / मकान नं.'),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  AppTranslations.pick(dlgLang, en: 'Notes', mr: 'टिपा', hi: 'टिप्पणी'),
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                ),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: notesCtrl,
+                  maxLines: 2,
+                  decoration: desktopInputDecoration(
+                    hintText: AppTranslations.pick(dlgLang, en: 'Document checklist or remarks...', mr: 'कागदपत्रे किंवा शेरा...', hi: 'दस्तावेज़ या टिप्पणी...'),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _openUpdateApplicationStatusDialog(SchemeApplicationModel app) {
+    String selectedStatus = app.status;
+    final benefitCtrl = TextEditingController(text: app.benefit ?? '');
+    final reasonCtrl = TextEditingController(text: app.rejectionReason ?? '');
+    final notesCtrl = TextEditingController(text: app.notes ?? '');
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) {
+          final dlgLang = ref.read(appLanguageProvider);
+          return DesktopModalDialog(
+            title: AppTranslations.pick(
+              dlgLang,
+              en: 'Update Application Status',
+              mr: 'अर्जाची स्थिती अद्यतनित करा',
+              hi: 'आवेदन की स्थिति अपडेट करें',
+            ),
+            subtitle: app.applicantName,
+            icon: Icons.edit_note_rounded,
+            width: 480,
+            onClose: () => Navigator.pop(ctx),
+            actions: [
+              DesktopModalDialog.cancelButton(ctx),
+              const SizedBox(width: 12),
+              DesktopModalDialog.primaryButton(
+                text: AppTranslations.t('common.save', lang: dlgLang),
+                onPressed: () async {
+                  await ref.read(schemesRepoProvider).updateApplicationStatus(
+                        app.id,
+                        selectedStatus,
+                        benefit: selectedStatus == 'Approved' && benefitCtrl.text.trim().isNotEmpty
+                            ? benefitCtrl.text.trim()
+                            : null,
+                        rejectionReason: selectedStatus == 'Rejected' && reasonCtrl.text.trim().isNotEmpty
+                            ? reasonCtrl.text.trim()
+                            : null,
+                        notes: notesCtrl.text.trim().isEmpty ? null : notesCtrl.text.trim(),
+                      );
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  _loadSchemes();
+                },
+              ),
+            ],
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  AppTranslations.pick(dlgLang, en: 'Status', mr: 'स्थिती', hi: 'स्थिति'),
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                ),
+                const SizedBox(height: 6),
+                AppDropdown<String>(
+                  value: selectedStatus,
+                  height: 44,
+                  backgroundColor: const Color(0xFFF8FAFC),
+                  borderColor: const Color(0xFFE2E8F0),
+                  items: ['Pending', 'Approved', 'Rejected']
+                      .map((s) => DropdownMenuItem(value: s, child: Text(_localizedAppStatus(s, dlgLang))))
+                      .toList(),
+                  onChanged: (val) {
+                    if (val != null) setDlgState(() => selectedStatus = val);
+                  },
+                ),
+                if (selectedStatus == 'Approved') ...[
+                  const SizedBox(height: 14),
+                  Text(
+                    AppTranslations.pick(dlgLang, en: 'Benefit Granted', mr: 'दिलेला लाभ', hi: 'प्रदान किया गया लाभ'),
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: benefitCtrl,
+                    decoration: desktopInputDecoration(
+                      hintText: AppTranslations.pick(dlgLang, en: 'e.g. Rs. 15,000 subsidy', mr: 'उदा. रु. १५,००० अनुदान', hi: 'जैसे ₹15,000 सहायता'),
+                    ),
+                  ),
+                ],
+                if (selectedStatus == 'Rejected') ...[
+                  const SizedBox(height: 14),
+                  Text(
+                    AppTranslations.pick(dlgLang, en: 'Rejection Reason', mr: 'नाकारण्याचे कारण', hi: 'अस्वीकृति का कारण'),
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: reasonCtrl,
+                    decoration: desktopInputDecoration(
+                      hintText: AppTranslations.pick(dlgLang, en: 'Missing documents / ineligible...', mr: 'कागदपत्रे अपूर्ण / अपात्र...', hi: 'दस्तावेज़ अधूरे / अपात्र...'),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                Text(
+                  AppTranslations.pick(dlgLang, en: 'Notes', mr: 'टिपा', hi: 'टिप्पणी'),
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                ),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: notesCtrl,
+                  maxLines: 2,
+                  decoration: desktopInputDecoration(
+                    hintText: AppTranslations.pick(dlgLang, en: 'Additional remarks...', mr: 'अतिरिक्त शेरा...', hi: 'अतिरिक्त टिप्पणी...'),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _confirmDeleteApplication(SchemeApplicationModel app) {
+    final lang = ref.read(appLanguageProvider);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          AppTranslations.pick(lang, en: 'Delete Application', mr: 'अर्ज हटवा', hi: 'आवेदन हटाएं'),
+        ),
+        content: Text(
+          AppTranslations.pick(
+            lang,
+            en: 'Are you sure you want to delete the application for ${app.applicantName}?',
+            mr: '${app.applicantName} यांचा अर्ज हटवायचा आहे का?',
+            hi: 'क्या आप ${app.applicantName} का आवेदन हटाना चाहते हैं?',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(AppTranslations.t('common.cancel', lang: lang)),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              await ref.read(schemesRepoProvider).deleteApplication(app.id);
+              if (ctx.mounted) Navigator.pop(ctx);
+              _loadSchemes();
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),
+            child: Text(AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएं')),
+          ),
+        ],
       ),
     );
   }

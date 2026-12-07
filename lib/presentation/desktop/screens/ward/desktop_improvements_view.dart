@@ -1156,6 +1156,8 @@ class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsVie
         child: DesktopFullWidthTable(
           child: DataTable(
             headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
+            dataRowMinHeight: 56,
+            dataRowMaxHeight: double.infinity,
             columnSpacing: 24,
             horizontalMargin: 20,
             columns: [
@@ -1173,16 +1175,52 @@ class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsVie
                 cells: [
                   DataCell(Text(AppTranslations.formatDigits(index + 1, lang), style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)))),
                   DataCell(
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        AppTranslatedText(item.title, targetLanguage: lang, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0F172A))),
-                        AppTranslatedText(item.description, targetLanguage: lang, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
-                      ],
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 320),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AppTranslatedText(
+                              item.title,
+                              targetLanguage: lang,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0F172A)),
+                            ),
+                            if (item.description.trim().isNotEmpty) ...[
+                              const SizedBox(height: 3),
+                              AppTranslatedText(
+                                item.description,
+                                targetLanguage: lang,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B), height: 1.35),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-                  DataCell(AppTranslatedText('${item.location} ($areaText)', targetLanguage: lang, style: const TextStyle(fontSize: 12, color: Color(0xFF334155)))),
+                  DataCell(
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 200),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: AppTranslatedText(
+                          '${item.location} ($areaText)',
+                          targetLanguage: lang,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12, color: Color(0xFF334155)),
+                        ),
+                      ),
+                    ),
+                  ),
                   DataCell(_buildStatusBadge(item.status, lang)),
                   DataCell(Text(_formatDate(item.createdAt, lang), style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)))),
                   DataCell(Text(AppTranslations.formatDigits(item.votes, lang), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)))),

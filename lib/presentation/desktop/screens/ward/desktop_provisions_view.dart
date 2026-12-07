@@ -869,6 +869,8 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView> {
               DesktopFullWidthTable(
                 child: DataTable(
                   headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
+                  dataRowMinHeight: 56,
+                  dataRowMaxHeight: double.infinity,
                   columnSpacing: 28,
                   horizontalMargin: 24,
                   columns: [
@@ -884,47 +886,68 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView> {
                     return DataRow(
                       cells: [
                         DataCell(
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              AppTranslatedText(
-                                item.title,
-                                targetLanguage: lang,
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0F172A)),
-                              ),
-                              const SizedBox(height: 2),
-                              Row(
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 300),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFF1F5F9),
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: AppTranslatedText(
-                                      lang == 'en' ? item.category.toUpperCase() : item.category,
-                                      targetLanguage: lang,
-                                      style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
-                                    ),
+                                  AppTranslatedText(
+                                    item.title,
+                                    targetLanguage: lang,
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0F172A)),
                                   ),
-                                  if (item.letterReference.isNotEmpty) ...[
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      '${AppTranslations.pick(lang, en: 'Ref', mr: 'संदर्भ', hi: 'संदर्भ')}: ${AppTranslations.formatDigits(item.letterReference, lang)}',
-                                      style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                                    ),
-                                  ],
+                                  const SizedBox(height: 3),
+                                  Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFF1F5F9),
+                                          borderRadius: BorderRadius.circular(4),
+                                        ),
+                                        child: AppTranslatedText(
+                                          lang == 'en' ? item.category.toUpperCase() : item.category,
+                                          targetLanguage: lang,
+                                          style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                                        ),
+                                      ),
+                                      if (item.letterReference.isNotEmpty) ...[
+                                        const SizedBox(width: 6),
+                                        Flexible(
+                                          child: Text(
+                                            '${AppTranslations.pick(lang, en: 'Ref', mr: 'संदर्भ', hi: 'संदर्भ')}: ${AppTranslations.formatDigits(item.letterReference, lang)}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
                                 ],
                               ),
-                            ],
+                            ),
                           ),
                         ),
                         DataCell(
-                          AppTranslatedText(
-                            AppTranslations.getAreaName(item.area, lang),
-                            targetLanguage: lang,
-                            style: const TextStyle(fontSize: 12, color: Color(0xFF334155)),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 180),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              child: AppTranslatedText(
+                                AppTranslations.getAreaName(item.area, lang),
+                                targetLanguage: lang,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12, color: Color(0xFF334155)),
+                              ),
+                            ),
                           ),
                         ),
                         DataCell(

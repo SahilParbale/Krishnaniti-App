@@ -741,6 +741,8 @@ class _DesktopWardProblemsViewState extends ConsumerState<DesktopWardProblemsVie
       ),
       child: DesktopFullWidthTable(
         child: DataTable(
+          dataRowMinHeight: 56,
+          dataRowMaxHeight: double.infinity,
           columns: [
             DataColumn(label: Text(AppTranslations.getReportColumn('area', lang), style: const TextStyle(fontWeight: FontWeight.w700))),
             DataColumn(label: Text(AppTranslations.getReportColumn('title', lang), style: const TextStyle(fontWeight: FontWeight.w700))),
@@ -757,16 +759,32 @@ class _DesktopWardProblemsViewState extends ConsumerState<DesktopWardProblemsVie
             return DataRow(
               cells: [
                 DataCell(
-                  AppTranslatedText(
-                    AppTranslations.getAreaName(p.area ?? p.location ?? '-', lang),
-                    targetLanguage: lang,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 180),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: AppTranslatedText(
+                        AppTranslations.getAreaName(p.area ?? p.location ?? '-', lang),
+                        targetLanguage: lang,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ),
                 ),
                 DataCell(
-                  AppTranslatedText(
-                    p.title,
-                    targetLanguage: lang,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 300),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: AppTranslatedText(
+                        p.title,
+                        targetLanguage: lang,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
                   ),
                 ),
                 DataCell(_buildStatusBadge(p.status, lang)),
