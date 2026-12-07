@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/storage_cap_guard.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../providers/language_provider.dart';
@@ -97,6 +98,7 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
         type: att.type,
         name: att.name,
         size: att.size,
+        originalSize: att.originalSize,
       ));
     }
 
@@ -1777,6 +1779,16 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
 
     if (allAttachments.isEmpty) return const SizedBox.shrink();
 
+    final totalStoredBytes = allAttachments.fold<int>(0, (sum, a) => sum + a.size);
+    final totalOrigBytes = allAttachments.fold<int>(
+      0,
+      (sum, a) => sum + (a.originalSize ?? 0),
+    );
+    final hasSavings = totalOrigBytes > totalStoredBytes && totalStoredBytes > 0;
+    final sizeBadgeText = hasSavings
+        ? '${StorageCapGuard.formatBytes(totalOrigBytes)} → ${StorageCapGuard.formatBytes(totalStoredBytes)} (-${(((totalOrigBytes - totalStoredBytes) / totalOrigBytes) * 100).toStringAsFixed(0)}%)'
+        : (totalStoredBytes > 0 ? StorageCapGuard.formatBytes(totalStoredBytes) : '');
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1793,6 +1805,29 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                 color: Color(0xFF0F172A),
               ),
             ),
+            if (sizeBadgeText.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE0F2FE),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFBAE6FD)),
+                  ),
+                  child: Text(
+                    sizeBadgeText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF0369A1),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
         const SizedBox(height: 10),
@@ -1869,6 +1904,26 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
             fit: StackFit.expand,
             children: [
               _buildNetworkOrFileImage(att.url, fit: BoxFit.cover),
+              if (att.size > 0)
+                Positioned(
+                  left: 6,
+                  bottom: 6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.68),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      StorageCapGuard.formatBytes(att.size),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
               Positioned(
                 right: 6,
                 bottom: 6,
@@ -2662,6 +2717,24 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                   targetLanguage: lang,
                   style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: Colors.black),
                   textAlign: TextAlign.end,
+                ),
+              ),
+              isLast: _complaint.attachments.fold<int>(0, (s, a) => s + a.size) <= 0,
+            ),
+
+          // Stored Attachment Size in DB/Storage
+          if (_complaint.attachments.fold<int>(0, (s, a) => s + a.size) > 0)
+            _buildDetailRow(
+              label: AppTranslations.pick(lang, en: 'Storage Used', mr: 'वापरलेले स्टोरेज', hi: 'उपयोग किया गया स्टोरेज'),
+              valueWidget: Text(
+                StorageCapGuard.formatBytes(
+                  _complaint.attachments.fold<int>(0, (s, a) => s + a.size),
+                ),
+                style: const TextStyle(
+                  fontFamily: 'monospace',
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12.5,
+                  color: Color(0xFF0369A1),
                 ),
               ),
               isLast: true,

@@ -5,12 +5,14 @@ class ComplaintAttachment {
   final String type; // 'image/jpeg', 'video/mp4', 'application/pdf', etc.
   final String name;
   final int size;
+  final int? originalSize;
 
   ComplaintAttachment({
     required this.url,
     required this.type,
     required this.name,
     this.size = 0,
+    this.originalSize,
   });
 
   bool get isImage {
@@ -63,6 +65,7 @@ class ComplaintAttachment {
       type: json['type']?.toString() ?? 'image/jpeg',
       name: json['name']?.toString() ?? 'Attachment',
       size: (json['size'] as num?)?.toInt() ?? 0,
+      originalSize: (json['original_size'] as num?)?.toInt(),
     );
   }
 
@@ -71,6 +74,7 @@ class ComplaintAttachment {
     'type': type,
     'name': name,
     'size': size,
+    if (originalSize != null) 'original_size': originalSize,
   };
 }
 

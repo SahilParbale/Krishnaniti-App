@@ -5,11 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/constants/app_config.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/cache_service.dart';
 import '../../../core/services/delta_sync_cache.dart';
+import '../../../core/services/media_compression_service.dart';
+import '../../../core/services/media_storage_service.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../navigation/adaptive_scaffold.dart';
@@ -553,38 +554,39 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
 
   Future<String?> _uploadBrandingAsset(String localPath, String prefix) async {
     try {
-      final client = SupabaseService.instance.client;
       final tenantId = SupabaseService.instance.activeTenantId ?? AppConfig.defaultTenantId;
-
-      if (_profileImageUrl.isNotEmpty && !_profileImageUrl.startsWith('http')) {
-        final uploaded = await _uploadBrandingAsset(_profileImageUrl, 'profile');
-        if (uploaded != null) _profileImageUrl = uploaded;
+      if (!kIsWeb && !localPath.startsWith('blob:')) {
+        final file = File(localPath);
+        if (!file.existsSync()) return null;
       }
-      if (_partyLogoUrl.isNotEmpty && !_partyLogoUrl.startsWith('http')) {
-        final uploaded = await _uploadBrandingAsset(_partyLogoUrl, 'logo');
-        if (uploaded != null) _partyLogoUrl = uploaded;
-      }
-      final file = File(localPath);
-      if (!file.existsSync()) return null;
 
-      final bytes = await file.readAsBytes();
-      final ext = localPath.split('.').last;
-      final fileName = '$tenantId/branding/${prefix}_${DateTime.now().millisecondsSinceEpoch}.$ext';
+      final ext = localPath.contains('.') ? localPath.split('.').last : 'jpg';
+      final customName = '${prefix}_${DateTime.now().millisecondsSinceEpoch}.$ext';
 
       try {
-        await client.storage.from('app-assets').uploadBinary(
-              fileName,
-              bytes,
-              fileOptions: const FileOptions(upsert: true),
-            );
-        return client.storage.from('app-assets').getPublicUrl(fileName);
+        final res = await MediaStorageService.instance.uploadXFile(
+          xFile: XFile(localPath),
+          module: 'branding',
+          bucket: 'app-assets',
+          tenantId: tenantId,
+          customFileName: customName,
+          upsert: true,
+          useFilesPrefix: false,
+          compressionConfig: CompressionConfig.branding,
+        );
+        return res.url;
       } catch (_) {
-        await client.storage.from('documents').uploadBinary(
-              fileName,
-              bytes,
-              fileOptions: const FileOptions(upsert: true),
-            );
-        return client.storage.from('documents').getPublicUrl(fileName);
+        final res = await MediaStorageService.instance.uploadXFile(
+          xFile: XFile(localPath),
+          module: 'branding',
+          bucket: 'documents',
+          tenantId: tenantId,
+          customFileName: customName,
+          upsert: true,
+          useFilesPrefix: false,
+          compressionConfig: CompressionConfig.branding,
+        );
+        return res.url;
       }
     } catch (_) {
       return null;

@@ -9,6 +9,7 @@ import '../../../data/repositories/complaints_repository.dart';
 import '../../../data/repositories/voters_repository.dart';
 import '../../providers/language_provider.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/storage_cap_guard.dart';
 import '../../../core/services/translation_service.dart';
 import '../../widgets/app_image_picker.dart';
 import '../../widgets/app_modal_sheet.dart';
@@ -322,16 +323,29 @@ class _NewComplaintBottomSheetState
 
       setState(() => _isSubmitting = true);
       try {
-        final photos = _pickedFiles.map((f) => f.path).toList();
-        final attachments = _pickedFiles.map((f) {
-          return ComplaintAttachment(
-            url: f.path,
-            type: 'image/jpeg',
-            name: f.name,
+        final repo = ref.read(complaintsRepoProvider);
+        final uploadedAttachments = <ComplaintAttachment>[];
+        final imagePaths = <String>[];
+        int totalOrigBytes = 0;
+        int totalCompBytes = 0;
+        for (final file in _pickedFiles) {
+          final uploaded = await repo.uploadAttachmentFile(file);
+          totalOrigBytes += uploaded.compression.originalSizeBytes;
+          totalCompBytes += uploaded.compression.compressedSizeBytes;
+          final attachment = ComplaintAttachment(
+            url: uploaded.storageKey,
+            type: uploaded.compression.mimeType,
+            name: uploaded.compression.fileName,
+            size: uploaded.compression.compressedSizeBytes,
+            originalSize: uploaded.compression.originalSizeBytes,
           );
-        }).toList();
+          uploadedAttachments.add(attachment);
+          if (attachment.isImage) {
+            imagePaths.add(uploaded.storageKey);
+          }
+        }
 
-        await ref.read(complaintsRepoProvider).createComplaint(
+        await repo.createComplaint(
           title: title,
           description: description,
           category: _selectedCategory,
@@ -346,16 +360,18 @@ class _NewComplaintBottomSheetState
           peopleAffected: _peopleAffectedController.text.trim().isNotEmpty
               ? _peopleAffectedController.text.trim()
               : null,
-          photos: photos,
-          attachments: attachments,
+          photos: imagePaths,
+          attachments: uploadedAttachments,
         );
 
         if (mounted) {
-          _showToast(
-            lang == 'mr'
-                ? 'तक्रार यशस्वीरित्या दाखल केली गेली!'
-                : (lang == 'hi' ? 'शिकायत सफलतापूर्वक दर्ज की गई!' : 'Complaint submitted successfully!'),
-          );
+          final baseMsg = lang == 'mr'
+              ? 'तक्रार यशस्वीरित्या दाखल केली गेली!'
+              : (lang == 'hi' ? 'शिकायत सफलतापूर्वक दर्ज की गई!' : 'Complaint submitted successfully!');
+          final compSummary = totalCompBytes > 0
+              ? ' (${StorageCapGuard.formatBytes(totalOrigBytes)} → ${StorageCapGuard.formatBytes(totalCompBytes)})'
+              : '';
+          _showToast('$baseMsg$compSummary');
           Navigator.pop(context, true);
         }
       } catch (e) {
@@ -416,32 +432,47 @@ class _NewComplaintBottomSheetState
 
       setState(() => _isSubmitting = true);
       try {
-        final photos = _pickedFiles.map((f) => f.path).toList();
-        final attachments = _pickedFiles.map((f) {
-          return ComplaintAttachment(
-            url: f.path,
-            type: 'image/jpeg',
-            name: f.name,
+        final repo = ref.read(complaintsRepoProvider);
+        final uploadedAttachments = <ComplaintAttachment>[];
+        final imagePaths = <String>[];
+        int totalOrigBytes = 0;
+        int totalCompBytes = 0;
+        for (final file in _pickedFiles) {
+          final uploaded = await repo.uploadAttachmentFile(file);
+          totalOrigBytes += uploaded.compression.originalSizeBytes;
+          totalCompBytes += uploaded.compression.compressedSizeBytes;
+          final attachment = ComplaintAttachment(
+            url: uploaded.storageKey,
+            type: uploaded.compression.mimeType,
+            name: uploaded.compression.fileName,
+            size: uploaded.compression.compressedSizeBytes,
+            originalSize: uploaded.compression.originalSizeBytes,
           );
-        }).toList();
+          uploadedAttachments.add(attachment);
+          if (attachment.isImage) {
+            imagePaths.add(uploaded.storageKey);
+          }
+        }
 
-        await ref.read(complaintsRepoProvider).createPersonalRequest(
+        await repo.createPersonalRequest(
           reporterName: fullName,
           reporterMobile: mobile,
           requestType: _selectedPersonalType,
           description: description,
           voterId: _selectedVoterId,
           addedByStaffId: _selectedStaffId,
-          photos: photos,
-          attachments: attachments,
+          photos: imagePaths,
+          attachments: uploadedAttachments,
         );
 
         if (mounted) {
-          _showToast(
-            lang == 'mr'
-                ? 'वैयक्तिक मदत विनंती यशस्वीरित्या जतन झाली!'
-                : (lang == 'hi' ? 'व्यक्तिगत सहायता अनुरोध सफलतापूर्वक दर्ज किया गया!' : 'Personal Help Request submitted successfully!'),
-          );
+          final baseMsg = lang == 'mr'
+              ? 'वैयक्तिक मदत विनंती यशस्वीरित्या जतन झाली!'
+              : (lang == 'hi' ? 'व्यक्तिगत सहायता अनुरोध सफलतापूर्वक दर्ज किया गया!' : 'Personal Help Request submitted successfully!');
+          final compSummary = totalCompBytes > 0
+              ? ' (${StorageCapGuard.formatBytes(totalOrigBytes)} → ${StorageCapGuard.formatBytes(totalCompBytes)})'
+              : '';
+          _showToast('$baseMsg$compSummary');
           Navigator.pop(context, true);
         }
       } catch (e) {

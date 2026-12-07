@@ -51,6 +51,9 @@ class StorageCapGuard {
   /// Temporary kill-switch. Set to false only when removing this temporary guard.
   bool isEnabled = true;
 
+  /// Optional RPC flag (kept false when `get_storage_usage_bytes` isn't deployed).
+  static bool enableRemoteUsageRpc = false;
+
   int _usedBytes = 0;
   bool _isBlocked = false;
   bool _initialized = false;
@@ -141,17 +144,18 @@ class StorageCapGuard {
       final activeClient = client ?? _tryGetSupabaseClient();
 
       if (activeClient != null) {
-        // 1. Optional RPC if configured on Supabase: get_storage_usage_bytes() -> bigint
-        try {
-          final rpcResult = await activeClient.rpc('get_storage_usage_bytes');
-          final parsed = _parseByteCount(rpcResult);
-          if (parsed != null && parsed >= 0) {
-            totalBytes = parsed;
-            await _updateMeasuredUsage(totalBytes);
-            return _usedBytes;
+        if (enableRemoteUsageRpc) {
+          try {
+            final rpcResult = await activeClient.rpc('get_storage_usage_bytes');
+            final parsed = _parseByteCount(rpcResult);
+            if (parsed != null && parsed >= 0) {
+              totalBytes = parsed;
+              await _updateMeasuredUsage(totalBytes);
+              return _usedBytes;
+            }
+          } catch (_) {
+            // RPC not present; fall back to bucket listing.
           }
-        } catch (_) {
-          // RPC not present; fall back to bucket listing.
         }
 
         // 2. Sum object sizes across known storage buckets

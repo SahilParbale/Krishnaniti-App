@@ -1,6 +1,7 @@
-import 'dart:io';
+import 'package:cross_file/cross_file.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/services/media_storage_service.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/delta_sync_cache.dart';
 import '../models/letter_model.dart';
@@ -267,23 +268,16 @@ class LettersRepository {
 
   Future<String?> uploadLetterFile(String localPath, String fileName) async {
     try {
-      final file = File(localPath);
-      final bytes = await file.readAsBytes();
-      final path = '${_tenantId ?? 'default'}/letters/${DateTime.now().millisecondsSinceEpoch}_$fileName';
-
-      await _client.storage.from('documents').uploadBinary(
-            path,
-            bytes,
-            fileOptions: const FileOptions(upsert: true),
-          );
-
-      try {
-        final signed = await SupabaseService.instance.getSignedStorageUrl(path, bucket: 'documents');
-        if (signed.isNotEmpty) return signed;
-      } catch (_) {}
-
-      final publicUrl = _client.storage.from('documents').getPublicUrl(path);
-      return publicUrl;
+      final result = await MediaStorageService.instance.uploadXFile(
+        xFile: XFile(localPath, name: fileName),
+        module: 'letters',
+        bucket: 'documents',
+        tenantId: _tenantId ?? 'default',
+        upsert: true,
+        returnSignedUrl: true,
+        useFilesPrefix: false,
+      );
+      return result.url;
     } catch (_) {
       return null;
     }

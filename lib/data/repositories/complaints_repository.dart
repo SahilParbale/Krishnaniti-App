@@ -1,7 +1,8 @@
 import 'dart:convert';
-import 'dart:io';
+import 'package:cross_file/cross_file.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/services/media_storage_service.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/delta_sync_cache.dart';
 import '../models/complaint_model.dart';
@@ -437,25 +438,29 @@ class ComplaintsRepository {
     await deleteQuery;
   }
 
+  Future<StoredMediaReference> uploadAttachmentFile(XFile xFile) {
+    return MediaStorageService.instance.uploadXFile(
+      xFile: xFile,
+      module: 'complaints',
+      bucket: 'documents',
+      tenantId: _tenantId ?? 'default',
+      upsert: true,
+      useFilesPrefix: false,
+    );
+  }
+
   Future<String?> uploadMedia(String filePath, String fileName) async {
     try {
-      final file = File(filePath);
-      final bytes = await file.readAsBytes();
-      final path = '${_tenantId ?? 'default'}/complaints/${DateTime.now().millisecondsSinceEpoch}_$fileName';
-
-      await _client.storage.from('documents').uploadBinary(
-            path,
-            bytes,
-            fileOptions: const FileOptions(upsert: true),
-          );
-
-      try {
-        final signed = await SupabaseService.instance.getSignedStorageUrl(path, bucket: 'documents');
-        if (signed.isNotEmpty) return signed;
-      } catch (_) {}
-
-      final publicUrl = _client.storage.from('documents').getPublicUrl(path);
-      return publicUrl;
+      final result = await MediaStorageService.instance.uploadXFile(
+        xFile: XFile(filePath, name: fileName),
+        module: 'complaints',
+        bucket: 'documents',
+        tenantId: _tenantId ?? 'default',
+        upsert: true,
+        returnSignedUrl: true,
+        useFilesPrefix: false,
+      );
+      return result.url;
     } catch (_) {
       return null;
     }
@@ -567,13 +572,10 @@ class ComplaintsRepository {
       'category': category,
       'status': 'Pending',
       'priority': priority ?? 'Medium',
-      'ward': ward,
       'area': effectiveArea,
       'location': ward != null ? (ward.startsWith('Sector') || ward.startsWith('Ward') ? ward : 'Ward $ward') : effectiveArea,
       'source': 'Mobile App',
       if (citizenName != null) 'user_name': citizenName,
-      if (citizenName != null) 'citizen_name': citizenName,
-      if (citizenMobile != null) 'citizen_mobile': citizenMobile,
       if (voterId != null) 'voter_id': voterId,
       if (addedByStaffId != null && addedByStaffId.isNotEmpty) 'added_by_staff_id': addedByStaffId,
       if (photos.isNotEmpty) 'image_url': photos.first,
@@ -584,35 +586,15 @@ class ComplaintsRepository {
         if (peopleAffected != null) 'people_affected': peopleAffected,
         'original_title': title,
         'original_description': description,
+        if (ward != null) 'ward': ward,
         if (society != null) 'society': society,
       },
       'tenant_id': _tenantId,
       'created_at': DateTime.now().toIso8601String(),
     };
 
-    try {
-      final res = await _client.from('complaints').insert(payload).select().single();
-      return ComplaintModel.fromJson(res);
-    } catch (_) {
-      // In offline / demo mode, return an in-memory ComplaintModel
-      return ComplaintModel(
-        id: 'REQ-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}',
-        title: title,
-        description: description,
-        category: category,
-        status: 'Pending',
-        ward: ward,
-        area: effectiveArea,
-        location: ward != null ? 'Ward $ward' : effectiveArea,
-        citizenName: citizenName,
-        citizenMobile: citizenMobile,
-        voterId: voterId,
-        addedByStaffId: addedByStaffId,
-        photos: photos,
-        attachments: attachments,
-        createdAt: DateTime.now(),
-      );
-    }
+    final res = await _client.from('complaints').insert(payload).select().single();
+    return ComplaintModel.fromJson(res);
   }
 
   Future<ComplaintModel> createPersonalRequest({
@@ -625,6 +607,7 @@ class ComplaintsRepository {
     List<String> photos = const [],
     List<ComplaintAttachment> attachments = const [],
   }) async {
+    final parsedVoterId = voterId != null ? int.tryParse(voterId) : null;
     final payload = {
       'tenant_id': _tenantId,
       'user_id': 'Manual',
@@ -633,13 +616,9 @@ class ComplaintsRepository {
       'request_type': requestType,
       'category': requestType,
       'description': description,
-      'problem': description,
       'status': 'Pending',
-      'priority': 'Medium',
-      'attachments': attachments.map((a) => a.toJson()).toList(),
-      'photos': photos,
-      if (voterId != null) 'voter_id': voterId,
-      if (addedByStaffId != null && addedByStaffId.isNotEmpty) 'added_by_staff_id': addedByStaffId,
+      if (attachments.isNotEmpty) 'attachments': attachments.map((a) => a.toJson()).toList(),
+      if (parsedVoterId != null) 'voter_id': parsedVoterId,
       'created_at': DateTime.now().toIso8601String(),
     };
 
@@ -649,39 +628,28 @@ class ComplaintsRepository {
       map['id'] = 'pr-${map['id']}';
       return ComplaintModel.fromJson(map);
     } catch (_) {
-      // Fallback insert to complaints or generate offline ComplaintModel
-      try {
-        final fallbackPayload = {
-          'title': '$requestType - $reporterName',
-          'problem': description,
-          'description': description,
-          'category': requestType,
-          'status': 'Pending',
-          'citizen_name': reporterName,
-          'citizen_mobile': reporterMobile,
-          if (voterId != null) 'voter_id': voterId,
-          if (addedByStaffId != null && addedByStaffId.isNotEmpty) 'added_by_staff_id': addedByStaffId,
-          'tenant_id': _tenantId,
-          'created_at': DateTime.now().toIso8601String(),
-        };
-        final res = await _client.from('complaints').insert(fallbackPayload).select().single();
-        return ComplaintModel.fromJson(res);
-      } catch (_) {
-        return ComplaintModel(
-          id: 'PR-${DateTime.now().millisecondsSinceEpoch.toString().substring(8)}',
-          title: '$requestType Request',
-          description: description,
-          category: requestType,
-          status: 'Pending',
-          citizenName: reporterName,
-          citizenMobile: reporterMobile,
-          voterId: voterId,
-          addedByStaffId: addedByStaffId,
-          photos: photos,
-          attachments: attachments,
-          createdAt: DateTime.now(),
-        );
-      }
+      final fallbackPayload = {
+        'problem': '$requestType - $reporterName\n$description',
+        'category': requestType,
+        'status': 'Pending',
+        'source': 'Mobile App',
+        'user_name': reporterName,
+        if (voterId != null) 'voter_id': voterId,
+        if (addedByStaffId != null && addedByStaffId.isNotEmpty) 'added_by_staff_id': addedByStaffId,
+        if (photos.isNotEmpty) 'image_url': photos.first,
+        if (attachments.isNotEmpty) 'attachments': attachments.map((a) => a.toJson()).toList(),
+        'description_meta': {
+          'submitter_name': reporterName,
+          'submitter_mobile': reporterMobile.trim(),
+          'original_title': '$requestType - $reporterName',
+          'original_description': description,
+          'is_personal_request': true,
+        },
+        'tenant_id': _tenantId,
+        'created_at': DateTime.now().toIso8601String(),
+      };
+      final res = await _client.from('complaints').insert(fallbackPayload).select().single();
+      return ComplaintModel.fromJson(res);
     }
   }
 

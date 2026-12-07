@@ -69,3 +69,8 @@ ios/Flutter/flutter_assets/
 windows/flutter/ephemeral/
 linux/flutter/ephemeral/
 macos/Flutter/ephemeral/
+
+# App secrets / environment configs
+.env
+.env.*
+lib/core/constants/app_config.dart

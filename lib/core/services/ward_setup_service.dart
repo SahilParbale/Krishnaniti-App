@@ -169,13 +169,13 @@ class WardSetupService {
       try {
         final res = await SupabaseService.instance.client
             .from('tenants')
-            .select('settings')
+            .select('config')
             .eq('id', tenantId)
             .maybeSingle();
-        final settings = res?['settings'];
-        if (settings is Map && settings['ward_setup'] is Map) {
+        final config = res?['config'];
+        if (config is Map && config['ward_setup'] is Map) {
           final remote = WardSetupConfig.fromJson(
-            Map<String, dynamic>.from(settings['ward_setup'] as Map),
+            Map<String, dynamic>.from(config['ward_setup'] as Map),
           );
           final prefs = await SharedPreferences.getInstance();
           await prefs.setString('$_prefix$tenantId', jsonEncode(remote.toJson()));
@@ -198,14 +198,14 @@ class WardSetupService {
         final client = SupabaseService.instance.client;
         final existing = await client
             .from('tenants')
-            .select('settings')
+            .select('config')
             .eq('id', tenantId)
             .maybeSingle();
-        final currentSettings = existing?['settings'] is Map
-            ? Map<String, dynamic>.from(existing!['settings'] as Map)
+        final currentConfig = existing?['config'] is Map
+            ? Map<String, dynamic>.from(existing!['config'] as Map)
             : <String, dynamic>{};
-        currentSettings['ward_setup'] = config.toJson();
-        await client.from('tenants').update({'settings': currentSettings}).eq('id', tenantId);
+        currentConfig['ward_setup'] = config.toJson();
+        await client.from('tenants').update({'config': currentConfig}).eq('id', tenantId);
       } catch (_) {}
     }
   }

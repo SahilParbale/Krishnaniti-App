@@ -1,7 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:cross_file/cross_file.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../constants/app_config.dart';
+import 'cloudflare_r2_storage_transport.dart';
+import 'media_compression_service.dart';
+import 'media_storage_service.dart';
 import 'storage_cap_guard.dart';
 
 class SupabaseService {
@@ -53,6 +57,13 @@ class SupabaseService {
   String resolveStorageUrl(String? pathOrUrl, {String bucket = 'app-assets'}) {
     if (pathOrUrl == null || pathOrUrl.trim().isEmpty) return '';
     final clean = pathOrUrl.trim();
+    if (CloudflareR2MediaStorageTransport.isR2Key(clean)) {
+      if (AppConfig.r2PublicBaseUrl.isNotEmpty) {
+        final base = AppConfig.r2PublicBaseUrl.replaceAll(RegExp(r'/+$'), '');
+        return '$base/${CloudflareR2MediaStorageTransport.stripScheme(clean)}';
+      }
+      return clean;
+    }
     if (clean.startsWith('http://') ||
         clean.startsWith('https://') ||
         clean.startsWith('data:') ||
@@ -96,8 +107,21 @@ class SupabaseService {
     if (pathOrUrl == null || pathOrUrl.trim().isEmpty) return '';
     String clean = pathOrUrl.trim();
 
+    // 0. Route Cloudflare R2 keys (`r2://...`) through r2-storage presigned URLs
+    if (CloudflareR2MediaStorageTransport.isR2Key(clean)) {
+      try {
+        return await CloudflareR2MediaStorageTransport.instance.getSignedUrl(
+          clean,
+          expiresInSeconds: expiresInSeconds,
+        );
+      } catch (_) {
+        return resolveStorageUrl(clean, bucket: bucket);
+      }
+    }
+
     // 1. If it is already a signed URL with active token, return directly
-    if (clean.contains('/object/sign/') && clean.contains('token=')) {
+    if ((clean.contains('/object/sign/') && clean.contains('token=')) ||
+        clean.contains('X-Amz-Signature=')) {
       return clean;
     }
 
@@ -208,7 +232,7 @@ class SupabaseService {
     return resolveStorageUrl(pathOrUrl, bucket: bucket);
   }
 
-  /// Uploads a file to tenant-isolated storage path
+  /// Compresses and uploads a file to tenant-isolated storage path
   /// Format: {activeTenantId}/files/{module}/{uniqueId}
   /// Mirrors web version's SecureStorageService.uploadFile
   Future<String> uploadFile({
@@ -216,23 +240,38 @@ class SupabaseService {
     required String module,
     required File file,
     String? customFileName,
+    CompressionConfig compressionConfig = const CompressionConfig(),
   }) async {
-    final tenant = activeTenantId ?? AppConfig.defaultTenantId;
-    final fileExt = file.path.split('.').last;
-    final uniqueId = customFileName ?? '${DateTime.now().millisecondsSinceEpoch}_${(DateTime.now().microsecondsSinceEpoch % 10000)}.$fileExt';
-    final relativePath = '$tenant/files/$module/$uniqueId';
-
-    final bytes = await file.readAsBytes();
-    StorageCapGuard.instance.assertAllowed(additionalBytes: bytes.length);
-    await client.storage.from(bucket).uploadBinary(
-      relativePath,
-      bytes,
-      fileOptions: const FileOptions(
-        cacheControl: '3600',
-        upsert: false,
-      ),
+    final result = await MediaStorageService.instance.uploadFile(
+      file: file,
+      module: module,
+      bucket: bucket,
+      tenantId: activeTenantId ?? AppConfig.defaultTenantId,
+      customFileName: customFileName,
+      compressionConfig: compressionConfig,
     );
+    return result.storageKey;
+  }
 
-    return relativePath;
+  /// Cross-platform compressed upload from an [XFile] (Mobile, Web, Desktop).
+  Future<StoredMediaReference> uploadXFile({
+    required XFile xFile,
+    required String module,
+    String bucket = 'documents',
+    String? customFileName,
+    bool upsert = false,
+    bool returnSignedUrl = false,
+    CompressionConfig compressionConfig = const CompressionConfig(),
+  }) {
+    return MediaStorageService.instance.uploadXFile(
+      xFile: xFile,
+      module: module,
+      bucket: bucket,
+      tenantId: activeTenantId ?? AppConfig.defaultTenantId,
+      customFileName: customFileName,
+      upsert: upsert,
+      returnSignedUrl: returnSignedUrl,
+      compressionConfig: compressionConfig,
+    );
   }
 }
