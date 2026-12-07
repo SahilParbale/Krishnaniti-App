@@ -1153,8 +1153,7 @@ class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsVie
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
+        child: DesktopFullWidthTable(
           child: DataTable(
             headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
             columnSpacing: 24,

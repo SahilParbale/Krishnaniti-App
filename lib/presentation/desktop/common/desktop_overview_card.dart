@@ -99,3 +99,42 @@ class DesktopOverviewCard extends StatelessWidget {
     );
   }
 }
+
+/// Ensures [DataTable] stretches to the full available width on desktop while
+/// still scrolling horizontally with a visible scrollbar when content overflows.
+class DesktopFullWidthTable extends StatefulWidget {
+  final Widget child;
+
+  const DesktopFullWidthTable({super.key, required this.child});
+
+  @override
+  State<DesktopFullWidthTable> createState() => _DesktopFullWidthTableState();
+}
+
+class _DesktopFullWidthTableState extends State<DesktopFullWidthTable> {
+  final ScrollController _horizontalController = ScrollController();
+
+  @override
+  void dispose() {
+    _horizontalController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => Scrollbar(
+        controller: _horizontalController,
+        thumbVisibility: true,
+        child: SingleChildScrollView(
+          controller: _horizontalController,
+          scrollDirection: Axis.horizontal,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: constraints.maxWidth),
+            child: widget.child,
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -456,11 +456,11 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView> {
                 _buildFilterRow(lang),
                 const SizedBox(height: 24),
 
-                // Content Grid
+                // Content Table (matching web BudgetDashboard.tsx)
                 if (_loading)
                   _buildLoadingGrid()
                 else
-                  _buildCardGrid(visible, lang),
+                  _buildBudgetTable(visible, lang),
 
                 if (!_loading && filtered.isNotEmpty)
                   AppLoadMoreFooter(
@@ -843,7 +843,7 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView> {
     );
   }
 
-  Widget _buildCardGrid(List<WardBudgetModel> items, String lang) {
+  Widget _buildBudgetTable(List<WardBudgetModel> items, String lang) {
     if (items.isEmpty) {
       return Container(
         width: double.infinity,
@@ -871,128 +871,123 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView> {
       );
     }
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth < 650 ? 2 : 3;
-
-        return GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: items.length,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: crossAxisCount,
-            crossAxisSpacing: 20,
-            mainAxisSpacing: 20,
-            mainAxisExtent: 280,
-          ),
-          itemBuilder: (context, index) {
-            final item = items[index];
-            final pct = item.utilizationPercentage;
-
-            return Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-                boxShadow: const [BoxShadow(color: Color(0x04000000), blurRadius: 4, offset: Offset(0, 1))],
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: DesktopFullWidthTable(
+          child: DataTable(
+            headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
+            columnSpacing: 24,
+            horizontalMargin: 20,
+            dataRowMinHeight: 64,
+            dataRowMaxHeight: 72,
+            columns: [
+              DataColumn(
+                label: Text(
+                  AppTranslations.pick(lang, en: 'CATEGORY', mr: 'प्रकार / विभाग', hi: 'श्रेणी'),
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF64748B)),
+                ),
               ),
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Top: Category title + Area badge
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: AppTranslatedText(
+              DataColumn(
+                label: Text(
+                  AppTranslations.t('budget.allocated', lang: lang).toUpperCase(),
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF64748B)),
+                ),
+              ),
+              DataColumn(
+                label: Text(
+                  AppTranslations.t('budget.utilized', lang: lang).toUpperCase(),
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF64748B)),
+                ),
+              ),
+              DataColumn(
+                label: Text(
+                  AppTranslations.pick(lang, en: 'PROGRESS', mr: 'प्रगती', hi: 'प्रगति'),
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF64748B)),
+                ),
+              ),
+              DataColumn(
+                label: Text(
+                  AppTranslations.pick(lang, en: 'ACTIONS', mr: 'कृती', hi: 'कार्रवाई'),
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF64748B)),
+                ),
+              ),
+            ],
+            rows: items.map((item) {
+              final pct = item.utilizationPercentage;
+              return DataRow(
+                cells: [
+                  DataCell(
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        AppTranslatedText(
                           item.category,
                           targetLanguage: lang,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(4)),
-                        child: AppTranslatedText(
-                          AppTranslations.getAreaName(item.area, lang),
-                          targetLanguage: lang,
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF475569)),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Numbers: Allocation, Utilized, Remaining
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(AppTranslations.t('budget.allocated', lang: lang), style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                        if (item.area.trim().isNotEmpty) ...[
                           const SizedBox(height: 2),
-                          Text(_formatCurrency(item.totalAllocation, lang), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF0F172A))),
+                          AppTranslatedText(
+                            AppTranslations.getAreaName(item.area, lang),
+                            targetLanguage: lang,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                          ),
                         ],
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(AppTranslations.t('budget.utilized', lang: lang), style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
-                          const SizedBox(height: 2),
-                          Text(_formatCurrency(item.utilizedAmount, lang), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF16A34A))),
-                        ],
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(AppTranslations.t('budget.remaining', lang: lang), style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
-                          const SizedBox(height: 2),
-                          Text(_formatCurrency(item.remainingAmount, lang), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFFD97706))),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Progress Bar & Percentage
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        AppTranslations.pick(lang, en: 'Usage', mr: 'वापर', hi: 'उपयोग'),
-                        style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                      ),
-                      Text(
-                        AppTranslations.formatDigits('${pct.toStringAsFixed(1)}%', lang),
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: item.progressColor),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(100),
-                    child: LinearProgressIndicator(
-                      value: (pct / 100).clamp(0.0, 1.0),
-                      backgroundColor: const Color(0xFFF1F5F9),
-                      valueColor: AlwaysStoppedAnimation<Color>(item.progressColor),
-                      minHeight: 6,
+                      ],
                     ),
                   ),
-                  const Spacer(),
-
-                  // Bottom Action Buttons
-                  Container(
-                    padding: const EdgeInsets.only(top: 10),
-                    decoration: const BoxDecoration(
-                      border: Border(top: BorderSide(color: Color(0xFFF1F5F9))),
+                  DataCell(
+                    Text(
+                      _formatCurrency(item.totalAllocation, lang),
+                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Color(0xFF475569)),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  ),
+                  DataCell(
+                    Text(
+                      _formatCurrency(item.utilizedAmount, lang),
+                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                    ),
+                  ),
+                  DataCell(
+                    SizedBox(
+                      width: 140,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(100),
+                            child: LinearProgressIndicator(
+                              value: (pct / 100).clamp(0.0, 1.0),
+                              backgroundColor: const Color(0xFFE2E8F0),
+                              valueColor: AlwaysStoppedAnimation<Color>(item.progressColor),
+                              minHeight: 8,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            AppTranslations.formatDigits('${pct.toStringAsFixed(0)}%', lang),
+                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  DataCell(
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         OutlinedButton.icon(
                           onPressed: () => _showUpdateUtilizationModal(item),
@@ -1009,10 +1004,11 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView> {
                           style: OutlinedButton.styleFrom(
                             side: const BorderSide(color: Color(0xFFBAE6FD)),
                             backgroundColor: const Color(0xFFF0F9FF),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           ),
                         ),
+                        const SizedBox(width: 6),
                         IconButton(
                           icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFDC2626)),
                           onPressed: () => _showDeleteConfirm(item),
@@ -1022,11 +1018,11 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView> {
                     ),
                   ),
                 ],
-              ),
-            );
-          },
-        );
-      },
+              );
+            }).toList(),
+          ),
+        ),
+      ),
     );
   }
 

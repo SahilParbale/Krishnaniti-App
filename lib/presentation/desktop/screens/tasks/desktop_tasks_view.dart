@@ -1031,8 +1031,7 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView> {
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
+      child: DesktopFullWidthTable(
         child: DataTable(
           columns: [
             DataColumn(label: Text(AppTranslations.getReportColumn('title', lang), style: const TextStyle(fontWeight: FontWeight.w700))),
