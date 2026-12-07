@@ -156,14 +156,35 @@ class WardSetupService {
   static const String _prefix = 'ns_ward_setup_v2_';
 
   static Future<WardSetupConfig> load(String tenantId) async {
+    WardSetupConfig? localConfig;
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString('$_prefix$tenantId');
       if (raw != null && raw.isNotEmpty) {
-        return WardSetupConfig.fromJson(Map<String, dynamic>.from(jsonDecode(raw) as Map));
+        localConfig = WardSetupConfig.fromJson(Map<String, dynamic>.from(jsonDecode(raw) as Map));
       }
     } catch (_) {}
-    return const WardSetupConfig();
+
+    if (tenantId.isNotEmpty && tenantId != 'default') {
+      try {
+        final res = await SupabaseService.instance.client
+            .from('tenants')
+            .select('settings')
+            .eq('id', tenantId)
+            .maybeSingle();
+        final settings = res?['settings'];
+        if (settings is Map && settings['ward_setup'] is Map) {
+          final remote = WardSetupConfig.fromJson(
+            Map<String, dynamic>.from(settings['ward_setup'] as Map),
+          );
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString('$_prefix$tenantId', jsonEncode(remote.toJson()));
+          return remote;
+        }
+      } catch (_) {}
+    }
+
+    return localConfig ?? const WardSetupConfig();
   }
 
   static Future<void> save(String tenantId, WardSetupConfig config) async {
@@ -171,6 +192,22 @@ class WardSetupService {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('$_prefix$tenantId', jsonEncode(config.toJson()));
     } catch (_) {}
+
+    if (tenantId.isNotEmpty && tenantId != 'default') {
+      try {
+        final client = SupabaseService.instance.client;
+        final existing = await client
+            .from('tenants')
+            .select('settings')
+            .eq('id', tenantId)
+            .maybeSingle();
+        final currentSettings = existing?['settings'] is Map
+            ? Map<String, dynamic>.from(existing!['settings'] as Map)
+            : <String, dynamic>{};
+        currentSettings['ward_setup'] = config.toJson();
+        await client.from('tenants').update({'settings': currentSettings}).eq('id', tenantId);
+      } catch (_) {}
+    }
   }
 
   /// Parses society names from CSV / plain-text Excel export bytes.
