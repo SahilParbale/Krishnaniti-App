@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/constants/app_config.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/supabase_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../core/services/cache_service.dart';
+import '../../../providers/auth_provider.dart';
 import '../../../providers/language_provider.dart';
 import '../../../providers/navigation_provider.dart';
+import '../../../providers/tenant_provider.dart';
 import '../../common/desktop_modal_dialog.dart';
 import 'desktop_bot_dashboard_view.dart';
 import 'desktop_ward_setup_section.dart';
@@ -23,43 +27,41 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
   String _cacheSizeStr = '...';
   bool _isClearingCache = false;
 
-  // Profile Form Controllers
-  final _nameEnCtrl = TextEditingController(text: 'Ramesh Patil');
-  final _nameMrCtrl = TextEditingController(text: 'Ramesh Patil');
-  final _wardNameCtrl = TextEditingController(text: 'Kasba - Vishrambaug');
-  final _wardNoCtrl = TextEditingController(text: '12');
-  final _partyCtrl = TextEditingController(text: 'Nationalist Congress Party');
-  final _addressCtrl = TextEditingController(text: 'Shaniwar Peth, Bajirao Road, Pune - 411030');
-  final _hoursCtrl = TextEditingController(text: 'Morning 9:00 AM - 1:00 PM, Evening 5:00 PM - 8:00 PM');
-  final _phoneCtrl = TextEditingController(text: '+91 98220 12345');
-  final _emailCtrl = TextEditingController(text: 'ramesh.patil.corporator@gmail.com');
+  // Profile Form Controllers (populated from Supabase tenants.config)
+  final _nameEnCtrl = TextEditingController();
+  final _nameMrCtrl = TextEditingController();
+  final _wardNameCtrl = TextEditingController();
+  final _wardNoCtrl = TextEditingController();
+  final _partyCtrl = TextEditingController();
+  final _addressCtrl = TextEditingController();
+  final _hoursCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
+  Map<String, dynamic> _rawConfig = {};
   bool _isSavingProfile = false;
+  bool _isLoadingProfile = true;
+  String? _loadedTenantId;
 
-  // SMS Gateway state
-  bool _isSmsConnected = true;
-  final _apiKeyCtrl = TextEditingController(text: 'sec_sms_gateway_live_prod_8829');
+  // SMS Gateway state (populated from tenants.config)
+  bool _isSmsConnected = false;
+  final _apiKeyCtrl = TextEditingController();
 
-  // Support ticket form
+  // Security logs (from login_logs by tenant_id)
+  List<Map<String, dynamic>> _loginLogs = [];
+  bool _isLoadingLogs = false;
+
+  // Support ticket form & live list (from support_tickets)
   final _ticketTitleCtrl = TextEditingController();
   final _ticketDescCtrl = TextEditingController();
   String _ticketPriority = 'Medium';
+  bool _isSubmittingTicket = false;
+  bool _isLoadingTickets = false;
+  List<Map<String, dynamic>> _tickets = [];
 
-  final List<Map<String, dynamic>> _tickets = [
-    {
-      'id': 'TKT-101',
-      'title': 'Voter roll import EPIC number mismatch error',
-      'priority': 'High',
-      'status': 'Resolved',
-      'date': DateTime.now().subtract(const Duration(days: 4)),
-    },
-    {
-      'id': 'TKT-102',
-      'title': 'WhatsApp automated bot QR code reconnection request',
-      'priority': 'Medium',
-      'status': 'In Progress',
-      'date': DateTime.now().subtract(const Duration(days: 1)),
-    },
-  ];
+  String get _effectiveTenantId =>
+      ref.read(tenantProvider).tenant?.id ??
+      SupabaseService.instance.activeTenantId ??
+      AppConfig.defaultTenantId;
 
   @override
   void initState() {
@@ -70,6 +72,109 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
       _activeTab = ref.read(desktopSettingsTabProvider);
     }
     _loadCacheSize();
+    Future.microtask(_loadAllTenantData);
+  }
+
+  Future<void> _loadAllTenantData() async {
+    await Future.wait([
+      _loadTenantProfile(),
+      _loadSecurityLogs(),
+      _loadSupportTickets(),
+    ]);
+  }
+
+  Future<void> _loadTenantProfile() async {
+    final tenantId = _effectiveTenantId;
+    if (tenantId.isEmpty) return;
+    if (mounted) setState(() => _isLoadingProfile = true);
+    try {
+      final client = SupabaseService.instance.client;
+      final res = await client
+          .from('tenants')
+          .select('name, config')
+          .eq('id', tenantId)
+          .maybeSingle();
+
+      if (res != null && mounted) {
+        final cfg = res['config'] is Map
+            ? Map<String, dynamic>.from(res['config'] as Map)
+            : <String, dynamic>{};
+        _rawConfig = cfg;
+        final tenantName = res['name']?.toString() ?? '';
+        _nameEnCtrl.text = cfg['nagarsevak_name_english']?.toString() ?? tenantName;
+        _nameMrCtrl.text = cfg['nagarsevak_name_marathi']?.toString() ?? '';
+        _wardNameCtrl.text = cfg['ward_name']?.toString() ?? '';
+        _wardNoCtrl.text = cfg['ward_number']?.toString() ?? '';
+        _partyCtrl.text = cfg['party_name']?.toString() ?? '';
+        _addressCtrl.text = cfg['office_address']?.toString() ?? '';
+        _hoursCtrl.text = cfg['office_hours']?.toString() ?? '';
+        _phoneCtrl.text = cfg['phone_number']?.toString() ?? '';
+        _emailCtrl.text = cfg['email_address']?.toString() ?? '';
+        _apiKeyCtrl.text = cfg['sms_api_key']?.toString() ?? '';
+        _isSmsConnected = cfg['sms_connected'] == true;
+      }
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _isLoadingProfile = false);
+    }
+  }
+
+  Future<void> _loadSecurityLogs() async {
+    final tenantId = _effectiveTenantId;
+    if (tenantId.isEmpty) return;
+    if (mounted) setState(() => _isLoadingLogs = true);
+    try {
+      final rows = await SupabaseService.instance.client
+          .from('login_logs')
+          .select('*')
+          .eq('tenant_id', tenantId)
+          .order('created_at', ascending: false)
+          .limit(10);
+      if (mounted) {
+        setState(() {
+          _loginLogs = (rows as List<dynamic>)
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
+        });
+      }
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _isLoadingLogs = false);
+    }
+  }
+
+  Future<void> _loadSupportTickets() async {
+    final tenantId = _effectiveTenantId;
+    if (tenantId.isEmpty) return;
+    if (mounted) setState(() => _isLoadingTickets = true);
+    try {
+      final client = SupabaseService.instance.client;
+      List<dynamic> rows;
+      try {
+        rows = await client
+            .from('support_tickets')
+            .select('*')
+            .eq('tenant_id', tenantId)
+            .order('created_at', ascending: false)
+            .limit(20) as List<dynamic>;
+      } catch (_) {
+        rows = await client
+            .from('support_tickets')
+            .select('*')
+            .order('created_at', ascending: false)
+            .limit(20) as List<dynamic>;
+      }
+      if (mounted) {
+        setState(() {
+          _tickets = rows
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
+        });
+      }
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _isLoadingTickets = false);
+    }
   }
 
   Future<void> _loadCacheSize() async {
@@ -196,28 +301,73 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
   }
 
   Future<void> _saveProfile() async {
+    final tenantId = _effectiveTenantId;
+    final lang = ref.read(desktopLanguageProvider);
+    if (tenantId.isEmpty) return;
+
     setState(() => _isSavingProfile = true);
-    await Future.delayed(const Duration(milliseconds: 700));
-    if (mounted) {
-      final lang = ref.read(desktopLanguageProvider);
-      setState(() => _isSavingProfile = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Profile details updated successfully!',
-              mr: 'प्रोफाइल माहिती यशस्वीरित्या अद्यतनित केली!',
-              hi: 'प्रोफ़ाइल विवरण सफलतापूर्वक अपडेट किया गया!',
+    try {
+      final client = SupabaseService.instance.client;
+      final mergedConfig = {
+        ..._rawConfig,
+        'nagarsevak_name_english': _nameEnCtrl.text.trim(),
+        'nagarsevak_name_marathi': _nameMrCtrl.text.trim(),
+        'ward_name': _wardNameCtrl.text.trim(),
+        'ward_number': _wardNoCtrl.text.trim(),
+        'party_name': _partyCtrl.text.trim(),
+        'office_address': _addressCtrl.text.trim(),
+        'office_hours': _hoursCtrl.text.trim(),
+        'phone_number': _phoneCtrl.text.trim(),
+        'email_address': _emailCtrl.text.trim(),
+        'sms_connected': _isSmsConnected,
+        'sms_api_key': _apiKeyCtrl.text.trim(),
+        'updated_at': DateTime.now().toIso8601String(),
+      };
+
+      await client
+          .from('tenants')
+          .update({'config': mergedConfig})
+          .eq('id', tenantId);
+      _rawConfig = mergedConfig;
+      await ref.read(tenantProvider.notifier).refreshTenant();
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppTranslations.pick(
+                lang,
+                en: 'Profile details updated successfully!',
+                mr: 'प्रोफाइल माहिती यशस्वीरित्या अद्यतनित केली!',
+                hi: 'प्रोफ़ाइल विवरण सफलतापूर्वक अपडेट किया गया!',
+              ),
             ),
+            backgroundColor: Colors.green,
           ),
-          backgroundColor: Colors.green,
-        ),
-      );
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppTranslations.pick(
+                lang,
+                en: 'Failed to save profile: $e',
+                mr: 'प्रोफाइल जतन करण्यात त्रुटी: $e',
+                hi: 'प्रोफ़ाइल सहेजने में त्रुटि: $e',
+              ),
+            ),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSavingProfile = false);
     }
   }
 
-  void _submitSupportTicket() {
+  Future<void> _submitSupportTicket() async {
     final lang = ref.read(desktopLanguageProvider);
     if (_ticketTitleCtrl.text.trim().isEmpty || _ticketDescCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -234,35 +384,66 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
       );
       return;
     }
-    setState(() {
-      _tickets.insert(0, {
-        'id': 'TKT-${DateTime.now().millisecondsSinceEpoch % 1000}',
+
+    setState(() => _isSubmittingTicket = true);
+    try {
+      final client = SupabaseService.instance.client;
+      final user = ref.read(currentUserProvider);
+      final tenantId = _effectiveTenantId;
+      final payload = {
         'title': _ticketTitleCtrl.text.trim(),
-        'priority': _ticketPriority,
+        'description': _ticketDescCtrl.text.trim(),
         'status': 'Pending',
-        'date': DateTime.now(),
-      });
+        'priority': _ticketPriority,
+        'user_id': user?.email ?? 'unknown',
+        'user_name': user?.name ?? 'User',
+        'tenant_id': tenantId,
+      };
+      try {
+        await client.from('support_tickets').insert(payload);
+      } catch (_) {
+        payload.remove('tenant_id');
+        await client.from('support_tickets').insert(payload);
+      }
+
       _ticketTitleCtrl.clear();
       _ticketDescCtrl.clear();
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          AppTranslations.pick(
-            lang,
-            en: 'Support ticket submitted successfully.',
-            mr: 'सपोर्ट तिकीट यशस्वीरित्या पाठवले.',
-            hi: 'सहायता टिकट सफलतापूर्वक सबमिट किया गया।',
+      await _loadSupportTickets();
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppTranslations.pick(
+                lang,
+                en: 'Support ticket submitted successfully.',
+                mr: 'सपोर्ट तिकीट यशस्वीरित्या पाठवले.',
+                hi: 'सहायता टिकट सफलतापूर्वक सबमिट किया गया।',
+              ),
+            ),
+            backgroundColor: Colors.green,
           ),
-        ),
-        backgroundColor: Colors.green,
-      ),
-    );
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmittingTicket = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final lang = ref.watch(desktopLanguageProvider);
+    final activeTenantId = ref.watch(tenantProvider).tenant?.id;
+    if (activeTenantId != null && activeTenantId != _loadedTenantId) {
+      _loadedTenantId = activeTenantId;
+      Future.microtask(_loadAllTenantData);
+    }
 
     ref.listen<String>(desktopSettingsTabProvider, (prev, next) {
       if (next != _activeTab && mounted) {
@@ -322,6 +503,11 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
             const SizedBox(height: 24),
 
             // Tabs Selector
+            if (_isLoadingProfile)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: LinearProgressIndicator(minHeight: 2),
+              ),
             Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
@@ -628,8 +814,9 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
                               elevation: 0,
                               side: BorderSide(color: _isSmsConnected ? Colors.red.shade200 : AppColors.brandPrimary),
                             ),
-                            onPressed: () {
+                            onPressed: () async {
                               setState(() => _isSmsConnected = !_isSmsConnected);
+                              await _saveProfile();
                             },
                             child: Text(
                               _isSmsConnected
@@ -699,50 +886,46 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
                       ],
                     ),
                     const SizedBox(height: 20),
-                    _buildSessionItem(
-                      AppTranslations.formatDigits(
-                        AppTranslations.pick(
-                          lang,
-                          en: 'Windows 11 PC (Current Session)',
-                          mr: 'Windows 11 PC (सध्याचे सत्र)',
-                          hi: 'Windows 11 PC (वर्तमान सत्र)',
+                    if (_isLoadingLogs)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 24),
+                        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                      )
+                    else if (_loginLogs.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 20),
+                        child: Text(
+                          AppTranslations.pick(
+                            lang,
+                            en: 'No login sessions recorded for this account yet.',
+                            mr: 'या खात्यासाठी अद्याप कोणतीही लॉगिन सत्रे नोंदवलेली नाहीत.',
+                            hi: 'इस खाते के लिए अभी तक कोई लॉगिन सत्र दर्ज नहीं है।',
+                          ),
+                          style: const TextStyle(fontSize: 13, color: AppColors.slate500),
                         ),
-                        lang,
-                      ),
-                      AppTranslations.formatDigits('Chrome 122  •  IP: 49.36.120.45', lang),
-                      AppTranslations.pick(lang, en: 'Active Now', mr: 'सध्या सक्रिय', hi: 'अभी सक्रिय'),
-                      true,
-                    ),
-                    const Divider(color: AppColors.slate100),
-                    _buildSessionItem(
-                      AppTranslations.formatDigits('iPhone 15 Pro', lang),
-                      AppTranslations.formatDigits('Safari Mobile  •  IP: 152.58.21.90', lang),
-                      AppTranslations.formatDigits(
-                        AppTranslations.pick(
-                          lang,
-                          en: 'Yesterday, 08:30 PM',
-                          mr: 'काल, रात्री ०८:३० वा.',
-                          hi: 'कल, रात ०८:३० बजे',
-                        ),
-                        lang,
-                      ),
-                      false,
-                    ),
-                    const Divider(color: AppColors.slate100),
-                    _buildSessionItem(
-                      'MacBook Pro',
-                      AppTranslations.formatDigits('Chrome Desktop  •  IP: 114.143.78.12', lang),
-                      AppTranslations.formatDigits(
-                        AppTranslations.pick(
-                          lang,
-                          en: '3 days ago',
-                          mr: '३ दिवसांपूर्वी',
-                          hi: '३ दिन पहले',
-                        ),
-                        lang,
-                      ),
-                      false,
-                    ),
+                      )
+                    else
+                      ...List.generate(_loginLogs.length, (i) {
+                        final log = _loginLogs[i];
+                        final device = '${log['os'] ?? log['device_type'] ?? 'Device'} (${log['browser'] ?? 'App'})';
+                        final email = log['email']?.toString() ?? '';
+                        final createdRaw = log['created_at']?.toString();
+                        final dt = createdRaw != null ? DateTime.tryParse(createdRaw) : null;
+                        final timeLabel = dt != null
+                            ? AppTranslations.formatDateTime(dt.toLocal(), lang)
+                            : (log['status']?.toString() ?? 'Logged');
+                        return Column(
+                          children: [
+                            _buildSessionItem(
+                              device,
+                              email.isNotEmpty ? '$email  •  ${log['device_type'] ?? ''}' : (log['device_type']?.toString() ?? ''),
+                              timeLabel,
+                              i == 0,
+                            ),
+                            if (i < _loginLogs.length - 1) const Divider(color: AppColors.slate100),
+                          ],
+                        );
+                      }),
                   ],
                 ),
               ),
@@ -903,10 +1086,16 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
                                 padding: const EdgeInsets.symmetric(vertical: 14),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                               ),
-                              onPressed: () => _submitSupportTicket(),
-                              child: Text(
-                                AppTranslations.pick(lang, en: 'Submit Ticket', mr: 'तिकीट सबमिट करा', hi: 'टिकट सबमिट करें'),
-                              ),
+                              onPressed: _isSubmittingTicket ? null : _submitSupportTicket,
+                              child: _isSubmittingTicket
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                                    )
+                                  : Text(
+                                      AppTranslations.pick(lang, en: 'Submit Ticket', mr: 'तिकीट सबमिट करा', hi: 'टिकट सबमिट करें'),
+                                    ),
                             ),
                           ),
                         ],
@@ -938,7 +1127,26 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
                             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.slate800),
                           ),
                           const SizedBox(height: 16),
-                          ListView.separated(
+                          if (_isLoadingTickets)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 24),
+                              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                            )
+                          else if (_tickets.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 20),
+                              child: Text(
+                                AppTranslations.pick(
+                                  lang,
+                                  en: 'No support tickets raised yet.',
+                                  mr: 'अद्याप कोणतेही सपोर्ट तिकीट नोंदवलेले नाही.',
+                                  hi: 'अभी तक कोई सहायता टिकट दर्ज नहीं किया गया है।',
+                                ),
+                                style: const TextStyle(fontSize: 13, color: AppColors.slate500),
+                              ),
+                            )
+                          else
+                            ListView.separated(
                             shrinkWrap: true,
                             physics: const NeverScrollableScrollPhysics(),
                             itemCount: _tickets.length,
@@ -982,10 +1190,16 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
                                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.slate800),
                                     ),
                                     const SizedBox(height: 2),
-                                    Text(
-                                      AppTranslations.formatDate(t['date'] as DateTime, lang),
-                                      style: const TextStyle(fontSize: 11, color: AppColors.slate400),
-                                    ),
+                                    Builder(builder: (_) {
+                                      final rawDate = t['created_at'] ?? t['date'];
+                                      final dt = rawDate is DateTime
+                                          ? rawDate
+                                          : (rawDate != null ? DateTime.tryParse(rawDate.toString()) : null);
+                                      return Text(
+                                        dt != null ? AppTranslations.formatDate(dt.toLocal(), lang) : '',
+                                        style: const TextStyle(fontSize: 11, color: AppColors.slate400),
+                                      );
+                                    }),
                                   ],
                                 ),
                               );

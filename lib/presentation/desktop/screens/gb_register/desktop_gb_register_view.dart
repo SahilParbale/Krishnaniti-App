@@ -1171,7 +1171,8 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
-        child: DataTable(
+        child: DesktopFullWidthTable(
+          child: DataTable(
           headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
           columnSpacing: 24,
           horizontalMargin: 20,
@@ -1277,6 +1278,7 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
               ],
             );
           }).toList(),
+          ),
         ),
       ),
     );

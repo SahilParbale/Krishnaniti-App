@@ -468,8 +468,7 @@ class _DesktopResultAnalysisViewState extends ConsumerState<DesktopResultAnalysi
           const Divider(height: 1, color: Color(0xFFE2E8F0)),
 
           // Scrollable Table
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
+          DesktopFullWidthTable(
             child: DataTable(
               headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
               columnSpacing: 28,

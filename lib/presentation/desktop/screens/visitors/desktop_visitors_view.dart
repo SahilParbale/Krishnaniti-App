@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/services/ward_setup_service.dart';
+import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -968,8 +969,7 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView> {
   }
 
   Widget _buildVisitorTable(List<VisitorModel> items, String lang) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    return DesktopFullWidthTable(
       child: DataTable(
         columns: [
           DataColumn(label: Text(AppTranslations.getReportColumn('name', lang), style: const TextStyle(fontWeight: FontWeight.w700))),

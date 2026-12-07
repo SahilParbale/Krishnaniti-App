@@ -12,6 +12,7 @@ import '../../../widgets/app_date_picker.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
 import '../../common/desktop_modal_dialog.dart';
+import '../../common/desktop_overview_card.dart';
 
 class DesktopProvisionsView extends ConsumerStatefulWidget {
   const DesktopProvisionsView({super.key});
@@ -865,8 +866,7 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView> {
                 ),
               )
             else
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
+              DesktopFullWidthTable(
                 child: DataTable(
                   headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
                   columnSpacing: 28,
