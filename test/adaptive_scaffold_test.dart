@@ -8,6 +8,8 @@ import 'package:nagarsevak_mobile/presentation/desktop/screens/dashboard/desktop
 import 'package:nagarsevak_mobile/presentation/desktop/screens/complaints/desktop_complaints_view.dart';
 import 'package:nagarsevak_mobile/presentation/desktop/screens/letters/desktop_letters_view.dart';
 import 'package:nagarsevak_mobile/presentation/desktop/screens/auth/desktop_login_screen.dart';
+import 'package:nagarsevak_mobile/presentation/screens/auth/login_screen.dart';
+import 'package:nagarsevak_mobile/presentation/screens/landing/landing_screen.dart';
 import 'package:nagarsevak_mobile/presentation/desktop/screens/political/desktop_analysis_strategy_view.dart';
 import 'package:nagarsevak_mobile/presentation/screens/letters/letter_type_manager_sheet.dart';
 import 'package:nagarsevak_mobile/presentation/screens/complaints/new_complaint_bottom_sheet.dart';
@@ -28,6 +30,11 @@ class FakeLoggedInAuthNotifier extends AuthNotifier {
       ),
     );
   }
+}
+
+class FakeLoggedOutAuthNotifier extends AuthNotifier {
+  @override
+  AsyncValue<UserModel?> build() => const AsyncValue.data(null);
 }
 
 void main() {
@@ -81,6 +88,58 @@ void main() {
     expect(find.text('Email / Username'), findsOneWidget);
     expect(find.text('Password'), findsOneWidget);
     expect(find.text('Sign In'), findsOneWidget);
+  });
+
+  testWidgets('DesktopLoginScreen switches languages and hero image covers full panel height', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1366, 768);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(
+          home: DesktopLoginScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    // Verify hero image fills full 500x600 left panel with BoxFit.cover
+    final heroImageFinder = find.byWidgetPredicate(
+      (w) => w is Image && w.fit == BoxFit.cover && w.alignment == Alignment.centerLeft,
+    );
+    expect(heroImageFinder, findsOneWidget);
+    final heroSize = tester.getSize(heroImageFinder);
+    expect(heroSize.width, 499.0);
+    expect(heroSize.height, 600.0);
+
+    // Switch to Marathi
+    await tester.tap(find.text('मराठी'));
+    await tester.pumpAndSettle();
+    expect(find.text('कृष्णनीती'), findsOneWidget);
+    expect(find.text('आमदार'), findsOneWidget);
+
+    // Switch to Hindi
+    await tester.tap(find.text('हिंदी'));
+    await tester.pumpAndSettle();
+    expect(find.text('कृष्णनीति'), findsOneWidget);
+    expect(find.text('विधायक (आमदार)'), findsOneWidget);
+
+    // Switch back to English
+    await tester.tap(find.text('EN'));
+    await tester.pumpAndSettle();
+    expect(find.text('Krishnaniti'), findsOneWidget);
+    expect(find.text('Amdar'), findsOneWidget);
+
+    // Enter Step 2 (Nagarsevak) and verify full form + footer fit without scrolling
+    await tester.tap(find.text('Nagarsevak'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Protected by enterprise-grade security.\nUnauthorized access is strictly prohibited.'),
+      findsOneWidget,
+    );
+    final innerScrollable = tester.state<ScrollableState>(find.byType(Scrollable).last);
+    expect(innerScrollable.position.maxScrollExtent, 0.0);
   });
 
   testWidgets('DesktopComplaintsView renders tabs, filters, and action buttons matching ComplaintList.tsx', (WidgetTester tester) async {
@@ -371,5 +430,80 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(selectedValue, 'Resolved');
+  });
+
+  testWidgets('LandingScreen shows login hero image and omits Nagarsevak App subtitle on mobile', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authStateProvider.overrideWith(FakeLoggedOutAuthNotifier.new),
+        ],
+        child: const MaterialApp(
+          home: LandingScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Krishnaniti'), findsOneWidget);
+    expect(find.text('Nagarsevak App'), findsNothing);
+    expect(find.text('नगरसेवक अ‍ॅप'), findsNothing);
+    expect(find.text('नगरसेवक ऐप'), findsNothing);
+
+    final heroImageFinder = find.byWidgetPredicate(
+      (w) => w is Image && w.fit == BoxFit.cover && w.alignment == Alignment.centerLeft,
+    );
+    expect(heroImageFinder, findsOneWidget);
+    final heroSize = tester.getSize(heroImageFinder);
+    expect(heroSize.width, greaterThan(300));
+    expect(heroSize.height, greaterThan(200));
+    expect(heroSize.width / heroSize.height, greaterThanOrEqualTo(0.88));
+
+    // Verify carousel and Sign In to Account button are removed, 2x2 portal cards are rendered
+    expect(find.byType(PageView), findsNothing);
+    expect(find.text('Sign In to Account'), findsNothing);
+    expect(find.text('Choose Your Portal'), findsOneWidget);
+    expect(find.text('Nagarsevak'), findsOneWidget);
+    expect(find.text('Amdar'), findsOneWidget);
+    expect(find.text('Khasdar'), findsOneWidget);
+    expect(find.text('Minister'), findsOneWidget);
+
+    // Switch to Marathi and Hindi to ensure no overflow or Nagarsevak App string
+    await tester.tap(find.text('मराठी'));
+    await tester.pump();
+    expect(find.text('कृष्णनीती'), findsOneWidget);
+    expect(find.text('आमदार'), findsOneWidget);
+    expect(find.text('नगरसेवक अ‍ॅप'), findsNothing);
+
+    await tester.tap(find.text('हिंदी'));
+    await tester.pump();
+    expect(find.text('कृष्णनीति'), findsOneWidget);
+    expect(find.text('विधायक (आमदार)'), findsOneWidget);
+    expect(find.text('नगरसेवक ऐप'), findsNothing);
+
+    // Switch back to EN and tap Amdar portal to go straight to login & password form
+    await tester.tap(find.text('EN'));
+    await tester.pump();
+    await tester.tap(find.text('Amdar'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.text('Back'), findsOneWidget);
+    expect(find.text('Select Role'), findsNothing);
+    expect(find.text('256-Bit Secure Civic Authentication'), findsNothing);
+    expect(find.text('Email Address / Username'), findsOneWidget);
+    expect(find.text('Password'), findsOneWidget);
+    expect(find.text('Sign In'), findsOneWidget);
+
+    // Go back and test Nagarsevak portal sub-role toggle
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nagarsevak'));
+    await tester.pumpAndSettle();
+    expect(find.text('Office Staff'), findsOneWidget);
   });
 }
