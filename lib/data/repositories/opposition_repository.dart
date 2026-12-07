@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/delta_sync_cache.dart';
+import '../../core/utils/db_payload_utils.dart';
 import '../models/opposition_model.dart';
 
 final oppositionRepoProvider = Provider<OppositionRepository>((ref) => OppositionRepository());
@@ -97,18 +98,21 @@ class OppositionRepository {
     payload.remove('id');
 
     final res = await _client.from('opposition_karyakartas').insert(payload).select().single();
+    await DeltaSyncCache.clear('opposition_${_tenantId ?? 'default'}');
     return OppositionMemberModel.fromJson(res);
   }
 
   Future<OppositionMemberModel> updateMember(OppositionMemberModel member) async {
     final payload = member.toJson();
     payload.remove('id');
+    payload['updated_at'] = DateTime.now().toIso8601String();
 
     var query = _client.from('opposition_karyakartas').update(payload).eq('id', member.id);
     if (_tenantId != null && _tenantId!.isNotEmpty) {
       query = query.eq('tenant_id', _tenantId!);
     }
     await query;
+    await DeltaSyncCache.clear('opposition_${_tenantId ?? 'default'}');
     return member;
   }
 
@@ -118,6 +122,7 @@ class OppositionRepository {
       query = query.eq('tenant_id', _tenantId!);
     }
     await query;
+    await DeltaSyncCache.clear('opposition_${_tenantId ?? 'default'}');
   }
 
   Future<void> addActivity(String memberId, OppositionActivityModel activity) async {
@@ -172,12 +177,13 @@ class OppositionRepository {
 
   Future<void> linkWorkerToCandidate(String workerId, String candidateId) async {
     var query = _client.from('opposition_karyakartas').update({
-      'candidate_id': candidateId,
+      'candidate_id': DbPayloadUtils.nullableUuid(candidateId),
     }).eq('id', workerId);
     if (_tenantId != null && _tenantId!.isNotEmpty) {
       query = query.eq('tenant_id', _tenantId!);
     }
     await query;
+    await DeltaSyncCache.clear('opposition_${_tenantId ?? 'default'}');
   }
 
   Future<void> unlinkWorker(String workerId) async {

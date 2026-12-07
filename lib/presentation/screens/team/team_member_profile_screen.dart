@@ -400,26 +400,34 @@ class _TeamMemberProfileScreenState extends ConsumerState<TeamMemberProfileScree
                             );
 
                             final repo = ref.read(teamRepoProvider);
-                            await repo.assignTask(_member.id, newTask);
-                            if (ctx.mounted) {
-                              Navigator.pop(ctx);
-                            }
-                            _loadTasks();
+                            try {
+                              await repo.assignTask(_member.id, newTask);
+                              if (ctx.mounted) {
+                                Navigator.pop(ctx);
+                              }
+                              _loadTasks();
 
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    AppTranslations.pick(
-                                      lang,
-                                      en: 'Task assigned successfully!',
-                                      mr: 'काम यशस्वीरित्या सोपवले गेले!',
-                                      hi: 'कार्य सफलतापूर्वक सौंपा गया!',
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      AppTranslations.pick(
+                                        lang,
+                                        en: 'Task assigned successfully!',
+                                        mr: 'काम यशस्वीरित्या सोपवले गेले!',
+                                        hi: 'कार्य सफलतापूर्वक सौंपा गया!',
+                                      ),
                                     ),
+                                    backgroundColor: const Color(0xFF16A34A),
                                   ),
-                                  backgroundColor: const Color(0xFF16A34A),
-                                ),
-                              );
+                                );
+                              }
+                            } catch (e) {
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('Failed to assign task: $e'), backgroundColor: Colors.red),
+                                );
+                              }
                             }
                           },
                         ),

@@ -150,23 +150,32 @@ class _GovernmentOfficeDetailScreenState extends ConsumerState<GovernmentOfficeD
             onPressed: () async {
               Navigator.pop(ctx);
               setState(() => _isDeleting = true);
-              final repo = ref.read(governmentOfficeRepoProvider);
-              await repo.deleteOffice(_currentOffice.id);
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      AppTranslations.pick(
-                        lang,
-                        en: 'Office entry deleted successfully',
-                        mr: 'कार्यालयाची नोंद यशस्वीरित्या हटवली',
-                        hi: 'कार्यालय प्रविष्टि सफलतापूर्वक हटाई गई',
+              try {
+                final repo = ref.read(governmentOfficeRepoProvider);
+                await repo.deleteOffice(_currentOffice.id);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        AppTranslations.pick(
+                          lang,
+                          en: 'Office entry deleted successfully',
+                          mr: 'कार्यालयाची नोंद यशस्वीरित्या हटवली',
+                          hi: 'कार्यालय प्रविष्टि सफलतापूर्वक हटाई गई',
+                        ),
                       ),
+                      backgroundColor: Colors.red,
                     ),
-                    backgroundColor: Colors.red,
-                  ),
-                );
-                Navigator.pop(context, true);
+                  );
+                  Navigator.pop(context, true);
+                }
+              } catch (e) {
+                if (mounted) {
+                  setState(() => _isDeleting = false);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Failed to delete office: $e'), backgroundColor: Colors.red),
+                  );
+                }
               }
             },
             child: Text(
@@ -417,25 +426,37 @@ class _GovernmentOfficeDetailScreenState extends ConsumerState<GovernmentOfficeD
                               );
 
                               final repo = ref.read(governmentOfficeRepoProvider);
-                              await repo.updateOffice(updated);
+                              try {
+                                await repo.updateOffice(updated);
 
-                              if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                              if (mounted) {
-                                setState(() => _currentOffice = updated);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      AppTranslations.pick(
-                                        lang,
-                                        en: 'Office details updated successfully!',
-                                        mr: 'कार्यालय माहिती यशस्वीरित्या अद्यतनित केली!',
-                                        hi: 'कार्यालय विवरण सफलतापूर्वक अपडेट किया गया!',
+                                if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                                if (mounted) {
+                                  setState(() => _currentOffice = updated);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        AppTranslations.pick(
+                                          lang,
+                                          en: 'Office details updated successfully!',
+                                          mr: 'कार्यालय माहिती यशस्वीरित्या अद्यतनित केली!',
+                                          hi: 'कार्यालय विवरण सफलतापूर्वक अपडेट किया गया!',
+                                        ),
                                       ),
+                                      backgroundColor: const Color(0xFF16A34A),
+                                      behavior: SnackBarBehavior.floating,
                                     ),
-                                    backgroundColor: const Color(0xFF16A34A),
-                                    behavior: SnackBarBehavior.floating,
-                                  ),
-                                );
+                                  );
+                                }
+                              } catch (e) {
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Failed to update office: $e'),
+                                      backgroundColor: Colors.red,
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                }
                               }
                             },
                             label: Text(

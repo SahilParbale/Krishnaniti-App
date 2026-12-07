@@ -562,9 +562,8 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
                                 return;
                               }
 
-                              Navigator.pop(ctx);
                               final newVisitor = VisitorModel(
-                                id: 'VIS-${DateTime.now().millisecondsSinceEpoch % 10000}',
+                                id: '',
                                 name: name,
                                 mobile: mobileCtrl.text.trim(),
                                 purpose: selectedPurpose,
@@ -577,14 +576,14 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
                                 visitDate: DateTime.now(),
                               );
 
-                              setState(() {
-                                _allVisitors.insert(0, newVisitor);
-                              });
-
                               try {
                                 final repo = ref.read(visitorsRepoProvider);
-                                await repo.addVisitor(newVisitor);
+                                final saved = await repo.addVisitor(newVisitor);
+                                if (ctx.mounted) Navigator.pop(ctx);
                                 if (mounted) {
+                                  setState(() {
+                                    _allVisitors.insert(0, saved ?? newVisitor);
+                                  });
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
                                       content: Text(
@@ -599,7 +598,16 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
                                     ),
                                   );
                                 }
-                              } catch (_) {}
+                              } catch (e) {
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Failed to save visitor: $e'),
+                                      backgroundColor: const Color(0xFFDC2626),
+                                    ),
+                                  );
+                                }
+                              }
                             },
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF0284C7),

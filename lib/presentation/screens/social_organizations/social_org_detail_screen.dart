@@ -363,27 +363,33 @@ class _SocialOrgDetailScreenState extends ConsumerState<SocialOrgDetailScreen> {
 
                         final messenger = ScaffoldMessenger.of(context);
                         final repo = ref.read(socialOrgRepoProvider);
-                        await repo.addEvent(_org.id, newEvent);
+                        try {
+                          await repo.addEvent(_org.id, newEvent);
 
-                        if (ctx.mounted) {
-                          Navigator.pop(ctx);
-                        }
-                        if (!mounted) return;
-                        _refreshOrg();
+                          if (ctx.mounted) {
+                            Navigator.pop(ctx);
+                          }
+                          if (!mounted) return;
+                          _refreshOrg();
 
-                        messenger.showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              AppTranslations.pick(
-                                lang,
-                                en: 'Event added successfully!',
-                                mr: 'कार्यक्रम यशस्वीरित्या जोडला!',
-                                hi: 'कार्यक्रम सफलतापूर्वक जोड़ा गया!',
+                          messenger.showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                AppTranslations.pick(
+                                  lang,
+                                  en: 'Event added successfully!',
+                                  mr: 'कार्यक्रम यशस्वीरित्या जोडला!',
+                                  hi: 'कार्यक्रम सफलतापूर्वक जोड़ा गया!',
+                                ),
                               ),
+                              backgroundColor: const Color(0xFF16A34A),
                             ),
-                            backgroundColor: const Color(0xFF16A34A),
-                          ),
-                        );
+                          );
+                        } catch (e) {
+                          messenger.showSnackBar(
+                            SnackBar(content: Text('Failed to add event: $e'), backgroundColor: Colors.red),
+                          );
+                        }
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF0284C7),
@@ -835,27 +841,33 @@ class _SocialOrgDetailScreenState extends ConsumerState<SocialOrgDetailScreen> {
 
                           final messenger = ScaffoldMessenger.of(context);
                           final repo = ref.read(socialOrgRepoProvider);
-                          await repo.updateOrganization(updated);
+                          try {
+                            await repo.updateOrganization(updated);
 
-                          if (ctx.mounted) {
-                            Navigator.pop(ctx);
-                          }
-                          if (!mounted) return;
-                          _refreshOrg();
+                            if (ctx.mounted) {
+                              Navigator.pop(ctx);
+                            }
+                            if (!mounted) return;
+                            _refreshOrg();
 
-                          messenger.showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                AppTranslations.pick(
-                                  lang,
-                                  en: 'Details updated!',
-                                  mr: 'माहिती अद्यतनित केली!',
-                                  hi: 'विवरण अपडेट किया गया!',
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  AppTranslations.pick(
+                                    lang,
+                                    en: 'Details updated!',
+                                    mr: 'माहिती अद्यतनित केली!',
+                                    hi: 'विवरण अपडेट किया गया!',
+                                  ),
                                 ),
+                                backgroundColor: const Color(0xFF16A34A),
                               ),
-                              backgroundColor: const Color(0xFF16A34A),
-                            ),
-                          );
+                            );
+                          } catch (e) {
+                            messenger.showSnackBar(
+                              SnackBar(content: Text('Failed to update details: $e'), backgroundColor: Colors.red),
+                            );
+                          }
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF0284C7),
@@ -1392,8 +1404,16 @@ class _SocialOrgDetailScreenState extends ConsumerState<SocialOrgDetailScreen> {
                                                   tooltip: AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएं'),
                                                   icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFF94A3B8)),
                                                   onPressed: () async {
-                                                    await repo.deleteEvent(_org.id, evt.id);
-                                                    _refreshOrg();
+                                                    try {
+                                                      await repo.deleteEvent(_org.id, evt.id);
+                                                      _refreshOrg();
+                                                    } catch (e) {
+                                                      if (mounted) {
+                                                        ScaffoldMessenger.of(context).showSnackBar(
+                                                          SnackBar(content: Text('Failed to delete event: $e'), backgroundColor: Colors.red),
+                                                        );
+                                                      }
+                                                    }
                                                   },
                                                 ),
                                               ],

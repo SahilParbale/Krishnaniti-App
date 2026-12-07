@@ -600,47 +600,72 @@ class _NewspaperClippingsScreenState
                                     return;
                                   }
 
-                                  final finalImageUrl = pickedImage != null
-                                      ? pickedImage!.path
-                                      : (urlCtrl.text.trim().isNotEmpty
-                                          ? urlCtrl.text.trim()
-                                          : 'https://images.unsplash.com/photo-1541888946425-d81bb19240f5?auto=format&fit=crop&q=80&w=800');
-
-                                  final descText = descCtrl.text.trim();
-                                  final newClip = NewspaperClippingModel(
-                                    id: 'clip_${DateTime.now().millisecondsSinceEpoch}',
-                                    title: title,
-                                    titleMarathi: title,
-                                    newspaper: 'Newspaper',
-                                    date: dateStorage,
-                                    sentiment: sentiment,
-                                    imageUrl: finalImageUrl,
-                                    pageNumber: 'Page 1',
-                                    description: descText,
-                                    descriptionMarathi: descText,
-                                  );
-
                                   final repo = ref.read(newspaperClippingsRepoProvider);
-                                  await repo.addClipping(newClip);
-                                  if (modalCtx.mounted) {
-                                    Navigator.pop(modalCtx);
-                                  }
-                                  _loadData();
+                                  try {
+                                    String finalImageUrl;
+                                    if (pickedImage != null) {
+                                      final bytes = await pickedImage!.readAsBytes();
+                                      final safeName = pickedImage!.name.isNotEmpty
+                                          ? pickedImage!.name
+                                          : 'clipping.jpg';
+                                      finalImageUrl = await repo.uploadImageBytes(bytes, safeName);
+                                    } else {
+                                      finalImageUrl = urlCtrl.text.trim().isNotEmpty
+                                          ? urlCtrl.text.trim()
+                                          : 'https://images.unsplash.com/photo-1541888946425-d81bb19240f5?auto=format&fit=crop&q=80&w=800';
+                                    }
 
-                                  if (mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          AppTranslations.pick(
-                                            lang,
-                                            en: 'Newspaper clipping added successfully!',
-                                            mr: 'कात्रण यशस्वीरित्या जोडले!',
-                                            hi: 'समाचार कतरन सफलतापूर्वक जोड़ी गई!',
-                                          ),
-                                        ),
-                                        backgroundColor: const Color(0xFF16A34A),
-                                      ),
+                                    final descText = descCtrl.text.trim();
+                                    final newClip = NewspaperClippingModel(
+                                      id: 'clip_${DateTime.now().millisecondsSinceEpoch}',
+                                      title: title,
+                                      titleMarathi: title,
+                                      newspaper: 'Newspaper',
+                                      date: dateStorage,
+                                      sentiment: sentiment,
+                                      imageUrl: finalImageUrl,
+                                      pageNumber: 'Page 1',
+                                      description: descText,
+                                      descriptionMarathi: descText,
                                     );
+
+                                    await repo.addClipping(newClip);
+                                    if (modalCtx.mounted) {
+                                      Navigator.pop(modalCtx);
+                                    }
+                                    _loadData();
+
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            AppTranslations.pick(
+                                              lang,
+                                              en: 'Newspaper clipping added successfully!',
+                                              mr: 'कात्रण यशस्वीरित्या जोडले!',
+                                              hi: 'समाचार कतरन सफलतापूर्वक जोड़ी गई!',
+                                            ),
+                                          ),
+                                          backgroundColor: const Color(0xFF16A34A),
+                                        ),
+                                      );
+                                    }
+                                  } catch (e) {
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            AppTranslations.pick(
+                                              lang,
+                                              en: 'Failed to save clipping: $e',
+                                              mr: 'कात्रण जतन करताना त्रुटी: $e',
+                                              hi: 'कतरन सहेजने में विफल: $e',
+                                            ),
+                                          ),
+                                          backgroundColor: Colors.red,
+                                        ),
+                                      );
+                                    }
                                   }
                                 },
                               ),

@@ -327,24 +327,35 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen> {
                               );
 
                               final repo = ref.read(wardBudgetRepoProvider);
-                              await repo.addBudget(newBudget);
-                              await _loadData();
+                              try {
+                                await repo.addBudget(newBudget);
+                                await _loadData();
 
-                              if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                              if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      AppTranslations.pick(
-                                        lang,
-                                        en: 'Budget allocation added successfully!',
-                                        mr: 'बजेट तरतूद यशस्वीरित्या जोडली गेली!',
-                                        hi: 'बजट आवंटन सफलतापूर्वक जोड़ा गया!',
+                                if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        AppTranslations.pick(
+                                          lang,
+                                          en: 'Budget allocation added successfully!',
+                                          mr: 'बजेट तरतूद यशस्वीरित्या जोडली गेली!',
+                                          hi: 'बजट आवंटन सफलतापूर्वक जोड़ा गया!',
+                                        ),
                                       ),
+                                      backgroundColor: const Color(0xFF16A34A),
                                     ),
-                                    backgroundColor: const Color(0xFF16A34A),
-                                  ),
-                                );
+                                  );
+                                }
+                              } catch (e) {
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Failed to add budget: $e'),
+                                      backgroundColor: Colors.red,
+                                    ),
+                                  );
+                                }
                               }
                             },
                             child: Row(
@@ -508,17 +519,28 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen> {
                           }
 
                           final repo = ref.read(wardBudgetRepoProvider);
-                          await repo.updateUtilization(item.id, newUtil);
-                          await _loadData();
+                          try {
+                            await repo.updateUtilization(item.id, newUtil);
+                            await _loadData();
 
-                          if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(AppTranslations.pick(lang, en: 'Expenditure updated successfully!', mr: 'खर्च यशस्वीरित्या अपडेट केला!', hi: 'व्यय सफलतापूर्वक अपडेट किया गया!')),
-                                backgroundColor: const Color(0xFF16A34A),
-                              ),
-                            );
+                            if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(AppTranslations.pick(lang, en: 'Expenditure updated successfully!', mr: 'खर्च यशस्वीरित्या अपडेट केला!', hi: 'व्यय सफलतापूर्वक अपडेट किया गया!')),
+                                  backgroundColor: const Color(0xFF16A34A),
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Failed to update expenditure: $e'),
+                                  backgroundColor: Colors.red,
+                                ),
+                              );
+                            }
                           }
                         },
                         child: Text(
@@ -581,16 +603,27 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen> {
             ),
             onPressed: () async {
               Navigator.pop(ctx);
-              final repo = ref.read(wardBudgetRepoProvider);
-              await repo.deleteBudget(item.id);
-              await _loadData();
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(AppTranslations.pick(lang, en: 'Budget head deleted', mr: 'बजेट खाते हटवले', hi: 'बजट शीर्ष हटाया गया')),
-                    backgroundColor: Colors.red,
-                  ),
-                );
+              try {
+                final repo = ref.read(wardBudgetRepoProvider);
+                await repo.deleteBudget(item.id);
+                await _loadData();
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(AppTranslations.pick(lang, en: 'Budget head deleted', mr: 'बजेट खाते हटवले', hi: 'बजट शीर्ष हटाया गया')),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Failed to delete budget head: $e'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
               }
             },
             child: Text(AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएँ')),

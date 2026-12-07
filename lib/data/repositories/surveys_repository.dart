@@ -123,7 +123,10 @@ class SurveysRepository {
   }
 
   Future<void> submitResponse(SurveyResponseModel response) async {
-    await _client.from('survey_responses').insert(response.toJson());
+    final payload = response.toJson(tenantId: _tenantId);
+    payload.remove('id');
+    await _client.from('survey_responses').insert(payload);
+    await DeltaSyncCache.clear('surveys_${_tenantId ?? 'default'}');
   }
 
   Future<Map<String, int>> getAreasWithCount() async {

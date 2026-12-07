@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../constants/app_config.dart';
 import 'storage_cap_guard.dart';
@@ -232,6 +233,32 @@ class SupabaseService {
         upsert: false,
       ),
     );
+
+    return relativePath;
+  }
+
+  /// Uploads raw bytes to tenant-isolated storage path across mobile & web.
+  Future<String> uploadBytes({
+    required String bucket,
+    required String module,
+    required Uint8List bytes,
+    required String fileName,
+  }) async {
+    final tenant = activeTenantId ?? AppConfig.defaultTenantId;
+    final safeName = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+    final uniqueId =
+        '${DateTime.now().millisecondsSinceEpoch}_${DateTime.now().microsecondsSinceEpoch % 10000}_$safeName';
+    final relativePath = '$tenant/files/$module/$uniqueId';
+
+    StorageCapGuard.instance.assertAllowed(additionalBytes: bytes.length);
+    await client.storage.from(bucket).uploadBinary(
+          relativePath,
+          bytes,
+          fileOptions: const FileOptions(
+            cacheControl: '3600',
+            upsert: true,
+          ),
+        );
 
     return relativePath;
   }

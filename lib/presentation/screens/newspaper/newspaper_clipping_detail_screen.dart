@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/newspaper_clipping_model.dart';
+import '../../../data/repositories/newspaper_clippings_repository.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_image_picker.dart';
@@ -120,22 +121,44 @@ class _NewspaperClippingDetailScreenState
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8)),
               ),
-              onPressed: () {
+              onPressed: () async {
                 Navigator.pop(ctx);
-                widget.onDeleted?.call();
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      AppTranslations.pick(
-                        lang,
-                        en: 'Newspaper clipping deleted successfully.',
-                        mr: 'वृत्तपत्र कात्रण यशस्वीरित्या हटवले.',
-                        hi: 'समाचार पत्र कतरन सफलतापूर्वक हटाई गई।',
+                try {
+                  final repo = ref.read(newspaperClippingsRepoProvider);
+                  await repo.deleteClipping(_clipping.id);
+                  widget.onDeleted?.call();
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          AppTranslations.pick(
+                            lang,
+                            en: 'Newspaper clipping deleted successfully.',
+                            mr: 'वृत्तपत्र कात्रण यशस्वीरित्या हटवले.',
+                            hi: 'समाचार पत्र कतरन सफलतापूर्वक हटाई गई।',
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                );
+                    );
+                    Navigator.pop(context);
+                  }
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          AppTranslations.pick(
+                            lang,
+                            en: 'Failed to delete clipping: $e',
+                            mr: 'कात्रण हटवण्यात अयशस्वी: $e',
+                            hi: 'कतरन हटाने में विफल: $e',
+                          ),
+                        ),
+                        backgroundColor: Colors.red,
+                      ),
+                    );
+                  }
+                }
               },
               child: Text(
                 AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएं'),
@@ -499,7 +522,7 @@ class _NewspaperClippingDetailScreenState
                               shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10)),
                             ),
-                            onPressed: () {
+                            onPressed: () async {
                               final text = titleCtrl.text.trim();
                               if (text.isEmpty) {
                                 ScaffoldMessenger.of(context).showSnackBar(
@@ -516,35 +539,71 @@ class _NewspaperClippingDetailScreenState
                                 );
                                 return;
                               }
-                              final updated = _clipping.copyWith(
-                                titleMarathi: text,
-                                title: text,
-                                descriptionMarathi: descCtrl.text.trim(),
-                                description: descCtrl.text.trim(),
-                                date: dateStorage,
-                                sentiment: sentiment,
-                                imageUrl: pickedImage != null
-                                    ? pickedImage!.path
-                                    : (urlCtrl.text.trim().isNotEmpty
-                                        ? urlCtrl.text.trim()
-                                        : _clipping.imageUrl),
-                              );
-                              setState(() => _clipping = updated);
-                              widget.onUpdated?.call();
-                              Navigator.pop(ctx);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    AppTranslations.pick(
-                                      lang,
-                                      en: 'Clipping updated successfully!',
-                                      mr: 'कात्रण यशस्वीरित्या अद्यतनित केले!',
-                                      hi: 'कतरन सफलतापूर्वक अपडेट की गई!',
+                              final repo = ref.read(newspaperClippingsRepoProvider);
+                              try {
+                                String resolvedImageUrl;
+                                if (pickedImage != null) {
+                                  final rawPath = pickedImage!.path;
+                                  if (rawPath.startsWith('http://') || rawPath.startsWith('https://')) {
+                                    resolvedImageUrl = rawPath;
+                                  } else {
+                                    final bytes = await pickedImage!.readAsBytes();
+                                    final safeName = pickedImage!.name.isNotEmpty
+                                        ? pickedImage!.name
+                                        : 'clipping.jpg';
+                                    resolvedImageUrl = await repo.uploadImageBytes(bytes, safeName);
+                                  }
+                                } else if (urlCtrl.text.trim().isNotEmpty) {
+                                  resolvedImageUrl = urlCtrl.text.trim();
+                                } else {
+                                  resolvedImageUrl = _clipping.imageUrl;
+                                }
+
+                                final updated = _clipping.copyWith(
+                                  titleMarathi: text,
+                                  title: text,
+                                  descriptionMarathi: descCtrl.text.trim(),
+                                  description: descCtrl.text.trim(),
+                                  date: dateStorage,
+                                  sentiment: sentiment,
+                                  imageUrl: resolvedImageUrl,
+                                );
+                                await repo.updateClipping(updated);
+                                setState(() => _clipping = updated);
+                                widget.onUpdated?.call();
+                                if (ctx.mounted) Navigator.pop(ctx);
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        AppTranslations.pick(
+                                          lang,
+                                          en: 'Clipping updated successfully!',
+                                          mr: 'कात्रण यशस्वीरित्या अद्यतनित केले!',
+                                          hi: 'कतरन सफलतापूर्वक अपडेट की गई!',
+                                        ),
+                                      ),
+                                      backgroundColor: const Color(0xFF16A34A),
                                     ),
-                                  ),
-                                  backgroundColor: const Color(0xFF16A34A),
-                                ),
-                              );
+                                  );
+                                }
+                              } catch (e) {
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        AppTranslations.pick(
+                                          lang,
+                                          en: 'Failed to update clipping: $e',
+                                          mr: 'कात्रण अद्यतनित करताना त्रुटी: $e',
+                                          hi: 'कतरन अपडेट करने में विफल: $e',
+                                        ),
+                                      ),
+                                      backgroundColor: Colors.red,
+                                    ),
+                                  );
+                                }
+                              }
                             },
                             child: Text(
                               AppTranslations.pick(

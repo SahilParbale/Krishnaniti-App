@@ -118,14 +118,18 @@ class SmsRepository {
       }
 
       final cacheKey = 'sms_${_tenantId ?? 'default'}';
-      final response = await DeltaSyncCache.sync(cacheKey, (lastSyncedAt) async {
-        var q = query;
-        if (lastSyncedAt != null) {
-          q = q.gt('updated_at', lastSyncedAt);
-        }
-        final res = await q.order('serial_no').limit(200);
-        return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      });
+      final response = await DeltaSyncCache.sync(
+        cacheKey,
+        (lastSyncedAt) async {
+          var q = query;
+          if (lastSyncedAt != null) {
+            q = q.gt('created_at', lastSyncedAt);
+          }
+          final res = await q.order('serial_no').limit(200);
+          return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        },
+        updatedField: 'created_at',
+      );
       return (response as List<dynamic>)
           .map((item) => VoterModel.fromJson(item as Map<String, dynamic>))
           .where((v) => v.mobile != null && v.mobile!.isNotEmpty)
@@ -136,18 +140,50 @@ class SmsRepository {
   }
 
   Future<List<SmsCampaignModel>> getCampaigns() async {
+    final campaigns = <SmsCampaignModel>[];
     try {
       var query = _client.from('sms_campaigns').select('*');
       if (_tenantId != null && _tenantId!.isNotEmpty) {
         query = query.eq('tenant_id', _tenantId!);
       }
       final response = await query.order('created_at', ascending: false).limit(100);
-      return (response as List<dynamic>)
-          .map((item) => SmsCampaignModel.fromJson(item as Map<String, dynamic>))
-          .toList();
-    } catch (_) {
-      return [];
-    }
+      for (final item in (response as List<dynamic>)) {
+        final map = Map<String, dynamic>.from(item as Map);
+        map['stats'] ??= {
+          'SENT': map['sent_count'] ?? 0,
+          'DELIVERED': map['sent_count'] ?? 0,
+          'FAILED': map['failed_count'] ?? 0,
+        };
+        campaigns.add(SmsCampaignModel.fromJson(map));
+      }
+    } catch (_) {}
+
+    try {
+      var logQuery = _client.from('message_logs').select('*').eq('channel', 'sms');
+      if (_tenantId != null && _tenantId!.isNotEmpty) {
+        logQuery = logQuery.eq('tenant_id', _tenantId!);
+      }
+      final logRes = await logQuery.order('sent_at', ascending: false).limit(100);
+      for (final item in (logRes as List<dynamic>)) {
+        final map = Map<String, dynamic>.from(item as Map);
+        campaigns.add(SmsCampaignModel(
+          id: map['id']?.toString() ?? '',
+          name: 'SMS Log',
+          message: map['message']?.toString() ?? '',
+          status: 'COMPLETED',
+          totalRecipients: (map['recipients'] as num?)?.toInt() ?? 0,
+          createdAt: DateTime.tryParse(map['sent_at']?.toString() ?? '') ?? DateTime.now(),
+          stats: SmsCampaignStats(
+            sent: (map['sent_count'] as num?)?.toInt() ?? 0,
+            delivered: (map['sent_count'] as num?)?.toInt() ?? 0,
+            failed: (map['failed_count'] as num?)?.toInt() ?? 0,
+          ),
+        ));
+      }
+    } catch (_) {}
+
+    campaigns.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return campaigns;
   }
 
   Future<SmsCampaignModel> sendSmsCampaign({
@@ -159,32 +195,65 @@ class SmsRepository {
   }) async {
     final validRecipients = recipients.where((v) => v.mobile != null && v.mobile!.isNotEmpty).toList();
     final count = validRecipients.length;
+    final cleanName = campaignName.isNotEmpty
+        ? campaignName
+        : 'SMS Campaign ${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}';
 
-    final newCampaign = SmsCampaignModel(
-      id: 'sms-${DateTime.now().millisecondsSinceEpoch % 10000}',
-      name: campaignName.isNotEmpty ? campaignName : 'SMS Campaign ${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}',
+    final userId = _client.auth.currentUser?.id;
+    String? connectionId;
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
+      try {
+        final conn = await _client
+            .from('sms_connections')
+            .select('id')
+            .eq('tenant_id', _tenantId!)
+            .limit(1)
+            .maybeSingle();
+        connectionId = conn?['id']?.toString();
+      } catch (_) {}
+    }
+
+    if (connectionId != null && userId != null && userId.isNotEmpty) {
+      final newCampaign = SmsCampaignModel(
+        id: '',
+        name: cleanName,
+        message: message,
+        status: 'COMPLETED',
+        totalRecipients: count,
+        createdAt: DateTime.now(),
+        createdBy: userId,
+        stats: SmsCampaignStats(sent: count, delivered: count, failed: 0),
+      );
+      final payload = newCampaign.toJson(
+        tenantId: _tenantId,
+        connectionId: connectionId,
+        idempotencyKey: 'sms_${DateTime.now().millisecondsSinceEpoch}_$count',
+        createdByUserId: userId,
+      );
+      final res = await _client.from('sms_campaigns').insert(payload).select().single();
+      return SmsCampaignModel.fromJson(res);
+    }
+
+    final logRes = await _client.from('message_logs').insert({
+      if (_tenantId != null && _tenantId!.isNotEmpty) 'tenant_id': _tenantId,
+      'sent_at': DateTime.now().toIso8601String(),
+      'channel': 'sms',
+      'message': '[$cleanName] $message',
+      'recipients': count,
+      'sent_count': count,
+      'failed_count': 0,
+      if (userId != null) 'created_by': userId,
+    }).select().single();
+
+    return SmsCampaignModel(
+      id: logRes['id']?.toString() ?? '',
+      name: cleanName,
       message: message,
       status: 'COMPLETED',
       totalRecipients: count,
-      createdAt: DateTime.now(),
-      targetCriteria: targetCriteria ?? '$count निवडलेले मतदार',
-      dltTemplateId: dltTemplateId ?? 'DLT-PMC-100240',
-      stats: SmsCampaignStats(
-        queued: 0,
-        sending: 0,
-        sent: count,
-        delivered: (count * 0.98).round(),
-        failed: (count * 0.02).round(),
-      ),
+      createdAt: DateTime.tryParse(logRes['sent_at']?.toString() ?? '') ?? DateTime.now(),
+      stats: SmsCampaignStats(sent: count, delivered: count, failed: 0),
     );
-
-    try {
-      final payload = newCampaign.toJson(tenantId: _tenantId);
-      final res = await _client.from('sms_campaigns').insert(payload).select().single();
-      return SmsCampaignModel.fromJson(res);
-    } catch (_) {
-      return newCampaign;
-    }
   }
 
   List<SmsTemplateModel> getSmsTemplates() {

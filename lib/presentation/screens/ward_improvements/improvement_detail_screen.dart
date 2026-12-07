@@ -33,27 +33,36 @@ class _ImprovementDetailScreenState extends ConsumerState<ImprovementDetailScree
   Future<void> _handleVote() async {
     final lang = ref.read(appLanguageProvider);
     setState(() => _isVoting = true);
-    final repo = ref.read(improvementsRepoProvider);
-    final newVotes = await repo.voteImprovement(_currentImp.id);
-    if (mounted) {
-      setState(() {
-        _currentImp = _currentImp.copyWith(votes: newVotes);
-        _isVoting = false;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Your vote has been counted successfully!',
-              mr: 'तुमचे मत यशस्वीरित्या नोंदवले गेले!',
-              hi: 'आपका मत सफलतापूर्वक दर्ज किया गया!',
+    try {
+      final repo = ref.read(improvementsRepoProvider);
+      final newVotes = await repo.voteImprovement(_currentImp.id);
+      if (mounted) {
+        setState(() {
+          _currentImp = _currentImp.copyWith(votes: newVotes);
+          _isVoting = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppTranslations.pick(
+                lang,
+                en: 'Your vote has been counted successfully!',
+                mr: 'तुमचे मत यशस्वीरित्या नोंदवले गेले!',
+                hi: 'आपका मत सफलतापूर्वक दर्ज किया गया!',
+              ),
             ),
+            backgroundColor: const Color(0xFF16A34A),
+            duration: const Duration(seconds: 2),
           ),
-          backgroundColor: const Color(0xFF16A34A),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isVoting = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to vote: $e'), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 
@@ -61,25 +70,33 @@ class _ImprovementDetailScreenState extends ConsumerState<ImprovementDetailScree
     if (_currentImp.status == newStatus) return;
     final lang = ref.read(appLanguageProvider);
     final updated = _currentImp.copyWith(status: newStatus);
-    final repo = ref.read(improvementsRepoProvider);
-    await repo.updateImprovement(updated);
-    if (mounted) {
-      setState(() => _currentImp = updated);
-      final locSt = AppTranslations.getStatus(newStatus, lang);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Status updated to $locSt',
-              mr: 'स्थिती अद्यतनित केली: $locSt',
-              hi: 'स्थिति अपडेट की गई: $locSt',
+    try {
+      final repo = ref.read(improvementsRepoProvider);
+      await repo.updateImprovement(updated);
+      if (mounted) {
+        setState(() => _currentImp = updated);
+        final locSt = AppTranslations.getStatus(newStatus, lang);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppTranslations.pick(
+                lang,
+                en: 'Status updated to $locSt',
+                mr: 'स्थिती अद्यतनित केली: $locSt',
+                hi: 'स्थिति अपडेट की गई: $locSt',
+              ),
             ),
+            backgroundColor: const Color(0xFF0284C7),
+            duration: const Duration(seconds: 2),
           ),
-          backgroundColor: const Color(0xFF0284C7),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to update status: $e'), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 
@@ -126,23 +143,32 @@ class _ImprovementDetailScreenState extends ConsumerState<ImprovementDetailScree
             onPressed: () async {
               Navigator.pop(ctx);
               setState(() => _isDeleting = true);
-              final repo = ref.read(improvementsRepoProvider);
-              await repo.deleteImprovement(_currentImp.id);
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      AppTranslations.pick(
-                        lang,
-                        en: 'Proposal deleted successfully',
-                        mr: 'प्रस्ताव यशस्वीरित्या हटवला',
-                        hi: 'प्रस्ताव सफलतापूर्वक हटाया गया',
+              try {
+                final repo = ref.read(improvementsRepoProvider);
+                await repo.deleteImprovement(_currentImp.id);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        AppTranslations.pick(
+                          lang,
+                          en: 'Proposal deleted successfully',
+                          mr: 'प्रस्ताव यशस्वीरित्या हटवला',
+                          hi: 'प्रस्ताव सफलतापूर्वक हटाया गया',
+                        ),
                       ),
+                      backgroundColor: Colors.red,
                     ),
-                    backgroundColor: Colors.red,
-                  ),
-                );
-                Navigator.pop(context, true);
+                  );
+                  Navigator.pop(context, true);
+                }
+              } catch (e) {
+                if (mounted) {
+                  setState(() => _isDeleting = false);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Failed to delete proposal: $e'), backgroundColor: Colors.red),
+                  );
+                }
               }
             },
             child: Text(AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएँ')),
@@ -373,23 +399,31 @@ class _ImprovementDetailScreenState extends ConsumerState<ImprovementDetailScree
                               );
 
                               final repo = ref.read(improvementsRepoProvider);
-                              await repo.updateImprovement(updated);
-                              if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                              if (mounted) {
-                                setState(() => _currentImp = updated);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      AppTranslations.pick(
-                                        lang,
-                                        en: 'Proposal updated successfully',
-                                        mr: 'प्रस्ताव यशस्वीरित्या अद्यतनित केला!',
-                                        hi: 'प्रस्ताव सफलतापूर्वक अपडेट किया गया!',
+                              try {
+                                await repo.updateImprovement(updated);
+                                if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                                if (mounted) {
+                                  setState(() => _currentImp = updated);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        AppTranslations.pick(
+                                          lang,
+                                          en: 'Proposal updated successfully',
+                                          mr: 'प्रस्ताव यशस्वीरित्या अद्यतनित केला!',
+                                          hi: 'प्रस्ताव सफलतापूर्वक अपडेट किया गया!',
+                                        ),
                                       ),
+                                      backgroundColor: const Color(0xFF16A34A),
                                     ),
-                                    backgroundColor: const Color(0xFF16A34A),
-                                  ),
-                                );
+                                  );
+                                }
+                              } catch (e) {
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('Failed to update proposal: $e'), backgroundColor: Colors.red),
+                                  );
+                                }
                               }
                             },
                             child: Text(

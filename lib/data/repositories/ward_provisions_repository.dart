@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/delta_sync_cache.dart';
+import '../../core/utils/db_payload_utils.dart';
 import '../models/ward_provision_model.dart';
 
 final wardProvisionsRepoProvider = Provider<WardProvisionsRepository>((ref) {
@@ -38,14 +39,18 @@ class WardProvisionsRepository {
       }
 
       final cacheKey = 'ward_provisions_${_tenantId ?? 'default'}';
-      final response = await DeltaSyncCache.sync(cacheKey, (lastSyncedAt) async {
-        var q = dbQuery;
-        if (lastSyncedAt != null) {
-          q = q.gt('updated_at', lastSyncedAt);
-        }
-        final res = await q.order('created_at', ascending: false);
-        return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      });
+      final response = await DeltaSyncCache.sync(
+        cacheKey,
+        (lastSyncedAt) async {
+          var q = dbQuery;
+          if (lastSyncedAt != null) {
+            q = q.gt('created_at', lastSyncedAt);
+          }
+          final res = await q.order('created_at', ascending: false);
+          return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        },
+        updatedField: 'created_at',
+      );
       var list = (response as List<dynamic>)
           .map((item) => WardProvisionModel.fromJson(item as Map<String, dynamic>))
           .toList();
@@ -87,18 +92,20 @@ class WardProvisionsRepository {
       'description': provision.description,
       'requested_amount': provision.requestedAmount,
       'sanctioned_amount': provision.sanctionedAmount,
-      'requested_date': provision.requestedDate.isNotEmpty ? provision.requestedDate : null,
-      'sanctioned_date': provision.sanctionedDate,
+      'requested_date': DbPayloadUtils.nullableDate(provision.requestedDate),
+      'sanctioned_date': DbPayloadUtils.nullableDate(provision.sanctionedDate),
       'status': provision.status,
       'financial_year': provision.financialYear,
       'category': provision.category,
       'area': provision.area,
       'letter_reference': provision.letterReference,
-      'tenant_id': _tenantId,
+      if (_tenantId != null && _tenantId!.isNotEmpty) 'tenant_id': _tenantId,
       'created_at': DateTime.now().toIso8601String(),
     };
 
     final res = await _client.from('ward_provisions').insert(payload).select().single();
+    await DeltaSyncCache.clear('ward_provisions_${_tenantId ?? 'default'}');
+    await DeltaSyncCache.clear('ward_budget_${_tenantId ?? 'default'}');
     return WardProvisionModel.fromJson(res);
   }
 
@@ -108,14 +115,13 @@ class WardProvisionsRepository {
       'description': updatedProvision.description,
       'requested_amount': updatedProvision.requestedAmount,
       'sanctioned_amount': updatedProvision.sanctionedAmount,
-      'requested_date': updatedProvision.requestedDate.isNotEmpty ? updatedProvision.requestedDate : null,
-      'sanctioned_date': updatedProvision.sanctionedDate,
+      'requested_date': DbPayloadUtils.nullableDate(updatedProvision.requestedDate),
+      'sanctioned_date': DbPayloadUtils.nullableDate(updatedProvision.sanctionedDate),
       'status': updatedProvision.status,
       'financial_year': updatedProvision.financialYear,
       'category': updatedProvision.category,
       'area': updatedProvision.area,
       'letter_reference': updatedProvision.letterReference,
-      'updated_at': DateTime.now().toIso8601String(),
     };
 
     var query = _client.from('ward_provisions').update(payload).eq('id', updatedProvision.id);
@@ -123,20 +129,20 @@ class WardProvisionsRepository {
       query = query.eq('tenant_id', _tenantId!);
     }
     await query;
+    await DeltaSyncCache.clear('ward_provisions_${_tenantId ?? 'default'}');
+    await DeltaSyncCache.clear('ward_budget_${_tenantId ?? 'default'}');
     return updatedProvision;
   }
 
   Future<bool> deleteProvision(String id) async {
-    try {
-      var query = _client.from('ward_provisions').delete().eq('id', id);
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        query = query.eq('tenant_id', _tenantId!);
-      }
-      await query;
-      return true;
-    } catch (_) {
-      return false;
+    var query = _client.from('ward_provisions').delete().eq('id', id);
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
+      query = query.eq('tenant_id', _tenantId!);
     }
+    await query;
+    await DeltaSyncCache.clear('ward_provisions_${_tenantId ?? 'default'}');
+    await DeltaSyncCache.clear('ward_budget_${_tenantId ?? 'default'}');
+    return true;
   }
 
   Future<Map<String, dynamic>> getStatistics({String? year}) async {

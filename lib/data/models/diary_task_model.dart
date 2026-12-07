@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import '../../core/utils/db_payload_utils.dart';
 
 class DiaryTaskModel {
   final String id;
@@ -90,19 +91,21 @@ class DiaryTaskModel {
   }
 
   Map<String, dynamic> toJson({String? tenantId}) {
+    final normalizedStatus = status == 'InProgress' ? 'In Progress' : status;
     return {
       'title': title,
       'description': description,
       'priority': priority,
-      'status': status,
+      'status': normalizedStatus,
       'due_date': dueDate != null ? DateFormat('yyyy-MM-dd').format(dueDate!) : null,
-      'due_time': dueTime,
-      'address': address,
-      'office_name': officeName,
-      'meet_person_name': meetPersonName,
-      'assigned_staff_id': assignedStaffId,
-      'assigned_to': assignedStaffName,
-      if (tenantId != null) 'tenant_id': tenantId,
+      'due_time': DbPayloadUtils.nullableTime24(dueTime),
+      'address': DbPayloadUtils.nullableText(address),
+      'office_name': DbPayloadUtils.nullableText(officeName),
+      'meet_person_name': DbPayloadUtils.nullableText(meetPersonName),
+      'assigned_staff_id': DbPayloadUtils.nullableUuid(assignedStaffId),
+      'assigned_to': DbPayloadUtils.nullableText(assignedStaffName),
+      if (DbPayloadUtils.nullableUuid(tenantId) != null)
+        'tenant_id': DbPayloadUtils.nullableUuid(tenantId),
     };
   }
 

@@ -1219,22 +1219,33 @@ class _MediaTrackingScreenState extends ConsumerState<MediaTrackingScreen> {
                       else
                         InkWell(
                           onTap: () async {
-                            final repo = ref.read(mediaTrackingRepoProvider);
-                            await repo.saveToClipping(article.id);
-                            _loadData();
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    lang == 'mr'
-                                        ? 'वृत्तपत्र कात्रणांमध्ये जतन केले!'
-                                        : (lang == 'hi'
-                                            ? 'समाचार पत्र कतरन में सहेजा गया!'
-                                            : 'Saved to Newspaper Clippings!'),
+                            try {
+                              final repo = ref.read(mediaTrackingRepoProvider);
+                              await repo.saveToClipping(article.id);
+                              _loadData();
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      lang == 'mr'
+                                          ? 'वृत्तपत्र कात्रणांमध्ये जतन केले!'
+                                          : (lang == 'hi'
+                                              ? 'समाचार पत्र कतरन में सहेजा गया!'
+                                              : 'Saved to Newspaper Clippings!'),
+                                    ),
+                                    backgroundColor: const Color(0xFF16A34A),
                                   ),
-                                  backgroundColor: const Color(0xFF16A34A),
-                                ),
-                              );
+                                );
+                              }
+                            } catch (e) {
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Failed to save clipping: $e'),
+                                    backgroundColor: Colors.red,
+                                  ),
+                                );
+                              }
                             }
                           },
                           child: Row(

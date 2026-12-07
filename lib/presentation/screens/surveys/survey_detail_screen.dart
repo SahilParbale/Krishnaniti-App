@@ -920,24 +920,32 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                           );
 
                           final repo = ref.read(surveysRepoProvider);
-                          Navigator.pop(ctx);
-                          await repo.submitResponse(newResponse);
-                          await _loadResponses();
+                          try {
+                            await repo.submitResponse(newResponse);
+                            await _loadResponses();
 
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  AppTranslations.pick(
-                                    lang,
-                                    en: 'Citizen response recorded successfully!',
-                                    mr: 'नागरिक प्रतिसाद यशस्वीरित्या नोंदवला गेला!',
-                                    hi: 'नागरिक प्रतिक्रिया सफलतापूर्वक दर्ज की गई!',
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    AppTranslations.pick(
+                                      lang,
+                                      en: 'Citizen response recorded successfully!',
+                                      mr: 'नागरिक प्रतिसाद यशस्वीरित्या नोंदवला गेला!',
+                                      hi: 'नागरिक प्रतिक्रिया सफलतापूर्वक दर्ज की गई!',
+                                    ),
                                   ),
+                                  backgroundColor: const Color(0xFF16A34A),
                                 ),
-                                backgroundColor: const Color(0xFF16A34A),
-                              ),
-                            );
+                              );
+                            }
+                          } catch (e) {
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Failed to record response: $e'), backgroundColor: Colors.red),
+                              );
+                            }
                           }
                         },
                         style: ElevatedButton.styleFrom(

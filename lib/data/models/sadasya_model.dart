@@ -1,3 +1,5 @@
+import '../../core/utils/db_payload_utils.dart';
+
 /// Sadasya (Party Member) model matching Nagarsevak-Managment schema and database
 class SadasyaModel {
   final String id;
@@ -199,8 +201,10 @@ class SadasyaModel {
   }
 
   Map<String, dynamic> toJson() {
+    final parsedLinkedVoter = DbPayloadUtils.nullableInt(linkedVoterId);
+    final cleanTenantId = DbPayloadUtils.nullableUuid(tenantId);
     return {
-      'id': id,
+      if (DbPayloadUtils.isUuid(id)) 'id': id,
       'name': name,
       'name_marathi': nameMarathi,
       'name_english': nameEnglish,
@@ -213,12 +217,11 @@ class SadasyaModel {
       'address_marathi': addressMarathi,
       'address_english': addressEnglish,
       'is_voter': isVoter,
-      'voter_id': voterId,
-      'linked_voter_id': linkedVoterId,
+      'voter_id': DbPayloadUtils.nullableText(voterId),
+      'linked_voter_id': parsedLinkedVoter,
       'status': status,
-      'role': role,
       'created_at': registeredAt.toIso8601String(),
-      'tenant_id': tenantId,
+      if (cleanTenantId != null) 'tenant_id': cleanTenantId,
     };
   }
 }

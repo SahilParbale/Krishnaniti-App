@@ -77,19 +77,23 @@ class DiaryTasksRepository {
   Future<DiaryTaskModel?> addTask(DiaryTaskModel task) async {
     final payload = task.toJson(tenantId: _tenantId);
     final response = await _client.from('tasks').insert(payload).select().single();
+    await DeltaSyncCache.clear('tasks_${_tenantId ?? 'default'}');
     return DiaryTaskModel.fromJson(response);
   }
 
   Future<void> updateTask(String id, Map<String, dynamic> updates) async {
-    try {
-      var query = _client.from('tasks').update(updates).eq('id', id);
+    final sanitized = Map<String, dynamic>.from(updates);
+    if (sanitized['status'] == 'InProgress') {
+      sanitized['status'] = 'In Progress';
+    }
+    var query = _client.from('tasks').update(sanitized).eq('id', id);
 
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        query = query.eq('tenant_id', _tenantId!);
-      }
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
+      query = query.eq('tenant_id', _tenantId!);
+    }
 
-      await query;
-    } catch (_) {}
+    await query;
+    await DeltaSyncCache.clear('tasks_${_tenantId ?? 'default'}');
   }
 
   Future<void> toggleStatus(String id, bool isCurrentlyCompleted) async {
@@ -98,15 +102,14 @@ class DiaryTasksRepository {
   }
 
   Future<void> deleteTask(String id) async {
-    try {
-      var query = _client.from('tasks').delete().eq('id', id);
+    var query = _client.from('tasks').delete().eq('id', id);
 
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        query = query.eq('tenant_id', _tenantId!);
-      }
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
+      query = query.eq('tenant_id', _tenantId!);
+    }
 
-      await query;
-    } catch (_) {}
+    await query;
+    await DeltaSyncCache.clear('tasks_${_tenantId ?? 'default'}');
   }
 }
 

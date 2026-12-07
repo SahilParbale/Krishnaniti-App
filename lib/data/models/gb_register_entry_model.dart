@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/utils/db_payload_utils.dart';
 
 class GbRegisterEntryModel {
   final String id;
@@ -49,11 +50,11 @@ class GbRegisterEntryModel {
     );
   }
 
-  Map<String, dynamic> toJson() {
+  Map<String, dynamic> toJson({String? tenantId}) {
     return {
-      'id': id,
       'meeting_type': meetingType,
-      'meeting_date': meetingDate,
+      if (DbPayloadUtils.nullableDate(meetingDate) != null)
+        'meeting_date': DbPayloadUtils.nullableDate(meetingDate),
       'subject': subject,
       'description': description,
       'department': department,
@@ -61,9 +62,9 @@ class GbRegisterEntryModel {
       'status': status,
       'beneficiaries': beneficiaries,
       'response': response,
-      'resolution_no': resolutionNo,
       'tags': tags,
-      'created_at': createdAt,
+      if (DbPayloadUtils.nullableUuid(tenantId) != null)
+        'tenant_id': DbPayloadUtils.nullableUuid(tenantId),
     };
   }
 

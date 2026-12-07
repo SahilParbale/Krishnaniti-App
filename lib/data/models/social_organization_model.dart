@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../core/utils/db_payload_utils.dart';
 
 /// Event or festival conducted by the NGO or Mandal
 class SocialOrgEventModel {
@@ -122,7 +123,7 @@ class SocialOrganizationModel {
 
   Map<String, dynamic> toJson() {
     return {
-      'id': id,
+      if (DbPayloadUtils.isUuid(id)) 'id': id,
       'name': name,
       'name_marathi': nameMarathi,
       'name_english': nameEnglish,
@@ -131,7 +132,7 @@ class SocialOrganizationModel {
       'president_mobile': presidentMobile,
       'members_count': membersCount,
       'area': area,
-      'established_year': establishedYear,
+      'established_year': DbPayloadUtils.nullableInt(establishedYear),
       'support_received': supportReceived,
       'events_conducted': eventsConducted.map((e) => e.toJson()).toList(),
       'description': description,

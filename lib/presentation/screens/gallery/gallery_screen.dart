@@ -404,52 +404,77 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                                   return;
                                 }
 
-                                final finalImageUrl = pickedImage != null
-                                    ? pickedImage!.path
-                                    : (urlCtrl.text.trim().isNotEmpty
-                                        ? urlCtrl.text.trim()
-                                        : 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=800&q=80');
-
-                                final desc = descCtrl.text.trim().isNotEmpty
-                                    ? descCtrl.text.trim()
-                                    : 'Ward 12 public development program.';
-
-                                final newItem = GalleryItemModel(
-                                  id: 'gal-${DateTime.now().millisecondsSinceEpoch}',
-                                  title: title,
-                                  titleMr: title,
-                                  category: selectedCat,
-                                  imageUrl: finalImageUrl,
-                                  description: desc,
-                                  descriptionMr: desc,
-                                  date: selectedDate,
-                                  location: 'Ward 12, Pune',
-                                  tags: ['Ward Development', selectedCat.titleEn],
-                                  isFavorite: false,
-                                  viewsCount: 1,
-                                  createdAt: DateTime.now(),
-                                );
-
                                 final repo = ref.read(galleryRepoProvider);
-                                await repo.addGalleryItem(newItem);
-                                if (ctx.mounted) {
-                                  Navigator.pop(ctx);
-                                }
-                                if (mounted) {
-                                  _loadGallery();
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        AppTranslations.pick(
-                                          lang,
-                                          en: 'Photo added to gallery successfully!',
-                                          mr: 'फोटो गॅलरीमध्ये यशस्वीरित्या जोडला गेला!',
-                                          hi: 'फ़ोटो गैलरी में सफलतापूर्वक जोड़ी गई!',
-                                        ),
-                                      ),
-                                      backgroundColor: const Color(0xFF16A34A),
-                                    ),
+                                try {
+                                  String finalImageUrl;
+                                  if (pickedImage != null) {
+                                    final bytes = await pickedImage!.readAsBytes();
+                                    final safeName = pickedImage!.name.isNotEmpty
+                                        ? pickedImage!.name
+                                        : 'gallery.jpg';
+                                    finalImageUrl = await repo.uploadImageBytes(bytes, safeName);
+                                  } else {
+                                    finalImageUrl = urlCtrl.text.trim().isNotEmpty
+                                        ? urlCtrl.text.trim()
+                                        : 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=800&q=80';
+                                  }
+
+                                  final desc = descCtrl.text.trim().isNotEmpty
+                                      ? descCtrl.text.trim()
+                                      : 'Ward 12 public development program.';
+
+                                  final newItem = GalleryItemModel(
+                                    id: 'gal-${DateTime.now().millisecondsSinceEpoch}',
+                                    title: title,
+                                    titleMr: title,
+                                    category: selectedCat,
+                                    imageUrl: finalImageUrl,
+                                    description: desc,
+                                    descriptionMr: desc,
+                                    date: selectedDate,
+                                    location: 'Ward 12, Pune',
+                                    tags: ['Ward Development', selectedCat.titleEn],
+                                    isFavorite: false,
+                                    viewsCount: 1,
+                                    createdAt: DateTime.now(),
                                   );
+
+                                  await repo.addGalleryItem(newItem);
+                                  if (ctx.mounted) {
+                                    Navigator.pop(ctx);
+                                  }
+                                  if (mounted) {
+                                    _loadGallery();
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          AppTranslations.pick(
+                                            lang,
+                                            en: 'Photo added to gallery successfully!',
+                                            mr: 'फोटो गॅलरीमध्ये यशस्वीरित्या जोडला गेला!',
+                                            hi: 'फ़ोटो गैलरी में सफलतापूर्वक जोड़ी गई!',
+                                          ),
+                                        ),
+                                        backgroundColor: const Color(0xFF16A34A),
+                                      ),
+                                    );
+                                  }
+                                } catch (e) {
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          AppTranslations.pick(
+                                            lang,
+                                            en: 'Failed to add photo: $e',
+                                            mr: 'फोटो जतन करताना त्रुटी: $e',
+                                            hi: 'फ़ोटो सहेजने में विफल: $e',
+                                          ),
+                                        ),
+                                        backgroundColor: Colors.red,
+                                      ),
+                                    );
+                                  }
                                 }
                               },
                               style: ElevatedButton.styleFrom(

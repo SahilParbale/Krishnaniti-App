@@ -1141,25 +1141,36 @@ class _VotersScreenState extends ConsumerState<VotersScreen> {
                                 );
 
                                 final messenger = ScaffoldMessenger.of(context);
-                                await ref.read(votersRepoProvider).addVoter(newVoter);
+                                try {
+                                  await ref.read(votersRepoProvider).addVoter(newVoter);
 
-                                if (ctx.mounted) Navigator.pop(ctx);
-                                if (!mounted) return;
-                                _loadVoters();
+                                  if (ctx.mounted) Navigator.pop(ctx);
+                                  if (!mounted) return;
+                                  _loadVoters();
 
-                                messenger.showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      AppTranslations.pick(
-                                        lang,
-                                        en: 'Voter added successfully!',
-                                        mr: 'नवीन मतदार यशस्वीरित्या जोडला गेला!',
-                                        hi: 'नया मतदाता सफलतापूर्वक जोड़ा गया!',
+                                  messenger.showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        AppTranslations.pick(
+                                          lang,
+                                          en: 'Voter added successfully!',
+                                          mr: 'नवीन मतदार यशस्वीरित्या जोडला गेला!',
+                                          hi: 'नया मतदाता सफलतापूर्वक जोड़ा गया!',
+                                        ),
                                       ),
+                                      backgroundColor: const Color(0xFF16A34A),
                                     ),
-                                    backgroundColor: const Color(0xFF16A34A),
-                                  ),
-                                );
+                                  );
+                                } catch (e) {
+                                  if (mounted) {
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text('Failed to add voter: $e'),
+                                        backgroundColor: const Color(0xFFDC2626),
+                                      ),
+                                    );
+                                  }
+                                }
                               },
                             ),
                           ),

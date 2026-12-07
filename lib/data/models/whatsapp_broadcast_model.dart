@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import '../../core/utils/db_payload_utils.dart';
 
 class WhatsAppBroadcastModel {
   final String id;
@@ -59,21 +60,27 @@ class WhatsAppBroadcastModel {
     );
   }
 
-  Map<String, dynamic> toJson({String? tenantId}) => {
-    'id': id,
-    'title': title,
-    'message': message,
-    'sent_at': sentAt.toIso8601String(),
-    'channel': channel,
-    'recipients': recipients,
-    'sent_count': sentCount,
-    'delivered_count': deliveredCount,
-    'failed_count': failedCount,
-    'status': status,
-    if (targetCriteria != null) 'target_criteria': targetCriteria,
-    if (category != null) 'category': category,
-    if (tenantId != null) 'tenant_id': tenantId,
-  };
+  Map<String, dynamic> toJson({String? tenantId, String? createdBy}) {
+    final cleanTenantId = DbPayloadUtils.nullableUuid(tenantId);
+    final trimmedTitle = title.trim();
+    final trimmedMsg = message.trim();
+    final combinedMessage = (trimmedTitle.isNotEmpty &&
+            !trimmedTitle.startsWith('WhatsApp Broadcast') &&
+            !trimmedMsg.startsWith('[$trimmedTitle]'))
+        ? '[$trimmedTitle] $trimmedMsg'
+        : trimmedMsg;
+
+    return {
+      'sent_at': sentAt.toIso8601String(),
+      'channel': channel,
+      'message': combinedMessage,
+      'recipients': recipients,
+      'sent_count': sentCount,
+      'failed_count': failedCount,
+      if (DbPayloadUtils.nullableText(createdBy) != null) 'created_by': createdBy!.trim(),
+      if (cleanTenantId != null) 'tenant_id': cleanTenantId,
+    };
+  }
 }
 
 class WhatsAppTemplateModel {

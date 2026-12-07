@@ -111,47 +111,63 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
     final newStatus = currentStatus.toLowerCase() == 'pending' ? 'In Progress' : 'Completed';
     final repo = ref.read(karyakartaWorkRepoProvider);
     final lang = ref.read(appLanguageProvider);
-    await repo.updateTaskStatus(taskId, newStatus);
-    if (mounted) {
-      final statusLabel = AppTranslations.getStatus(newStatus, lang);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Task status updated: $statusLabel',
-              mr: 'कामाची स्थिती अद्यतनित केली: $statusLabel',
-              hi: 'कार्य स्थिति अपडेट की गई: $statusLabel',
+    try {
+      await repo.updateTaskStatus(taskId, newStatus);
+      if (mounted) {
+        final statusLabel = AppTranslations.getStatus(newStatus, lang);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppTranslations.pick(
+                lang,
+                en: 'Task status updated: $statusLabel',
+                mr: 'कामाची स्थिती अद्यतनित केली: $statusLabel',
+                hi: 'कार्य स्थिति अपडेट की गई: $statusLabel',
+              ),
             ),
+            backgroundColor: const Color(0xFF047857),
+            duration: const Duration(seconds: 2),
           ),
-          backgroundColor: const Color(0xFF047857),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-      _loadData();
+        );
+        _loadData();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to update task: $e'), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 
   Future<void> _handleReassignTask(String taskId, String newStaffId) async {
     final repo = ref.read(karyakartaWorkRepoProvider);
     final lang = ref.read(appLanguageProvider);
-    await repo.reassignTask(taskId, newStaffId);
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Task reassigned successfully!',
-              mr: 'काम यशस्वीरित्या पुन्हा नेमले!',
-              hi: 'कार्य सफलतापूर्वक पुनः सौंपा गया!',
+    try {
+      await repo.reassignTask(taskId, newStaffId);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppTranslations.pick(
+                lang,
+                en: 'Task reassigned successfully!',
+                mr: 'काम यशस्वीरित्या पुन्हा नेमले!',
+                hi: 'कार्य सफलतापूर्वक पुनः सौंपा गया!',
+              ),
             ),
+            backgroundColor: const Color(0xFF0284C7),
+            duration: const Duration(seconds: 2),
           ),
-          backgroundColor: const Color(0xFF0284C7),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-      _loadData();
+        );
+        _loadData();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to reassign task: $e'), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 
@@ -161,47 +177,63 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
         : 'Resolved';
     final repo = ref.read(karyakartaWorkRepoProvider);
     final lang = ref.read(appLanguageProvider);
-    await repo.updateComplaintStatus(complaintId, newStatus);
-    if (mounted) {
-      final statusLabel = AppTranslations.getStatus(newStatus, lang);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Complaint status updated: $statusLabel',
-              mr: 'तक्रारीची स्थिती अद्यतनित केली: $statusLabel',
-              hi: 'शिकायत स्थिति अपडेट की गई: $statusLabel',
+    try {
+      await repo.updateComplaintStatus(complaintId, newStatus);
+      if (mounted) {
+        final statusLabel = AppTranslations.getStatus(newStatus, lang);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppTranslations.pick(
+                lang,
+                en: 'Complaint status updated: $statusLabel',
+                mr: 'तक्रारीची स्थिती अद्यतनित केली: $statusLabel',
+                hi: 'शिकायत स्थिति अपडेट की गई: $statusLabel',
+              ),
             ),
+            backgroundColor: const Color(0xFF047857),
+            duration: const Duration(seconds: 2),
           ),
-          backgroundColor: const Color(0xFF047857),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-      _loadData();
+        );
+        _loadData();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to update complaint: $e'), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 
   Future<void> _handleReassignComplaint(String complaintId, String newStaffId) async {
     final repo = ref.read(karyakartaWorkRepoProvider);
     final lang = ref.read(appLanguageProvider);
-    await repo.reassignComplaint(complaintId, newStaffId);
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Complaint reassigned successfully!',
-              mr: 'तक्रार यशस्वीरित्या पुन्हा नेमली!',
-              hi: 'शिकायत सफलतापूर्वक पुनः सौंपी गई!',
+    try {
+      await repo.reassignComplaint(complaintId, newStaffId);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppTranslations.pick(
+                lang,
+                en: 'Complaint reassigned successfully!',
+                mr: 'तक्रार यशस्वीरित्या पुन्हा नेमली!',
+                hi: 'शिकायत सफलतापूर्वक पुनः सौंपी गई!',
+              ),
             ),
+            backgroundColor: const Color(0xFF0284C7),
+            duration: const Duration(seconds: 2),
           ),
-          backgroundColor: const Color(0xFF0284C7),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-      _loadData();
+        );
+        _loadData();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to reassign complaint: $e'), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 

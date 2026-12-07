@@ -69,29 +69,43 @@ class _MediaTrackingDetailScreenState
   Future<void> _saveToNewspaperClippings() async {
     final lang = ref.read(appLanguageProvider);
     setState(() => _isSaving = true);
-    final repo = ref.read(mediaTrackingRepoProvider);
-    final success = await repo.saveToClipping(_article.id);
-    if (mounted) {
-      setState(() {
-        _isSaving = false;
+    try {
+      final repo = ref.read(mediaTrackingRepoProvider);
+      final success = await repo.saveToClipping(_article.id);
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+          if (success) {
+            _article = _article.copyWith(isSavedToClipping: true);
+          }
+        });
         if (success) {
-          _article = _article.copyWith(isSavedToClipping: true);
-        }
-      });
-      widget.onArticleUpdated?.call();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Successfully exported to Newspaper Clippings!',
-              mr: 'वृत्तपत्र कात्रणामध्ये यशस्वीरित्या जतन केले!',
-              hi: 'समाचार पत्र कतरन में सफलतापूर्वक सहेजा गया!',
+          widget.onArticleUpdated?.call();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                AppTranslations.pick(
+                  lang,
+                  en: 'Successfully exported to Newspaper Clippings!',
+                  mr: 'वृत्तपत्र कात्रणामध्ये यशस्वीरित्या जतन केले!',
+                  hi: 'समाचार पत्र कतरन में सफलतापूर्वक सहेजा गया!',
+                ),
+              ),
+              backgroundColor: const Color(0xFF16A34A),
             ),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isSaving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to save clipping: $e'),
+            backgroundColor: Colors.red,
           ),
-          backgroundColor: const Color(0xFF16A34A),
-        ),
-      );
+        );
+      }
     }
   }
 

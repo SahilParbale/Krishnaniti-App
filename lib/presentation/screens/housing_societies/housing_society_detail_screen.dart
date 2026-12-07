@@ -545,27 +545,36 @@ class _HousingSocietyDetailScreenState extends ConsumerState<HousingSocietyDetai
 
                             final messenger = ScaffoldMessenger.of(context);
                             final repo = ref.read(housingSocietyRepoProvider);
-                            await repo.updateSociety(updated);
+                            try {
+                              await repo.updateSociety(updated);
 
-                            if (ctx.mounted) {
-                              Navigator.pop(ctx);
-                            }
-                            if (!mounted) return;
-                            _refreshSociety();
+                              if (ctx.mounted) {
+                                Navigator.pop(ctx);
+                              }
+                              if (!mounted) return;
+                              _refreshSociety();
 
-                            messenger.showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  AppTranslations.pick(
-                                    lang,
-                                    en: 'Society details updated successfully!',
-                                    mr: 'सोसायटी माहिती अद्यतनित केली!',
-                                    hi: 'सोसायटी विवरण सफलतापूर्वक अपडेट किया गया!',
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    AppTranslations.pick(
+                                      lang,
+                                      en: 'Society details updated successfully!',
+                                      mr: 'सोसायटी माहिती अद्यतनित केली!',
+                                      hi: 'सोसायटी विवरण सफलतापूर्वक अपडेट किया गया!',
+                                    ),
                                   ),
+                                  backgroundColor: const Color(0xFF16A34A),
                                 ),
-                                backgroundColor: const Color(0xFF16A34A),
-                              ),
-                            );
+                              );
+                            } catch (e) {
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text('Failed to update society: $e'),
+                                  backgroundColor: Colors.red,
+                                ),
+                              );
+                            }
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF0284C7),
@@ -639,22 +648,30 @@ class _HousingSocietyDetailScreenState extends ConsumerState<HousingSocietyDetai
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(ctx);
-              final repo = ref.read(housingSocietyRepoProvider);
-              await repo.deleteSociety(_society.id);
-              if (!mounted) return;
-              Navigator.pop(context, true);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    AppTranslations.pick(
-                      lang,
-                      en: 'Society deleted successfully.',
-                      mr: 'सोसायटी यशस्वीरित्या हटवली.',
-                      hi: 'सोसायटी सफलतापूर्वक हटा दी गई।',
+              try {
+                final repo = ref.read(housingSocietyRepoProvider);
+                await repo.deleteSociety(_society.id);
+                if (!mounted) return;
+                Navigator.pop(context, true);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      AppTranslations.pick(
+                        lang,
+                        en: 'Society deleted successfully.',
+                        mr: 'सोसायटी यशस्वीरित्या हटवली.',
+                        hi: 'सोसायटी सफलतापूर्वक हटा दी गई।',
+                      ),
                     ),
                   ),
-                ),
-              );
+                );
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Failed to delete society: $e'), backgroundColor: Colors.red),
+                  );
+                }
+              }
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
             child: Text(

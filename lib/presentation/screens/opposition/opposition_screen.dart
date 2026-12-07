@@ -602,28 +602,36 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen> {
                             createdAt: memberToEdit?.createdAt ?? DateTime.now(),
                           );
 
-                          if (memberToEdit == null) {
-                            await repo.addMember(newMember);
-                          } else {
-                            await repo.updateMember(newMember);
-                          }
+                          try {
+                            if (memberToEdit == null) {
+                              await repo.addMember(newMember);
+                            } else {
+                              await repo.updateMember(newMember);
+                            }
 
-                          if (ctx.mounted) {
-                            Navigator.pop(ctx);
-                          }
-                          _loadOppositionData();
+                            if (ctx.mounted) {
+                              Navigator.pop(ctx);
+                            }
+                            _loadOppositionData();
 
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  memberToEdit == null
-                                      ? AppTranslations.pick(lang, en: 'Opposition member added successfully!', mr: 'विरोधी सदस्य यशस्वीरित्या जोडला!', hi: 'विपक्षी सदस्य सफलतापूर्वक जोड़ा गया!')
-                                      : AppTranslations.pick(lang, en: 'Details updated!', mr: 'तपशील अद्यतनित केले!', hi: 'विवरण अपडेट किए गए!'),
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    memberToEdit == null
+                                        ? AppTranslations.pick(lang, en: 'Opposition member added successfully!', mr: 'विरोधी सदस्य यशस्वीरित्या जोडला!', hi: 'विपक्षी सदस्य सफलतापूर्वक जोड़ा गया!')
+                                        : AppTranslations.pick(lang, en: 'Details updated!', mr: 'तपशील अद्यतनित केले!', hi: 'विवरण अपडेट किए गए!'),
+                                  ),
+                                  backgroundColor: const Color(0xFF16A34A),
                                 ),
-                                backgroundColor: const Color(0xFF16A34A),
-                              ),
-                            );
+                              );
+                            }
+                          } catch (e) {
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Failed to save member: $e'), backgroundColor: Colors.red),
+                              );
+                            }
                           }
                         },
                       ),
@@ -665,16 +673,24 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen> {
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(ctx);
-              final repo = ref.read(oppositionRepoProvider);
-              await repo.deleteMember(member.id);
-              _loadOppositionData();
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(AppTranslations.pick(lang, en: 'Record deleted successfully!', mr: 'नोंद यशस्वीरित्या हटवली!', hi: 'रिकॉर्ड सफलतापूर्वक हटाया गया!')),
-                    backgroundColor: const Color(0xFFDC2626),
-                  ),
-                );
+              try {
+                final repo = ref.read(oppositionRepoProvider);
+                await repo.deleteMember(member.id);
+                _loadOppositionData();
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(AppTranslations.pick(lang, en: 'Record deleted successfully!', mr: 'नोंद यशस्वीरित्या हटवली!', hi: 'रिकॉर्ड सफलतापूर्वक हटाया गया!')),
+                      backgroundColor: const Color(0xFFDC2626),
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Failed to delete member: $e'), backgroundColor: Colors.red),
+                  );
+                }
               }
             },
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),

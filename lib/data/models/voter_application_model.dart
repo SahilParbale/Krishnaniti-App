@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/utils/db_payload_utils.dart';
 
 /// Represents a constituent's voter form application (Form 6, Form 7, Form 8, Search)
 class VoterApplicationModel {
@@ -139,10 +140,12 @@ class VoterApplicationModel {
   }
 
   Map<String, dynamic> toJson() {
+    final parsedVoterId = DbPayloadUtils.nullableInt(voterId);
+    final cleanTenantId = DbPayloadUtils.nullableUuid(tenantId);
     return {
-      'id': id,
-      if (tenantId != null) 'tenant_id': tenantId,
-      if (voterId != null) 'voter_id': voterId,
+      if (DbPayloadUtils.isUuid(id)) 'id': id,
+      if (cleanTenantId != null) 'tenant_id': cleanTenantId,
+      if (parsedVoterId != null) 'voter_id': parsedVoterId,
       'applicant_name': applicantName,
       'applicant_mobile': applicantMobile,
       'form_type': formType,

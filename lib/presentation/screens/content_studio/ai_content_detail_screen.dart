@@ -107,12 +107,20 @@ class _AiContentDetailScreenState extends ConsumerState<AiContentDetailScreen> {
   }
 
   Future<void> _handleToggleFavorite() async {
-    final repo = ref.read(aiContentRepoProvider);
-    final fav = await repo.toggleFavorite(_item.id);
-    if (mounted) {
-      setState(() {
-        _item = _item.copyWith(isFavorite: fav);
-      });
+    try {
+      final repo = ref.read(aiContentRepoProvider);
+      final fav = await repo.toggleFavorite(_item.id);
+      if (mounted) {
+        setState(() {
+          _item = _item.copyWith(isFavorite: fav);
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to update favorite: $e'), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 

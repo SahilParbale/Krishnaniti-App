@@ -39,14 +39,18 @@ class EventsRepository {
         query = query.eq('tenant_id', _tenantId!);
       }
       final cacheKey = 'events_${_tenantId ?? 'default'}';
-      final response = await DeltaSyncCache.sync(cacheKey, (lastSyncedAt) async {
-        var q = query;
-        if (lastSyncedAt != null) {
-          q = q.gt('updated_at', lastSyncedAt);
-        }
-        final res = await q.order('event_date', ascending: false);
-        return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      });
+      final response = await DeltaSyncCache.sync(
+        cacheKey,
+        (lastSyncedAt) async {
+          var q = query;
+          if (lastSyncedAt != null) {
+            q = q.gt('created_at', lastSyncedAt);
+          }
+          final res = await q.order('event_date', ascending: false);
+          return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        },
+        updatedField: 'created_at',
+      );
       final list = (response as List<dynamic>)
           .map((item) => EventModel.fromJson(Map<String, dynamic>.from(item as Map)))
           .toList();
@@ -85,44 +89,36 @@ class EventsRepository {
   }
 
   Future<EventModel> createEvent(EventModel event) async {
-    try {
-      final payload = event.toJson(tenantId: _tenantId);
-      final response = await _client.from('events').insert(payload).select('*, event_rsvps(*)').single();
-      return EventModel.fromJson(Map<String, dynamic>.from(response));
-    } catch (_) {
-      return event;
-    }
+    final payload = event.toJson(tenantId: _tenantId);
+    final response = await _client.from('events').insert(payload).select('*, event_rsvps(*)').single();
+    await DeltaSyncCache.clear('events_${_tenantId ?? 'default'}');
+    return EventModel.fromJson(Map<String, dynamic>.from(response));
   }
 
   Future<EventModel> updateEvent(EventModel event) async {
-    try {
-      final payload = event.toJson(tenantId: _tenantId);
-      var query = _client.from('events').update(payload).eq('id', event.id);
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        query = query.eq('tenant_id', _tenantId!);
-      }
-      final response = await query.select('*, event_rsvps(*)').single();
-      return EventModel.fromJson(Map<String, dynamic>.from(response));
-    } catch (_) {
-      return event;
+    final payload = event.toJson(tenantId: _tenantId);
+    var query = _client.from('events').update(payload).eq('id', event.id);
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
+      query = query.eq('tenant_id', _tenantId!);
     }
+    final response = await query.select('*, event_rsvps(*)').single();
+    await DeltaSyncCache.clear('events_${_tenantId ?? 'default'}');
+    return EventModel.fromJson(Map<String, dynamic>.from(response));
   }
 
   Future<void> deleteEvent(String id) async {
-    try {
-      var query = _client.from('events').delete().eq('id', id);
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        query = query.eq('tenant_id', _tenantId!);
-      }
-      await query;
-    } catch (_) {}
+    var query = _client.from('events').delete().eq('id', id);
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
+      query = query.eq('tenant_id', _tenantId!);
+    }
+    await query;
+    await DeltaSyncCache.clear('events_${_tenantId ?? 'default'}');
   }
 
   Future<void> addRsvp(String eventId, EventRsvpModel rsvp) async {
-    try {
-      final payload = rsvp.toJson(tenantId: _tenantId, eventId: eventId);
-      await _client.from('event_rsvps').insert(payload);
-    } catch (_) {}
+    final payload = rsvp.toJson(tenantId: _tenantId, eventId: eventId);
+    await _client.from('event_rsvps').insert(payload);
+    await DeltaSyncCache.clear('events_${_tenantId ?? 'default'}');
   }
 
   Future<List<ConstituentInviteContact>> getVotersForInvites({

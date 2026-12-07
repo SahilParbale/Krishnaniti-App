@@ -52,24 +52,32 @@ class _GbRegisterDetailScreenState extends ConsumerState<GbRegisterDetailScreen>
     final lang = ref.read(appLanguageProvider);
     final updated = _currentEntry.copyWith(status: newStatus);
     final repo = ref.read(gbRegisterRepoProvider);
-    await repo.updateEntry(updated);
-    if (mounted) {
-      setState(() => _currentEntry = updated);
-      final locSt = AppTranslations.getStatus(newStatus, lang);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Motion status updated to $locSt',
-              mr: 'ठराव स्थिती अद्यतनित केली: $locSt',
-              hi: 'प्रस्ताव स्थिति अपडेट की गई: $locSt',
+    try {
+      await repo.updateEntry(updated);
+      if (mounted) {
+        setState(() => _currentEntry = updated);
+        final locSt = AppTranslations.getStatus(newStatus, lang);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppTranslations.pick(
+                lang,
+                en: 'Motion status updated to $locSt',
+                mr: 'ठराव स्थिती अद्यतनित केली: $locSt',
+                hi: 'प्रस्ताव स्थिति अपडेट की गई: $locSt',
+              ),
             ),
+            backgroundColor: const Color(0xFF0284C7),
+            duration: const Duration(seconds: 2),
           ),
-          backgroundColor: const Color(0xFF0284C7),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to update status: $e'), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 
@@ -116,23 +124,32 @@ class _GbRegisterDetailScreenState extends ConsumerState<GbRegisterDetailScreen>
             onPressed: () async {
               Navigator.pop(ctx);
               setState(() => _isDeleting = true);
-              final repo = ref.read(gbRegisterRepoProvider);
-              await repo.deleteEntry(_currentEntry.id);
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      AppTranslations.pick(
-                        lang,
-                        en: 'GB Register record deleted successfully',
-                        mr: 'जीबी नोंद यशस्वीरित्या हटवली',
-                        hi: 'जीबी रजिस्टर रिकॉर्ड सफलतापूर्वक हटाया गया',
+              try {
+                final repo = ref.read(gbRegisterRepoProvider);
+                await repo.deleteEntry(_currentEntry.id);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        AppTranslations.pick(
+                          lang,
+                          en: 'GB Register record deleted successfully',
+                          mr: 'जीबी नोंद यशस्वीरित्या हटवली',
+                          hi: 'जीबी रजिस्टर रिकॉर्ड सफलतापूर्वक हटाया गया',
+                        ),
                       ),
+                      backgroundColor: Colors.red,
                     ),
-                    backgroundColor: Colors.red,
-                  ),
-                );
-                Navigator.pop(context, true);
+                  );
+                  Navigator.pop(context, true);
+                }
+              } catch (e) {
+                if (mounted) {
+                  setState(() => _isDeleting = false);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Failed to delete record: $e'), backgroundColor: Colors.red),
+                  );
+                }
               }
             },
             child: Text(AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएँ')),
@@ -433,24 +450,36 @@ class _GbRegisterDetailScreenState extends ConsumerState<GbRegisterDetailScreen>
                               );
 
                               final repo = ref.read(gbRegisterRepoProvider);
-                              await repo.updateEntry(updated);
-                              if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                              if (mounted) {
-                                setState(() => _currentEntry = updated);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      AppTranslations.pick(
-                                        lang,
-                                        en: 'GB Register entry updated successfully',
-                                        mr: 'नोंद यशस्वीरित्या अद्यतनित केली!',
-                                        hi: 'जीबी प्रविष्टि सफलतापूर्वक अपडेट की गई!',
+                              try {
+                                await repo.updateEntry(updated);
+                                if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                                if (mounted) {
+                                  setState(() => _currentEntry = updated);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        AppTranslations.pick(
+                                          lang,
+                                          en: 'GB Register entry updated successfully',
+                                          mr: 'नोंद यशस्वीरित्या अद्यतनित केली!',
+                                          hi: 'जीबी प्रविष्टि सफलतापूर्वक अपडेट की गई!',
+                                        ),
                                       ),
+                                      backgroundColor: const Color(0xFF16A34A),
+                                      behavior: SnackBarBehavior.floating,
                                     ),
-                                    backgroundColor: const Color(0xFF16A34A),
-                                    behavior: SnackBarBehavior.floating,
-                                  ),
-                                );
+                                  );
+                                }
+                              } catch (e) {
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Failed to update entry: $e'),
+                                      backgroundColor: Colors.red,
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                }
                               }
                             },
                             label: Text(

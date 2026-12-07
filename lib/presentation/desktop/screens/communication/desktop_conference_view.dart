@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/supabase_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
 import '../../shell/desktop_sidebar.dart';
@@ -43,40 +44,43 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView> {
   List<MeetingItem> get _visibleMeetings =>
       _meetings.take(_displayedLimit).toList();
 
-  final List<MeetingItem> _meetings = [
-    MeetingItem(
-      id: 'm-1',
-      title: 'Ward 12 Water Supply & Infrastructure Review Meeting',
-      meetLink: 'https://meet.jit.si/nagarsevak-ward12-water-works',
-      scheduledAt: DateTime.now().add(const Duration(hours: 3)),
-      status: 'scheduled',
-      invitedCount: 45,
-    ),
-    MeetingItem(
-      id: 'm-2',
-      title: 'Citizen Welfare & Women Empowerment Scheme Review',
-      meetLink: 'https://meet.jit.si/nagarsevak-ladki-bahin-review',
-      scheduledAt: DateTime.now().subtract(const Duration(minutes: 10)),
-      status: 'active',
-      invitedCount: 82,
-    ),
-    MeetingItem(
-      id: 'm-3',
-      title: 'Festival Committee Presidents & Security Coordination',
-      meetLink: 'https://meet.jit.si/nagarsevak-ganesh-festival-sync',
-      scheduledAt: DateTime.now().add(const Duration(days: 2)),
-      status: 'scheduled',
-      invitedCount: 38,
-    ),
-    MeetingItem(
-      id: 'm-4',
-      title: 'Housing Societies Waste Management Action Meeting',
-      meetLink: 'https://meet.jit.si/nagarsevak-housing-soc-waste',
-      scheduledAt: DateTime.now().subtract(const Duration(days: 3)),
-      status: 'ended',
-      invitedCount: 64,
-    ),
-  ];
+  final List<MeetingItem> _meetings = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMeetings();
+  }
+
+  Future<void> _loadMeetings() async {
+    try {
+      final client = SupabaseService.instance.client;
+      final tenantId = SupabaseService.instance.activeTenantId;
+      var query = client.from('conference_rooms').select('*');
+      if (tenantId != null && tenantId.isNotEmpty) {
+        query = query.eq('tenant_id', tenantId);
+      }
+      final res = await query.order('scheduled_at', ascending: false).limit(50);
+      final list = (res as List<dynamic>).map((row) {
+        final json = Map<String, dynamic>.from(row as Map);
+        return MeetingItem(
+          id: json['id']?.toString() ?? '',
+          title: json['title']?.toString() ?? 'Ward Conference Meeting',
+          meetLink: json['meet_link']?.toString() ?? '',
+          scheduledAt: DateTime.tryParse(json['scheduled_at']?.toString() ?? '') ?? DateTime.now(),
+          status: json['status']?.toString() ?? 'scheduled',
+          invitedCount: (json['invited_count'] as num?)?.toInt() ?? 0,
+        );
+      }).toList();
+      if (mounted) {
+        setState(() {
+          _meetings
+            ..clear()
+            ..addAll(list);
+        });
+      }
+    } catch (_) {}
+  }
 
   Future<void> _launchUrl(String url) async {
     final uri = Uri.parse(url);
@@ -143,7 +147,7 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView> {
                     mr: 'बैठक तयार करा',
                     hi: 'बैठक बनाएं',
                   ),
-                  onPressed: () {
+                  onPressed: () async {
                     if (titleCtrl.text.trim().isEmpty) {
                       setDlgState(() {
                         titleError = AppTranslations.pick(
@@ -155,17 +159,49 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView> {
                       });
                       return;
                     }
-                    final slug = titleCtrl.text.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '-');
-                    final newM = MeetingItem(
-                      id: 'm-${DateTime.now().millisecondsSinceEpoch}',
-                      title: titleCtrl.text.trim(),
-                      meetLink: 'https://meet.jit.si/nagarsevak-${slug.isEmpty ? DateTime.now().millisecondsSinceEpoch : slug}',
-                      scheduledAt: selectedDate,
-                      status: 'scheduled',
-                      invitedCount: 0,
-                    );
-                    setState(() => _meetings.insert(0, newM));
-                    Navigator.pop(ctx);
+                    final title = titleCtrl.text.trim();
+                    final slug = title.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '-');
+                    final meetLink = 'https://meet.jit.si/nagarsevak-${slug.isEmpty ? DateTime.now().millisecondsSinceEpoch : slug}';
+                    try {
+                      final client = SupabaseService.instance.client;
+                      final tenantId = SupabaseService.instance.activeTenantId;
+                      final payload = <String, dynamic>{
+                        if (tenantId != null && tenantId.isNotEmpty) 'tenant_id': tenantId,
+                        'title': title,
+                        'meet_link': meetLink,
+                        'scheduled_at': selectedDate.toIso8601String(),
+                        'status': 'scheduled',
+                        'invited_count': 0,
+                      };
+                      final inserted = await client
+                          .from('conference_rooms')
+                          .insert(payload)
+                          .select()
+                          .single();
+                      final newM = MeetingItem(
+                        id: inserted['id']?.toString() ?? '',
+                        title: inserted['title']?.toString() ?? title,
+                        meetLink: inserted['meet_link']?.toString() ?? meetLink,
+                        scheduledAt: DateTime.tryParse(inserted['scheduled_at']?.toString() ?? '') ?? selectedDate,
+                        status: inserted['status']?.toString() ?? 'scheduled',
+                        invitedCount: (inserted['invited_count'] as num?)?.toInt() ?? 0,
+                      );
+                      if (mounted) {
+                        setState(() => _meetings.insert(0, newM));
+                      }
+                      if (ctx.mounted) {
+                        Navigator.pop(ctx);
+                      }
+                    } catch (e) {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Failed to create meeting: $e'),
+                            backgroundColor: const Color(0xFFDC2626),
+                          ),
+                        );
+                      }
+                    }
                   },
                 ),
               ],

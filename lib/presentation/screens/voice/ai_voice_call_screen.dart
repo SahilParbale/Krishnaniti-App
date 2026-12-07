@@ -117,7 +117,11 @@ class _AiVoiceCallScreenState extends ConsumerState<AiVoiceCallScreen>
       final client = SupabaseService.instance.client;
       final tenantId = SupabaseService.instance.activeTenantId;
 
-      var query = client.from('message_logs').select('*').eq('channel', 'call');
+      var query = client
+          .from('message_logs')
+          .select('*')
+          .eq('channel', 'sms')
+          .ilike('message', '[AI Voice Call]%');
       if (tenantId != null && tenantId.isNotEmpty) {
         query = query.eq('tenant_id', tenantId);
       }
@@ -220,34 +224,20 @@ class _AiVoiceCallScreenState extends ConsumerState<AiVoiceCallScreen>
       final count = _selectedVoterIds.length;
       final countStr = AppTranslations.formatDigits(count, lang);
 
-      final newLog = WhatsAppBroadcastModel(
-        id: 'ai-${DateTime.now().millisecondsSinceEpoch}',
-        title: 'AI Voice Broadcast ($_selectedLanguage)',
-        message: text,
-        sentAt: DateTime.now(),
-        channel: 'call',
-        recipients: count,
-        sentCount: count,
-        deliveredCount: (count * 0.96).round(),
-        failedCount: (count * 0.04).round(),
-        status: 'COMPLETED',
-        category: 'AI Voice Call',
-      );
-
-      await client.from('message_logs').insert({
-        'tenant_id': tenantId,
-        'channel': 'call',
-        'message': text,
+      final inserted = await client.from('message_logs').insert({
+        if (tenantId != null && tenantId.isNotEmpty) 'tenant_id': tenantId,
+        'channel': 'sms',
+        'message': '[AI Voice Call] $text',
         'recipients': count,
         'sent_count': count,
-        'failed_count': (count * 0.04).round(),
+        'failed_count': 0,
         'sent_at': DateTime.now().toIso8601String(),
-      });
+      }).select().single();
 
       if (mounted) {
         setState(() {
           _isCalling = false;
-          _aiCallLogs.insert(0, newLog);
+          _aiCallLogs.insert(0, WhatsAppBroadcastModel.fromJson(Map<String, dynamic>.from(inserted)));
         });
 
         ScaffoldMessenger.of(context).showSnackBar(
@@ -264,15 +254,16 @@ class _AiVoiceCallScreenState extends ConsumerState<AiVoiceCallScreen>
           ),
         );
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         setState(() => _isCalling = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
+            backgroundColor: const Color(0xFFDC2626),
             content: Text(
               AppTranslations.pick(
                 lang,
-                en: 'Failed to initiate AI Voice Broadcast',
+                en: 'Failed to initiate AI Voice Broadcast: $e',
                 mr: 'AI व्हॉइस प्रसारण सुरू करण्यात अयशस्वी',
                 hi: 'AI वॉयस प्रसारण शुरू करने में विफल',
               ),

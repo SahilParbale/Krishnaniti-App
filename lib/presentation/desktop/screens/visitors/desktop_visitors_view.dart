@@ -139,31 +139,40 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView> {
                   setModalState(() => saving = true);
                   final repo = ref.read(visitorsRepoProvider);
 
-                  if (item != null) {
-                    await repo.updateVisitor(item.id, {
-                      'name': nameCtrl.text.trim(),
-                      'mobile': mobileCtrl.text.trim(),
-                      'area': areaCtrl.text.trim(),
-                      'purpose': selectedPurpose,
-                      'reference': referenceCtrl.text.trim(),
-                      'remarks': remarksCtrl.text.trim(),
-                    });
-                  } else {
-                    final newVisitor = VisitorModel(
-                      id: '',
-                      name: nameCtrl.text.trim(),
-                      mobile: mobileCtrl.text.trim(),
-                      purpose: selectedPurpose,
-                      area: areaCtrl.text.trim(),
-                      reference: referenceCtrl.text.trim(),
-                      remarks: remarksCtrl.text.trim(),
-                      visitDate: DateTime.now(),
-                    );
-                    await repo.addVisitor(newVisitor);
-                  }
+                  try {
+                    if (item != null) {
+                      await repo.updateVisitor(item.id, {
+                        'name': nameCtrl.text.trim(),
+                        'mobile': mobileCtrl.text.trim(),
+                        'area': areaCtrl.text.trim(),
+                        'purpose': selectedPurpose,
+                        'reference': referenceCtrl.text.trim(),
+                        'remarks': remarksCtrl.text.trim(),
+                      });
+                    } else {
+                      final newVisitor = VisitorModel(
+                        id: '',
+                        name: nameCtrl.text.trim(),
+                        mobile: mobileCtrl.text.trim(),
+                        purpose: selectedPurpose,
+                        area: areaCtrl.text.trim(),
+                        reference: referenceCtrl.text.trim(),
+                        remarks: remarksCtrl.text.trim(),
+                        visitDate: DateTime.now(),
+                      );
+                      await repo.addVisitor(newVisitor);
+                    }
 
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  _loadVisitors();
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    _loadVisitors();
+                  } catch (e) {
+                    setModalState(() => saving = false);
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Failed to save visitor: $e'), backgroundColor: Colors.red),
+                      );
+                    }
+                  }
                 },
               ),
             ],

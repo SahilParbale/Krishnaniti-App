@@ -241,8 +241,8 @@ class TeamRepository {
     try {
       var query = _client
           .from('tasks')
-          .select('id, title, description, priority, status, due_date, created_at')
-          .eq('assigned_to', staffId);
+          .select('id, title, description, priority, status, due_date, address, assigned_to, assigned_staff_id, created_at')
+          .or('assigned_staff_id.eq.$staffId,assigned_to.eq.$staffId');
       if (_tenantId != null && _tenantId!.isNotEmpty) {
         query = query.eq('tenant_id', _tenantId!);
       }
@@ -258,6 +258,10 @@ class TeamRepository {
   Future<void> assignTask(String staffId, TeamTaskModel task) async {
     final payload = task.toJson();
     payload['assigned_to'] = staffId;
+    if (RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
+        .hasMatch(staffId.trim())) {
+      payload['assigned_staff_id'] = staffId.trim();
+    }
     if (_tenantId != null && _tenantId!.isNotEmpty) payload['tenant_id'] = _tenantId;
     await _client.from('tasks').insert(payload);
   }

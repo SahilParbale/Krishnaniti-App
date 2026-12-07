@@ -22,14 +22,18 @@ class SchemesRepository {
         query = query.eq('tenant_id', _tenantId!);
       }
       final cacheKey = 'schemes_${_tenantId ?? 'default'}';
-      final response = await DeltaSyncCache.sync(cacheKey, (lastSyncedAt) async {
-        var q = query;
-        if (lastSyncedAt != null) {
-          q = q.gt('updated_at', lastSyncedAt);
-        }
-        final res = await q.order('created_at', ascending: false);
-        return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      });
+      final response = await DeltaSyncCache.sync(
+        cacheKey,
+        (lastSyncedAt) async {
+          var q = query;
+          if (lastSyncedAt != null) {
+            q = q.gt('created_at', lastSyncedAt);
+          }
+          final res = await q.order('created_at', ascending: false);
+          return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        },
+        updatedField: 'created_at',
+      );
       final list = (response as List<dynamic>)
           .map((item) => SchemeModel.fromJson(item as Map<String, dynamic>))
           .toList();
@@ -44,33 +48,28 @@ class SchemesRepository {
     if (_tenantId != null && _tenantId!.isNotEmpty) {
       payload['tenant_id'] = _tenantId;
     }
-    try {
-      final response = await _client.from('schemes').insert(payload).select().single();
-      return SchemeModel.fromJson(response);
-    } catch (_) {
-      return scheme;
-    }
+    final response = await _client.from('schemes').insert(payload).select().single();
+    await DeltaSyncCache.clear('schemes_${_tenantId ?? 'default'}');
+    return SchemeModel.fromJson(response);
   }
 
   Future<void> updateScheme(SchemeModel scheme) async {
-    try {
-      final payload = scheme.toJson();
-      var query = _client.from('schemes').update(payload).eq('id', scheme.id);
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        query = query.eq('tenant_id', _tenantId!);
-      }
-      await query;
-    } catch (_) {}
+    final payload = scheme.toJson();
+    var query = _client.from('schemes').update(payload).eq('id', scheme.id);
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
+      query = query.eq('tenant_id', _tenantId!);
+    }
+    await query;
+    await DeltaSyncCache.clear('schemes_${_tenantId ?? 'default'}');
   }
 
   Future<void> deleteScheme(int id) async {
-    try {
-      var query = _client.from('schemes').delete().eq('id', id);
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        query = query.eq('tenant_id', _tenantId!);
-      }
-      await query;
-    } catch (_) {}
+    var query = _client.from('schemes').delete().eq('id', id);
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
+      query = query.eq('tenant_id', _tenantId!);
+    }
+    await query;
+    await DeltaSyncCache.clear('schemes_${_tenantId ?? 'default'}');
   }
 
   // -------------------------------------------------------------
@@ -98,12 +97,8 @@ class SchemesRepository {
     if (_tenantId != null && _tenantId!.isNotEmpty) {
       payload['tenant_id'] = _tenantId;
     }
-    try {
-      final response = await _client.from('scheme_applications').insert(payload).select('*, schemes(name)').single();
-      return SchemeApplicationModel.fromJson(response);
-    } catch (_) {
-      return app;
-    }
+    final response = await _client.from('scheme_applications').insert(payload).select('*, schemes(name)').single();
+    return SchemeApplicationModel.fromJson(response);
   }
 
   Future<void> updateApplicationStatus(
@@ -113,27 +108,23 @@ class SchemesRepository {
     String? rejectionReason,
     String? notes,
   }) async {
-    try {
-      final payload = <String, dynamic>{'status': status};
-      if (benefit != null) payload['benefit'] = benefit;
-      if (rejectionReason != null) payload['rejection_reason'] = rejectionReason;
-      if (notes != null) payload['notes'] = notes;
+    final payload = <String, dynamic>{'status': status};
+    if (benefit != null) payload['benefit'] = benefit;
+    if (rejectionReason != null) payload['rejection_reason'] = rejectionReason;
+    if (notes != null) payload['notes'] = notes;
 
-      var query = _client.from('scheme_applications').update(payload).eq('id', id);
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        query = query.eq('tenant_id', _tenantId!);
-      }
-      await query;
-    } catch (_) {}
+    var query = _client.from('scheme_applications').update(payload).eq('id', id);
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
+      query = query.eq('tenant_id', _tenantId!);
+    }
+    await query;
   }
 
   Future<void> deleteApplication(int id) async {
-    try {
-      var query = _client.from('scheme_applications').delete().eq('id', id);
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        query = query.eq('tenant_id', _tenantId!);
-      }
-      await query;
-    } catch (_) {}
+    var query = _client.from('scheme_applications').delete().eq('id', id);
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
+      query = query.eq('tenant_id', _tenantId!);
+    }
+    await query;
   }
 }

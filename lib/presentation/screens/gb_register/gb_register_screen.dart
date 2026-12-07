@@ -632,25 +632,37 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen> {
                                 );
 
                                 final repo = ref.read(gbRegisterRepoProvider);
-                                await repo.addEntry(newEntry);
-                                await _loadData();
+                                try {
+                                  await repo.addEntry(newEntry);
+                                  await _loadData();
 
-                                if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                                if (mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        AppTranslations.pick(
-                                          lang,
-                                          en: 'Entry registered successfully!',
-                                          mr: 'नोंद यशस्वीरित्या जतन केली!',
-                                          hi: 'प्रविष्टि सफलतापूर्वक सहेजी गई!',
+                                  if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          AppTranslations.pick(
+                                            lang,
+                                            en: 'Entry registered successfully!',
+                                            mr: 'नोंद यशस्वीरित्या जतन केली!',
+                                            hi: 'प्रविष्टि सफलतापूर्वक सहेजी गई!',
+                                          ),
                                         ),
+                                        backgroundColor: const Color(0xFF16A34A),
+                                        behavior: SnackBarBehavior.floating,
                                       ),
-                                      backgroundColor: const Color(0xFF16A34A),
-                                      behavior: SnackBarBehavior.floating,
-                                    ),
-                                  );
+                                    );
+                                  }
+                                } catch (e) {
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text('Failed to save entry: $e'),
+                                        backgroundColor: Colors.red,
+                                        behavior: SnackBarBehavior.floating,
+                                      ),
+                                    );
+                                  }
                                 }
                               },
                               label: Text(
@@ -737,23 +749,34 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen> {
             ),
             onPressed: () async {
               Navigator.pop(ctx);
-              final repo = ref.read(gbRegisterRepoProvider);
-              await repo.deleteEntry(item.id);
-              await _loadData();
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      AppTranslations.pick(
-                        lang,
-                        en: 'Motion record deleted',
-                        mr: 'ठरावाची नोंद हटवली',
-                        hi: 'प्रस्ताव रिकॉर्ड हटाया गया',
+              try {
+                final repo = ref.read(gbRegisterRepoProvider);
+                await repo.deleteEntry(item.id);
+                await _loadData();
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        AppTranslations.pick(
+                          lang,
+                          en: 'Motion record deleted',
+                          mr: 'ठरावाची नोंद हटवली',
+                          hi: 'प्रस्ताव रिकॉर्ड हटाया गया',
+                        ),
                       ),
+                      backgroundColor: Colors.red,
                     ),
-                    backgroundColor: Colors.red,
-                  ),
-                );
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Failed to delete record: $e'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
               }
             },
             child: Text(AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएं')),

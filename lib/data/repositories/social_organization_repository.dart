@@ -86,17 +86,20 @@ class SocialOrganizationRepository {
         .select()
         .single();
 
+    await DeltaSyncCache.clear('social_organization_${_tenantId ?? 'default'}');
     return SocialOrganizationModel.fromJson(res);
   }
 
   Future<void> updateOrganization(SocialOrganizationModel org) async {
     final payload = org.toJson();
     payload.remove('id');
+    payload['updated_at'] = DateTime.now().toIso8601String();
     var query = _client.from('social_organizations').update(payload).eq('id', org.id);
     if (_tenantId != null && _tenantId!.isNotEmpty) {
       query = query.eq('tenant_id', _tenantId!);
     }
     await query;
+    await DeltaSyncCache.clear('social_organization_${_tenantId ?? 'default'}');
   }
 
   Future<void> deleteOrganization(String id) async {
@@ -105,6 +108,7 @@ class SocialOrganizationRepository {
       query = query.eq('tenant_id', _tenantId!);
     }
     await query;
+    await DeltaSyncCache.clear('social_organization_${_tenantId ?? 'default'}');
   }
 
   Future<void> addEvent(String orgId, SocialOrgEventModel event) async {

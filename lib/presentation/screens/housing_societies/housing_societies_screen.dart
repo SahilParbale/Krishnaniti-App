@@ -685,38 +685,47 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
 
                                 final messenger = ScaffoldMessenger.of(context);
                                 final repo = ref.read(housingSocietyRepoProvider);
-                                if (societyToEdit == null) {
-                                  await repo.addSociety(model);
-                                } else {
-                                  await repo.updateSociety(model);
-                                }
+                                try {
+                                  if (societyToEdit == null) {
+                                    await repo.addSociety(model);
+                                  } else {
+                                    await repo.updateSociety(model);
+                                  }
 
-                                if (ctx.mounted) {
-                                  Navigator.pop(ctx);
-                                }
-                                if (!mounted) return;
-                                _loadData();
+                                  if (ctx.mounted) {
+                                    Navigator.pop(ctx);
+                                  }
+                                  if (!mounted) return;
+                                  _loadData();
 
-                                messenger.showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      societyToEdit == null
-                                          ? AppTranslations.pick(
-                                              lang,
-                                              en: 'Society registered successfully!',
-                                              mr: 'नवीन सोसायटी नोंदणी यशस्वी झाली!',
-                                              hi: 'सोसायटी सफलतापूर्वक पंजीकृत हो गई!',
-                                            )
-                                          : AppTranslations.pick(
-                                              lang,
-                                              en: 'Details updated successfully!',
-                                              mr: 'माहिती जतन केली!',
-                                              hi: 'विवरण सफलतापूर्वक अपडेट किया गया!',
-                                            ),
+                                  messenger.showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        societyToEdit == null
+                                            ? AppTranslations.pick(
+                                                lang,
+                                                en: 'Society registered successfully!',
+                                                mr: 'नवीन सोसायटी नोंदणी यशस्वी झाली!',
+                                                hi: 'सोसायटी सफलतापूर्वक पंजीकृत हो गई!',
+                                              )
+                                            : AppTranslations.pick(
+                                                lang,
+                                                en: 'Details updated successfully!',
+                                                mr: 'माहिती जतन केली!',
+                                                hi: 'विवरण सफलतापूर्वक अपडेट किया गया!',
+                                              ),
+                                      ),
+                                      backgroundColor: const Color(0xFF16A34A),
                                     ),
-                                    backgroundColor: const Color(0xFF16A34A),
-                                  ),
-                                );
+                                  );
+                                } catch (e) {
+                                  messenger.showSnackBar(
+                                    SnackBar(
+                                      content: Text('Failed to save society: $e'),
+                                      backgroundColor: Colors.red,
+                                    ),
+                                  );
+                                }
                               },
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xFF0284C7),
@@ -793,22 +802,30 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(ctx);
-              final repo = ref.read(housingSocietyRepoProvider);
-              await repo.deleteSociety(soc.id);
-              if (!mounted) return;
-              _loadData();
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    AppTranslations.pick(
-                      lang,
-                      en: 'Society deleted successfully.',
-                      mr: 'सोसायटी यशस्वीरित्या हटवली.',
-                      hi: 'सोसायटी सफलतापूर्वक हटा दी गई।',
+              try {
+                final repo = ref.read(housingSocietyRepoProvider);
+                await repo.deleteSociety(soc.id);
+                if (!mounted) return;
+                _loadData();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      AppTranslations.pick(
+                        lang,
+                        en: 'Society deleted successfully.',
+                        mr: 'सोसायटी यशस्वीरित्या हटवली.',
+                        hi: 'सोसायटी सफलतापूर्वक हटा दी गई।',
+                      ),
                     ),
                   ),
-                ),
-              );
+                );
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Failed to delete society: $e'), backgroundColor: Colors.red),
+                  );
+                }
+              }
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
             child: Text(

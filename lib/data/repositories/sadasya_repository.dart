@@ -91,18 +91,21 @@ class SadasyaRepository {
     payload.remove('id');
 
     final response = await _client.from('sadasya').insert(payload).select().single();
+    await DeltaSyncCache.clear('sadasya_${_tenantId ?? 'default'}');
     return SadasyaModel.fromJson(response);
   }
 
   Future<SadasyaModel> updateSadasya(SadasyaModel member) async {
     final payload = member.toJson();
     payload.remove('id');
+    payload['updated_at'] = DateTime.now().toIso8601String();
 
     var query = _client.from('sadasya').update(payload).eq('id', member.id);
     if (_tenantId != null && _tenantId!.isNotEmpty) {
       query = query.eq('tenant_id', _tenantId!);
     }
     final response = await query.select().single();
+    await DeltaSyncCache.clear('sadasya_${_tenantId ?? 'default'}');
     return SadasyaModel.fromJson(response);
   }
 
@@ -112,6 +115,7 @@ class SadasyaRepository {
       query = query.eq('tenant_id', _tenantId!);
     }
     await query;
+    await DeltaSyncCache.clear('sadasya_${_tenantId ?? 'default'}');
   }
 
   Future<Map<String, int>> getAreasWithCount() async {

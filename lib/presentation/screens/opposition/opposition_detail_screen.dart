@@ -334,26 +334,34 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                           );
 
                           final repo = ref.read(oppositionRepoProvider);
-                          await repo.addActivity(_member.id, newAct);
-                          if (ctx.mounted) {
-                            Navigator.pop(ctx);
-                          }
-                          _refreshMember();
+                          try {
+                            await repo.addActivity(_member.id, newAct);
+                            if (ctx.mounted) {
+                              Navigator.pop(ctx);
+                            }
+                            _refreshMember();
 
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  AppTranslations.pick(
-                                    lang,
-                                    en: 'Activity recorded successfully!',
-                                    mr: 'उपक्रम यशस्वीरित्या नोंदवला गेला!',
-                                    hi: 'गतिविधि सफलतापूर्वक दर्ज की गई!',
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    AppTranslations.pick(
+                                      lang,
+                                      en: 'Activity recorded successfully!',
+                                      mr: 'उपक्रम यशस्वीरित्या नोंदवला गेला!',
+                                      hi: 'गतिविधि सफलतापूर्वक दर्ज की गई!',
+                                    ),
                                   ),
+                                  backgroundColor: const Color(0xFF16A34A),
                                 ),
-                                backgroundColor: const Color(0xFF16A34A),
-                              ),
-                            );
+                              );
+                            }
+                          } catch (e) {
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Failed to record activity: $e'), backgroundColor: Colors.red),
+                              );
+                            }
                           }
                         },
                       ),
@@ -683,38 +691,46 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                           );
 
                           final repo = ref.read(oppositionRepoProvider);
-                          if (storyToEdit == null) {
-                            await repo.addNegativeStory(_member.id, story);
-                          } else {
-                            await repo.updateNegativeStory(_member.id, story);
-                          }
+                          try {
+                            if (storyToEdit == null) {
+                              await repo.addNegativeStory(_member.id, story);
+                            } else {
+                              await repo.updateNegativeStory(_member.id, story);
+                            }
 
-                          if (ctx.mounted) {
-                            Navigator.pop(ctx);
-                          }
-                          _refreshMember();
+                            if (ctx.mounted) {
+                              Navigator.pop(ctx);
+                            }
+                            _refreshMember();
 
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  storyToEdit == null
-                                      ? AppTranslations.pick(
-                                          lang,
-                                          en: 'Controversy recorded successfully!',
-                                          mr: 'प्रकरण यशस्वीरित्या नोंदवले गेले!',
-                                          hi: 'प्रकरण सफलतापूर्वक दर्ज किया गया!',
-                                        )
-                                      : AppTranslations.pick(
-                                          lang,
-                                          en: 'Controversy updated!',
-                                          mr: 'तपशील अद्यतनित केले!',
-                                          hi: 'विवरण अपडेट किए गए!',
-                                        ),
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    storyToEdit == null
+                                        ? AppTranslations.pick(
+                                            lang,
+                                            en: 'Controversy recorded successfully!',
+                                            mr: 'प्रकरण यशस्वीरित्या नोंदवले गेले!',
+                                            hi: 'प्रकरण सफलतापूर्वक दर्ज किया गया!',
+                                          )
+                                        : AppTranslations.pick(
+                                            lang,
+                                            en: 'Controversy updated!',
+                                            mr: 'तपशील अद्यतनित केले!',
+                                            hi: 'विवरण अपडेट किए गए!',
+                                          ),
+                                  ),
+                                  backgroundColor: const Color(0xFF16A34A),
                                 ),
-                                backgroundColor: const Color(0xFF16A34A),
-                              ),
-                            );
+                              );
+                            }
+                          } catch (e) {
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Failed to save controversy: $e'), backgroundColor: Colors.red),
+                              );
+                            }
                           }
                         },
                       ),
@@ -967,25 +983,33 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                             onPressed: selectedWorkerId == null
                                 ? null
                                 : () async {
-                                    await repo.linkWorkerToCandidate(selectedWorkerId!, _member.id);
-                                    if (ctx.mounted) {
-                                      Navigator.pop(ctx);
-                                    }
-                                    _refreshMember();
-                                    if (mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            AppTranslations.pick(
-                                              lang,
-                                              en: 'Cadre linked to team successfully!',
-                                              mr: 'कार्यकर्ता यशस्वीरित्या जोडला गेला!',
-                                              hi: 'कार्यकर्ता सफलतापूर्वक टीम से जोड़ा गया!',
+                                    try {
+                                      await repo.linkWorkerToCandidate(selectedWorkerId!, _member.id);
+                                      if (ctx.mounted) {
+                                        Navigator.pop(ctx);
+                                      }
+                                      _refreshMember();
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              AppTranslations.pick(
+                                                lang,
+                                                en: 'Cadre linked to team successfully!',
+                                                mr: 'कार्यकर्ता यशस्वीरित्या जोडला गेला!',
+                                                hi: 'कार्यकर्ता सफलतापूर्वक टीम से जोड़ा गया!',
+                                              ),
                                             ),
+                                            backgroundColor: const Color(0xFF16A34A),
                                           ),
-                                          backgroundColor: const Color(0xFF16A34A),
-                                        ),
-                                      );
+                                        );
+                                      }
+                                    } catch (e) {
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(content: Text('Failed to link cadre: $e'), backgroundColor: Colors.red),
+                                        );
+                                      }
                                     }
                                   },
                           ),
@@ -1164,25 +1188,33 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                               createdAt: DateTime.now(),
                             );
 
-                            await repo.addMember(newWorker);
-                            if (ctx.mounted) {
-                              Navigator.pop(ctx);
-                            }
-                            _refreshMember();
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    AppTranslations.pick(
-                                      lang,
-                                      en: 'New cadre created and linked successfully!',
-                                      mr: 'नवीन कार्यकर्ता तयार करून यशस्वीरित्या जोडला!',
-                                      hi: 'नया कार्यकर्ता बनाकर सफलतापूर्वक जोड़ा गया!',
+                            try {
+                              await repo.addMember(newWorker);
+                              if (ctx.mounted) {
+                                Navigator.pop(ctx);
+                              }
+                              _refreshMember();
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      AppTranslations.pick(
+                                        lang,
+                                        en: 'New cadre created and linked successfully!',
+                                        mr: 'नवीन कार्यकर्ता तयार करून यशस्वीरित्या जोडला!',
+                                        hi: 'नया कार्यकर्ता बनाकर सफलतापूर्वक जोड़ा गया!',
+                                      ),
                                     ),
+                                    backgroundColor: const Color(0xFF16A34A),
                                   ),
-                                  backgroundColor: const Color(0xFF16A34A),
-                                ),
-                              );
+                                );
+                              }
+                            } catch (e) {
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('Failed to create cadre: $e'), backgroundColor: Colors.red),
+                                );
+                              }
                             }
                           },
                         ),
@@ -1713,8 +1745,16 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                                       IconButton(
                                         icon: const Icon(Icons.close_rounded, size: 16, color: Color(0xFF94A3B8)),
                                         onPressed: () async {
-                                          await repo.unlinkWorker(worker.id);
-                                          _refreshMember();
+                                          try {
+                                            await repo.unlinkWorker(worker.id);
+                                            _refreshMember();
+                                          } catch (e) {
+                                            if (mounted) {
+                                              ScaffoldMessenger.of(context).showSnackBar(
+                                                SnackBar(content: Text('Failed to unlink cadre: $e'), backgroundColor: Colors.red),
+                                              );
+                                            }
+                                          }
                                         },
                                         tooltip: AppTranslations.pick(
                                           lang,
@@ -1958,8 +1998,16 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                                                 tooltip: AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएँ'),
                                                 icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFDC2626)),
                                                 onPressed: () async {
-                                                  await repo.deleteNegativeStory(_member.id, story.id);
-                                                  _refreshMember();
+                                                  try {
+                                                    await repo.deleteNegativeStory(_member.id, story.id);
+                                                    _refreshMember();
+                                                  } catch (e) {
+                                                    if (mounted) {
+                                                      ScaffoldMessenger.of(context).showSnackBar(
+                                                        SnackBar(content: Text('Failed to delete story: $e'), backgroundColor: Colors.red),
+                                                      );
+                                                    }
+                                                  }
                                                 },
                                               ),
                                             ],
@@ -2160,8 +2208,16 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                                                 tooltip: AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएँ'),
                                                 icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFF94A3B8)),
                                                 onPressed: () async {
-                                                  await repo.deleteActivity(_member.id, act.id);
-                                                  _refreshMember();
+                                                  try {
+                                                    await repo.deleteActivity(_member.id, act.id);
+                                                    _refreshMember();
+                                                  } catch (e) {
+                                                    if (mounted) {
+                                                      ScaffoldMessenger.of(context).showSnackBar(
+                                                        SnackBar(content: Text('Failed to delete activity: $e'), backgroundColor: Colors.red),
+                                                      );
+                                                    }
+                                                  }
                                                 },
                                               ),
                                             ],

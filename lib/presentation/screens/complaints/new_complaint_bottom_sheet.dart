@@ -20,6 +20,7 @@ import '../../widgets/app_dropdown.dart';
 /// (ComplaintForm.tsx & PersonalRequestForm.tsx).
 class NewComplaintBottomSheet extends ConsumerStatefulWidget {
   final String initialTab; // 'Complaints' or 'Personal Help'
+  final String initialCategory;
   final bool hidePersonalHelp;
   final String? prefillVoterId;
   final String? prefillVoterName;
@@ -27,6 +28,7 @@ class NewComplaintBottomSheet extends ConsumerStatefulWidget {
   const NewComplaintBottomSheet({
     super.key,
     this.initialTab = 'Complaints',
+    this.initialCategory = 'Other',
     this.hidePersonalHelp = false,
     this.prefillVoterId,
     this.prefillVoterName,
@@ -35,6 +37,7 @@ class NewComplaintBottomSheet extends ConsumerStatefulWidget {
   static Future<bool?> show(
     BuildContext context, {
     String initialTab = 'Complaints',
+    String initialCategory = 'Other',
     bool hidePersonalHelp = false,
     String? prefillVoterId,
     String? prefillVoterName,
@@ -67,6 +70,7 @@ class NewComplaintBottomSheet extends ConsumerStatefulWidget {
             ),
             child: NewComplaintBottomSheet(
               initialTab: initialTab,
+              initialCategory: initialCategory,
               hidePersonalHelp: hidePersonalHelp,
               prefillVoterId: prefillVoterId,
               prefillVoterName: prefillVoterName,
@@ -83,6 +87,7 @@ class NewComplaintBottomSheet extends ConsumerStatefulWidget {
       barrierColor: Colors.black54,
       builder: (_) => NewComplaintBottomSheet(
         initialTab: initialTab,
+        initialCategory: initialCategory,
         hidePersonalHelp: hidePersonalHelp,
         prefillVoterId: prefillVoterId,
         prefillVoterName: prefillVoterName,
@@ -146,7 +151,7 @@ class _NewComplaintBottomSheetState
     _activeTab = widget.hidePersonalHelp
         ? 'Complaints'
         : (widget.initialTab == 'Personal Help' ? 'Personal Help' : 'Complaints');
-    _selectedCategory = 'Other';
+    _selectedCategory = widget.initialCategory;
     _selectedPersonalType = 'Personal Help';
 
     if (widget.prefillVoterId != null) {
@@ -322,16 +327,10 @@ class _NewComplaintBottomSheetState
 
       setState(() => _isSubmitting = true);
       try {
-        final photos = _pickedFiles.map((f) => f.path).toList();
-        final attachments = _pickedFiles.map((f) {
-          return ComplaintAttachment(
-            url: f.path,
-            type: 'image/jpeg',
-            name: f.name,
-          );
-        }).toList();
+        final repo = ref.read(complaintsRepoProvider);
+        final uploaded = await _uploadPickedAttachments(repo);
 
-        await ref.read(complaintsRepoProvider).createComplaint(
+        await repo.createComplaint(
           title: title,
           description: description,
           category: _selectedCategory,
@@ -346,8 +345,8 @@ class _NewComplaintBottomSheetState
           peopleAffected: _peopleAffectedController.text.trim().isNotEmpty
               ? _peopleAffectedController.text.trim()
               : null,
-          photos: photos,
-          attachments: attachments,
+          photos: uploaded.imagePaths,
+          attachments: uploaded.attachments,
         );
 
         if (mounted) {
@@ -416,24 +415,18 @@ class _NewComplaintBottomSheetState
 
       setState(() => _isSubmitting = true);
       try {
-        final photos = _pickedFiles.map((f) => f.path).toList();
-        final attachments = _pickedFiles.map((f) {
-          return ComplaintAttachment(
-            url: f.path,
-            type: 'image/jpeg',
-            name: f.name,
-          );
-        }).toList();
+        final repo = ref.read(complaintsRepoProvider);
+        final uploaded = await _uploadPickedAttachments(repo);
 
-        await ref.read(complaintsRepoProvider).createPersonalRequest(
+        await repo.createPersonalRequest(
           reporterName: fullName,
           reporterMobile: mobile,
           requestType: _selectedPersonalType,
           description: description,
           voterId: _selectedVoterId,
           addedByStaffId: _selectedStaffId,
-          photos: photos,
-          attachments: attachments,
+          photos: uploaded.imagePaths,
+          attachments: uploaded.attachments,
         );
 
         if (mounted) {
@@ -457,6 +450,44 @@ class _NewComplaintBottomSheetState
         if (mounted) setState(() => _isSubmitting = false);
       }
     }
+  }
+
+  String _detectMimeType(String fileName) {
+    final lower = fileName.toLowerCase();
+    if (lower.endsWith('.mp4') || lower.endsWith('.mov') || lower.endsWith('.mkv') || lower.endsWith('.webm')) {
+      return 'video/mp4';
+    }
+    if (lower.endsWith('.m4a') || lower.endsWith('.mp3') || lower.endsWith('.wav') || lower.endsWith('.aac')) {
+      return 'audio/mpeg';
+    }
+    if (lower.endsWith('.pdf')) return 'application/pdf';
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    return 'image/jpeg';
+  }
+
+  Future<({List<String> imagePaths, List<ComplaintAttachment> attachments})> _uploadPickedAttachments(
+    ComplaintsRepository repo,
+  ) async {
+    final imagePaths = <String>[];
+    final attachments = <ComplaintAttachment>[];
+    for (final f in _pickedFiles) {
+      final bytes = await f.readAsBytes();
+      final uploadedPath = await repo.uploadMediaBytes(bytes, f.name);
+      final mime = _detectMimeType(f.name);
+      if (mime.startsWith('image/')) {
+        imagePaths.add(uploadedPath);
+      }
+      attachments.add(
+        ComplaintAttachment(
+          url: uploadedPath,
+          type: mime,
+          name: f.name,
+          size: bytes.length,
+        ),
+      );
+    }
+    return (imagePaths: imagePaths, attachments: attachments);
   }
 
   void _showToast(String message, {bool isError = false}) {

@@ -174,9 +174,17 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView> {
                     dueTime: '${dueTime.hour.toString().padLeft(2, '0')}:${dueTime.minute.toString().padLeft(2, '0')}',
                     address: addressCtrl.text.trim(),
                   );
-                  await ref.read(diaryTasksRepoProvider).addTask(newTask);
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  _loadTasks();
+                  try {
+                    await ref.read(diaryTasksRepoProvider).addTask(newTask);
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    _loadTasks();
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Failed to save task: $e'), backgroundColor: Colors.red),
+                      );
+                    }
+                  }
                 },
               ),
             ],

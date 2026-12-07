@@ -494,24 +494,35 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen> {
                               );
 
                               final repo = ref.read(wardProvisionsRepoProvider);
-                              await repo.addProvision(newProv);
-                              await _loadProvisions();
+                              try {
+                                await repo.addProvision(newProv);
+                                await _loadProvisions();
 
-                              if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                              if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      AppTranslations.pick(
-                                        lang,
-                                        en: 'Provision request added successfully!',
-                                        mr: 'तरतूद मागणी यशस्वीरित्या जोडली गेली!',
-                                        hi: 'प्रावधान अनुरोध सफलतापूर्वक जोड़ा गया!',
+                                if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        AppTranslations.pick(
+                                          lang,
+                                          en: 'Provision request added successfully!',
+                                          mr: 'तरतूद मागणी यशस्वीरित्या जोडली गेली!',
+                                          hi: 'प्रावधान अनुरोध सफलतापूर्वक जोड़ा गया!',
+                                        ),
                                       ),
+                                      backgroundColor: const Color(0xFF16A34A),
                                     ),
-                                    backgroundColor: const Color(0xFF16A34A),
-                                  ),
-                                );
+                                  );
+                                }
+                              } catch (e) {
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Failed to add provision: $e'),
+                                      backgroundColor: Colors.red,
+                                    ),
+                                  );
+                                }
                               }
                             },
                           ),
@@ -756,24 +767,35 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen> {
                               );
 
                               final repo = ref.read(wardProvisionsRepoProvider);
-                              await repo.updateProvision(updated);
-                              await _loadProvisions();
+                              try {
+                                await repo.updateProvision(updated);
+                                await _loadProvisions();
 
-                              if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                              if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      AppTranslations.pick(
-                                        lang,
-                                        en: 'Sanction details updated successfully!',
-                                        mr: 'मंजुरी तपशील यशस्वीरित्या अद्यतनित केले!',
-                                        hi: 'स्वीकृति विवरण सफलतापूर्वक अपडेट किए गए!',
+                                if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        AppTranslations.pick(
+                                          lang,
+                                          en: 'Sanction details updated successfully!',
+                                          mr: 'मंजुरी तपशील यशस्वीरित्या अद्यतनित केले!',
+                                          hi: 'स्वीकृति विवरण सफलतापूर्वक अपडेट किए गए!',
+                                        ),
                                       ),
+                                      backgroundColor: const Color(0xFF16A34A),
                                     ),
-                                    backgroundColor: const Color(0xFF16A34A),
-                                  ),
-                                );
+                                  );
+                                }
+                              } catch (e) {
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Failed to update provision: $e'),
+                                      backgroundColor: Colors.red,
+                                    ),
+                                  );
+                                }
                               }
                             },
                           ),
@@ -836,22 +858,33 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen> {
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),
               onPressed: () async {
                 Navigator.pop(dCtx);
-                final repo = ref.read(wardProvisionsRepoProvider);
-                await repo.deleteProvision(item.id);
-                await _loadProvisions();
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        AppTranslations.pick(
-                          lang,
-                          en: 'Provision deleted successfully',
-                          mr: 'तरतूद यशस्वीरित्या हटवली',
-                          hi: 'प्रावधान सफलतापूर्वक हटाया गया',
+                try {
+                  final repo = ref.read(wardProvisionsRepoProvider);
+                  await repo.deleteProvision(item.id);
+                  await _loadProvisions();
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          AppTranslations.pick(
+                            lang,
+                            en: 'Provision deleted successfully',
+                            mr: 'तरतूद यशस्वीरित्या हटवली',
+                            hi: 'प्रावधान सफलतापूर्वक हटाया गया',
+                          ),
                         ),
                       ),
-                    ),
-                  );
+                    );
+                  }
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Failed to delete provision: $e'),
+                        backgroundColor: Colors.red,
+                      ),
+                    );
+                  }
                 }
               },
               child: Text(

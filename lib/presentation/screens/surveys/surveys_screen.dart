@@ -200,21 +200,27 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen> {
     if (confirmed == true && mounted) {
       final messenger = ScaffoldMessenger.of(context);
       final repo = ref.read(surveysRepoProvider);
-      await repo.deleteSurvey(survey.id);
-      _loadSurveys();
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Survey deleted successfully',
-              mr: 'सर्व्हेक्षण यशस्वीरित्या हटवले गेले',
-              hi: 'सर्वेक्षण सफलतापूर्वक हटा दिया गया',
+      try {
+        await repo.deleteSurvey(survey.id);
+        _loadSurveys();
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              AppTranslations.pick(
+                lang,
+                en: 'Survey deleted successfully',
+                mr: 'सर्व्हेक्षण यशस्वीरित्या हटवले गेले',
+                hi: 'सर्वेक्षण सफलतापूर्वक हटा दिया गया',
+              ),
             ),
+            backgroundColor: Colors.redAccent,
           ),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+        );
+      } catch (e) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Failed to delete survey: $e'), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 

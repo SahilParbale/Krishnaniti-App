@@ -115,14 +115,18 @@ class WhatsAppRepository {
       }
 
       final cacheKey = 'whatsapp_${_tenantId ?? 'default'}';
-      final response = await DeltaSyncCache.sync(cacheKey, (lastSyncedAt) async {
-        var q = query;
-        if (lastSyncedAt != null) {
-          q = q.gt('updated_at', lastSyncedAt);
-        }
-        final res = await q.order('serial_no').limit(200);
-        return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      });
+      final response = await DeltaSyncCache.sync(
+        cacheKey,
+        (lastSyncedAt) async {
+          var q = query;
+          if (lastSyncedAt != null) {
+            q = q.gt('created_at', lastSyncedAt);
+          }
+          final res = await q.order('serial_no').limit(200);
+          return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        },
+        updatedField: 'created_at',
+      );
       return (response as List<dynamic>)
           .map((item) => VoterModel.fromJson(item as Map<String, dynamic>))
           .where((v) => v.mobile != null && v.mobile!.isNotEmpty)
@@ -140,7 +144,7 @@ class WhatsAppRepository {
       if (_tenantId != null && _tenantId!.isNotEmpty) {
         query = query.eq('tenant_id', _tenantId!);
       }
-      final response = await query.order('created_at', ascending: false).limit(100);
+      final response = await query.order('sent_at', ascending: false).limit(100);
       return (response as List<dynamic>)
           .map((item) => WhatsAppBroadcastModel.fromJson(item as Map<String, dynamic>))
           .toList();
@@ -160,30 +164,30 @@ class WhatsAppRepository {
     final count = validRecipients.length;
 
     final newBroadcast = WhatsAppBroadcastModel(
-      id: 'wa-${DateTime.now().millisecondsSinceEpoch % 10000}',
+      id: '',
       title: title.isNotEmpty ? title : 'WhatsApp Broadcast ${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}',
       message: message,
       sentAt: DateTime.now(),
       channel: 'whatsapp',
       recipients: count,
       sentCount: count,
-      deliveredCount: (count * 0.985).round(),
-      failedCount: (count * 0.015).round(),
+      deliveredCount: count,
+      failedCount: 0,
       status: 'COMPLETED',
       targetCriteria: targetCriteria ?? '$count निवडलेले मतदार',
       category: category ?? 'सामान्य जनसंवाद',
     );
 
-    try {
-      final client = _client;
-      if (client != null) {
-        final payload = newBroadcast.toJson(tenantId: _tenantId);
-        final res = await client.from('message_logs').insert(payload).select().single();
-        return WhatsAppBroadcastModel.fromJson(res);
-      }
-    } catch (_) {}
-
-    return newBroadcast;
+    final client = _client;
+    if (client == null) {
+      throw StateError('Supabase client is not initialized.');
+    }
+    final payload = newBroadcast.toJson(
+      tenantId: _tenantId,
+      createdBy: client.auth.currentUser?.id,
+    );
+    final res = await client.from('message_logs').insert(payload).select().single();
+    return WhatsAppBroadcastModel.fromJson(res);
   }
 
   List<WhatsAppTemplateModel> getTemplates() {

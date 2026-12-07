@@ -179,14 +179,22 @@ class _CreateSurveyBottomSheetState extends ConsumerState<CreateSurveyBottomShee
     );
 
     final repo = ref.read(surveysRepoProvider);
-    if (widget.surveyToEdit != null) {
-      await repo.updateSurvey(newSurvey);
-    } else {
-      await repo.createSurvey(newSurvey);
-    }
+    try {
+      if (widget.surveyToEdit != null) {
+        await repo.updateSurvey(newSurvey);
+      } else {
+        await repo.createSurvey(newSurvey);
+      }
 
-    if (mounted) {
-      Navigator.pop(context, true);
+      if (mounted) {
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to save survey: $e'), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 

@@ -404,26 +404,34 @@ class _WardMapScreenState extends ConsumerState<WardMapScreen> {
                                 status: 'Verified Spot',
                               );
 
-                              Navigator.pop(sheetCtx);
-                              final added = await ref.read(wardMapRepoProvider).addWardPoint(newPoint);
-                              setState(() {
-                                _allPoints.insert(0, added);
-                                _selectedPoint = added;
-                              });
-                              if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      AppTranslations.pick(
-                                        lang,
-                                        en: 'Location geo-tagged on Ward Map!',
-                                        mr: 'प्रभाग नकाशावर ठिकाण यशस्वीरित्या जोडले गेले!',
-                                        hi: 'वार्ड मानचित्र पर स्थान सफलतापूर्वक जोड़ा गया!',
+                              try {
+                                final added = await ref.read(wardMapRepoProvider).addWardPoint(newPoint);
+                                if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                                if (mounted) {
+                                  setState(() {
+                                    _allPoints.insert(0, added);
+                                    _selectedPoint = added;
+                                  });
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        AppTranslations.pick(
+                                          lang,
+                                          en: 'Location geo-tagged on Ward Map!',
+                                          mr: 'प्रभाग नकाशावर ठिकाण यशस्वीरित्या जोडले गेले!',
+                                          hi: 'वार्ड मानचित्र पर स्थान सफलतापूर्वक जोड़ा गया!',
+                                        ),
                                       ),
+                                      backgroundColor: const Color(0xFF16A34A),
                                     ),
-                                    backgroundColor: const Color(0xFF16A34A),
-                                  ),
-                                );
+                                  );
+                                }
+                              } catch (e) {
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('Failed to add location: $e'), backgroundColor: Colors.red),
+                                  );
+                                }
                               }
                             },
                           ),

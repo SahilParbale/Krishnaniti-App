@@ -51,28 +51,39 @@ class _WardBudgetDetailScreenState extends ConsumerState<WardBudgetDetailScreen>
     }
 
     final repo = ref.read(wardBudgetRepoProvider);
-    await repo.updateUtilization(_currentBudget.id, newAmount);
-    final updated = _currentBudget.copyWith(
-      utilizedAmount: newAmount,
-      updatedAt: DateTime.now().toIso8601String(),
-    );
-
-    if (mounted) {
-      setState(() => _currentBudget = updated);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Budget utilization updated successfully!',
-              mr: 'बजेट खर्च यशस्वीरित्या अद्यतनित केला!',
-              hi: 'बजट व्यय सफलतापूर्वक अपडेट किया गया!',
-            ),
-          ),
-          backgroundColor: const Color(0xFF16A34A),
-          duration: const Duration(seconds: 2),
-        ),
+    try {
+      await repo.updateUtilization(_currentBudget.id, newAmount);
+      final updated = _currentBudget.copyWith(
+        utilizedAmount: newAmount,
+        updatedAt: DateTime.now().toIso8601String(),
       );
+
+      if (mounted) {
+        setState(() => _currentBudget = updated);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppTranslations.pick(
+                lang,
+                en: 'Budget utilization updated successfully!',
+                mr: 'बजेट खर्च यशस्वीरित्या अद्यतनित केला!',
+                hi: 'बजट व्यय सफलतापूर्वक अपडेट किया गया!',
+              ),
+            ),
+            backgroundColor: const Color(0xFF16A34A),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to update utilization: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
   }
 
@@ -121,23 +132,35 @@ class _WardBudgetDetailScreenState extends ConsumerState<WardBudgetDetailScreen>
             onPressed: () async {
               Navigator.pop(ctx);
               setState(() => _isDeleting = true);
-              final repo = ref.read(wardBudgetRepoProvider);
-              await repo.deleteBudget(_currentBudget.id);
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      AppTranslations.pick(
-                        lang,
-                        en: 'Budget allocation deleted successfully',
-                        mr: 'बजेट तरतूद यशस्वीरित्या हटवली',
-                        hi: 'बजट आवंटन सफलतापूर्वक हटाया गया',
+              try {
+                final repo = ref.read(wardBudgetRepoProvider);
+                await repo.deleteBudget(_currentBudget.id);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        AppTranslations.pick(
+                          lang,
+                          en: 'Budget allocation deleted successfully',
+                          mr: 'बजेट तरतूद यशस्वीरित्या हटवली',
+                          hi: 'बजट आवंटन सफलतापूर्वक हटाया गया',
+                        ),
                       ),
+                      backgroundColor: Colors.red,
                     ),
-                    backgroundColor: Colors.red,
-                  ),
-                );
-                Navigator.pop(context, true);
+                  );
+                  Navigator.pop(context, true);
+                }
+              } catch (e) {
+                if (mounted) {
+                  setState(() => _isDeleting = false);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Failed to delete budget: $e'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
               }
             },
             child: Text(AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएँ')),
@@ -362,26 +385,37 @@ class _WardBudgetDetailScreenState extends ConsumerState<WardBudgetDetailScreen>
                               );
 
                               final repo = ref.read(wardBudgetRepoProvider);
-                              await repo.updateBudget(updated);
-                              if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                              if (mounted) {
-                                setState(() {
-                                  _currentBudget = updated;
-                                  _utilizeCtrl.text = updated.utilizedAmount.toInt().toString();
-                                });
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      AppTranslations.pick(
-                                        lang,
-                                        en: 'Budget allocation updated successfully',
-                                        mr: 'बजेट तरतूद यशस्वीरित्या अद्यतनित केली!',
-                                        hi: 'बजट आवंटन सफलतापूर्वक अपडेट किया गया!',
+                              try {
+                                await repo.updateBudget(updated);
+                                if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                                if (mounted) {
+                                  setState(() {
+                                    _currentBudget = updated;
+                                    _utilizeCtrl.text = updated.utilizedAmount.toInt().toString();
+                                  });
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        AppTranslations.pick(
+                                          lang,
+                                          en: 'Budget allocation updated successfully',
+                                          mr: 'बजेट तरतूद यशस्वीरित्या अद्यतनित केली!',
+                                          hi: 'बजट आवंटन सफलतापूर्वक अपडेट किया गया!',
+                                        ),
                                       ),
+                                      backgroundColor: const Color(0xFF16A34A),
                                     ),
-                                    backgroundColor: const Color(0xFF16A34A),
-                                  ),
-                                );
+                                  );
+                                }
+                              } catch (e) {
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Failed to update budget: $e'),
+                                      backgroundColor: Colors.red,
+                                    ),
+                                  );
+                                }
                               }
                             },
                             child: Row(

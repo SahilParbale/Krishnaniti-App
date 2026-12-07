@@ -1162,27 +1162,35 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen> {
           },
           onDelete: () async {
             Navigator.pop(context);
-            final repo = ref.read(sadasyaRepoProvider);
-            await repo.deleteSadasya(member.id);
-            await _loadMembers();
-            final translatedName = await DynamicTranslationService.translateOrRaw(
-              member.displayNameFor(lang),
-              lang,
-              isName: true,
-            );
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    AppTranslations.pick(
-                      lang,
-                      en: '$translatedName removed from members list.',
-                      mr: '$translatedName सदस्य यादीतून काढण्यात आले.',
-                      hi: '$translatedName को सदस्य सूची से हटा दिया गया।',
+            try {
+              final repo = ref.read(sadasyaRepoProvider);
+              await repo.deleteSadasya(member.id);
+              await _loadMembers();
+              final translatedName = await DynamicTranslationService.translateOrRaw(
+                member.displayNameFor(lang),
+                lang,
+                isName: true,
+              );
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      AppTranslations.pick(
+                        lang,
+                        en: '$translatedName removed from members list.',
+                        mr: '$translatedName सदस्य यादीतून काढण्यात आले.',
+                        hi: '$translatedName को सदस्य सूची से हटा दिया गया।',
+                      ),
                     ),
                   ),
-                ),
-              );
+                );
+              }
+            } catch (e) {
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Failed to remove member: $e'), backgroundColor: Colors.red),
+                );
+              }
             }
           },
         ),
@@ -1520,25 +1528,31 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen> {
                           );
 
                           final messenger = ScaffoldMessenger.of(context);
-                          Navigator.pop(ctx);
                           final repo = ref.read(sadasyaRepoProvider);
-                          await repo.updateSadasya(updated);
-                          await _loadMembers();
+                          try {
+                            await repo.updateSadasya(updated);
+                            await _loadMembers();
 
-                          if (!mounted) return;
-                          messenger.showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                AppTranslations.pick(
-                                  lang,
-                                  en: 'Member details updated successfully!',
-                                  mr: 'सदस्य माहिती अद्यतनित केली!',
-                                  hi: 'सदस्य विवरण सफलतापूर्वक अपडेट किया गया!',
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            if (!mounted) return;
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  AppTranslations.pick(
+                                    lang,
+                                    en: 'Member details updated successfully!',
+                                    mr: 'सदस्य माहिती अद्यतनित केली!',
+                                    hi: 'सदस्य विवरण सफलतापूर्वक अपडेट किया गया!',
+                                  ),
                                 ),
+                                backgroundColor: const Color(0xFF16A34A),
                               ),
-                              backgroundColor: const Color(0xFF16A34A),
-                            ),
-                          );
+                            );
+                          } catch (e) {
+                            messenger.showSnackBar(
+                              SnackBar(content: Text('Failed to update member: $e'), backgroundColor: Colors.red),
+                            );
+                          }
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF0284C7),
@@ -1606,28 +1620,34 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen> {
             onPressed: () async {
               final messenger = ScaffoldMessenger.of(context);
               Navigator.pop(ctx);
-              final repo = ref.read(sadasyaRepoProvider);
-              await repo.deleteSadasya(member.id);
-              await _loadMembers();
-              final tName = await DynamicTranslationService.translateOrRaw(
-                member.displayNameFor(lang),
-                lang,
-                isName: true,
-              );
+              try {
+                final repo = ref.read(sadasyaRepoProvider);
+                await repo.deleteSadasya(member.id);
+                await _loadMembers();
+                final tName = await DynamicTranslationService.translateOrRaw(
+                  member.displayNameFor(lang),
+                  lang,
+                  isName: true,
+                );
 
-              if (!mounted) return;
-              messenger.showSnackBar(
-                SnackBar(
-                  content: Text(
-                    AppTranslations.pick(
-                      lang,
-                      en: '$tName removed from members list.',
-                      mr: '$tName सदस्य यादीतून काढण्यात आले.',
-                      hi: '$tName को सदस्य सूची से हटा दिया गया।',
+                if (!mounted) return;
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      AppTranslations.pick(
+                        lang,
+                        en: '$tName removed from members list.',
+                        mr: '$tName सदस्य यादीतून काढण्यात आले.',
+                        hi: '$tName को सदस्य सूची से हटा दिया गया।',
+                      ),
                     ),
                   ),
-                ),
-              );
+                );
+              } catch (e) {
+                messenger.showSnackBar(
+                  SnackBar(content: Text('Failed to remove member: $e'), backgroundColor: Colors.red),
+                );
+              }
             },
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
             child: Text(
@@ -2308,29 +2328,37 @@ class _AddSadasyaModalState extends ConsumerState<_AddSadasyaModal> with SingleT
     );
 
     final repo = ref.read(sadasyaRepoProvider);
-    await repo.addSadasya(newMember);
+    try {
+      await repo.addSadasya(newMember);
 
-    if (mounted) {
-      final messenger = ScaffoldMessenger.of(context);
-      Navigator.pop(context);
-      await widget.onMemberAdded();
-      final tName = await DynamicTranslationService.translateOrRaw(
-        voter.displayName,
-        lang,
-        isName: true,
-      );
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: '$tName registered as party member!',
-              mr: '$tName यांची पक्ष सदस्य म्हणून नोंदणी झाली!',
-              hi: '$tName पार्टी सदस्य के रूप में पंजीकृत हो गए!',
+      if (mounted) {
+        final messenger = ScaffoldMessenger.of(context);
+        Navigator.pop(context);
+        await widget.onMemberAdded();
+        final tName = await DynamicTranslationService.translateOrRaw(
+          voter.displayName,
+          lang,
+          isName: true,
+        );
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              AppTranslations.pick(
+                lang,
+                en: '$tName registered as party member!',
+                mr: '$tName यांची पक्ष सदस्य म्हणून नोंदणी झाली!',
+                hi: '$tName पार्टी सदस्य के रूप में पंजीकृत हो गए!',
+              ),
             ),
           ),
-        ),
-      );
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to register member: $e'), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 
@@ -2377,29 +2405,37 @@ class _AddSadasyaModalState extends ConsumerState<_AddSadasyaModal> with SingleT
     );
 
     final repo = ref.read(sadasyaRepoProvider);
-    await repo.addSadasya(newMember);
+    try {
+      await repo.addSadasya(newMember);
 
-    if (mounted) {
-      final messenger = ScaffoldMessenger.of(context);
-      Navigator.pop(context);
-      await widget.onMemberAdded();
-      final tName = await DynamicTranslationService.translateOrRaw(
-        name,
-        lang,
-        isName: true,
-      );
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: '$tName registered as new party member!',
-              mr: '$tName यांची नवीन पक्ष सदस्य म्हणून नोंदणी झाली!',
-              hi: '$tName नए पार्टी सदस्य के रूप में पंजीकृत हो गए!',
+      if (mounted) {
+        final messenger = ScaffoldMessenger.of(context);
+        Navigator.pop(context);
+        await widget.onMemberAdded();
+        final tName = await DynamicTranslationService.translateOrRaw(
+          name,
+          lang,
+          isName: true,
+        );
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              AppTranslations.pick(
+                lang,
+                en: '$tName registered as new party member!',
+                mr: '$tName यांची नवीन पक्ष सदस्य म्हणून नोंदणी झाली!',
+                hi: '$tName नए पार्टी सदस्य के रूप में पंजीकृत हो गए!',
+              ),
             ),
           ),
-        ),
-      );
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to register member: $e'), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 }

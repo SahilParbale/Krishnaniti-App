@@ -67,58 +67,74 @@ class _VoterProfileScreenState extends ConsumerState<VoterProfileScreen> {
 
   Future<void> _updateFavour(String newFavour, String lang) async {
     final repo = ref.read(votersRepoProvider);
-    await repo.updateFavour(_voter.id, newFavour);
-    setState(() {
-      _voter = _voter.copyWith(favour: newFavour);
-    });
+    try {
+      await repo.updateFavour(_voter.id, newFavour);
+      setState(() {
+        _voter = _voter.copyWith(favour: newFavour);
+      });
 
-    if (mounted) {
-      final stanceText = _voter.favourLabel(lang);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Political stance recorded as "$stanceText"',
-              mr: 'राजकीय भूमिका "$stanceText" अशी नोंदवली गेली',
-              hi: 'राजनीतिक रुझान "$stanceText" के रूप में दर्ज किया गया',
+      if (mounted) {
+        final stanceText = _voter.favourLabel(lang);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppTranslations.pick(
+                lang,
+                en: 'Political stance recorded as "$stanceText"',
+                mr: 'राजकीय भूमिका "$stanceText" अशी नोंदवली गेली',
+                hi: 'राजनीतिक रुझान "$stanceText" के रूप में दर्ज किया गया',
+              ),
             ),
+            duration: const Duration(seconds: 2),
+            backgroundColor: const Color(0xFF0284C7),
           ),
-          duration: const Duration(seconds: 2),
-          backgroundColor: const Color(0xFF0284C7),
-        ),
-      );
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to update political stance: $e'), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 
   Future<void> _toggleFriendRelative(String lang) async {
     final repo = ref.read(votersRepoProvider);
-    await repo.toggleFriendRelative(_voter.id, _voter.isFriendRelative);
-    setState(() {
-      _voter = _voter.copyWith(isFriendRelative: !_voter.isFriendRelative);
-    });
+    try {
+      await repo.toggleFriendRelative(_voter.id, _voter.isFriendRelative);
+      setState(() {
+        _voter = _voter.copyWith(isFriendRelative: !_voter.isFriendRelative);
+      });
 
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _voter.isFriendRelative
-                ? AppTranslations.pick(
-                    lang,
-                    en: 'Added to Friends & Relatives list!',
-                    mr: 'मित्र आणि नातेवाईक यादीत जोडले!',
-                    hi: 'मित्र और रिश्तेदार सूची में जोड़ा गया!',
-                  )
-                : AppTranslations.pick(
-                    lang,
-                    en: 'Removed from Friends & Relatives list',
-                    mr: 'मित्र आणि नातेवाईक यादीतून काढले',
-                    hi: 'मित्र और रिश्तेदार सूची से हटाया गया',
-                  ),
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _voter.isFriendRelative
+                  ? AppTranslations.pick(
+                      lang,
+                      en: 'Added to Friends & Relatives list!',
+                      mr: 'मित्र आणि नातेवाईक यादीत जोडले!',
+                      hi: 'मित्र और रिश्तेदार सूची में जोड़ा गया!',
+                    )
+                  : AppTranslations.pick(
+                      lang,
+                      en: 'Removed from Friends & Relatives list',
+                      mr: 'मित्र आणि नातेवाईक यादीतून काढले',
+                      hi: 'मित्र और रिश्तेदार सूची से हटाया गया',
+                    ),
+            ),
+            duration: const Duration(seconds: 2),
           ),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to update status: $e'), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 
