@@ -8,6 +8,7 @@ import '../../../core/services/translation_service.dart';
 import '../../../data/models/team_model.dart';
 import '../../../data/repositories/team_repository.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import '../../navigation/app_drawer.dart';
 import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_pdf_button.dart';
@@ -88,9 +89,12 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
     }).toList();
   }
 
-  void _callMember(String mobile) async {
-    final clean = AppTranslations.normalizeAsciiDigits(mobile).replaceAll(RegExp(r'[^0-9+]'), '');
-    final url = Uri.parse('tel:+91$clean');
+  void _callMember(TeamMemberModel member) async {
+    final digits = member.localMobileDigits;
+    final clean = digits.isNotEmpty
+        ? digits
+        : AppTranslations.normalizeAsciiDigits(member.mobile).replaceAll(RegExp(r'[^0-9+]'), '');
+    final url = Uri.parse(clean.startsWith('+') ? 'tel:$clean' : 'tel:+91$clean');
     try {
       await launchUrl(url);
     } catch (_) {}
@@ -108,7 +112,9 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
       mr: 'नमस्कार $translatedName,\nप्रभाग १२ नगरसेवक कार्यालयातून संपर्क साधत आहोत.',
       hi: 'नमस्ते $translatedName,\nवार्ड १२ पार्षद कार्यालय से आपसे संपर्क कर रहे हैं।',
     );
-    final cleanPhone = AppTranslations.normalizeAsciiDigits(member.mobile).replaceAll(RegExp(r'[^0-9]'), '');
+    final cleanPhone = member.localMobileDigits.isNotEmpty
+        ? member.localMobileDigits
+        : AppTranslations.normalizeAsciiDigits(member.mobile).replaceAll(RegExp(r'[^0-9]'), '');
     final msg = Uri.encodeComponent(greeting);
     final url = Uri.parse('https://wa.me/91$cleanPhone?text=$msg');
     try {
@@ -261,24 +267,29 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
 
   void _showMemberModal({TeamMemberModel? memberToEdit}) {
     final lang = ref.read(appLanguageProvider);
+    final tenantState = ref.read(tenantProvider);
     final nameCtrl = TextEditingController(text: memberToEdit?.name ?? '');
-    final mobileCtrl = TextEditingController(text: memberToEdit?.mobile ?? '');
+    final mobileCtrl = TextEditingController(text: memberToEdit?.localMobileDigits ?? '');
     final emailCtrl = TextEditingController(text: memberToEdit?.email ?? '');
     final passwordCtrl = TextEditingController();
     bool showPassword = false;
+    bool isSaving = false;
+    String? formError;
     final roleCtrl = TextEditingController(text: memberToEdit?.role ?? '');
     final areaCtrl = TextEditingController(
       text: memberToEdit?.area ??
           AppTranslations.pick(lang, en: 'Ward 12, Shaniwar Peth', mr: 'प्रभाग १२, शनिवार पेठ', hi: 'वार्ड १२, शनिवार पेठ'),
     );
     final societyCtrl = TextEditingController(text: memberToEdit?.societyName ?? '');
-    final keywordsCtrl = TextEditingController(text: memberToEdit?.keywords.join(', ') ?? '');
 
     String category = memberToEdit?.category ?? 'Office';
+    if (category != 'Office' && category != 'Party' && category != 'Cooperative') {
+      category = 'Office';
+    }
     String paksh = memberToEdit?.paksh ?? '';
     String partyWing = memberToEdit?.partyWing ?? '';
     String pad = memberToEdit?.pad ?? '';
-    bool canAssignWork = memberToEdit?.canAssignWork ?? true;
+    bool canAssignWork = memberToEdit?.canAssignWork ?? false;
 
     final complaintCategories = [
       {'id': 'Road', 'label': AppTranslations.pick(lang, en: 'Roads', mr: 'रस्ते (Roads)', hi: 'सड़कें (Roads)')},
@@ -292,8 +303,12 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
     List<String> selectedCategories = (memberToEdit?.keywords ?? [])
         .where((k) => complaintCategories.any((c) => c['id'] == k))
         .toList();
+    final manualKeywordsInit = (memberToEdit?.keywords ?? [])
+        .where((k) => !complaintCategories.any((c) => c['id'] == k))
+        .join(', ');
+    final keywordsCtrl = TextEditingController(text: manualKeywordsInit);
 
-    final availablePermissions = [
+    final allPermissions = [
       {'id': 'complaints', 'label': AppTranslations.pick(lang, en: 'Complaints & Requests', mr: 'तक्रारी व विनंत्या', hi: 'शिकायतें और अनुरोध')},
       {'id': 'letters', 'label': AppTranslations.pick(lang, en: 'Letters & Applications', mr: 'पत्रव्यवहार व अर्ज', hi: 'पत्र और आवेदन')},
       {'id': 'tasks', 'label': AppTranslations.pick(lang, en: 'Task Management', mr: 'कामे व कार्ये', hi: 'कार्य प्रबंधन')},
@@ -319,12 +334,30 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
       {'id': 'surveys', 'label': AppTranslations.pick(lang, en: 'Surveys', mr: 'जनमत चाचण्या', hi: 'सर्वेक्षण')},
       {'id': 'voters', 'label': AppTranslations.pick(lang, en: 'Voter Search', mr: 'मतदार यादी शोध', hi: 'मतदाता खोज')},
       {'id': 'social_organizations', 'label': AppTranslations.pick(lang, en: 'NGO & Mandals Info', mr: 'मंडळ व संस्था', hi: 'एनजीओ व मंडल जानकारी')},
+      {'id': 'housing_societies', 'label': AppTranslations.pick(lang, en: 'Society Chairmans & Voters', mr: 'सोसायटी अध्यक्ष व मतदार', hi: 'सोसायटी अध्यक्ष व मतदाता')},
+      {'id': 'voter_forms', 'label': AppTranslations.pick(lang, en: 'Voter Forms', mr: 'मतदार अर्ज', hi: 'मतदाता फॉर्म')},
+      {'id': 'karyakarta_work', 'label': AppTranslations.pick(lang, en: 'Karyakarta Work Management', mr: 'कार्यकर्ता काम व्यवस्थापन', hi: 'कार्यकर्ता कार्य प्रबंधन')},
+      {'id': 'opposition', 'label': AppTranslations.pick(lang, en: 'Opposition Info', mr: 'विरोधी पक्ष माहिती', hi: 'विपक्ष जानकारी')},
       {'id': 'staff', 'label': AppTranslations.pick(lang, en: 'Staff Management', mr: 'संघ व्यवस्थापन', hi: 'टीम प्रबंधन')},
+      {'id': 'public_comm', 'label': AppTranslations.pick(lang, en: 'Public Communication (All)', mr: 'जनसंपर्क (सर्व)', hi: 'जनसंपर्क (सभी)')},
+      {'id': 'sms', 'label': AppTranslations.pick(lang, en: 'Send SMS', mr: 'SMS पाठवा', hi: 'SMS भेजें')},
+      {'id': 'whatsapp', 'label': AppTranslations.pick(lang, en: 'WhatsApp Message', mr: 'व्हॉट्सॲप संदेश', hi: 'व्हाट्सएप संदेश')},
+      {'id': 'voice_call', 'label': AppTranslations.pick(lang, en: 'Voice Call', mr: 'व्हॉइस कॉल', hi: 'वॉइस कॉल')},
+      {'id': 'ai_voice_call', 'label': AppTranslations.pick(lang, en: 'AI Voice Call', mr: 'AI व्हॉइस कॉल', hi: 'AI वॉइस कॉल')},
+      {'id': 'conference_room', 'label': AppTranslations.pick(lang, en: 'Conference Room', mr: 'कॉन्फरन्स रूम', hi: 'कॉन्फ्रेंस रूम')},
+      {'id': 'whatsapp_call', 'label': AppTranslations.pick(lang, en: 'WhatsApp Call', mr: 'व्हॉट्सॲप कॉल', hi: 'व्हाट्सएप कॉल')},
+      {'id': 'analysis', 'label': AppTranslations.pick(lang, en: 'Analysis Strategy', mr: 'विश्लेषण धोरण', hi: 'विश्लेषण रणनीति')},
+      {'id': 'profile_settings', 'label': AppTranslations.pick(lang, en: 'Profile Settings', mr: 'प्रोफाइल सेटिंग्ज', hi: 'प्रोफाइल सेटिंग्स')},
     ];
+    final availablePermissions = tenantState.featureAccessReady
+        ? allPermissions.where((p) => tenantState.hasFeature(p['id']!)).toList()
+        : allPermissions;
 
     List<String> selectedPermissions = memberToEdit?.permissions != null
         ? List<String>.from(memberToEdit!.permissions!)
-        : ['complaints', 'letters', 'tasks', 'visitors', 'ward_problems'];
+        : ['complaints', 'letters', 'tasks', 'visitors', 'ward_problems']
+            .where((id) => availablePermissions.any((p) => p['id'] == id))
+            .toList();
 
     final partyWingsOptions = [
       (val: 'युवक आघाडी', en: 'Youth Wing', mr: 'युवक आघाडी', hi: 'युवा मोर्चा'),
@@ -463,6 +496,10 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                                       value: 'Party',
                                       child: Text(AppTranslations.pick(lang, en: 'Party Cadre', mr: 'पक्ष पदाधिकारी / कार्यकर्ते', hi: 'पार्टी कार्यकर्ता'), style: const TextStyle(fontSize: 12.5)),
                                     ),
+                                    DropdownMenuItem(
+                                      value: 'Cooperative',
+                                      child: Text(AppTranslations.pick(lang, en: 'Govt & Cooperative', mr: 'शासकीय व सहकार', hi: 'सरकारी और सहकार'), style: const TextStyle(fontSize: 12.5)),
+                                    ),
                                   ],
                                   onChanged: (val) {
                                     if (val != null) setModalState(() => category = val);
@@ -526,52 +563,60 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                       ),
                       const SizedBox(height: 14),
 
-                      // Email & Password (Login ID & Password)
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                fieldLabel(AppTranslations.pick(lang, en: 'Email (Login ID)', mr: 'ईमेल (Login ID)', hi: 'ईमेल (Login ID)')),
-                                TextField(
-                                  controller: emailCtrl,
-                                  keyboardType: TextInputType.emailAddress,
-                                  decoration: inputDec(
-                                    hintText: 'staff@example.com',
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                fieldLabel(AppTranslations.pick(lang, en: 'Password', mr: 'पासवर्ड', hi: 'पासवर्ड')),
-                                TextField(
-                                  controller: passwordCtrl,
-                                  obscureText: !showPassword,
-                                  decoration: inputDec(
-                                    hintText: '••••••••',
-                                    suffixIcon: IconButton(
-                                      icon: Icon(
-                                        showPassword ? Icons.visibility_off_rounded : Icons.visibility_rounded,
-                                        size: 18,
-                                        color: const Color(0xFF64748B),
-                                      ),
-                                      onPressed: () => setModalState(() => showPassword = !showPassword),
+                      // Email & Password (Login ID & Password - only for new staff, matching web)
+                      if (memberToEdit == null) ...[
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  fieldLabel(AppTranslations.pick(lang, en: 'Email (Login ID)', mr: 'ईमेल (Login ID)', hi: 'ईमेल (Login ID)'), isRequired: true),
+                                  TextField(
+                                    controller: emailCtrl,
+                                    keyboardType: TextInputType.emailAddress,
+                                    onChanged: (_) {
+                                      if (formError != null) setModalState(() => formError = null);
+                                    },
+                                    decoration: inputDec(
+                                      hintText: 'staff@example.com',
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  fieldLabel(AppTranslations.pick(lang, en: 'Password', mr: 'पासवर्ड', hi: 'पासवर्ड'), isRequired: true),
+                                  TextField(
+                                    controller: passwordCtrl,
+                                    obscureText: !showPassword,
+                                    onChanged: (_) {
+                                      if (formError != null) setModalState(() => formError = null);
+                                    },
+                                    decoration: inputDec(
+                                      hintText: '••••••••',
+                                      suffixIcon: IconButton(
+                                        icon: Icon(
+                                          showPassword ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                                          size: 18,
+                                          color: const Color(0xFF64748B),
+                                        ),
+                                        onPressed: () => setModalState(() => showPassword = !showPassword),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                      ],
 
                       // Role / Designation with quick suggestion chips
                       fieldLabel(AppTranslations.pick(lang, en: 'Role / Designation', mr: 'पद / हुद्दा', hi: 'पद / भूमिका'), isRequired: true),
@@ -865,6 +910,30 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                       ),
                       const SizedBox(height: 24),
 
+                      if (formError != null) ...[
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 14),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFFECACA)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.error_outline_rounded, size: 18, color: Color(0xFFDC2626)),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  formError!,
+                                  style: const TextStyle(fontSize: 12.5, color: Color(0xFFB91C1C), fontWeight: FontWeight.w500),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+
                       // Form Buttons: Cancel & Save Member
                       Row(
                         children: [
@@ -874,7 +943,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                                 padding: const EdgeInsets.symmetric(vertical: 13),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                               ),
-                              onPressed: () => Navigator.pop(ctx),
+                              onPressed: isSaving ? null : () => Navigator.pop(ctx),
                               child: Text(
                                 AppTranslations.pick(lang, en: 'Cancel', mr: 'रद्द करा', hi: 'रद्द करें'),
                                 style: const TextStyle(fontWeight: FontWeight.bold),
@@ -892,77 +961,186 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                 elevation: 0,
                               ),
-                              icon: const Icon(Icons.check_circle_outline_rounded, size: 20),
+                              icon: isSaving
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                    )
+                                  : const Icon(Icons.check_circle_outline_rounded, size: 20),
                               label: Text(
-                                memberToEdit != null
-                                    ? AppTranslations.pick(lang, en: 'Save Changes', mr: 'बदल जतन करा', hi: 'बदलाव सहेजें')
-                                    : AppTranslations.pick(lang, en: 'Save Member', mr: 'सदस्य जतन करा', hi: 'सदस्य सहेजें'),
+                                isSaving
+                                    ? AppTranslations.pick(lang, en: 'Saving...', mr: 'जतन करत आहे...', hi: 'सहेजा जा रहा है...')
+                                    : (memberToEdit != null
+                                        ? AppTranslations.pick(lang, en: 'Save Changes', mr: 'बदल जतन करा', hi: 'बदलाव सहेजें')
+                                        : AppTranslations.pick(lang, en: 'Save Member', mr: 'सदस्य जतन करा', hi: 'सदस्य सहेजें')),
                                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                               ),
-                              onPressed: () async {
-                                if (nameCtrl.text.trim().isEmpty) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(AppTranslations.pick(lang, en: 'Please enter member name.', mr: 'कृपया सदस्याचे नाव प्रविष्ट करा.', hi: 'कृपया सदस्य का नाम दर्ज करें।')),
-                                    ),
-                                  );
-                                  return;
-                                }
-                                final cleanMobile = AppTranslations.normalizeAsciiDigits(mobileCtrl.text.trim());
-                                if (cleanMobile.isEmpty) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(AppTranslations.pick(lang, en: 'Please enter mobile number.', mr: 'कृपया मोबाईल नंबर प्रविष्ट करा.', hi: 'कृपया मोबाइल नंबर दर्ज करें।')),
-                                    ),
-                                  );
-                                  return;
-                                }
+                              onPressed: isSaving
+                                  ? null
+                                  : () async {
+                                      void showValidationError(String msg) {
+                                        setModalState(() => formError = msg);
+                                      }
 
-                                final manualKw = keywordsCtrl.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
-                                final combinedKw = {...manualKw, ...selectedCategories}.toList();
+                                      if (selectedPermissions.isEmpty) {
+                                        showValidationError(
+                                          AppTranslations.pick(
+                                            lang,
+                                            en: 'Please select at least one permission.',
+                                            mr: 'कृपया किमान एक परवानगी निवडा.',
+                                            hi: 'कृपया कम से कम एक अनुमति चुनें।',
+                                          ),
+                                        );
+                                        return;
+                                      }
+                                      if (nameCtrl.text.trim().isEmpty) {
+                                        showValidationError(
+                                          AppTranslations.pick(
+                                            lang,
+                                            en: 'Please enter member name.',
+                                            mr: 'कृपया सदस्याचे नाव प्रविष्ट करा.',
+                                            hi: 'कृपया सदस्य का नाम दर्ज करें।',
+                                          ),
+                                        );
+                                        return;
+                                      }
 
-                                final member = TeamMemberModel(
-                                  id: memberToEdit?.id ?? 'stf-${DateTime.now().millisecondsSinceEpoch}',
-                                  name: nameCtrl.text.trim(),
-                                  nameMarathi: nameCtrl.text.trim(),
-                                  mobile: cleanMobile,
-                                  email: emailCtrl.text.trim().isNotEmpty ? emailCtrl.text.trim() : null,
-                                  role: roleCtrl.text.trim().isNotEmpty ? roleCtrl.text.trim() : 'Staff',
-                                  category: category,
-                                  area: areaCtrl.text.trim().isNotEmpty ? areaCtrl.text.trim() : 'Ward 12',
-                                  partyWing: partyWing.isNotEmpty ? partyWing : null,
-                                  paksh: paksh.isNotEmpty ? paksh : null,
-                                  pad: pad.isNotEmpty ? pad : null,
-                                  societyName: societyCtrl.text.trim().isNotEmpty ? societyCtrl.text.trim() : null,
-                                  keywords: combinedKw,
-                                  permissions: selectedPermissions,
-                                  canAssignWork: canAssignWork,
-                                  joinedDate: memberToEdit?.joinedDate ?? DateTime.now(),
-                                );
+                                      final cleanDigits = AppTranslations.normalizeAsciiDigits(mobileCtrl.text.trim())
+                                          .replaceAll(RegExp(r'[^0-9]'), '');
+                                      if (cleanDigits.length != 10) {
+                                        showValidationError(
+                                          AppTranslations.pick(
+                                            lang,
+                                            en: 'Please enter a valid 10-digit mobile number.',
+                                            mr: 'कृपया वैध १० अंकी मोबाईल नंबर प्रविष्ट करा.',
+                                            hi: 'कृपया मान्य १० अंकों का मोबाइल नंबर दर्ज करें।',
+                                          ),
+                                        );
+                                        return;
+                                      }
+                                      final fullMobile = '+91$cleanDigits';
 
-                                final messenger = ScaffoldMessenger.of(context);
-                                final repo = ref.read(teamRepoProvider);
-                                if (memberToEdit != null) {
-                                  await repo.updateTeamMember(member);
-                                } else {
-                                  await repo.addTeamMember(member);
-                                }
+                                      if (memberToEdit == null) {
+                                        final cleanEmail = emailCtrl.text.trim();
+                                        final password = passwordCtrl.text;
+                                        if (cleanEmail.isEmpty || password.isEmpty) {
+                                          showValidationError(
+                                            AppTranslations.pick(
+                                              lang,
+                                              en: 'Email and Password are required for new staff.',
+                                              mr: 'नवीन सदस्यासाठी ईमेल आणि पासवर्ड आवश्यक आहे.',
+                                              hi: 'नए स्टाफ के लिए ईमेल और पासवर्ड आवश्यक हैं।',
+                                            ),
+                                          );
+                                          return;
+                                        }
+                                        if (password.length < 6) {
+                                          showValidationError(
+                                            AppTranslations.pick(
+                                              lang,
+                                              en: 'Password must be at least 6 characters long.',
+                                              mr: 'पासवर्ड किमान ६ अक्षरांचा असावा.',
+                                              hi: 'पासवर्ड कम से कम ६ अक्षरों का होना चाहिए।',
+                                            ),
+                                          );
+                                          return;
+                                        }
+                                        final emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
+                                        if (!emailRegex.hasMatch(cleanEmail)) {
+                                          showValidationError(
+                                            AppTranslations.pick(
+                                              lang,
+                                              en: 'Please enter a valid Email address.',
+                                              mr: 'कृपया वैध ईमेल पत्ता प्रविष्ट करा.',
+                                              hi: 'कृपया मान्य ईमेल पता दर्ज करें।',
+                                            ),
+                                          );
+                                          return;
+                                        }
+                                      }
 
-                                if (ctx.mounted) Navigator.pop(ctx);
-                                if (!mounted) return;
-                                _loadTeam();
+                                      if (roleCtrl.text.trim().isEmpty) {
+                                        showValidationError(
+                                          AppTranslations.pick(
+                                            lang,
+                                            en: 'Please enter role / designation.',
+                                            mr: 'कृपया पद / हुद्दा प्रविष्ट करा.',
+                                            hi: 'कृपया पद / भूमिका दर्ज करें।',
+                                          ),
+                                        );
+                                        return;
+                                      }
 
-                                messenger.showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      memberToEdit != null
-                                          ? AppTranslations.pick(lang, en: 'Member updated successfully!', mr: 'सदस्याची माहिती अद्यतनित केली!', hi: 'सदस्य की जानकारी अपडेट की गई!')
-                                          : AppTranslations.pick(lang, en: 'New member added successfully!', mr: 'नवीन सदस्य यशस्वीरित्या जोडला गेला!', hi: 'नया सदस्य सफलतापूर्वक जोड़ा गया!'),
-                                    ),
-                                    backgroundColor: const Color(0xFF16A34A),
-                                  ),
-                                );
-                              },
+                                      final validPermissions = tenantState.featureAccessReady
+                                          ? selectedPermissions.where((p) => tenantState.hasFeature(p)).toList()
+                                          : selectedPermissions;
+                                      final manualKw = keywordsCtrl.text
+                                          .split(',')
+                                          .map((e) => e.trim())
+                                          .where((e) => e.isNotEmpty)
+                                          .toList();
+                                      final combinedKw = {...manualKw, ...selectedCategories}.toList();
+
+                                      final member = TeamMemberModel(
+                                        id: memberToEdit?.id ?? '',
+                                        name: nameCtrl.text.trim(),
+                                        nameMarathi: nameCtrl.text.trim(),
+                                        mobile: fullMobile,
+                                        email: emailCtrl.text.trim().isNotEmpty ? emailCtrl.text.trim() : null,
+                                        role: roleCtrl.text.trim(),
+                                        category: category,
+                                        area: areaCtrl.text.trim().isNotEmpty ? areaCtrl.text.trim() : '',
+                                        partyWing: partyWing.isNotEmpty ? partyWing : null,
+                                        paksh: paksh.isNotEmpty ? paksh : null,
+                                        pad: pad.isNotEmpty ? pad : null,
+                                        societyName: societyCtrl.text.trim().isNotEmpty ? societyCtrl.text.trim() : null,
+                                        keywords: combinedKw,
+                                        permissions: validPermissions,
+                                        canAssignWork: canAssignWork,
+                                        tenantId: memberToEdit?.tenantId ?? tenantState.tenant?.id,
+                                        joinedDate: memberToEdit?.joinedDate ?? DateTime.now(),
+                                      );
+
+                                      setModalState(() {
+                                        isSaving = true;
+                                        formError = null;
+                                      });
+
+                                      try {
+                                        final messenger = ScaffoldMessenger.of(context);
+                                        final repo = ref.read(teamRepoProvider);
+                                        if (memberToEdit != null) {
+                                          await repo.updateTeamMember(member);
+                                        } else {
+                                          await repo.createStaffUser(
+                                            member: member,
+                                            email: emailCtrl.text.trim(),
+                                            password: passwordCtrl.text,
+                                          );
+                                        }
+
+                                        if (ctx.mounted) Navigator.pop(ctx);
+                                        if (!mounted) return;
+                                        _loadTeam();
+
+                                        messenger.showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              memberToEdit != null
+                                                  ? AppTranslations.pick(lang, en: 'Member updated successfully!', mr: 'सदस्याची माहिती अद्यतनित केली!', hi: 'सदस्य की जानकारी अपडेट की गई!')
+                                                  : AppTranslations.pick(lang, en: 'New member added successfully!', mr: 'नवीन सदस्य यशस्वीरित्या जोडला गेला!', hi: 'नया सदस्य सफलतापूर्वक जोड़ा गया!'),
+                                            ),
+                                            backgroundColor: const Color(0xFF16A34A),
+                                          ),
+                                        );
+                                      } catch (e) {
+                                        setModalState(() {
+                                          isSaving = false;
+                                          formError = TeamRepository.formatCreateStaffError(e);
+                                        });
+                                      }
+                                    },
                             ),
                           ),
                         ],
@@ -1522,7 +1700,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                   Icon(Icons.phone_iphone_rounded, size: 12, color: Colors.grey.shade500),
                   const SizedBox(width: 2),
                   Text(
-                    AppTranslations.formatDigits('+91 ${member.mobile}', lang),
+                    AppTranslations.formatDigits(member.displayMobile, lang),
                     style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
                   ),
                 ],
@@ -1596,7 +1774,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                   IconButton(
                     icon: const Icon(Icons.phone, size: 18, color: Color(0xFF0284C7)),
                     tooltip: AppTranslations.pick(lang, en: 'Call', mr: 'कॉल करा', hi: 'कॉल करें'),
-                    onPressed: () => _callMember(member.mobile),
+                    onPressed: () => _callMember(member),
                   ),
                 ],
               ),
@@ -1700,14 +1878,14 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                       style: const TextStyle(fontSize: 11),
                     ),
                   ),
-                  DataCell(Text(AppTranslations.formatDigits('+91 ${m.mobile}', lang), style: const TextStyle(fontSize: 11))),
+                  DataCell(Text(AppTranslations.formatDigits(m.displayMobile, lang), style: const TextStyle(fontSize: 11))),
                   DataCell(
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         IconButton(
                           icon: const Icon(Icons.phone, size: 16, color: Color(0xFF0284C7)),
-                          onPressed: () => _callMember(m.mobile),
+                          onPressed: () => _callMember(m),
                         ),
                         IconButton(
                           icon: const Icon(Icons.send_rounded, size: 15, color: Color(0xFF25D366)),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/services/supabase_service.dart';
@@ -94,8 +95,132 @@ class TeamRepository {
     return TeamMemberModel.fromJson(response);
   }
 
+  /// Creates an Auth user, tenant mapping, and staff record via the
+  /// `create-staff-user` Edge Function (matching the web StaffList flow).
+  Future<TeamMemberModel> createStaffUser({
+    required TeamMemberModel member,
+    required String email,
+    required String password,
+  }) async {
+    final tenantId = (member.tenantId != null && member.tenantId!.isNotEmpty)
+        ? member.tenantId!
+        : (_tenantId ?? '');
+    if (tenantId.isEmpty) {
+      throw Exception('Active tenant ID is missing. Please sign in again.');
+    }
+
+    var session = _client.auth.currentSession;
+    if (session != null && session.isExpired) {
+      try {
+        final refreshed = await _client.auth.refreshSession();
+        session = refreshed.session ?? session;
+      } catch (_) {}
+    }
+
+    final accessToken = session?.accessToken;
+    final headers = <String, String>{
+      if (accessToken != null && accessToken.isNotEmpty)
+        'Authorization': 'Bearer $accessToken',
+    };
+
+    final cleanEmail = email.trim();
+    final effectiveRole = member.role.trim().isNotEmpty ? member.role.trim() : 'staff';
+
+    final response = await _client.functions.invoke(
+      'create-staff-user',
+      headers: headers.isNotEmpty ? headers : null,
+      body: {
+        'email': cleanEmail,
+        'password': password,
+        'name': member.name.trim(),
+        'mobile': member.mobile.trim(),
+        'role': effectiveRole,
+        'tenant_id': tenantId,
+        'area': member.area ?? '',
+        'category': member.category,
+        'keywords': member.keywords,
+        'permissions': member.permissions ?? <String>[],
+        'can_assign_work': member.canAssignWork,
+      },
+    );
+
+    final dynamic rawData = response.data;
+    Map<String, dynamic>? data;
+    if (rawData is Map) {
+      data = Map<String, dynamic>.from(rawData);
+    } else if (rawData is String && rawData.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawData);
+        if (decoded is Map) {
+          data = Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {}
+    }
+
+    if (response.status >= 400) {
+      final errMsg = data?['error']?.toString() ??
+          'Failed to create staff user (HTTP ${response.status})';
+      throw Exception(errMsg);
+    }
+
+    if (data != null && data['error'] != null) {
+      throw Exception(data['error'].toString());
+    }
+
+    final staffId = data?['user']?['id']?.toString() ??
+        data?['staff']?['id']?.toString() ??
+        data?['id']?.toString();
+
+    if (staffId == null || staffId.isEmpty) {
+      throw Exception('Failed to retrieve created user ID.');
+    }
+
+    // Mirror web StaffList.tsx upsert so all optional fields (party_wing, paksh, pad, society_name) persist.
+    final staffPayload = <String, dynamic>{
+      'id': staffId,
+      'name': member.name.trim(),
+      'mobile': member.mobile.trim(),
+      'role': effectiveRole,
+      'tenant_id': tenantId,
+      'area': member.area ?? '',
+      'category': member.category,
+      'keywords': member.keywords,
+      'permissions': member.permissions ?? <String>[],
+      'can_assign_work': member.canAssignWork,
+      if (member.partyWing != null && member.partyWing!.isNotEmpty)
+        'party_wing': member.partyWing,
+      if (member.paksh != null && member.paksh!.isNotEmpty)
+        'paksh': member.paksh,
+      if (member.pad != null && member.pad!.isNotEmpty)
+        'pad': member.pad,
+      if (member.societyName != null && member.societyName!.isNotEmpty)
+        'society_name': member.societyName,
+    };
+
+    try {
+      final upserted = await _client.from('staff').upsert(staffPayload).select().single();
+      return TeamMemberModel.fromJson(Map<String, dynamic>.from(upserted));
+    } catch (_) {
+      return member.copyWith(id: staffId, tenantId: tenantId);
+    }
+  }
+
+  /// Formats edge-function / auth errors to match web StaffList.tsx messages.
+  static String formatCreateStaffError(Object error) {
+    var msg = error.toString().replaceFirst(RegExp(r'^Exception:\s*'), '').trim();
+    if (msg.contains('already been registered') || msg.contains('already registered')) {
+      return 'A user with this email address is already registered. Please use a different email address.';
+    }
+    if (msg.contains('Database error creating new user')) {
+      return 'Failed to create user. Make sure the password is at least 6 characters and the email is unique.';
+    }
+    return msg.isNotEmpty ? msg : 'Failed to create staff member';
+  }
+
   Future<TeamMemberModel> updateTeamMember(TeamMemberModel member) async {
-    final payload = member.toJson();
+    final payload = member.toJson()
+      ..remove('id')
+      ..remove('created_at');
     var query = _client.from('staff').update(payload).eq('id', member.id);
     if (_tenantId != null && _tenantId!.isNotEmpty) {
       query = query.eq('tenant_id', _tenantId!);

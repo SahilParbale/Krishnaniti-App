@@ -62,8 +62,11 @@ class _TeamMemberProfileScreenState extends ConsumerState<TeamMemberProfileScree
   }
 
   Future<void> _callMember() async {
-    final clean = AppTranslations.normalizeAsciiDigits(_member.mobile).replaceAll(RegExp(r'[^\d+]'), '');
-    final url = Uri.parse('tel:+91$clean');
+    final digits = _member.localMobileDigits;
+    final clean = digits.isNotEmpty
+        ? digits
+        : AppTranslations.normalizeAsciiDigits(_member.mobile).replaceAll(RegExp(r'[^\d+]'), '');
+    final url = Uri.parse(clean.startsWith('+') ? 'tel:$clean' : 'tel:+91$clean');
     try {
       await launchUrl(url);
     } catch (_) {}
@@ -81,7 +84,9 @@ class _TeamMemberProfileScreenState extends ConsumerState<TeamMemberProfileScree
       mr: 'नमस्कार $tName,\nप्रभाग १२ नगरसेवक कार्यालयातून संपर्क साधत आहोत.',
       hi: 'नमस्ते $tName,\nवार्ड १२ नगरसेवक कार्यालय से संपर्क कर रहे हैं।',
     );
-    final clean = AppTranslations.normalizeAsciiDigits(_member.mobile).replaceAll(RegExp(r'[^\d]'), '');
+    final clean = _member.localMobileDigits.isNotEmpty
+        ? _member.localMobileDigits
+        : AppTranslations.normalizeAsciiDigits(_member.mobile).replaceAll(RegExp(r'[^\d]'), '');
     final url = Uri.parse('https://wa.me/91$clean?text=${Uri.encodeComponent(body)}');
     try {
       await launchUrl(url, mode: LaunchMode.externalApplication);
@@ -646,7 +651,7 @@ class _TeamMemberProfileScreenState extends ConsumerState<TeamMemberProfileScree
           _buildInfoRow(
             Icons.phone_iphone_rounded,
             AppTranslations.pick(lang, en: 'Mobile Number', mr: 'मोबाईल नंबर', hi: 'मोबाइल नंबर'),
-            AppTranslations.formatDigits('+91 ${_member.mobile}', lang),
+            AppTranslations.formatDigits(_member.displayMobile, lang),
             lang: lang,
           ),
           if (_member.email != null && _member.email!.isNotEmpty)
