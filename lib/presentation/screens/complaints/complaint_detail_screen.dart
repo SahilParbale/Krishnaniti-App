@@ -43,6 +43,7 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
   late ComplaintModel _complaint;
   List<StaffModel> _staffList = [];
   bool _isLoadingStaff = true;
+  bool _isGeneratingPdf = false;
   String? _assignedStaffId;
   int _updatePage = 1;
   static const int _updatePageSize = 5;
@@ -1616,7 +1617,22 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                               AppPdfButton.outlined(
                                 label: AppTranslations.getDownloadReport(lang),
                                 tooltip: AppTranslations.getDownloadReport(lang),
-                                onPressed: () => ComplaintReportGenerator.generateAndPrintSingleComplaintDocket(_complaint, lang: lang),
+                                isLoading: _isGeneratingPdf,
+                                onPressed: () async {
+                                  if (_isGeneratingPdf) return;
+                                  setState(() => _isGeneratingPdf = true);
+                                  try {
+                                    await ComplaintReportGenerator.generateAndPrintSingleComplaintDocket(
+                                      _complaint,
+                                      context: isWide ? context : null,
+                                      lang: lang,
+                                    );
+                                  } catch (e) {
+                                    _showErrorSnackBar(e);
+                                  } finally {
+                                    if (mounted) setState(() => _isGeneratingPdf = false);
+                                  }
+                                },
                               ),
                               const SizedBox(width: 8),
                               if (isWide) ...[

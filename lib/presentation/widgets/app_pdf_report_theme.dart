@@ -112,13 +112,122 @@ class WebReportTheme {
     return (regB64: _cachedDevRegB64!, boldB64: _cachedDevBoldB64!);
   }
 
-  static String _escapeHtml(String input) {
+  /// Returns `@font-face` CSS embedding bundled `NotoSansDevanagari` Regular & Bold TTF fonts
+  /// so Chromium/WebView HarfBuzz shapes every Marathi/Hindi conjunct and half-consonant properly
+  /// while keeping HTML size compact for Android WebView IPC.
+  static Future<String> getHtmlFontFaceCss() async {
+    final dev = await _getDevanagariFontBase64();
+    return '''
+  @font-face {
+    font-family: 'NotoSansDevanagari';
+    src: url('data:font/ttf;base64,${dev.regB64}') format('truetype');
+    font-weight: 400;
+    font-style: normal;
+  }
+  @font-face {
+    font-family: 'NotoSansDevanagari';
+    src: url('data:font/ttf;base64,${dev.boldB64}') format('truetype');
+    font-weight: 700;
+    font-style: normal;
+  }''';
+  }
+
+  static bool _isValidPdfBytes(Uint8List? bytes) {
+    return bytes != null &&
+        bytes.length > 4 &&
+        bytes[0] == 0x25 && // %
+        bytes[1] == 0x50 && // P
+        bytes[2] == 0x44 && // D
+        bytes[3] == 0x46; // F
+  }
+
+  static final RegExp _devanagariRegex = RegExp(r'[\u0900-\u097F]');
+
+  static bool containsDevanagari(Iterable<String?> values) {
+    return values.any((v) => v != null && _devanagariRegex.hasMatch(v));
+  }
+
+  static String escapeHtml(String input) {
     return input
         .replaceAll('&', '&amp;')
         .replaceAll('<', '&lt;')
         .replaceAll('>', '&gt;')
         .replaceAll('"', '&quot;')
         .replaceAll("'", '&#39;');
+  }
+
+  /// Converts a complete HTML document into PDF bytes using native HarfBuzz shaping
+  /// (Edge/Chrome headless on Windows, WebView/WKWebView via `Printing.convertHtml` on Mobile).
+  /// Returns `null` on Flutter Web (`kIsWeb`) or if native HTML-to-PDF conversion fails.
+  static Future<Uint8List?> convertHtmlToPdfBytes(
+    String html, {
+    PdfPageFormat? format,
+  }) async {
+    if (kIsWeb) return null;
+    final pageFmt = format ?? pageFormat;
+
+    if (Platform.isWindows) {
+      final tempDir = await File(
+        '${Platform.environment['TEMP'] ?? '.'}\\ns_pdf_${DateTime.now().microsecondsSinceEpoch}',
+      ).parent.create(recursive: true);
+      final stamp = DateTime.now().microsecondsSinceEpoch;
+      final htmlFile = File('${tempDir.path}\\ns_report_$stamp.html');
+      final pdfFile = File('${tempDir.path}\\ns_report_$stamp.pdf');
+      try {
+        final isLandscape = pageFmt.width > pageFmt.height;
+        final htmlWithPage = html.contains('@page')
+            ? html
+            : html.replaceFirst(
+                '</style>',
+                '@page { size: A4 ${isLandscape ? 'landscape' : 'portrait'}; margin: 10mm; }\n</style>',
+              );
+        await htmlFile.writeAsString(htmlWithPage, flush: true);
+
+        final edgePaths = [
+          r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
+          r'C:\Program Files\Microsoft\Edge\Application\msedge.exe',
+          r'C:\Program Files\Google\Chrome\Application\chrome.exe',
+          r'C:\Program Files (x86)\Google\Chrome\Application\chrome.exe',
+        ];
+        String? browserExe;
+        for (final p in edgePaths) {
+          if (await File(p).exists()) {
+            browserExe = p;
+            break;
+          }
+        }
+        if (browserExe != null) {
+          final res = await Process.run(browserExe, [
+            '--headless=new',
+            '--disable-gpu',
+            '--no-sandbox',
+            '--print-to-pdf=${pdfFile.path}',
+            '--no-pdf-header-footer',
+            Uri.file(htmlFile.path).toString(),
+          ]).timeout(const Duration(seconds: 8));
+          if (res.exitCode == 0 && await pdfFile.exists()) {
+            final bytes = await pdfFile.readAsBytes();
+            if (_isValidPdfBytes(bytes)) return bytes;
+          }
+        }
+      } catch (_) {
+        // Fall through to Printing.convertHtml or Skia/HarfBuzz fallback
+      } finally {
+        if (await htmlFile.exists()) await htmlFile.delete().catchError((_) => htmlFile);
+        if (await pdfFile.exists()) await pdfFile.delete().catchError((_) => pdfFile);
+      }
+    }
+
+    try {
+      final bytes = await Printing.convertHtml(
+        html: html,
+        format: pageFmt,
+      ).timeout(const Duration(seconds: 6));
+      if (_isValidPdfBytes(bytes)) return bytes;
+      return null;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Generates a PDF using the platform's native Chromium/WebView2 HarfBuzz engine
@@ -137,7 +246,7 @@ class WebReportTheme {
     String lang = 'en',
     PdfPageFormat? format,
   }) async {
-    final fonts = await _getDevanagariFontBase64();
+    final fontCss = await getHtmlFontFaceCss();
     final pageFmt = format ?? pageFormat;
     final datePrefix = AppTranslations.pick(lang, en: 'Date:', mr: 'दिनांक:', hi: 'दिनांक:');
     final effectiveFound = foundLabel ?? AppTranslations.pick(lang, en: 'Found', mr: 'एकूण', hi: 'कुल');
@@ -145,50 +254,39 @@ class WebReportTheme {
     final metaHtml = StringBuffer();
     if (metaLines != null && metaLines.isNotEmpty) {
       for (final line in metaLines) {
-        metaHtml.write('<div class="meta-line">${_escapeHtml(AppTranslations.formatDigits(line, lang))}</div>');
+        metaHtml.write('<div class="meta-line">${escapeHtml(AppTranslations.formatDigits(line, lang))}</div>');
       }
     } else {
       if (dateFormatted != null && dateFormatted.isNotEmpty) {
-        metaHtml.write('<div class="meta-line">${_escapeHtml(datePrefix)} ${_escapeHtml(AppTranslations.formatDigits(dateFormatted, lang))}</div>');
+        metaHtml.write('<div class="meta-line">${escapeHtml(datePrefix)} ${escapeHtml(AppTranslations.formatDigits(dateFormatted, lang))}</div>');
       }
       if (totalCount != null) {
-        metaHtml.write('<div class="meta-line">${_escapeHtml(effectiveFound)}: ${_escapeHtml(AppTranslations.formatDigits(totalCount, lang))}</div>');
+        metaHtml.write('<div class="meta-line">${escapeHtml(effectiveFound)}: ${escapeHtml(AppTranslations.formatDigits(totalCount, lang))}</div>');
       }
     }
 
-    final thHtml = headers.map((h) => '<th>${_escapeHtml(h)}</th>').join();
+    final thHtml = headers.map((h) => '<th>${escapeHtml(h)}</th>').join();
     final trHtml = StringBuffer();
     for (int i = 0; i < rows.length; i++) {
       final rowClass = i.isOdd ? ' class="alt"' : '';
-      final tds = rows[i].map((c) => '<td>${_escapeHtml(c)}</td>').join();
+      final tds = rows[i].map((c) => '<td>${escapeHtml(c)}</td>').join();
       trHtml.write('<tr$rowClass>$tds</tr>');
     }
 
     final summaryBlock = (summaryText != null && summaryText.trim().isNotEmpty)
-        ? '<div class="summary">${_escapeHtml(summaryText)}</div>'
+        ? '<div class="summary">${escapeHtml(summaryText)}</div>'
         : '';
 
     final html = '''
 <!DOCTYPE html>
-<html lang="${_escapeHtml(lang)}">
+<html lang="${escapeHtml(lang)}">
 <head>
 <meta charset="UTF-8">
 <style>
-  @font-face {
-    font-family: 'NotoSansDevanagari';
-    src: url('data:font/ttf;base64,${fonts.regB64}') format('truetype');
-    font-weight: 400;
-    font-style: normal;
-  }
-  @font-face {
-    font-family: 'NotoSansDevanagari';
-    src: url('data:font/ttf;base64,${fonts.boldB64}') format('truetype');
-    font-weight: 700;
-    font-style: normal;
-  }
+  $fontCss
   * {
     box-sizing: border-box;
-    font-family: 'NotoSansDevanagari', 'Noto Sans', sans-serif;
+    font-family: 'NotoSansDevanagari', 'NotoSansLatin', 'Noto Sans', sans-serif;
   }
   body {
     margin: 0;
@@ -254,6 +352,7 @@ class WebReportTheme {
     font-size: 10px;
     color: #1E293B;
     vertical-align: top;
+    white-space: pre-line;
   }
   tr.alt td {
     background-color: #F8FAFC;
@@ -263,8 +362,8 @@ class WebReportTheme {
 <body>
   <div class="report-header">
     <div>
-      <h1 class="report-title">${_escapeHtml(title)}</h1>
-      <p class="report-subtitle">${_escapeHtml(subtitle)}</p>
+      <h1 class="report-title">${escapeHtml(title)}</h1>
+      <p class="report-subtitle">${escapeHtml(subtitle)}</p>
     </div>
     <div class="meta-col">
       $metaHtml
@@ -279,77 +378,27 @@ class WebReportTheme {
 </html>
 ''';
 
-    if (!kIsWeb && Platform.isWindows) {
-      final tempDir = await File('${Platform.environment['TEMP'] ?? '.'}\\ns_pdf_${DateTime.now().microsecondsSinceEpoch}').parent.create(recursive: true);
-      final stamp = DateTime.now().microsecondsSinceEpoch;
-      final htmlFile = File('${tempDir.path}\\ns_report_$stamp.html');
-      final pdfFile = File('${tempDir.path}\\ns_report_$stamp.pdf');
-      try {
-        await htmlFile.writeAsString(html, flush: true);
-        final isLandscape = pageFmt.width > pageFmt.height;
-        final htmlWithPage = html.replaceFirst(
-          '</style>',
-          '@page { size: A4 ${isLandscape ? 'landscape' : 'portrait'}; margin: 10mm; }\n</style>',
-        );
-        await htmlFile.writeAsString(htmlWithPage, flush: true);
+    final converted = await convertHtmlToPdfBytes(html, format: pageFmt);
+    if (converted != null) return converted;
 
-        final edgePaths = [
-          r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
-          r'C:\Program Files\Microsoft\Edge\Application\msedge.exe',
-          r'C:\Program Files\Google\Chrome\Application\chrome.exe',
-          r'C:\Program Files (x86)\Google\Chrome\Application\chrome.exe',
-        ];
-        String? browserExe;
-        for (final p in edgePaths) {
-          if (await File(p).exists()) {
-            browserExe = p;
-            break;
-          }
-        }
-        if (browserExe != null) {
-          final res = await Process.run(browserExe, [
-            '--headless=new',
-            '--disable-gpu',
-            '--no-sandbox',
-            '--print-to-pdf=${pdfFile.path}',
-            '--no-pdf-header-footer',
-            Uri.file(htmlFile.path).toString(),
-          ]);
-          if (res.exitCode == 0 && await pdfFile.exists()) {
-            return await pdfFile.readAsBytes();
-          }
-        }
-      } finally {
-        if (await htmlFile.exists()) await htmlFile.delete().catchError((_) => htmlFile);
-        if (await pdfFile.exists()) await pdfFile.delete().catchError((_) => pdfFile);
-      }
-    }
-
-    if (kIsWeb) {
-      return _generateHarfBuzzRasterPdfBytes(
-        title: title,
-        subtitle: subtitle,
-        dateFormatted: dateFormatted,
-        totalCount: totalCount,
-        foundLabel: effectiveFound,
-        metaLines: metaLines,
-        headers: headers,
-        rows: rows,
-        summaryText: summaryText,
-        lang: lang,
-        format: pageFmt,
-      );
-    }
-
-    return Printing.convertHtml(
-      html: html,
+    return _generateHarfBuzzRasterPdfBytes(
+      title: title,
+      subtitle: subtitle,
+      dateFormatted: dateFormatted,
+      totalCount: totalCount,
+      foundLabel: effectiveFound,
+      metaLines: metaLines,
+      headers: headers,
+      rows: rows,
+      summaryText: summaryText,
+      lang: lang,
       format: pageFmt,
     );
   }
 
   /// Renders a single string using Flutter's native Skia/HarfBuzz [m.TextPainter]
   /// at 3x scale so Devanagari matras, conjuncts, and ligatures are 100% accurate.
-  static Future<pw.MemoryImage> _renderShapedText(
+  static Future<pw.MemoryImage> renderShapedText(
     String text, {
     required double fontSize,
     required double maxWidth,
@@ -402,14 +451,14 @@ class WebReportTheme {
     final doc = pw.Document();
     final usableWidth = format.availableWidth - (marginPt * 2);
 
-    final titleImg = await _renderShapedText(
+    final titleImg = await renderShapedText(
       title,
       fontSize: 16,
       maxWidth: usableWidth * 0.65,
       fontWeight: m.FontWeight.bold,
       color: const m.Color(0xFF0369A1),
     );
-    final subtitleImg = await _renderShapedText(
+    final subtitleImg = await renderShapedText(
       subtitle,
       fontSize: 10,
       maxWidth: usableWidth * 0.65,
@@ -429,7 +478,7 @@ class WebReportTheme {
       }
     }
     final metaImg = metaStrings.isNotEmpty
-        ? await _renderShapedText(
+        ? await renderShapedText(
             metaStrings.join('\n'),
             fontSize: 9,
             maxWidth: usableWidth * 0.32,
@@ -442,7 +491,7 @@ class WebReportTheme {
     final colWidth = (usableWidth / colCount) - 12;
 
     final headerImgs = await Future.wait(
-      headers.map((h) => _renderShapedText(
+      headers.map((h) => renderShapedText(
             h,
             fontSize: 9,
             maxWidth: colWidth,
@@ -454,7 +503,7 @@ class WebReportTheme {
     final rowImgs = <List<pw.MemoryImage>>[];
     for (final row in rows) {
       final imgs = await Future.wait(
-        row.map((cell) => _renderShapedText(
+        row.map((cell) => renderShapedText(
               cell,
               fontSize: 8.5,
               maxWidth: colWidth,

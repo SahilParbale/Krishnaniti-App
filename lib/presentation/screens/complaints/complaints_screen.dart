@@ -43,6 +43,7 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   bool _isLoading = false;
+  bool _isGeneratingPdf = false;
 
   int _displayedLimit = 20;
 
@@ -439,26 +440,43 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
                   // Download Complaints PDF Report Button
                   AppPdfButton.icon(
                     tooltip: AppTranslations.getDownloadReport(lang),
-                    onPressed: () {
-                      ComplaintReportGenerator.generateAndPrintReport(
-                        complaints: filtered,
-                        statusFilter: _selectedStatus != 'All' ? _selectedStatus : null,
-                        areaFilter: _selectedArea != 'All' ? _selectedArea : null,
-                        title: _activeTab == 'Complaints'
-                            ? AppTranslations.pick(
-                                lang,
-                                en: 'Citizen Grievance & Complaints Register',
-                                mr: 'नागरी तक्रारी व अडचणी रजिस्टर',
-                                hi: 'नागरिक शिकायत रजिस्टर',
-                              )
-                            : AppTranslations.pick(
-                                lang,
-                                en: 'Personal Assistance Requests Register',
-                                mr: 'वैयक्तिक मदत व विनंत्या रजिस्टर',
-                                hi: 'व्यक्तिगत सहायता अनुरोध रजिस्टर',
-                              ),
-                        lang: lang,
-                      );
+                    isLoading: _isGeneratingPdf,
+                    onPressed: () async {
+                      if (_isGeneratingPdf) return;
+                      final messenger = ScaffoldMessenger.of(context);
+                      setState(() => _isGeneratingPdf = true);
+                      try {
+                        await ComplaintReportGenerator.generateAndPrintReport(
+                          complaints: filtered,
+                          statusFilter: _selectedStatus != 'All' ? _selectedStatus : null,
+                          areaFilter: _selectedArea != 'All' ? _selectedArea : null,
+                          title: _activeTab == 'Complaints'
+                              ? AppTranslations.pick(
+                                  lang,
+                                  en: 'Citizen Grievance & Complaints Register',
+                                  mr: 'नागरी तक्रारी व अडचणी रजिस्टर',
+                                  hi: 'नागरिक शिकायत रजिस्टर',
+                                )
+                              : AppTranslations.pick(
+                                  lang,
+                                  en: 'Personal Assistance Requests Register',
+                                  mr: 'वैयक्तिक मदत व विनंत्या रजिस्टर',
+                                  hi: 'व्यक्तिगत सहायता अनुरोध रजिस्टर',
+                                ),
+                          lang: lang,
+                        );
+                      } catch (e) {
+                        if (mounted) {
+                          messenger.showSnackBar(
+                            SnackBar(
+                              content: Text('Failed to generate PDF: $e'),
+                              backgroundColor: const Color(0xFFDC2626),
+                            ),
+                          );
+                        }
+                      } finally {
+                        if (mounted) setState(() => _isGeneratingPdf = false);
+                      }
                     },
                   ),
                 ],

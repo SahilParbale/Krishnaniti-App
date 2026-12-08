@@ -17,24 +17,74 @@ import '../../presentation/providers/language_provider.dart';
 /// - Domain term protection (Dhankawadi, Katraj, Ward/Sector labels, etc.).
 /// - Bidirectional digit localization (`0-9 <-> ०-९`) preserving URLs & emails.
 /// - In-memory + persistent SharedPreferences caching (`ns_dyn_tr_v1_`).
-/// - In-flight request deduplication & bounded concurrency queue (avoids HTTP 429).
+/// - In-flight request deduplication & micro-batch coalescing queue (eliminates N+1 waterfalls).
 /// - Multi-endpoint fallback: Google Translate (`gtx` GET -> `GoogleTranslator` `siteGT`).
 /// - Full multi-word name phonetic transliteration via Google Input Tools (`en -> mr/hi`)
 ///   + deterministic Devanagari-to-Latin phonetic transliterator (`mr/hi -> en`).
+class _BatchRequest {
+  final String text;
+  final String targetLang;
+  final String sourceLang;
+  final Completer<String> completer = Completer<String>();
+  _BatchRequest(this.text, this.targetLang, this.sourceLang);
+}
+
 class DynamicTranslationService {
   DynamicTranslationService._();
 
   static final GoogleTranslator _siteTranslator = GoogleTranslator(client: ClientType.siteGT);
   static final Map<String, String> _cache = {};
   static final Map<String, Future<String>> _inFlight = {};
-  static const int _maxCacheSize = 3000;
+  static const int _maxCacheSize = 8000;
   static const String _prefPrefix = 'ns_dyn_tr_v1_';
-  static bool _diskLoaded = false;
+  static SharedPreferences? _prefs;
+  static Future<void>? _diskLoadFuture;
 
-  // Bounded concurrency pool (max 4 simultaneous HTTP translation calls)
-  static const int _maxConcurrent = 4;
+  // Bounded concurrency pool (higher parallelism prevents long name/fallback queues)
+  static const int _maxConcurrent = 10;
   static int _activeRequests = 0;
   static final Queue<Completer<void>> _waitQueue = Queue<Completer<void>>();
+
+  // Micro-batch coalescing queue to eliminate N+1 HTTP waterfalls on screen mount / language switch
+  static const Duration _batchWindow = Duration(milliseconds: 12);
+  static const int _maxBatchItems = 15;
+  static const int _maxBatchChars = 1100;
+  static const int _maxQueuedItemsBeforeImmediateFlush = 30;
+  static final Map<String, List<_BatchRequest>> _pendingBatches = {};
+  static Timer? _batchTimer;
+
+  // Mounted & recent string registries so language switches can pre-warm active UI in parallel batches
+  static final Map<({String text, bool isName}), int> _mountedEntries = {};
+  static final LinkedHashSet<String> _recentTexts = LinkedHashSet<String>();
+  static final LinkedHashSet<String> _recentNames = LinkedHashSet<String>();
+  static const int _maxRecentTexts = 160;
+  static const int _maxRecentNames = 100;
+
+  @visibleForTesting
+  static Future<http.Response> Function(Uri uri)? testHttpGet;
+
+  @visibleForTesting
+  static Future<http.Response> Function(Uri uri)? testInputToolsPost;
+
+  @visibleForTesting
+  static void resetForTest() {
+    _cache.clear();
+    _inFlight.clear();
+    _pendingBatches.clear();
+    _batchTimer?.cancel();
+    _batchTimer = null;
+    _mountedEntries.clear();
+    _recentTexts.clear();
+    _recentNames.clear();
+    _diskLoadFuture = null;
+    _prefs = null;
+    _activeRequests = 0;
+    while (_waitQueue.isNotEmpty) {
+      _waitQueue.removeFirst().complete();
+    }
+    testHttpGet = null;
+    testInputToolsPost = null;
+  }
 
   static final RegExp _devanagariRegex = RegExp(r'[\u0900-\u097F]');
   static final RegExp _latinRegex = RegExp(r'[A-Za-z]');
@@ -61,12 +111,15 @@ class DynamicTranslationService {
     }
   }
 
-  /// Hydrate in-memory cache from SharedPreferences once
-  static Future<void> ensureDiskCacheLoaded() async {
-    if (_diskLoaded) return;
-    _diskLoaded = true;
+  /// Hydrate in-memory cache from SharedPreferences once (race-safe)
+  static Future<void> ensureDiskCacheLoaded() {
+    return _diskLoadFuture ??= _loadDiskCacheImpl();
+  }
+
+  static Future<void> _loadDiskCacheImpl() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = _prefs ?? await SharedPreferences.getInstance();
+      _prefs = prefs;
       final keys = prefs.getKeys();
       for (final k in keys) {
         if (k.startsWith(_prefPrefix)) {
@@ -79,6 +132,43 @@ class DynamicTranslationService {
     } catch (_) {}
   }
 
+  static void registerMounted(String text, {bool isName = false}) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
+    final key = (text: trimmed, isName: isName);
+    _mountedEntries[key] = (_mountedEntries[key] ?? 0) + 1;
+    _recordRecent(trimmed, isName: isName);
+  }
+
+  static void unregisterMounted(String text, {bool isName = false}) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
+    final key = (text: trimmed, isName: isName);
+    final count = _mountedEntries[key];
+    if (count == null) return;
+    if (count <= 1) {
+      _mountedEntries.remove(key);
+    } else {
+      _mountedEntries[key] = count - 1;
+    }
+  }
+
+  static void _recordRecent(String trimmed, {bool isName = false}) {
+    if (trimmed.isEmpty) return;
+    if (!containsDevanagari(trimmed) && !containsLatin(trimmed)) return;
+    final set = isName ? _recentNames : _recentTexts;
+    final maxSize = isName ? _maxRecentNames : _maxRecentTexts;
+    if (set.contains(trimmed)) {
+      set.remove(trimmed);
+      set.add(trimmed);
+      return;
+    }
+    if (set.length >= maxSize) {
+      set.remove(set.first);
+    }
+    set.add(trimmed);
+  }
+
   /// Fast synchronous lookup in static dictionary, custom overrides, or in-memory cache
   static String? getCachedTranslation(
     String text,
@@ -87,6 +177,7 @@ class DynamicTranslationService {
   }) {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return text;
+    _recordRecent(trimmed, isName: isName);
 
     // Normalize purely numeric/symbol strings instantaneously
     if (!containsDevanagari(trimmed) && !containsLatin(trimmed)) {
@@ -153,6 +244,7 @@ class DynamicTranslationService {
   }) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return text;
+    _recordRecent(trimmed, isName: false);
 
     await ensureDiskCacheLoaded();
 
@@ -248,8 +340,13 @@ class DynamicTranslationService {
       }
     }
 
-    // 3. Single translation call with concurrency limiting
-    final rawResult = await _singleApiCall(textToTranslate, targetLang, sourceLang);
+    // 3. Coalesced micro-batch path for normal single-line UI strings, or direct call for long/multi-line text
+    final canCoalesce = !textToTranslate.contains('\n') &&
+        !textToTranslate.contains('\r') &&
+        textToTranslate.length <= 240;
+    final rawResult = canCoalesce
+        ? await _enqueueBatchTranslation(textToTranslate, targetLang, sourceLang)
+        : await _singleApiCall(textToTranslate, targetLang, sourceLang);
     if (rawResult.trim().isNotEmpty) {
       final restored = _restoreProtections(rawResult, protections);
       final formatted = AppTranslations.formatDigits(restored, targetLang);
@@ -260,6 +357,145 @@ class DynamicTranslationService {
     return AppTranslations.formatDigits(originalText, targetLang);
   }
 
+  static Future<String> _enqueueBatchTranslation(
+    String text,
+    String targetLang,
+    String sourceLang,
+  ) {
+    final sl = sourceLang == 'autodetect' ? 'auto' : sourceLang;
+    final batchKey = '$sl|$targetLang';
+    final req = _BatchRequest(text, targetLang, sl);
+    _pendingBatches.putIfAbsent(batchKey, () => []).add(req);
+
+    int totalPending = 0;
+    for (final list in _pendingBatches.values) {
+      totalPending += list.length;
+    }
+    if (totalPending >= _maxQueuedItemsBeforeImmediateFlush) {
+      _flushPendingBatches();
+    } else {
+      _batchTimer ??= Timer(_batchWindow, _flushPendingBatches);
+    }
+    return req.completer.future;
+  }
+
+  /// Flushes all currently queued micro-batch translations immediately without waiting for the batch window.
+  static void flushPendingBatches() {
+    _flushPendingBatches();
+  }
+
+  static void _flushPendingBatches() {
+    _batchTimer?.cancel();
+    _batchTimer = null;
+    if (_pendingBatches.isEmpty) return;
+
+    final snapshot = Map<String, List<_BatchRequest>>.from(_pendingBatches);
+    _pendingBatches.clear();
+
+    for (final items in snapshot.values) {
+      if (items.isEmpty) continue;
+      if (items.length == 1) {
+        final single = items.first;
+        _singleApiCall(single.text, single.targetLang, single.sourceLang).then(
+          (res) {
+            if (!single.completer.isCompleted) single.completer.complete(res);
+          },
+          onError: (_) {
+            if (!single.completer.isCompleted) single.completer.complete(single.text);
+          },
+        );
+        continue;
+      }
+
+      final chunks = <List<_BatchRequest>>[];
+      var currentChunk = <_BatchRequest>[];
+      var currentChars = 0;
+      for (final item in items) {
+        final estimatedLen = item.text.length + 14;
+        if (currentChunk.isNotEmpty &&
+            (currentChunk.length >= _maxBatchItems || currentChars + estimatedLen > _maxBatchChars)) {
+          chunks.add(currentChunk);
+          currentChunk = <_BatchRequest>[];
+          currentChars = 0;
+        }
+        currentChunk.add(item);
+        currentChars += estimatedLen;
+      }
+      if (currentChunk.isNotEmpty) chunks.add(currentChunk);
+
+      // Process chunks in parallel waves and resolve items of the wave together
+      // so mounted screens flip all texts in the same frame instead of one-by-one.
+      Future.wait(chunks.map(_executeBatchChunk)).then((chunkResults) {
+        for (int c = 0; c < chunks.length; c++) {
+          final chunk = chunks[c];
+          final outputs = chunkResults[c];
+          for (int i = 0; i < chunk.length; i++) {
+            final completer = chunk[i].completer;
+            if (!completer.isCompleted) {
+              completer.complete(outputs[i]);
+            }
+          }
+        }
+      }, onError: (_) {
+        for (final item in items) {
+          if (!item.completer.isCompleted) {
+            item.completer.complete(item.text);
+          }
+        }
+      });
+    }
+  }
+
+  static final RegExp _batchMarkerRegex = RegExp(r'\[\s*\[\s*_\s*B\s*(\d+)\s*_\s*\]\s*\]');
+
+  static Future<List<String>> _executeBatchChunk(List<_BatchRequest> chunk) async {
+    if (chunk.length == 1) {
+      return [await _singleApiCall(chunk[0].text, chunk[0].targetLang, chunk[0].sourceLang)];
+    }
+
+    final targetLang = chunk[0].targetLang;
+    final sourceLang = chunk[0].sourceLang;
+
+    final sb = StringBuffer();
+    for (int i = 0; i < chunk.length; i++) {
+      if (i > 0) sb.write('\n');
+      sb.write('[[_B${i}_]]\n');
+      sb.write(chunk[i].text);
+    }
+
+    final joinedResult = await _gtxOnlyCall(sb.toString(), targetLang, sourceLang);
+    if (joinedResult != null) {
+      final matches = _batchMarkerRegex.allMatches(joinedResult).toList();
+      if (matches.length == chunk.length) {
+        final parsed = <String>[];
+        var valid = true;
+        for (int i = 0; i < matches.length; i++) {
+          final idx = int.tryParse(matches[i].group(1) ?? '');
+          if (idx != i) {
+            valid = false;
+            break;
+          }
+          final start = matches[i].end;
+          final end = (i + 1 < matches.length) ? matches[i + 1].start : joinedResult.length;
+          final segment = joinedResult.substring(start, end).trim();
+          if (segment.isEmpty) {
+            valid = false;
+            break;
+          }
+          parsed.add(segment);
+        }
+        if (valid && parsed.length == chunk.length) {
+          return parsed;
+        }
+      }
+    }
+
+    // Safe fallback if any batch delimiter was dropped or altered: parallel individual calls
+    return Future.wait(
+      chunk.map((item) => _singleApiCall(item.text, item.targetLang, item.sourceLang)),
+    );
+  }
+
   static String _restoreProtections(
     String text,
     List<({String placeholder, String replacement})> protections,
@@ -267,14 +503,14 @@ class DynamicTranslationService {
     var result = text;
     for (int i = 0; i < protections.length; i++) {
       final p = protections[i];
-      final flexRegex = RegExp('\\[\\s*\\[\\s*_$i\\s*_\\]\\s*\\]');
+      final flexRegex = RegExp('\\[\\s*\\[\\s*_\\s*$i\\s*_\\s*\\]\\s*\\]');
       result = result.replaceAll(flexRegex, p.replacement);
       result = result.replaceAll(p.placeholder, p.replacement);
     }
     return result;
   }
 
-  static Future<String> _singleApiCall(
+  static Future<String?> _gtxOnlyCall(
     String text,
     String targetLang,
     String sourceLang,
@@ -282,31 +518,51 @@ class DynamicTranslationService {
     final sl = sourceLang == 'autodetect' ? 'auto' : sourceLang;
     await _acquireSlot();
     try {
-      // Endpoint 1: Direct Google Translate GTX (CORS friendly for Flutter Web & low latency on Mobile)
-      try {
-        final uri = Uri.https('translate.googleapis.com', '/translate_a/single', {
-          'client': 'gtx',
-          'sl': sl,
-          'tl': targetLang,
-          'dt': 't',
-          'q': text,
-        });
-        final resp = await http.get(uri).timeout(const Duration(seconds: 5));
-        if (resp.statusCode == 200) {
-          final jsonData = jsonDecode(resp.body);
-          if (jsonData is List && jsonData.isNotEmpty && jsonData[0] is List) {
-            final sb = StringBuffer();
-            for (final seg in (jsonData[0] as List)) {
-              if (seg is List && seg.isNotEmpty && seg[0] != null) {
-                sb.write(seg[0].toString());
-              }
+      final uri = Uri.https('translate.googleapis.com', '/translate_a/single', {
+        'client': 'gtx',
+        'sl': sl,
+        'tl': targetLang,
+        'dt': 't',
+        'q': text,
+      });
+      final future = testHttpGet != null ? testHttpGet!(uri) : http.get(uri);
+      final resp = await future.timeout(const Duration(seconds: 5));
+      if (resp.statusCode == 200) {
+        final rawBody = utf8.decode(resp.bodyBytes, allowMalformed: true);
+        final jsonData = jsonDecode(rawBody);
+        if (jsonData is List && jsonData.isNotEmpty && jsonData[0] is List) {
+          final sb = StringBuffer();
+          for (final seg in (jsonData[0] as List)) {
+            if (seg is List && seg.isNotEmpty && seg[0] != null) {
+              sb.write(seg[0].toString());
             }
-            final out = sb.toString().trim();
-            if (out.isNotEmpty) return out;
           }
+          final out = sb.toString().trim();
+          if (out.isNotEmpty) return out;
         }
-      } catch (_) {}
+      }
+    } catch (_) {
+    } finally {
+      _releaseSlot();
+    }
+    return null;
+  }
 
+  static Future<String> _singleApiCall(
+    String text,
+    String targetLang,
+    String sourceLang,
+  ) async {
+    final gtxOut = await _gtxOnlyCall(text, targetLang, sourceLang);
+    if (gtxOut != null) return gtxOut;
+
+    if (testHttpGet != null) {
+      return text;
+    }
+
+    final sl = sourceLang == 'autodetect' ? 'auto' : sourceLang;
+    await _acquireSlot();
+    try {
       // Endpoint 2: Fallback to GoogleTranslator package (`siteGT`)
       try {
         final translation = await _siteTranslator
@@ -369,6 +625,7 @@ class DynamicTranslationService {
   static Future<String> transliterateName(String name, String targetLang) async {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return name;
+    _recordRecent(trimmed, isName: true);
 
     await ensureDiskCacheLoaded();
 
@@ -457,7 +714,8 @@ class DynamicTranslationService {
       final uri = Uri.parse(
         'https://inputtools.google.com/request?text=${Uri.encodeComponent(normalizedBody)}&itc=$targetLang-t-i0-und&num=1',
       );
-      final response = await http.post(uri).timeout(const Duration(seconds: 4));
+      final postFuture = testInputToolsPost != null ? testInputToolsPost!(uri) : http.post(uri);
+      final response = await postFuture.timeout(const Duration(seconds: 4));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         if (data is List && data.isNotEmpty && data[0] == 'SUCCESS' && data.length > 1) {
@@ -518,13 +776,68 @@ class DynamicTranslationService {
     final resultMap = <String, String>{};
     if (unique.isEmpty) return resultMap;
 
-    await Future.wait(unique.map((item) async {
-      final res = isName
-          ? await transliterateName(item, targetLang)
-          : await translateText(item, targetLang);
-      resultMap[item] = res;
-    }));
+    final entries = unique.toList();
+    final futures = entries.map((item) => isName
+        ? transliterateName(item, targetLang)
+        : translateText(item, targetLang)).toList();
+
+    // Flush coalesced micro-batches immediately for explicit batch requests.
+    if (!isName) {
+      flushPendingBatches();
+    }
+
+    final results = await Future.wait(futures);
+    for (int i = 0; i < entries.length; i++) {
+      resultMap[entries[i]] = results[i];
+    }
     return resultMap;
+  }
+
+  /// Pre-warms mounted + recently displayed UI strings for [targetLang] in parallel batches
+  /// right when the user switches languages or navigates cleanly.
+  static Future<void> warmUpLanguage(String targetLang) async {
+    await ensureDiskCacheLoaded();
+
+    final textsToWarm = <String>{};
+    final namesToWarm = <String>{};
+
+    for (final entry in _mountedEntries.keys) {
+      if (entry.isName) {
+        namesToWarm.add(entry.text);
+      } else {
+        textsToWarm.add(entry.text);
+      }
+    }
+
+    const int maxRecentWarm = 60;
+    int addedTexts = 0;
+    for (final t in _recentTexts.toList().reversed) {
+      if (addedTexts >= maxRecentWarm) break;
+      if (textsToWarm.add(t)) addedTexts++;
+    }
+    int addedNames = 0;
+    for (final n in _recentNames.toList().reversed) {
+      if (addedNames >= 30) break;
+      if (namesToWarm.add(n)) addedNames++;
+    }
+
+    final tasks = <Future<dynamic>>[];
+    for (final t in textsToWarm) {
+      if (getCachedTranslation(t, targetLang, isName: false) == null) {
+        tasks.add(translateText(t, targetLang));
+      }
+    }
+    if (tasks.isNotEmpty) {
+      flushPendingBatches();
+    }
+    for (final n in namesToWarm) {
+      if (getCachedTranslation(n, targetLang, isName: true) == null) {
+        tasks.add(transliterateName(n, targetLang));
+      }
+    }
+    if (tasks.isNotEmpty) {
+      await Future.wait(tasks);
+    }
   }
 
   /// Deterministic offline phonetic transliterator from Devanagari (Marathi/Hindi) to English/Latin.
@@ -627,14 +940,22 @@ class DynamicTranslationService {
   }
 
   static void _saveToCache(String key, String value, {bool persist = false}) {
-    if (_cache.length >= _maxCacheSize) {
+    if (_cache.containsKey(key)) {
+      _cache.remove(key);
+    } else if (_cache.length >= _maxCacheSize) {
       _cache.remove(_cache.keys.first);
     }
     _cache[key] = value;
     if (persist) {
-      SharedPreferences.getInstance().then((prefs) {
-        return prefs.setString('$_prefPrefix$key', value);
-      }).catchError((_) => false);
+      final cachedPrefs = _prefs;
+      if (cachedPrefs != null) {
+        cachedPrefs.setString('$_prefPrefix$key', value).catchError((_) => false);
+      } else {
+        SharedPreferences.getInstance().then((prefs) {
+          _prefs = prefs;
+          return prefs.setString('$_prefPrefix$key', value);
+        }).catchError((_) => false);
+      }
     }
   }
 }
@@ -681,12 +1002,18 @@ class _AppTranslatedTextState extends ConsumerState<AppTranslatedText> {
   void initState() {
     super.initState();
     _displayedText = widget.text;
-    _resolveTranslation(ref.read(appLanguageProvider));
+    DynamicTranslationService.registerMounted(widget.text, isName: widget.isName);
+    _resolveTranslation(widget.targetLanguage ?? ref.read(appLanguageProvider));
   }
 
   @override
   void didUpdateWidget(covariant AppTranslatedText oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.text != widget.text ||
+        oldWidget.isName != widget.isName) {
+      DynamicTranslationService.unregisterMounted(oldWidget.text, isName: oldWidget.isName);
+      DynamicTranslationService.registerMounted(widget.text, isName: widget.isName);
+    }
     if (oldWidget.text != widget.text ||
         oldWidget.targetLanguage != widget.targetLanguage ||
         oldWidget.isName != widget.isName) {
@@ -695,7 +1022,14 @@ class _AppTranslatedTextState extends ConsumerState<AppTranslatedText> {
     }
   }
 
+  @override
+  void dispose() {
+    DynamicTranslationService.unregisterMounted(widget.text, isName: widget.isName);
+    super.dispose();
+  }
+
   void _resolveTranslation(String targetLang) {
+    final myToken = ++_requestToken;
     final clean = widget.text.trim();
     if (clean.isEmpty) {
       _displayedText = widget.text;
@@ -720,7 +1054,6 @@ class _AppTranslatedTextState extends ConsumerState<AppTranslatedText> {
       return;
     }
 
-    final myToken = ++_requestToken;
     final future = widget.isName
         ? DynamicTranslationService.transliterateName(widget.text, targetLang)
         : DynamicTranslationService.translateText(widget.text, targetLang);

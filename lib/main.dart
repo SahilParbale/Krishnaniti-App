@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/localization/app_translations.dart';
 import 'core/services/supabase_service.dart';
+import 'core/services/translation_service.dart';
 import 'core/theme/app_theme.dart';
 import 'presentation/providers/auth_provider.dart';
 import 'presentation/providers/language_provider.dart';
@@ -11,8 +12,11 @@ import 'presentation/navigation/adaptive_scaffold.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize Supabase Backend
-  await SupabaseService.initialize();
+  // Initialize Supabase Backend & pre-load persisted translation cache so Frame 1 renders zero-latency translations
+  await Future.wait([
+    SupabaseService.initialize(),
+    DynamicTranslationService.ensureDiskCacheLoaded(),
+  ]);
 
   runApp(
     const ProviderScope(

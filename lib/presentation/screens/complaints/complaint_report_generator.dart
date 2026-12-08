@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart' show BuildContext;
+import 'dart:typed_data';
+import 'package:flutter/material.dart' as m show BuildContext, Color, FontWeight, TextAlign;
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -52,7 +53,7 @@ class ComplaintReportGenerator {
 
   /// Generates and prints multi-complaint ledger report matching web ComplaintReportGenerator.tsx
   static Future<void> generateAndPrintReport({
-    BuildContext? context,
+    m.BuildContext? context,
     required List<ComplaintModel> complaints,
     String? categoryFilter,
     String? statusFilter,
@@ -83,14 +84,14 @@ class ComplaintReportGenerator {
           c.status,
           c.ward,
         ],
-      ], activeLang),
+      ], activeLang).timeout(const Duration(seconds: 4), onTimeout: () => <String, String>{}),
       PdfTranslationHelper.batchNames([
         for (final c in complaints) ...[
           c.citizenName,
           c.assignedStaffName,
           c.addedByStaffName,
         ],
-      ], activeLang),
+      ], activeLang).timeout(const Duration(seconds: 4), onTimeout: () => <String, String>{}),
     ]);
     final textCache = results[0];
     final nameCache = results[1];
@@ -326,11 +327,13 @@ class ComplaintReportGenerator {
         title: resolvedTitle,
         subtitle: resolvedSubtitle,
         fileName: fileName,
-        onBuildPdf: () async => (await buildPdfBytes()) as dynamic,
+        onBuildPdf: () async => Uint8List.fromList(await buildPdfBytes()),
       );
     } else {
+      // Pre-compute PDF bytes BEFORE Printing.layoutPdf to avoid Android PrintManager deadlock with Printing.convertHtml.
+      final prebuiltBytes = Uint8List.fromList(await buildPdfBytes());
       await Printing.layoutPdf(
-        onLayout: (PdfPageFormat format) async => (await buildPdfBytes()) as dynamic,
+        onLayout: (PdfPageFormat format) async => prebuiltBytes,
         name: '$fileName.pdf',
       );
     }
@@ -339,7 +342,7 @@ class ComplaintReportGenerator {
   /// Generates and prints a single grievance docket (Portrait A4) matching web docket generator
   static Future<void> generateAndPrintSingleComplaintDocket(
     ComplaintModel complaint, {
-    BuildContext? context,
+    m.BuildContext? context,
     String? lang,
   }) async {
     final activeLang = (lang != null && lang.isNotEmpty) ? lang : appLanguageValueNotifier.value;
@@ -359,12 +362,12 @@ class ComplaintReportGenerator {
         complaint.workInProgress?.note,
         complaint.resolutionDetails?.note,
         for (final u in complaint.progressUpdates) u.note,
-      ], activeLang),
+      ], activeLang).timeout(const Duration(seconds: 4), onTimeout: () => <String, String>{}),
       PdfTranslationHelper.batchNames([
         complaint.citizenName,
         complaint.assignedStaffName,
         complaint.addedByStaffName,
-      ], activeLang),
+      ], activeLang).timeout(const Duration(seconds: 4), onTimeout: () => <String, String>{}),
     ]);
     final textCache = results[0];
     final nameCache = results[1];
@@ -655,6 +658,250 @@ class ComplaintReportGenerator {
       hi: 'शिकायत डॉकेट',
     );
     final fileName = 'Complaint_Docket_${complaint.id}';
+    final bool useHarfBuzzHtml = activeLang == 'mr' ||
+        activeLang == 'hi' ||
+        WebReportTheme.containsDevanagari([
+          systemTitle,
+          docketTitle,
+          docketSubtitle,
+          statusLabel,
+          categoryLabel,
+          citizenName,
+          staffName,
+          locationText,
+          titleText,
+          descText,
+          generatedByText,
+        ]);
+
+    Future<Uint8List> buildDocketPdfBytes() async {
+      if (!useHarfBuzzHtml) {
+        return pdf.save();
+      }
+      final esc = WebReportTheme.escapeHtml;
+      final fontCss = await WebReportTheme.getHtmlFontFaceCss();
+      final displayStatus = activeLang == 'en' ? statusLabel.toUpperCase() : statusLabel;
+      final displayCategory = activeLang == 'en' ? categoryLabel.toUpperCase() : categoryLabel;
+
+      final html = '''
+<!DOCTYPE html>
+<html lang="${esc(activeLang)}">
+<head>
+<meta charset="UTF-8">
+<style>
+  $fontCss
+  @page { size: A4 portrait; margin: 12mm 14mm; }
+  * {
+    box-sizing: border-box;
+    font-family: 'NotoSansDevanagari', 'NotoSansLatin', 'Noto Sans', sans-serif;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    color: #1E293B;
+    font-size: 11px;
+    line-height: 1.45;
+  }
+  .page {
+    min-height: 268mm;
+    display: flex;
+    flex-direction: column;
+  }
+  .docket-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid #0284C7;
+    margin-bottom: 16px;
+  }
+  .sys-title {
+    font-size: 10px;
+    color: #64748B;
+    margin: 0 0 3px 0;
+  }
+  .docket-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: #0369A1;
+    margin: 0 0 3px 0;
+    line-height: 1.25;
+  }
+  .docket-subtitle {
+    font-size: 10.5px;
+    color: #64748B;
+    margin: 0;
+  }
+  .ticket-col {
+    text-align: right;
+    flex-shrink: 0;
+  }
+  .ticket-badge {
+    display: inline-block;
+    background: #F0F9FF;
+    border: 0.8px solid #0284C7;
+    border-radius: 5px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #0369A1;
+    margin-bottom: 5px;
+  }
+  .date-line {
+    font-size: 9.5px;
+    color: #94A3B8;
+  }
+  .status-banner {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 6px;
+    padding: 10px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .status-text {
+    font-size: 11px;
+    font-weight: 700;
+    color: #0369A1;
+  }
+  .category-text {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #334155;
+  }
+  .section-card {
+    border: 1px solid #E2E8F0;
+    border-radius: 6px;
+    padding: 13px 14px;
+    margin-bottom: 13px;
+  }
+  .section-heading {
+    font-size: 10px;
+    font-weight: 700;
+    color: #334155;
+    margin: 0 0 8px 0;
+    letter-spacing: 0.2px;
+  }
+  .info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px 18px;
+  }
+  .info-item {
+    font-size: 10.5px;
+    color: #1E293B;
+    word-break: break-word;
+  }
+  .subject-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #0F172A;
+    margin: 0 0 6px 0;
+    word-break: break-word;
+  }
+  .subject-desc {
+    font-size: 10.5px;
+    color: #1E293B;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin: 0;
+  }
+  .spacer {
+    flex: 1;
+  }
+  .docket-footer {
+    padding-top: 9px;
+    border-top: 1px solid #F1F5F9;
+    display: flex;
+    justify-content: space-between;
+    font-size: 9px;
+    color: #94A3B8;
+  }
+  .generated-by {
+    font-style: italic;
+  }
+</style>
+</head>
+<body>
+  <div class="page">
+    <div class="docket-header">
+      <div>
+        <div class="sys-title">${esc(systemTitle)}</div>
+        <h1 class="docket-title">${esc(docketTitle)}</h1>
+        <div class="docket-subtitle">${esc(docketSubtitle)}</div>
+      </div>
+      <div class="ticket-col">
+        <div class="ticket-badge">${esc(ticketId)}</div>
+        <div class="date-line">${esc(datePrefix)} ${esc(createdDateFormatted)}</div>
+      </div>
+    </div>
+
+    <div class="status-banner">
+      <div class="status-text">${esc(statusPrefix)} ${esc(displayStatus)}</div>
+      <div class="category-text">${esc(categoryPrefix)} ${esc(displayCategory)}</div>
+    </div>
+
+    <div class="section-card">
+      <div class="section-heading">${esc(citizenInfoHeading)}</div>
+      <div class="info-grid">
+        <div class="info-item"><strong>${esc(nameLabel)}</strong> ${esc(citizenName)}</div>
+        <div class="info-item"><strong>${esc(mobileLabel)}</strong> ${esc(citizenMobile)}</div>
+        <div class="info-item"><strong>${esc(locationLabel)}</strong> ${esc(locationText)}</div>
+        <div class="info-item"><strong>${esc(assignedLabel)}</strong> ${esc(staffName)}</div>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="section-heading">${esc(subjectDescHeading)}</div>
+      <div class="subject-title">${esc(titleText)}</div>
+      <p class="subject-desc">${esc(descText)}</p>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div class="docket-footer">
+      <span class="generated-by">${esc(generatedByText)}</span>
+      <span>${esc(datePrefix)} ${esc(formattedDate)}</span>
+    </div>
+  </div>
+</body>
+</html>
+''';
+
+      final htmlPdf = await WebReportTheme.convertHtmlToPdfBytes(
+        html,
+        format: WebReportTheme.pageFormat,
+      );
+      if (htmlPdf != null) return htmlPdf;
+
+      // Web/headless-browser fallback using Flutter's Skia/HarfBuzz TextPainter so conjuncts still join cleanly.
+      return _buildHarfBuzzRasterDocketBytes(
+        systemTitle: systemTitle,
+        docketTitle: docketTitle,
+        docketSubtitle: docketSubtitle,
+        ticketId: ticketId,
+        datePrefix: datePrefix,
+        createdDateFormatted: createdDateFormatted,
+        statusLine: '$statusPrefix $displayStatus',
+        categoryLine: '$categoryPrefix $displayCategory',
+        citizenInfoHeading: citizenInfoHeading,
+        nameLine: '$nameLabel $citizenName',
+        mobileLine: '$mobileLabel $citizenMobile',
+        locationLine: '$locationLabel $locationText',
+        assignedLine: '$assignedLabel $staffName',
+        subjectDescHeading: subjectDescHeading,
+        titleText: titleText,
+        descText: descText,
+        generatedByText: generatedByText,
+        footerDateLine: '$datePrefix $formattedDate',
+      );
+    }
+
     if (context != null) {
       if (!context.mounted) return;
       await AppReportPreviewModal.show(
@@ -662,13 +909,186 @@ class ComplaintReportGenerator {
         title: docketLabel,
         subtitle: ticketId,
         fileName: fileName,
-        onBuildPdf: () async => pdf.save(),
+        onBuildPdf: buildDocketPdfBytes,
       );
     } else {
+      // Pre-compute PDF bytes BEFORE Printing.layoutPdf to avoid Android PrintManager deadlock with Printing.convertHtml.
+      final prebuiltBytes = await buildDocketPdfBytes();
       await Printing.layoutPdf(
-        onLayout: (PdfPageFormat format) async => pdf.save(),
+        onLayout: (PdfPageFormat format) async => prebuiltBytes,
         name: '$fileName.pdf',
       );
     }
+  }
+
+  static Future<Uint8List> _buildHarfBuzzRasterDocketBytes({
+    required String systemTitle,
+    required String docketTitle,
+    required String docketSubtitle,
+    required String ticketId,
+    required String datePrefix,
+    required String createdDateFormatted,
+    required String statusLine,
+    required String categoryLine,
+    required String citizenInfoHeading,
+    required String nameLine,
+    required String mobileLine,
+    required String locationLine,
+    required String assignedLine,
+    required String subjectDescHeading,
+    required String titleText,
+    required String descText,
+    required String generatedByText,
+    required String footerDateLine,
+  }) async {
+    final doc = pw.Document();
+    final usableWidth = WebReportTheme.pageFormat.availableWidth - (WebReportTheme.marginPt * 2);
+    final headerLeftMax = usableWidth * 0.64;
+    final halfCardMax = (usableWidth - 36) / 2;
+    final fullCardMax = usableWidth - 28;
+
+    final images = await Future.wait([
+      WebReportTheme.renderShapedText(systemTitle, fontSize: 9.5, maxWidth: headerLeftMax, color: const m.Color(0xFF64748B)),
+      WebReportTheme.renderShapedText(docketTitle, fontSize: 18, maxWidth: headerLeftMax, fontWeight: m.FontWeight.bold, color: const m.Color(0xFF0369A1)),
+      WebReportTheme.renderShapedText(docketSubtitle, fontSize: 9.5, maxWidth: headerLeftMax, color: const m.Color(0xFF64748B)),
+      WebReportTheme.renderShapedText(ticketId, fontSize: 10, maxWidth: usableWidth * 0.30, fontWeight: m.FontWeight.bold, color: const m.Color(0xFF0369A1)),
+      WebReportTheme.renderShapedText('$datePrefix $createdDateFormatted', fontSize: 8.5, maxWidth: usableWidth * 0.30, color: const m.Color(0xFF94A3B8), textAlign: m.TextAlign.right),
+      WebReportTheme.renderShapedText(statusLine, fontSize: 9.5, maxWidth: halfCardMax, fontWeight: m.FontWeight.bold, color: const m.Color(0xFF0369A1)),
+      WebReportTheme.renderShapedText(categoryLine, fontSize: 9, maxWidth: halfCardMax, fontWeight: m.FontWeight.bold, color: const m.Color(0xFF334155), textAlign: m.TextAlign.right),
+      WebReportTheme.renderShapedText(citizenInfoHeading, fontSize: 9, maxWidth: fullCardMax, fontWeight: m.FontWeight.bold, color: const m.Color(0xFF334155)),
+      WebReportTheme.renderShapedText(nameLine, fontSize: 9, maxWidth: halfCardMax, color: const m.Color(0xFF1E293B)),
+      WebReportTheme.renderShapedText(mobileLine, fontSize: 9, maxWidth: halfCardMax, color: const m.Color(0xFF1E293B)),
+      WebReportTheme.renderShapedText(locationLine, fontSize: 9, maxWidth: halfCardMax, color: const m.Color(0xFF1E293B)),
+      WebReportTheme.renderShapedText(assignedLine, fontSize: 9, maxWidth: halfCardMax, color: const m.Color(0xFF1E293B)),
+      WebReportTheme.renderShapedText(subjectDescHeading, fontSize: 9, maxWidth: fullCardMax, fontWeight: m.FontWeight.bold, color: const m.Color(0xFF334155)),
+      WebReportTheme.renderShapedText(titleText, fontSize: 10.5, maxWidth: fullCardMax, fontWeight: m.FontWeight.bold, color: const m.Color(0xFF0F172A)),
+      WebReportTheme.renderShapedText(descText, fontSize: 9.5, maxWidth: fullCardMax, color: const m.Color(0xFF1E293B)),
+      WebReportTheme.renderShapedText(generatedByText, fontSize: 8, maxWidth: usableWidth * 0.65, color: const m.Color(0xFF94A3B8)),
+      WebReportTheme.renderShapedText(footerDateLine, fontSize: 8, maxWidth: usableWidth * 0.30, color: const m.Color(0xFF94A3B8), textAlign: m.TextAlign.right),
+    ]);
+
+    pw.Widget imgBox(pw.MemoryImage img) => pw.Image(img, width: img.width! / 3.0);
+
+    doc.addPage(
+      pw.Page(
+        pageFormat: WebReportTheme.pageFormat,
+        margin: WebReportTheme.pageMargin,
+        build: (context) => pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Container(
+              padding: const pw.EdgeInsets.only(bottom: 12),
+              decoration: const pw.BoxDecoration(
+                border: pw.Border(bottom: pw.BorderSide(color: WebReportTheme.brand600, width: 2)),
+              ),
+              child: pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      imgBox(images[0]),
+                      pw.SizedBox(height: 2),
+                      imgBox(images[1]),
+                      pw.SizedBox(height: 2),
+                      imgBox(images[2]),
+                    ],
+                  ),
+                  pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.end,
+                    children: [
+                      pw.Container(
+                        padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: pw.BoxDecoration(
+                          color: WebReportTheme.brand50,
+                          borderRadius: pw.BorderRadius.circular(4),
+                          border: pw.Border.all(color: WebReportTheme.brand600, width: 0.5),
+                        ),
+                        child: imgBox(images[3]),
+                      ),
+                      pw.SizedBox(height: 3),
+                      imgBox(images[4]),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            pw.SizedBox(height: 16),
+            pw.Container(
+              padding: const pw.EdgeInsets.all(10),
+              decoration: pw.BoxDecoration(
+                color: WebReportTheme.slate50,
+                borderRadius: pw.BorderRadius.circular(6),
+                border: pw.Border.all(color: WebReportTheme.slate200),
+              ),
+              child: pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [imgBox(images[5]), imgBox(images[6])],
+              ),
+            ),
+            pw.SizedBox(height: 14),
+            pw.Container(
+              padding: const pw.EdgeInsets.all(12),
+              decoration: pw.BoxDecoration(
+                border: pw.Border.all(color: WebReportTheme.slate200),
+                borderRadius: pw.BorderRadius.circular(6),
+              ),
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  imgBox(images[7]),
+                  pw.SizedBox(height: 6),
+                  pw.Row(
+                    children: [
+                      pw.Expanded(child: pw.Align(alignment: pw.Alignment.centerLeft, child: imgBox(images[8]))),
+                      pw.Expanded(child: pw.Align(alignment: pw.Alignment.centerLeft, child: imgBox(images[9]))),
+                    ],
+                  ),
+                  pw.SizedBox(height: 4),
+                  pw.Row(
+                    children: [
+                      pw.Expanded(child: pw.Align(alignment: pw.Alignment.centerLeft, child: imgBox(images[10]))),
+                      pw.Expanded(child: pw.Align(alignment: pw.Alignment.centerLeft, child: imgBox(images[11]))),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            pw.SizedBox(height: 12),
+            pw.Container(
+              width: double.infinity,
+              padding: const pw.EdgeInsets.all(12),
+              decoration: pw.BoxDecoration(
+                border: pw.Border.all(color: WebReportTheme.slate200),
+                borderRadius: pw.BorderRadius.circular(6),
+              ),
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  imgBox(images[12]),
+                  pw.SizedBox(height: 6),
+                  imgBox(images[13]),
+                  pw.SizedBox(height: 4),
+                  imgBox(images[14]),
+                ],
+              ),
+            ),
+            pw.Spacer(),
+            pw.Container(
+              padding: const pw.EdgeInsets.only(top: 8),
+              decoration: const pw.BoxDecoration(
+                border: pw.Border(top: pw.BorderSide(color: WebReportTheme.slate100, width: 0.5)),
+              ),
+              child: pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [imgBox(images[15]), imgBox(images[16])],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    return doc.save();
   }
 }

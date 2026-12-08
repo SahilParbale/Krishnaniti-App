@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/localization/app_translations.dart';
+import '../../core/services/translation_service.dart';
 
 const String _kLanguagePrefKey = 'ns_app_language';
 
@@ -24,12 +26,16 @@ class AppLanguageNotifier extends Notifier<String> {
       if (saved != null && (saved == 'en' || saved == 'mr' || saved == 'hi')) {
         state = saved;
         appLanguageValueNotifier.value = saved;
+        unawaited(DynamicTranslationService.warmUpLanguage(saved));
       }
     } catch (_) {}
   }
 
   Future<void> setLanguage(String lang) async {
     if (lang != 'en' && lang != 'mr' && lang != 'hi') return;
+    if (state != lang) {
+      unawaited(DynamicTranslationService.warmUpLanguage(lang));
+    }
     state = lang;
     appLanguageValueNotifier.value = lang;
     try {

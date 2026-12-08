@@ -68,11 +68,18 @@ class AppReportPreviewModal extends StatefulWidget {
 class _AppReportPreviewModalState extends State<AppReportPreviewModal> {
   bool _downloading = false;
   Uint8List? _cachedPdfBytes;
+  Future<Uint8List>? _pendingPdfFuture;
 
-  Future<Uint8List> _getPdfBytes() async {
-    if (_cachedPdfBytes != null) return _cachedPdfBytes!;
-    _cachedPdfBytes = await widget.onBuildPdf();
-    return _cachedPdfBytes!;
+  Future<Uint8List> _getPdfBytes() {
+    if (_cachedPdfBytes != null) return Future.value(_cachedPdfBytes!);
+    _pendingPdfFuture ??= widget.onBuildPdf().then((bytes) {
+      _cachedPdfBytes = bytes;
+      return bytes;
+    }).catchError((Object err, StackTrace st) {
+      _pendingPdfFuture = null;
+      Error.throwWithStackTrace(err, st);
+    });
+    return _pendingPdfFuture!;
   }
 
   Future<void> _handleDownload() async {
