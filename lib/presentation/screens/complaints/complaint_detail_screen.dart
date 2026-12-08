@@ -232,20 +232,21 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
       final isAlreadyRemote = url.startsWith('http://') ||
           url.startsWith('https://') ||
           url.startsWith('data:') ||
+          url.startsWith('r2://') ||
           url.contains('/complaints/');
       if (isAlreadyRemote) {
         uploaded.add(att);
         continue;
       }
-      final xfile = XFile(url);
-      final bytes = await xfile.readAsBytes();
-      final storagePath = await repo.uploadMediaBytes(bytes, att.name.isNotEmpty ? att.name : 'attachment.jpg');
+      final xfile = XFile(url, name: att.name.isNotEmpty ? att.name : 'attachment.jpg');
+      final uploadedRef = await repo.uploadAttachmentFile(xfile);
       uploaded.add(
         ComplaintAttachment(
-          url: storagePath,
-          type: att.type,
-          name: att.name,
-          size: bytes.length,
+          url: uploadedRef.storageKey,
+          type: uploadedRef.compression.mimeType,
+          name: uploadedRef.compression.fileName,
+          size: uploadedRef.compression.compressedSizeBytes,
+          originalSize: uploadedRef.compression.originalSizeBytes,
         ),
       );
     }
@@ -258,6 +259,172 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
       SnackBar(
         content: Text('Failed to update Supabase: $error'),
         backgroundColor: const Color(0xFFDC2626),
+      ),
+    );
+  }
+
+  void _showSuccessSnackBar(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: const Color(0xFF16A34A),
+      ),
+    );
+  }
+
+  void _showConfirmDeleteMediaDialog({
+    required String title,
+    required String message,
+    required Future<void> Function() onConfirm,
+  }) {
+    final lang = ref.read(appLanguageProvider);
+    final cancelText = AppTranslations.pick(lang, en: 'Cancel', mr: 'रद्द करा', hi: 'रद्द करें');
+    final deleteText = AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएं');
+    bool isDeleting = false;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (stCtx, setDlgState) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          title: Row(
+            children: [
+              const Icon(Icons.delete_outline_rounded, color: Color(0xFFDC2626), size: 22),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
+          content: Text(message, style: const TextStyle(fontSize: 13.5, color: Color(0xFF475569))),
+          actions: [
+            TextButton(
+              onPressed: isDeleting ? null : () => Navigator.pop(ctx),
+              child: Text(cancelText, style: const TextStyle(color: Color(0xFF64748B))),
+            ),
+            ElevatedButton(
+              onPressed: isDeleting
+                  ? null
+                  : () async {
+                      setDlgState(() => isDeleting = true);
+                      try {
+                        await onConfirm();
+                        if (ctx.mounted) Navigator.pop(ctx);
+                      } catch (e) {
+                        if (ctx.mounted) setDlgState(() => isDeleting = false);
+                        _showErrorSnackBar(e);
+                      }
+                    },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFDC2626),
+                foregroundColor: Colors.white,
+                elevation: 0,
+              ),
+              child: isDeleting
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    )
+                  : Text(deleteText),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _confirmDeleteComplaintAttachment(ComplaintAttachment att) {
+    final lang = ref.read(appLanguageProvider);
+    _showConfirmDeleteMediaDialog(
+      title: AppTranslations.pick(
+        lang,
+        en: 'Delete Attachment?',
+        mr: 'संलग्न फोटो/फाईल हटवायची का?',
+        hi: 'संलग्न फ़ोटो/फ़ाइल हटाएं?',
+      ),
+      message: AppTranslations.pick(
+        lang,
+        en: 'Are you sure you want to permanently remove this file from the complaint?',
+        mr: 'तुम्हाला ही फाईल तक्रारीमधून कायमची हटवायची आहे का?',
+        hi: 'क्या आप वाकई इस फ़ाइल को शिकायत से स्थायी रूप से हटाना चाहते हैं?',
+      ),
+      onConfirm: () async {
+        await ref.read(complaintsRepoProvider).deleteComplaintAttachment(
+              complaintId: _complaint.id,
+              attachmentUrl: att.url,
+              attachmentName: att.name,
+            );
+        await _refreshComplaint();
+        _showSuccessSnackBar(
+          AppTranslations.pick(
+            lang,
+            en: 'Attachment deleted successfully',
+            mr: 'फाईल यशस्वीरित्या हटवली',
+            hi: 'फ़ाइल सफलतापूर्वक हटाई गई',
+          ),
+        );
+      },
+    );
+  }
+
+  void _confirmDeleteLogImage(int logIndex, int imageIndex, ComplaintAttachment img) {
+    final lang = ref.read(appLanguageProvider);
+    _showConfirmDeleteMediaDialog(
+      title: AppTranslations.pick(
+        lang,
+        en: 'Delete Progress Image?',
+        mr: 'प्रगती फोटो हटवायचा का?',
+        hi: 'प्रगति फ़ोटो हटाएं?',
+      ),
+      message: AppTranslations.pick(
+        lang,
+        en: 'Are you sure you want to permanently remove this image from the progress update?',
+        mr: 'तुम्हाला हा फोटो प्रगती नोंदीमधून कायमचा हटवायचा आहे का?',
+        hi: 'क्या आप वाकई इस फ़ोटो को प्रगति अपडेट से स्थायी रूप से हटाना चाहते हैं?',
+      ),
+      onConfirm: () async {
+        await ref.read(complaintsRepoProvider).deleteProgressLogImage(
+              complaintId: _complaint.id,
+              logIndex: logIndex,
+              imageIndex: imageIndex,
+              imageUrl: img.url,
+            );
+        await _refreshComplaint();
+        _showSuccessSnackBar(
+          AppTranslations.pick(
+            lang,
+            en: 'Image deleted from progress log',
+            mr: 'प्रगती नोंदीतून फोटो यशस्वीरित्या हटवला',
+            hi: 'प्रगति विवरण से फ़ोटो सफलतापूर्वक हटाई गई',
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildMediaDeleteBadge({required VoidCallback onTap, double size = 22}) {
+    final lang = ref.read(appLanguageProvider);
+    return Material(
+      color: const Color(0xFFDC2626).withValues(alpha: 0.92),
+      shape: const CircleBorder(),
+      elevation: 2,
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Tooltip(
+            message: AppTranslations.pick(lang, en: 'Delete image', mr: 'फोटो हटवा', hi: 'फ़ोटो हटाएं'),
+            child: Icon(
+              Icons.delete_outline_rounded,
+              color: Colors.white,
+              size: size * 0.62,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1546,7 +1713,7 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.stretch,
                                       children: [
-                                        _buildTicketOverviewCard(lang),
+                                        _buildTicketOverviewCard(lang, isAdminOrStaff),
                                         const SizedBox(height: 20),
                                         _buildProgressHistorySection(lang, isAdminOrStaff),
                                         const SizedBox(height: 32),
@@ -1577,7 +1744,7 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                             return Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                _buildTicketOverviewCard(lang),
+                                _buildTicketOverviewCard(lang, isAdminOrStaff),
                                 const SizedBox(height: 16),
                                 _buildProgressHistorySection(lang, isAdminOrStaff),
                                 const SizedBox(height: 16),
@@ -1604,7 +1771,7 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
   }
 
   // 1. Top Ticket Overview Card
-  Widget _buildTicketOverviewCard(String lang) {
+  Widget _buildTicketOverviewCard(String lang, bool isAdminOrStaff) {
     final categoryText = _complaint.category;
     final isPr = _complaint.id.startsWith('pr-');
     final isAp = _complaint.id.startsWith('ap-');
@@ -1727,7 +1894,7 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
               _complaint.imageUrl != null ||
               _complaint.videoUrl != null) ...[
             const SizedBox(height: 16),
-            _buildAttachmentsSection(lang),
+            _buildAttachmentsSection(lang, isAdminOrStaff),
           ],
 
           const SizedBox(height: 16),
@@ -1822,7 +1989,7 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
   }
 
   // Attachments UI (Horizontal preview strip matching web preview layout)
-  Widget _buildAttachmentsSection(String lang) {
+  Widget _buildAttachmentsSection(String lang, bool isAdminOrStaff) {
     final allAttachments = <ComplaintAttachment>[];
     final seenUrls = <String>{};
 
@@ -1868,16 +2035,6 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
 
     if (allAttachments.isEmpty) return const SizedBox.shrink();
 
-    final totalStoredBytes = allAttachments.fold<int>(0, (sum, a) => sum + a.size);
-    final totalOrigBytes = allAttachments.fold<int>(
-      0,
-      (sum, a) => sum + (a.originalSize ?? 0),
-    );
-    final hasSavings = totalOrigBytes > totalStoredBytes && totalStoredBytes > 0;
-    final sizeBadgeText = hasSavings
-        ? '${StorageCapGuard.formatBytes(totalOrigBytes)} → ${StorageCapGuard.formatBytes(totalStoredBytes)} (-${(((totalOrigBytes - totalStoredBytes) / totalOrigBytes) * 100).toStringAsFixed(0)}%)'
-        : (totalStoredBytes > 0 ? StorageCapGuard.formatBytes(totalStoredBytes) : '');
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1894,29 +2051,6 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                 color: Color(0xFF0F172A),
               ),
             ),
-            if (sizeBadgeText.isNotEmpty) ...[
-              const SizedBox(width: 8),
-              Flexible(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE0F2FE),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFBAE6FD)),
-                  ),
-                  child: Text(
-                    sizeBadgeText,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF0369A1),
-                    ),
-                  ),
-                ),
-              ),
-            ],
           ],
         ),
         const SizedBox(height: 10),
@@ -1929,7 +2063,7 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
             itemCount: allAttachments.length,
             separatorBuilder: (context, index) => const SizedBox(width: 10),
             itemBuilder: (ctx, idx) {
-              return _buildAttachmentPreviewTile(allAttachments[idx], lang, idx + 1);
+              return _buildAttachmentPreviewTile(allAttachments[idx], lang, idx + 1, isAdminOrStaff);
             },
           ),
         ),
@@ -1938,46 +2072,33 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
   }
 
   // Individual Attachment Preview Tile (Video, Image, Audio, Document)
-  Widget _buildAttachmentPreviewTile(ComplaintAttachment att, String lang, int index) {
-    // 1. VIDEO ATTACHMENT (Embedded video player with HTML5 controls & thumbnail preview)
-    if (att.isVideo) {
-      return Container(
-        width: 165,
-        height: 110,
-        decoration: BoxDecoration(
-          color: Colors.black,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xFFCBD5E1)),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x06000000),
-              blurRadius: 4,
-              offset: Offset(0, 1),
+  Widget _buildAttachmentPreviewTile(ComplaintAttachment att, String lang, int index, bool isAdminOrStaff) {
+    Widget wrapWithDelete(Widget child) {
+      if (!isAdminOrStaff) return child;
+      return Stack(
+        clipBehavior: Clip.none,
+        children: [
+          child,
+          Positioned(
+            top: 5,
+            right: 5,
+            child: _buildMediaDeleteBadge(
+              onTap: () => _confirmDeleteComplaintAttachment(att),
+              size: 24,
             ),
-          ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: buildComplaintVideoPlayer(
-          url: att.url,
-          type: att.type,
-          height: 110,
-        ),
+          ),
+        ],
       );
     }
 
-    // 2. IMAGE ATTACHMENT (Aspect ratio thumbnail with tap to open zoomable lightbox)
-    if (att.isImage) {
-      final caption = att.name.isNotEmpty && att.name != 'Attachment' && att.name != 'Photo'
-          ? att.name
-          : '${AppTranslations.pick(lang, en: 'Photo', mr: 'फोटो', hi: 'फोटो')} #${AppTranslations.formatDigits(index.toString(), lang)}';
-      return InkWell(
-        onTap: () => _openLightbox(att.url, caption),
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          width: 115,
+    // 1. VIDEO ATTACHMENT (Embedded video player with HTML5 controls & thumbnail preview)
+    if (att.isVideo) {
+      return wrapWithDelete(
+        Container(
+          width: 165,
           height: 110,
           decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFC),
+            color: Colors.black,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: const Color(0xFFCBD5E1)),
             boxShadow: const [
@@ -1989,47 +2110,82 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
             ],
           ),
           clipBehavior: Clip.antiAlias,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              _buildNetworkOrFileImage(att.url, fit: BoxFit.cover),
-              if (att.size > 0)
-                Positioned(
-                  left: 6,
-                  bottom: 6,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.68),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      StorageCapGuard.formatBytes(att.size),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
+          child: buildComplaintVideoPlayer(
+            url: att.url,
+            type: att.type,
+            height: 110,
+          ),
+        ),
+      );
+    }
+
+    // 2. IMAGE ATTACHMENT (Aspect ratio thumbnail with tap to open zoomable lightbox)
+    if (att.isImage) {
+      final caption = att.name.isNotEmpty && att.name != 'Attachment' && att.name != 'Photo'
+          ? att.name
+          : '${AppTranslations.pick(lang, en: 'Photo', mr: 'फोटो', hi: 'फोटो')} #${AppTranslations.formatDigits(index.toString(), lang)}';
+      return wrapWithDelete(
+        InkWell(
+          onTap: () => _openLightbox(att.url, caption),
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            width: 115,
+            height: 110,
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFFCBD5E1)),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x06000000),
+                  blurRadius: 4,
+                  offset: Offset(0, 1),
+                ),
+              ],
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                _buildNetworkOrFileImage(att.url, fit: BoxFit.cover),
+                if (att.size > 0)
+                  Positioned(
+                    left: 6,
+                    bottom: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.68),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        StorageCapGuard.formatBytes(att.size),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              Positioned(
-                right: 6,
-                bottom: 6,
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.6),
-                    shape: BoxShape.circle,
+                Positioned(
+                  right: 6,
+                  bottom: 6,
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.6),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.fullscreen_rounded,
+                      color: Colors.white,
+                      size: 15,
+                    ),
                   ),
-                  child: const Icon(
-                    Icons.fullscreen_rounded,
-                    color: Colors.white,
-                    size: 15,
-                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       );
@@ -2037,71 +2193,75 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
 
     // 3. AUDIO ATTACHMENT
     if (att.isAudio) {
-      return Container(
-        width: 150,
-        height: 110,
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF8FAFC),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xFFCBD5E1)),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.audiotrack_rounded, color: Color(0xFF0284C7), size: 30),
-            const SizedBox(height: 6),
-            Text(
-              att.name.isNotEmpty && att.name != 'Attachment' && att.name != 'Audio'
-                  ? att.name
-                  : '${AppTranslations.pick(lang, en: 'Audio', mr: 'ऑडिओ', hi: 'ऑडियो')} #${AppTranslations.formatDigits(index.toString(), lang)}',
-              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
+      return wrapWithDelete(
+        Container(
+          width: 150,
+          height: 110,
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xFFCBD5E1)),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.audiotrack_rounded, color: Color(0xFF0284C7), size: 30),
+              const SizedBox(height: 6),
+              Text(
+                att.name.isNotEmpty && att.name != 'Attachment' && att.name != 'Audio'
+                    ? att.name
+                    : '${AppTranslations.pick(lang, en: 'Audio', mr: 'ऑडिओ', hi: 'ऑडियो')} #${AppTranslations.formatDigits(index.toString(), lang)}',
+                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
         ),
       );
     }
 
     // 4. DOCUMENT / PDF / OTHER ATTACHMENT
-    return InkWell(
-      onTap: () async {
-        final signed = await SupabaseService.instance.getSignedStorageUrl(att.url, bucket: 'documents');
-        final uri = Uri.tryParse(signed);
-        if (uri != null) {
-          launchUrl(uri, mode: LaunchMode.externalApplication);
-        }
-      },
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        width: 125,
-        height: 110,
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF8FAFC),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xFFCBD5E1)),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              att.isPdf ? Icons.picture_as_pdf_rounded : Icons.insert_drive_file_outlined,
-              color: att.isPdf ? const Color(0xFFDC2626) : const Color(0xFF64748B),
-              size: 30,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              att.name.isNotEmpty && att.name != 'Attachment' && att.name != 'Document'
-                  ? att.name
-                  : '${AppTranslations.pick(lang, en: 'Document', mr: 'दस्तऐवज', hi: 'दस्तावेज़')} #${AppTranslations.formatDigits(index.toString(), lang)}',
-              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-            ),
-          ],
+    return wrapWithDelete(
+      InkWell(
+        onTap: () async {
+          final signed = await SupabaseService.instance.getSignedStorageUrl(att.url, bucket: 'documents');
+          final uri = Uri.tryParse(signed);
+          if (uri != null) {
+            launchUrl(uri, mode: LaunchMode.externalApplication);
+          }
+        },
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          width: 125,
+          height: 110,
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xFFCBD5E1)),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                att.isPdf ? Icons.picture_as_pdf_rounded : Icons.insert_drive_file_outlined,
+                color: att.isPdf ? const Color(0xFFDC2626) : const Color(0xFF64748B),
+                size: 30,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                att.name.isNotEmpty && att.name != 'Attachment' && att.name != 'Document'
+                    ? att.name
+                    : '${AppTranslations.pick(lang, en: 'Document', mr: 'दस्तऐवज', hi: 'दस्तावेज़')} #${AppTranslations.formatDigits(index.toString(), lang)}',
+                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -2224,6 +2384,7 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
               itemCount: _pagedUpdates.length,
               itemBuilder: (ctx, idx) {
                 final item = _pagedUpdates[idx];
+                final globalLogIdx = (_updatePage - 1) * _updatePageSize + idx;
                 final isLast = idx == _pagedUpdates.length - 1;
                 final isResolved = item.status.toLowerCase() == 'resolved';
 
@@ -2331,7 +2492,7 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         InkWell(
-                                          onTap: () => _openEditLogModal(idx, item),
+                                          onTap: () => _openEditLogModal(globalLogIdx, item),
                                           borderRadius: BorderRadius.circular(4),
                                           child: const Padding(
                                             padding: EdgeInsets.all(4),
@@ -2340,7 +2501,7 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                                         ),
                                         const SizedBox(width: 2),
                                         InkWell(
-                                          onTap: () => _openDeleteLogDialog(idx),
+                                          onTap: () => _openDeleteLogDialog(globalLogIdx),
                                           borderRadius: BorderRadius.circular(4),
                                           child: const Padding(
                                             padding: EdgeInsets.all(4),
@@ -2372,13 +2533,15 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                                 Wrap(
                                   spacing: 8,
                                   runSpacing: 8,
-                                  children: item.images.map((img) {
-                                    return InkWell(
+                                  children: item.images.asMap().entries.map((entry) {
+                                    final imgIdx = entry.key;
+                                    final img = entry.value;
+                                    final thumb = InkWell(
                                       onTap: () => _openLightbox(img.url, img.name),
                                       borderRadius: BorderRadius.circular(8),
                                       child: Container(
-                                        width: 58,
-                                        height: 58,
+                                        width: 62,
+                                        height: 62,
                                         decoration: BoxDecoration(
                                           color: const Color(0xFFF1F5F9),
                                           borderRadius: BorderRadius.circular(8),
@@ -2387,6 +2550,21 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                                         clipBehavior: Clip.antiAlias,
                                         child: _buildNetworkOrFileImage(img.url, fit: BoxFit.cover),
                                       ),
+                                    );
+                                    if (!isAdminOrStaff) return thumb;
+                                    return Stack(
+                                      clipBehavior: Clip.none,
+                                      children: [
+                                        thumb,
+                                        Positioned(
+                                          top: -5,
+                                          right: -5,
+                                          child: _buildMediaDeleteBadge(
+                                            onTap: () => _confirmDeleteLogImage(globalLogIdx, imgIdx, img),
+                                            size: 20,
+                                          ),
+                                        ),
+                                      ],
                                     );
                                   }).toList(),
                                 ),

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:cross_file/cross_file.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/services/cloudflare_r2_storage_transport.dart';
 import '../../core/services/media_storage_service.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/delta_sync_cache.dart';
@@ -307,11 +308,51 @@ class ComplaintsRepository {
         ? Map<String, dynamic>.from(existingUpdates[logIndex] as Map)
         : <String, dynamic>{};
 
+    final origImagesRaw = original['images'] is List
+        ? List<dynamic>.from(original['images'] as List)
+        : const <dynamic>[];
+
+    // Map kept signed URLs back to their original raw storage paths so DB does not store expiring signed URLs.
+    final normalizedImages = <Map<String, dynamic>>[];
+    for (final img in images) {
+      Map<String, dynamic>? matchedOrig;
+      for (final raw in origImagesRaw) {
+        if (raw is Map) {
+          final m = Map<String, dynamic>.from(raw);
+          final origUrl = m['url']?.toString() ?? '';
+          final origName = m['name']?.toString() ?? '';
+          if (_urlsReferSameObject(origUrl, img.url) ||
+              (origName.isNotEmpty && origName == img.name && img.url.contains('token=') ||
+                  (origName.isNotEmpty && origName == img.name && img.url.contains('X-Amz-Signature=')))) {
+            matchedOrig = m;
+            break;
+          }
+        } else if (raw is String && _urlsReferSameObject(raw, img.url)) {
+          matchedOrig = {'url': raw, 'type': img.type, 'name': img.name, 'size': img.size};
+          break;
+        }
+      }
+      if (matchedOrig != null) {
+        normalizedImages.add(matchedOrig);
+      } else {
+        normalizedImages.add(img.toJson());
+      }
+    }
+
+    // Delete any removed storage objects in the background
+    for (final raw in origImagesRaw) {
+      final origUrl = raw is Map ? (raw['url']?.toString() ?? '') : raw.toString();
+      if (origUrl.isNotEmpty &&
+          !normalizedImages.any((n) => _urlsReferSameObject(n['url']?.toString() ?? '', origUrl))) {
+        await _deleteStorageBestEffort(origUrl);
+      }
+    }
+
     final updatedRecord = {
       ...original,
       'note': note,
       'status': status,
-      'images': images.map((i) => i.toJson()).toList(),
+      'images': normalizedImages,
       'updated_by': updatedBy,
     };
 
@@ -327,14 +368,14 @@ class ComplaintsRepository {
       if (status == 'InProgress') {
         meta['work_in_progress'] = {
           'note': note,
-          'images': images.map((i) => i.toJson()).toList(),
+          'images': normalizedImages,
           'updated_at': original['timestamp'] ?? DateTime.now().toIso8601String(),
           'updated_by': updatedBy,
         };
       } else if (status == 'Resolved') {
         meta['resolution_details'] = {
           'note': note,
-          'images': images.map((i) => i.toJson()).toList(),
+          'images': normalizedImages,
           'resolved_at': original['timestamp'] ?? DateTime.now().toIso8601String(),
           'resolved_by': updatedBy,
         };
@@ -352,6 +393,331 @@ class ComplaintsRepository {
       updateQuery = updateQuery.eq('tenant_id', _tenantId!);
     }
     await updateQuery;
+    await DeltaSyncCache.clear('complaints_${_tenantId ?? 'default'}');
+  }
+
+  /// Deletes a specific attachment (image/video/document) from the main complaint record
+  /// and cleans up the underlying object from R2 / Supabase Storage when applicable.
+  Future<void> deleteComplaintAttachment({
+    required String complaintId,
+    required String attachmentUrl,
+    String? attachmentName,
+  }) async {
+    final table = _getTableForId(complaintId);
+    final actualId = _getActualId(complaintId);
+
+    var query = _client.from(table).select('*').eq('id', actualId);
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
+      query = query.eq('tenant_id', _tenantId!);
+    }
+    final current = await query.maybeSingle();
+    if (current == null) {
+      throw StateError('Complaint record not found');
+    }
+
+    final removedStorageKeys = <String>[];
+    final updateData = <String, dynamic>{};
+
+    // 1. Filter `attachments` JSON array
+    List<dynamic>? remainingAttachments;
+    if (current['attachments'] is List) {
+      final rawList = List<dynamic>.from(current['attachments'] as List);
+      remainingAttachments = [];
+      bool removedOne = false;
+      for (final item in rawList) {
+        final map = item is Map ? Map<String, dynamic>.from(item) : <String, dynamic>{'url': item.toString()};
+        final rawUrl = map['url']?.toString() ?? '';
+        final rawName = map['name']?.toString() ?? '';
+        final isMatch = !removedOne &&
+            (_urlsReferSameObject(rawUrl, attachmentUrl) ||
+                (attachmentName != null &&
+                    attachmentName.isNotEmpty &&
+                    rawName == attachmentName &&
+                    rawList.where((e) => e is Map && e['name']?.toString() == attachmentName).length == 1));
+        if (isMatch) {
+          removedOne = true;
+          if (rawUrl.isNotEmpty) removedStorageKeys.add(rawUrl);
+        } else {
+          remainingAttachments.add(item);
+        }
+      }
+      updateData['attachments'] = remainingAttachments;
+    }
+
+    // 2. Sync `image_url` / `video_url` on `complaints`
+    if (table == 'complaints') {
+      final rawImgUrl = current['image_url']?.toString() ?? '';
+      final rawVidUrl = current['video_url']?.toString() ?? '';
+
+      if (remainingAttachments != null) {
+        String? nextImage;
+        String? nextVideo;
+        for (final item in remainingAttachments) {
+          if (item is Map) {
+            final u = item['url']?.toString() ?? '';
+            final t = item['type']?.toString() ?? '';
+            final att = ComplaintAttachment(
+              url: u,
+              type: t,
+              name: item['name']?.toString() ?? '',
+            );
+            if (nextImage == null && att.isImage && u.isNotEmpty) nextImage = u;
+            if (nextVideo == null && att.isVideo && u.isNotEmpty) nextVideo = u;
+          }
+        }
+        updateData['image_url'] = nextImage;
+        updateData['video_url'] = nextVideo;
+      }
+
+      if (rawImgUrl.isNotEmpty && _urlsReferSameObject(rawImgUrl, attachmentUrl)) {
+        removedStorageKeys.add(rawImgUrl);
+        if (!updateData.containsKey('image_url')) {
+          updateData['image_url'] = null;
+        }
+      }
+      if (rawVidUrl.isNotEmpty && _urlsReferSameObject(rawVidUrl, attachmentUrl)) {
+        removedStorageKeys.add(rawVidUrl);
+        if (!updateData.containsKey('video_url')) {
+          updateData['video_url'] = null;
+        }
+      }
+    }
+
+    // 3. Sync `photos` text[] on `area_problems` (and if present on other tables)
+    if (current['photos'] is List) {
+      final rawPhotos = List<dynamic>.from(current['photos'] as List);
+      final keptPhotos = <dynamic>[];
+      for (final p in rawPhotos) {
+        final ps = p?.toString() ?? '';
+        if (ps.isNotEmpty && _urlsReferSameObject(ps, attachmentUrl)) {
+          removedStorageKeys.add(ps);
+        } else {
+          keptPhotos.add(p);
+        }
+      }
+      updateData['photos'] = keptPhotos;
+    }
+
+    if (table != 'complaints') {
+      updateData['updated_at'] = DateTime.now().toIso8601String();
+    }
+
+    if (updateData.isNotEmpty) {
+      var updateQuery = _client.from(table).update(updateData).eq('id', actualId);
+      if (_tenantId != null && _tenantId!.isNotEmpty) {
+        updateQuery = updateQuery.eq('tenant_id', _tenantId!);
+      }
+      await updateQuery;
+    }
+
+    if (removedStorageKeys.isEmpty) {
+      removedStorageKeys.add(attachmentUrl);
+    }
+    for (final key in removedStorageKeys.toSet()) {
+      await _deleteStorageBestEffort(key);
+    }
+    await DeltaSyncCache.clear('complaints_${_tenantId ?? 'default'}');
+  }
+
+  /// Deletes a single media item from a specific progress log entry and cleans storage.
+  Future<void> deleteProgressLogImage({
+    required String complaintId,
+    required int logIndex,
+    required int imageIndex,
+    required String imageUrl,
+  }) async {
+    final table = _getTableForId(complaintId);
+    final actualId = _getActualId(complaintId);
+
+    var query = _client.from(table).select('description_meta').eq('id', actualId);
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
+      query = query.eq('tenant_id', _tenantId!);
+    }
+    final current = await query.maybeSingle();
+
+    Map<String, dynamic> meta = {};
+    if (current != null && current['description_meta'] != null) {
+      if (current['description_meta'] is Map) {
+        meta = Map<String, dynamic>.from(current['description_meta'] as Map);
+      } else if (current['description_meta'] is String && (current['description_meta'] as String).isNotEmpty) {
+        try {
+          meta = Map<String, dynamic>.from(jsonDecode(current['description_meta'] as String) as Map);
+        } catch (_) {}
+      }
+    }
+
+    final removedKeys = <String>[];
+    final existingUpdates = meta['progress_updates'] is List
+        ? List<dynamic>.from(meta['progress_updates'] as List)
+        : <dynamic>[];
+
+    List<dynamic> removeAtOrMatch(List<dynamic> list) {
+      final out = <dynamic>[];
+      bool removed = false;
+      for (int i = 0; i < list.length; i++) {
+        final item = list[i];
+        final rawUrl = item is Map ? (item['url']?.toString() ?? '') : item.toString();
+        final matchesIndex = i == imageIndex && _urlsReferSameObject(rawUrl, imageUrl);
+        if (!removed && (matchesIndex || _urlsReferSameObject(rawUrl, imageUrl))) {
+          removed = true;
+          if (rawUrl.isNotEmpty) removedKeys.add(rawUrl);
+        } else {
+          out.add(item);
+        }
+      }
+      // Fallback: if URL was signed/transformed and index is valid, remove exact index
+      if (!removed && imageIndex >= 0 && imageIndex < list.length) {
+        final fallbackItem = list[imageIndex];
+        final rawUrl = fallbackItem is Map ? (fallbackItem['url']?.toString() ?? '') : fallbackItem.toString();
+        if (rawUrl.isNotEmpty) removedKeys.add(rawUrl);
+        final copy = List<dynamic>.from(list);
+        copy.removeAt(imageIndex);
+        return copy;
+      }
+      return out;
+    }
+
+    if (logIndex >= 0 && logIndex < existingUpdates.length && existingUpdates[logIndex] is Map) {
+      final logRecord = Map<String, dynamic>.from(existingUpdates[logIndex] as Map);
+      final logImages = logRecord['images'] is List ? List<dynamic>.from(logRecord['images'] as List) : <dynamic>[];
+      final updatedImages = removeAtOrMatch(logImages);
+      logRecord['images'] = updatedImages;
+      existingUpdates[logIndex] = logRecord;
+      meta['progress_updates'] = existingUpdates;
+
+      if (logIndex == existingUpdates.length - 1) {
+        final status = logRecord['status']?.toString() ?? '';
+        if (status == 'InProgress' && meta['work_in_progress'] is Map) {
+          final wip = Map<String, dynamic>.from(meta['work_in_progress'] as Map);
+          wip['images'] = updatedImages;
+          meta['work_in_progress'] = wip;
+        } else if (status == 'Resolved' && meta['resolution_details'] is Map) {
+          final res = Map<String, dynamic>.from(meta['resolution_details'] as Map);
+          res['images'] = updatedImages;
+          meta['resolution_details'] = res;
+        }
+      }
+    } else {
+      // Legacy fallback: direct work_in_progress / resolution_details without progress_updates array
+      if (meta['work_in_progress'] is Map) {
+        final wip = Map<String, dynamic>.from(meta['work_in_progress'] as Map);
+        if (wip['images'] is List) {
+          wip['images'] = removeAtOrMatch(List<dynamic>.from(wip['images'] as List));
+          meta['work_in_progress'] = wip;
+        }
+      }
+      if (meta['resolution_details'] is Map) {
+        final res = Map<String, dynamic>.from(meta['resolution_details'] as Map);
+        if (res['images'] is List) {
+          res['images'] = removeAtOrMatch(List<dynamic>.from(res['images'] as List));
+          meta['resolution_details'] = res;
+        }
+      }
+    }
+
+    final updatePayload = <String, dynamic>{
+      'description_meta': meta,
+      if (table != 'complaints') 'updated_at': DateTime.now().toIso8601String(),
+    };
+
+    var updateQuery = _client.from(table).update(updatePayload).eq('id', actualId);
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
+      updateQuery = updateQuery.eq('tenant_id', _tenantId!);
+    }
+    await updateQuery;
+
+    if (removedKeys.isEmpty) {
+      removedKeys.add(imageUrl);
+    }
+    for (final key in removedKeys.toSet()) {
+      await _deleteStorageBestEffort(key);
+    }
+    await DeltaSyncCache.clear('complaints_${_tenantId ?? 'default'}');
+  }
+
+  static bool _urlsReferSameObject(String storedOrCandidate, String target) {
+    final a = _normalizeComparableStorageKey(storedOrCandidate);
+    final b = _normalizeComparableStorageKey(target);
+    if (a.isEmpty || b.isEmpty) return false;
+    if (a == b) return true;
+    return a.endsWith(b) || b.endsWith(a);
+  }
+
+  static String _normalizeComparableStorageKey(String raw) {
+    var clean = raw.trim().split('?').first;
+    if (clean.isEmpty) return '';
+    if (CloudflareR2MediaStorageTransport.isR2Key(clean)) {
+      return CloudflareR2MediaStorageTransport.stripScheme(clean);
+    }
+    for (final marker in ['/storage/v1/object/sign/', '/storage/v1/object/public/', '/storage/v1/object/']) {
+      if (clean.contains(marker)) {
+        clean = clean.split(marker).last;
+        final slash = clean.indexOf('/');
+        if (slash != -1) {
+          clean = clean.substring(slash + 1);
+        }
+        break;
+      }
+    }
+    while (clean.startsWith('/')) {
+      clean = clean.substring(1);
+    }
+    if (clean.startsWith('documents/')) {
+      clean = clean.substring('documents/'.length);
+    } else if (clean.startsWith('app-assets/')) {
+      clean = clean.substring('app-assets/'.length);
+    }
+    return Uri.decodeFull(clean);
+  }
+
+  Future<void> _deleteStorageBestEffort(String? rawOrUrl) async {
+    if (rawOrUrl == null || rawOrUrl.trim().isEmpty) return;
+    final clean = rawOrUrl.trim();
+
+    if (CloudflareR2MediaStorageTransport.isR2Key(clean)) {
+      try {
+        await CloudflareR2MediaStorageTransport.instance.deleteObject(clean);
+      } catch (_) {}
+      return;
+    }
+
+    String bucket = 'documents';
+    String path = clean.split('?').first;
+    for (final marker in ['/storage/v1/object/sign/', '/storage/v1/object/public/']) {
+      if (path.contains(marker)) {
+        final after = path.split(marker).last;
+        final slash = after.indexOf('/');
+        if (slash != -1) {
+          bucket = after.substring(0, slash);
+          path = after.substring(slash + 1);
+        } else {
+          path = after;
+        }
+        break;
+      }
+    }
+
+    if (path.startsWith('http://') || path.startsWith('https://')) {
+      // Check if an R2 presigned URL or external URL — skip Supabase remove
+      return;
+    }
+
+    while (path.startsWith('/')) {
+      path = path.substring(1);
+    }
+    if (path.startsWith('documents/')) {
+      bucket = 'documents';
+      path = path.substring('documents/'.length);
+    } else if (path.startsWith('app-assets/')) {
+      bucket = 'app-assets';
+      path = path.substring('app-assets/'.length);
+    }
+    path = Uri.decodeFull(path);
+    if (path.isEmpty) return;
+
+    try {
+      await _client.storage.from(bucket).remove([path]);
+    } catch (_) {}
   }
 
   Future<void> deleteProgressLog({
