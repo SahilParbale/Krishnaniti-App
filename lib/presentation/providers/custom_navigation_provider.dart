@@ -434,26 +434,31 @@ const List<String> kDefaultBottomBarSlots = [
 class CustomBottomBarNotifier extends Notifier<List<String>> {
   @override
   List<String> build() {
-    // 1. Start with defaults or cached local slots
-    _initSlots();
-    return List.from(kDefaultBottomBarSlots);
+    // Re-initialize whenever the logged-in user / tenant changes
+    final user = ref.watch(currentUserProvider);
+    Future.microtask(() => _initSlots(user));
+    return _sanitizeForUser(kDefaultBottomBarSlots, user);
   }
 
-  Future<void> _initSlots() async {
+  Future<void> _initSlots(UserModel? user) async {
     final repo = ref.read(barCustomizationRepoProvider);
-    final user = ref.read(currentUserProvider);
 
-    // Load from local storage cache first for instant UI
-    final cached = await repo.getLocalBottomSlots();
+    // Load from tenant/user-scoped local storage cache first for instant UI
+    final cached = await repo.getLocalBottomSlots(
+      userId: user?.id,
+      isStaff: user?.isStaff ?? false,
+    );
+    if (ref.read(currentUserProvider)?.id != user?.id) return;
     if (cached != null && cached.length == 3) {
       state = _sanitizeForUser(cached, user);
     }
 
-    // Then pull latest from Supabase Database
+    // Then pull latest from Supabase Database for this tenant
     final dbResult = await repo.loadFromDatabase(
       userId: user?.id,
       isStaff: user?.isStaff ?? false,
     );
+    if (ref.read(currentUserProvider)?.id != user?.id) return;
     if (dbResult.bottomSlots != null && dbResult.bottomSlots!.length == 3) {
       state = _sanitizeForUser(dbResult.bottomSlots!, user);
     }
@@ -528,25 +533,31 @@ const List<String> kDefaultQuickActionSlots = [
 class CustomQuickActionsNotifier extends Notifier<List<String>> {
   @override
   List<String> build() {
-    _initSlots();
-    return List.from(kDefaultQuickActionSlots);
+    // Re-initialize whenever the logged-in user / tenant changes
+    final user = ref.watch(currentUserProvider);
+    Future.microtask(() => _initSlots(user));
+    return _sanitizeForUser(kDefaultQuickActionSlots, user);
   }
 
-  Future<void> _initSlots() async {
+  Future<void> _initSlots(UserModel? user) async {
     final repo = ref.read(barCustomizationRepoProvider);
-    final user = ref.read(currentUserProvider);
 
-    // Load from local storage cache first
-    final cached = await repo.getLocalQuickSlots();
+    // Load from tenant/user-scoped local storage cache first
+    final cached = await repo.getLocalQuickSlots(
+      userId: user?.id,
+      isStaff: user?.isStaff ?? false,
+    );
+    if (ref.read(currentUserProvider)?.id != user?.id) return;
     if (cached != null && cached.length == 5) {
       state = _sanitizeForUser(cached, user);
     }
 
-    // Pull latest from Supabase Database
+    // Pull latest from Supabase Database for this tenant
     final dbResult = await repo.loadFromDatabase(
       userId: user?.id,
       isStaff: user?.isStaff ?? false,
     );
+    if (ref.read(currentUserProvider)?.id != user?.id) return;
     if (dbResult.quickSlots != null && dbResult.quickSlots!.length == 5) {
       state = _sanitizeForUser(dbResult.quickSlots!, user);
     }

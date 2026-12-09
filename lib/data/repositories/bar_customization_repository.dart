@@ -15,8 +15,16 @@ class BarCustomizationRepository {
   String? get _activeTenantId =>
       SupabaseService.instance.activeTenantId ?? AppConfig.defaultTenantId;
 
-  static const String _prefBottomSlots = 'custom_bottom_bar_slots';
-  static const String _prefQuickSlots = 'custom_quick_action_slots_v5';
+  static const String _prefBottomSlotsPrefix = 'custom_bottom_bar_slots';
+  static const String _prefQuickSlotsPrefix = 'custom_quick_action_slots_v5';
+
+  String _scopedKey(String prefix, {String? userId, bool isStaff = false}) {
+    final tenant = (_activeTenantId ?? 'default').trim();
+    if (isStaff && userId != null && userId.isNotEmpty) {
+      return '${prefix}_${tenant}_staff_$userId';
+    }
+    return '${prefix}_$tenant';
+  }
 
   /// Loads bar customization from Supabase DB (tenants.config).
   /// Falls back to local SharedPreferences if offline or not found.
@@ -70,12 +78,12 @@ class BarCustomizationRepository {
       // Network or RLS failure, keep remote as null to fallback to local storage
     }
 
-    // Cache to local storage if loaded from DB
+    // Cache to local storage scoped by tenant/user if loaded from DB
     if (remoteBottom != null && remoteBottom.isNotEmpty) {
-      await _cacheBottomSlots(remoteBottom);
+      await _cacheBottomSlots(remoteBottom, userId: userId, isStaff: isStaff);
     }
     if (remoteQuick != null && remoteQuick.isNotEmpty) {
-      await _cacheQuickSlots(remoteQuick);
+      await _cacheQuickSlots(remoteQuick, userId: userId, isStaff: isStaff);
     }
 
     return (bottomSlots: remoteBottom, quickSlots: remoteQuick);
@@ -89,12 +97,12 @@ class BarCustomizationRepository {
     String? userId,
     bool isStaff = false,
   }) async {
-    // 1. Immediately cache locally
+    // 1. Immediately cache locally (scoped by tenant/user)
     if (bottomSlots != null) {
-      await _cacheBottomSlots(bottomSlots);
+      await _cacheBottomSlots(bottomSlots, userId: userId, isStaff: isStaff);
     }
     if (quickSlots != null) {
-      await _cacheQuickSlots(quickSlots);
+      await _cacheQuickSlots(quickSlots, userId: userId, isStaff: isStaff);
     }
 
     // 2. Persist to Supabase Database
@@ -153,33 +161,57 @@ class BarCustomizationRepository {
     }
   }
 
-  Future<void> _cacheBottomSlots(List<String> slots) async {
+  Future<void> _cacheBottomSlots(
+    List<String> slots, {
+    String? userId,
+    bool isStaff = false,
+  }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(_prefBottomSlots, slots);
+      await prefs.setStringList(
+        _scopedKey(_prefBottomSlotsPrefix, userId: userId, isStaff: isStaff),
+        slots,
+      );
     } catch (_) {}
   }
 
-  Future<void> _cacheQuickSlots(List<String> slots) async {
+  Future<void> _cacheQuickSlots(
+    List<String> slots, {
+    String? userId,
+    bool isStaff = false,
+  }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(_prefQuickSlots, slots);
+      await prefs.setStringList(
+        _scopedKey(_prefQuickSlotsPrefix, userId: userId, isStaff: isStaff),
+        slots,
+      );
     } catch (_) {}
   }
 
-  Future<List<String>?> getLocalBottomSlots() async {
+  Future<List<String>?> getLocalBottomSlots({
+    String? userId,
+    bool isStaff = false,
+  }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      return prefs.getStringList(_prefBottomSlots);
+      return prefs.getStringList(
+        _scopedKey(_prefBottomSlotsPrefix, userId: userId, isStaff: isStaff),
+      );
     } catch (_) {
       return null;
     }
   }
 
-  Future<List<String>?> getLocalQuickSlots() async {
+  Future<List<String>?> getLocalQuickSlots({
+    String? userId,
+    bool isStaff = false,
+  }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      return prefs.getStringList(_prefQuickSlots);
+      return prefs.getStringList(
+        _scopedKey(_prefQuickSlotsPrefix, userId: userId, isStaff: isStaff),
+      );
     } catch (_) {
       return null;
     }
