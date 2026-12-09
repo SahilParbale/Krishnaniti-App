@@ -212,8 +212,11 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - run: |
-          [ -f lib/core/constants/app_config.dart ] || cp lib/core/constants/app_config.example.dart lib/core/constants/app_config.dart
+      - shell: pwsh
+        run: |
+          if (-not (Test-Path "lib/core/constants/app_config.dart")) {
+            Copy-Item "lib/core/constants/app_config.example.dart" "lib/core/constants/app_config.dart"
+          }
           flutter config --enable-windows-desktop
           flutter pub get
 

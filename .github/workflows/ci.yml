@@ -262,8 +262,11 @@ jobs:
           cache: true
 
       - name: Enable Windows desktop & fetch dependencies
+        shell: pwsh
         run: |
-          [ -f lib/core/constants/app_config.dart ] || cp lib/core/constants/app_config.example.dart lib/core/constants/app_config.dart
+          if (-not (Test-Path "lib/core/constants/app_config.dart")) {
+            Copy-Item "lib/core/constants/app_config.example.dart" "lib/core/constants/app_config.dart"
+          }
           flutter config --enable-windows-desktop
           flutter pub get
 
