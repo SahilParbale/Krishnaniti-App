@@ -1,0 +1,358 @@
+name: Krishnaniti Mobile & Desktop CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Which platform pipeline to run'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - mobile
+          - desktop
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.44.0'
+  JAVA_VERSION: '17'
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # 1. Change detection between Shared core/data, Mobile UI/native, Desktop UI/native
+  # ---------------------------------------------------------------------------
+  changes:
+    name: Detect Mobile & Desktop Scope
+    runs-on: ubuntu-latest
+    outputs:
+      run_mobile: ${{ steps.scope.outputs.run_mobile }}
+      run_desktop: ${{ steps.scope.outputs.run_desktop }}
+      run_ios: ${{ steps.scope.outputs.run_ios }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Determine affected targets
+        id: scope
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TARGET="${{ github.event.inputs.target }}"
+            if [ "$TARGET" = "mobile" ]; then
+              echo "run_mobile=true" >> "$GITHUB_OUTPUT"
+              echo "run_desktop=false" >> "$GITHUB_OUTPUT"
+              echo "run_ios=true" >> "$GITHUB_OUTPUT"
+            elif [ "$TARGET" = "desktop" ]; then
+              echo "run_mobile=false" >> "$GITHUB_OUTPUT"
+              echo "run_desktop=true" >> "$GITHUB_OUTPUT"
+              echo "run_ios=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "run_mobile=true" >> "$GITHUB_OUTPUT"
+              echo "run_desktop=true" >> "$GITHUB_OUTPUT"
+              echo "run_ios=true" >> "$GITHUB_OUTPUT"
+            fi
+            exit 0
+          fi
+
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref_name }}" = "main" ]; then
+            echo "run_mobile=true" >> "$GITHUB_OUTPUT"
+            echo "run_desktop=true" >> "$GITHUB_OUTPUT"
+            echo "run_ios=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          BASE_REF="${{ github.event.pull_request.base.sha || 'HEAD~1' }}"
+          CHANGED=$(git diff --name-only "$BASE_REF" HEAD || true)
+
+          SHARED=false
+          MOBILE=false
+          DESKTOP=false
+          IOS=false
+
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            case "$file" in
+              lib/core/*|lib/data/*|lib/main.dart|lib/presentation/navigation/*|lib/presentation/providers/*|lib/presentation/widgets/*|pubspec.*|analysis_options.yaml|.github/workflows/*)
+                SHARED=true ;;
+              android/*|lib/presentation/screens/*)
+                MOBILE=true ;;
+              ios/*)
+                MOBILE=true
+                IOS=true ;;
+              windows/*|web/*|lib/presentation/desktop/*)
+                DESKTOP=true ;;
+            esac
+          done <<< "$CHANGED"
+
+          if [ "$SHARED" = "true" ]; then
+            MOBILE=true
+            DESKTOP=true
+          fi
+
+          echo "run_mobile=$MOBILE" >> "$GITHUB_OUTPUT"
+          echo "run_desktop=$DESKTOP" >> "$GITHUB_OUTPUT"
+          echo "run_ios=$IOS" >> "$GITHUB_OUTPUT"
+
+  # ---------------------------------------------------------------------------
+  # 2. Shared Quality Gate (Analyze + Unit & Widget Tests across Mobile & Desktop)
+  # ---------------------------------------------------------------------------
+  quality-gate:
+    name: Shared Analyze & Test Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+
+      - name: Install Dart/Flutter dependencies
+        run: |
+          [ -f lib/core/constants/app_config.dart ] || cp lib/core/constants/app_config.example.dart lib/core/constants/app_config.dart
+          flutter pub get
+
+      - name: Static Analysis (lib & test)
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings lib test
+
+      - name: Run Flutter unit & adaptive widget tests
+        run: flutter test --reporter expanded
+
+  # ---------------------------------------------------------------------------
+  # 3. Mobile Pipeline: Android (APK + AAB)
+  # ---------------------------------------------------------------------------
+  build-mobile-android:
+    name: Mobile Build (Android APK & AAB)
+    needs: [changes, quality-gate]
+    if: needs.changes.outputs.run_mobile == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: 'gradle'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        run: |
+          [ -f lib/core/constants/app_config.dart ] || cp lib/core/constants/app_config.example.dart lib/core/constants/app_config.dart
+          flutter pub get
+
+      - name: Configure optional Android release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/release-keystore.jks
+            cat <<EOF > android/key.properties
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=release-keystore.jks
+          EOF
+            echo "Configured Android release signing keystore."
+          else
+            echo "ANDROID_KEYSTORE_BASE64 secret not set; falling back to Gradle default signingConfig."
+          fi
+
+      - name: Build Android Release APK
+        run: flutter build apk --release
+
+      - name: Build Android App Bundle (AAB)
+        run: flutter build appbundle --release
+
+      - name: Upload Mobile Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: krishnaniti-mobile-android-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14
+
+      - name: Upload Mobile Android AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: krishnaniti-mobile-android-aab
+          path: build/app/outputs/bundle/release/app-release.aab
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  # 4. Mobile Pipeline: iOS (unsigned archive on macOS runner)
+  # ---------------------------------------------------------------------------
+  build-mobile-ios:
+    name: Mobile Build (iOS)
+    needs: [changes, quality-gate]
+    if: needs.changes.outputs.run_ios == 'true'
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        run: |
+          [ -f lib/core/constants/app_config.dart ] || cp lib/core/constants/app_config.example.dart lib/core/constants/app_config.dart
+          flutter pub get
+
+      - name: Build iOS (no-codesign)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
+          zip -r krishnaniti-mobile-ios-unsigned.ipa Payload
+
+      - name: Upload Mobile iOS IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: krishnaniti-mobile-ios
+          path: krishnaniti-mobile-ios-unsigned.ipa
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  # 5. Desktop Pipeline: Windows (.exe bundle)
+  # ---------------------------------------------------------------------------
+  build-desktop-windows:
+    name: Desktop Build (Windows)
+    needs: [changes, quality-gate]
+    if: needs.changes.outputs.run_desktop == 'true'
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+
+      - name: Enable Windows desktop & fetch dependencies
+        run: |
+          [ -f lib/core/constants/app_config.dart ] || cp lib/core/constants/app_config.example.dart lib/core/constants/app_config.dart
+          flutter config --enable-windows-desktop
+          flutter pub get
+
+      - name: Build Windows Desktop Release
+        run: flutter build windows --release
+
+      - name: Package Windows Desktop Archive
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "build/windows/x64/runner/Release/*" -DestinationPath "krishnaniti-desktop-windows.zip" -Force
+
+      - name: Upload Desktop Windows Archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: krishnaniti-desktop-windows
+          path: krishnaniti-desktop-windows.zip
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  # 6. Desktop / Portal Pipeline: Flutter Web Build
+  # ---------------------------------------------------------------------------
+  build-desktop-web:
+    name: Desktop Build (Flutter Web)
+    needs: [changes, quality-gate]
+    if: needs.changes.outputs.run_desktop == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        run: |
+          [ -f lib/core/constants/app_config.dart ] || cp lib/core/constants/app_config.example.dart lib/core/constants/app_config.dart
+          flutter pub get
+
+      - name: Build Flutter Web Release
+        run: flutter build web --release
+
+      - name: Package Flutter Web Archive
+        run: tar -czf krishnaniti-desktop-web.tar.gz -C build/web .
+
+      - name: Upload Desktop Web Bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: krishnaniti-desktop-web
+          path: krishnaniti-desktop-web.tar.gz
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  # 7. Unified CI Summary Gate (Required status check for Mobile + Desktop)
+  # ---------------------------------------------------------------------------
+  ci-summary:
+    name: Unified Mobile & Desktop Gate
+    needs:
+      - changes
+      - quality-gate
+      - build-mobile-android
+      - build-mobile-ios
+      - build-desktop-windows
+      - build-desktop-web
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write summary & enforce pipeline status
+        shell: bash
+        run: |
+          {
+            echo "### Krishnaniti CI Results"
+            echo ""
+            echo "| Pipeline | Scope Executed | Result |"
+            echo "|---|---|---|"
+            echo "| Shared Analyze & Test | always | ${{ needs.quality-gate.result }} |"
+            echo "| Mobile Android (APK & AAB) | ${{ needs.changes.outputs.run_mobile }} | ${{ needs.build-mobile-android.result }} |"
+            echo "| Mobile iOS | ${{ needs.changes.outputs.run_ios }} | ${{ needs.build-mobile-ios.result }} |"
+            echo "| Desktop Windows | ${{ needs.changes.outputs.run_desktop }} | ${{ needs.build-desktop-windows.result }} |"
+            echo "| Desktop Web | ${{ needs.changes.outputs.run_desktop }} | ${{ needs.build-desktop-web.result }} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          for res in "${{ needs.quality-gate.result }}" "${{ needs.build-mobile-android.result }}" "${{ needs.build-mobile-ios.result }}" "${{ needs.build-desktop-windows.result }}" "${{ needs.build-desktop-web.result }}"; do
+            if [ "$res" = "failure" ] || [ "$res" = "cancelled" ]; then
+              echo "One or more required jobs failed or were cancelled ($res)."
+              exit 1
+            fi
+          done
+
