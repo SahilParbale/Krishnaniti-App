@@ -15,6 +15,7 @@ import '../../widgets/app_shimmer_card.dart';
 import 'social_org_detail_screen.dart';
 import 'social_org_report_generator.dart';
 import '../../widgets/app_dropdown.dart';
+import '../../widgets/mobile_overview_card.dart';
 
 class SocialOrganizationsScreen extends ConsumerStatefulWidget {
   const SocialOrganizationsScreen({super.key});
@@ -1227,63 +1228,25 @@ class _SocialOrganizationsScreenState extends ConsumerState<SocialOrganizationsS
         onRefresh: _loadOrganizations,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 80),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ==========================================
-              // 1. KPI STAT CARDS
-              // ==========================================
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildKpiCard(
-                      title: AppTranslations.pick(lang, en: 'Total Registered', mr: 'एकूण नोंदणी', hi: 'कुल पंजीकृत'),
-                      value: AppTranslations.formatDigits(_stats['total'] ?? 0, lang),
-                      icon: Icons.layers_rounded,
-                      color: const Color(0xFF0284C7),
-                      bg: const Color(0xFFF0F9FF),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _buildKpiCard(
-                      title: AppTranslations.pick(lang, en: 'NGOs', mr: 'एनजीओ', hi: 'एनजीओ'),
-                      value: AppTranslations.formatDigits(_stats['ngos'] ?? 0, lang),
-                      icon: Icons.apartment_rounded,
-                      color: const Color(0xFF4338CA),
-                      bg: const Color(0xFFEEF2FF),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _buildKpiCard(
-                      title: AppTranslations.pick(lang, en: 'Sports Clubs', mr: 'क्रीडा क्लब', hi: 'खेल क्लब'),
-                      value: AppTranslations.formatDigits(_stats['sports'] ?? 0, lang),
-                      icon: Icons.sports_cricket_rounded,
-                      color: const Color(0xFF059669),
-                      bg: const Color(0xFFECFDF5),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _buildKpiCard(
-                      title: AppTranslations.pick(lang, en: 'Festival Mandals', mr: 'उत्सव मंडळे', hi: 'उत्सव मंडल'),
-                      value: AppTranslations.formatDigits(_stats['mandals'] ?? 0, lang),
-                      icon: Icons.auto_awesome_rounded,
-                      color: const Color(0xFFD97706),
-                      bg: const Color(0xFFFFFBEB),
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 16),
-
-              // ==========================================
-              // 2. SEARCH & VIEW TOGGLE
-              // ==========================================
-              Row(
+              // Organizations Overview Card
+              MobileOverviewCard(
+                title: AppTranslations.pick(
+                  lang,
+                  en: 'Organizations Overview',
+                  mr: 'सामाजिक संस्था आढावा',
+                  hi: 'संगठन अवलोकन',
+                ),
+                count: _organizations.length,
+                lang: lang,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // 2. SEARCH & VIEW TOGGLE
+                    Row(
                 children: [
                   Expanded(
                     child: Container(
@@ -1535,8 +1498,11 @@ class _SocialOrganizationsScreenState extends ConsumerState<SocialOrganizationsS
                   isMarathi: lang == 'mr',
                 ),
               ],
+                  ],
+                ),
+              ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 60),
             ],
           ),
         ),

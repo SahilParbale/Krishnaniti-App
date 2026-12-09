@@ -17,6 +17,7 @@ import '../../widgets/app_shimmer_card.dart';
 import 'team_member_profile_screen.dart';
 import 'team_report_generator.dart';
 import '../../widgets/app_dropdown.dart';
+import '../../widgets/mobile_overview_card.dart';
 
 class TeamScreen extends ConsumerStatefulWidget {
   const TeamScreen({super.key});
@@ -1235,41 +1236,51 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
               onRefresh: _loadTeam,
               color: const Color(0xFF0284C7),
               child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 80),
                 children: [
-                  // KPI Header Strip
-                  _buildKpiStrip(totalMembers, officeCount, partyCount, coopCount, lang),
-                  const SizedBox(height: 14),
-
-                  // Search Bar
-                  _buildSearchBar(filtered, lang),
-                  const SizedBox(height: 10),
-
-                  // Category Tabs & View Mode Row
-                  _buildCategoryTabsBar(filtered.length, lang),
-                  const SizedBox(height: 14),
-
-                  // Team Members List (Cards or Table)
-                  if (filtered.isEmpty)
-                    _buildEmptyState(lang)
-                  else if (_viewMode == 'table')
-                    _buildTableView(_visibleMembers, lang)
-                  else
-                    ..._visibleMembers.map((m) => _buildTeamCard(m, lang)),
-
-                  if (!_isLoading && filtered.isNotEmpty)
-                    AppLoadMoreFooter(
-                      currentCount: _visibleMembers.length,
-                      totalCount: filtered.length,
-                      pageSize: 20,
-                      onLoadMore: () {
-                        setState(() => _displayedLimit += 20);
-                      },
-                      label: AppTranslations.pick(lang, en: 'members', mr: 'सदस्य', hi: 'सदस्य'),
-                      isMarathi: lang == 'mr',
+                  // Team Overview Card
+                  MobileOverviewCard(
+                    title: AppTranslations.pick(
+                      lang,
+                      en: 'Team Overview',
+                      mr: 'टीम आढावा',
+                      hi: 'टीम अवलोकन',
                     ),
+                    count: filtered.length,
+                    lang: lang,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Search Bar
+                        _buildSearchBar(filtered, lang),
+                        const SizedBox(height: 10),
 
-                  const SizedBox(height: 80),
+                        // Category Tabs & View Mode Row
+                        _buildCategoryTabsBar(filtered.length, lang),
+                        const SizedBox(height: 14),
+
+                        // Team Members List (Cards or Table)
+                        if (filtered.isEmpty)
+                          _buildEmptyState(lang)
+                        else if (_viewMode == 'table')
+                          _buildTableView(_visibleMembers, lang)
+                        else
+                          ..._visibleMembers.map((m) => _buildTeamCard(m, lang)),
+
+                        if (!_isLoading && filtered.isNotEmpty)
+                          AppLoadMoreFooter(
+                            currentCount: _visibleMembers.length,
+                            totalCount: filtered.length,
+                            pageSize: 20,
+                            onLoadMore: () {
+                              setState(() => _displayedLimit += 20);
+                            },
+                            label: AppTranslations.pick(lang, en: 'members', mr: 'सदस्य', hi: 'सदस्य'),
+                            isMarathi: lang == 'mr',
+                          ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),

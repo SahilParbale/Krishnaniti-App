@@ -13,6 +13,7 @@ import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
 import 'ai_content_detail_screen.dart';
 import 'ai_content_report_generator.dart';
+import '../../widgets/mobile_overview_card.dart';
 
 class AiContentStudioScreen extends ConsumerStatefulWidget {
   const AiContentStudioScreen({super.key});
@@ -435,85 +436,89 @@ class _AiContentStudioScreenState extends ConsumerState<AiContentStudioScreen>
             ? const Center(
                 child: CircularProgressIndicator(color: Color(0xFF0284C7)),
               )
-            : Column(
-                children: [
-                  Container(
-                    color: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Container(
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF1F5F9),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: TabBar(
-                              controller: _tabController,
-                              indicator: BoxDecoration(
-                                color: const Color(0xFF0284C7),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              labelColor: Colors.white,
-                              unselectedLabelColor: const Color(0xFF64748B),
-                              labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                              dividerColor: Colors.transparent,
-                              tabs: [
-                                Tab(
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      const Icon(Icons.edit_note_rounded, size: 16),
-                                      const SizedBox(width: 6),
-                                      Flexible(
-                                        child: Text(
-                                          lang == 'mr' ? 'कंटेंट तयार करा' : (lang == 'hi' ? 'कंटेंट बनाएं' : 'Create Content'),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Tab(
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      const Icon(Icons.history_rounded, size: 16),
-                                      const SizedBox(width: 6),
-                                      Flexible(
-                                        child: Text(
-                                          '${AppTranslations.pick(lang, en: "History", mr: "इतिहास", hi: "इतिहास")} (${AppTranslations.formatDigits(_allHistory.length, lang)})',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
+            : Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                child: MobileOverviewCard(
+                  title: AppTranslations.pick(
+                    lang,
+                    en: 'Content Studio Overview',
+                    mr: 'कंटेंट स्टुडिओ आढावा',
+                    hi: 'कंटेंट स्टूडियो अवलोकन',
+                  ),
+                  count: _allHistory.length,
+                  lang: lang,
+                  expandChild: true,
+                  trailing: AppPdfButton.icon(
+                    tooltip: AppTranslations.getDownloadReport(lang),
+                    onPressed: _exportDossierPdf,
+                  ),
+                  child: Column(
+                    children: [
+                      Container(
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: TabBar(
+                          controller: _tabController,
+                          indicator: BoxDecoration(
+                            color: const Color(0xFF0284C7),
+                            borderRadius: BorderRadius.circular(8),
                           ),
+                          labelColor: Colors.white,
+                          unselectedLabelColor: const Color(0xFF64748B),
+                          labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                          dividerColor: Colors.transparent,
+                          tabs: [
+                            Tab(
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(Icons.edit_note_rounded, size: 16),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      lang == 'mr' ? 'कंटेंट तयार करा' : (lang == 'hi' ? 'कंटेंट बनाएं' : 'Create Content'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Tab(
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(Icons.history_rounded, size: 16),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      '${AppTranslations.pick(lang, en: "History", mr: "इतिहास", hi: "इतिहास")} (${AppTranslations.formatDigits(_allHistory.length, lang)})',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 8),
-                        AppPdfButton.icon(
-                          tooltip: AppTranslations.getDownloadReport(lang),
-                          onPressed: _exportDossierPdf,
+                      ),
+                      const SizedBox(height: 10),
+                      Expanded(
+                        child: TabBarView(
+                          controller: _tabController,
+                          children: [
+                            _buildStudioTab(lang),
+                            _buildHistoryTab(lang),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  Expanded(
-                    child: TabBarView(
-                      controller: _tabController,
-                      children: [
-                        _buildStudioTab(lang),
-                        _buildHistoryTab(lang),
-                      ],
-                    ),
-                  ),
-                ],
+                ),
               ),
       ),
     );

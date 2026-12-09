@@ -12,6 +12,7 @@ import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_dropdown.dart';
 import 'social_analytics_report_generator.dart';
 import 'social_post_detail_screen.dart';
+import '../../widgets/mobile_overview_card.dart';
 
 class SocialAnalyticsScreen extends ConsumerStatefulWidget {
   const SocialAnalyticsScreen({super.key});
@@ -381,17 +382,7 @@ class _SocialAnalyticsScreenState extends ConsumerState<SocialAnalyticsScreen> {
                     _buildConnectChannelsBar(lang),
                     const SizedBox(height: 14),
 
-                    // 2) 4 EXECUTIVE SUMMARY KPI CARDS
-                    _buildKpiCardsRow(
-                      reach: totalReach > 0 ? totalReach : 45200,
-                      likes: totalLikes,
-                      comments: totalComments,
-                      shares: totalShares,
-                      lang: lang,
-                    ),
-                    const SizedBox(height: 14),
-
-                    // 3) GROWTH & ENGAGEMENT HIGHLIGHT BANNER
+                    // 2) GROWTH & ENGAGEMENT HIGHLIGHT BANNER
                     _buildGrowthBanner(lang),
                     const SizedBox(height: 14),
 
@@ -399,9 +390,22 @@ class _SocialAnalyticsScreenState extends ConsumerState<SocialAnalyticsScreen> {
                     _buildBirthdaysSection(lang),
                     const SizedBox(height: 16),
 
-                    // 5) FILTER & SEARCH STRIP
-                    _buildFilterSection(lang),
-                    const SizedBox(height: 12),
+                    // 5) SOCIAL POSTS OVERVIEW CARD
+                    MobileOverviewCard(
+                      title: AppTranslations.pick(
+                        lang,
+                        en: 'Social Posts Overview',
+                        mr: 'सोशल पोस्ट आढावा',
+                        hi: 'सोशल पोस्ट अवलोकन',
+                      ),
+                      count: filtered.length,
+                      lang: lang,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // FILTER & SEARCH STRIP
+                          _buildFilterSection(lang),
+                          const SizedBox(height: 12),
 
                     // 6) POSTS COUNT & SORT BAR
                     Row(
@@ -481,6 +485,9 @@ class _SocialAnalyticsScreenState extends ConsumerState<SocialAnalyticsScreen> {
                       ...filtered.map((post) => _buildPostFeedCard(post, lang))
                     else
                       _buildPostsTableView(filtered, lang),
+                        ],
+                      ),
+                    ),
 
                     const SizedBox(height: 24),
                   ],

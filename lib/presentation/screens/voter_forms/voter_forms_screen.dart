@@ -15,6 +15,7 @@ import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
+import '../../widgets/mobile_overview_card.dart';
 
 class VoterFormsScreen extends ConsumerStatefulWidget {
   const VoterFormsScreen({super.key});
@@ -884,85 +885,97 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen> with Single
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
-      body: Column(
-        children: [
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            alignment: Alignment.centerLeft,
-            child: Container(
-              height: 40,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: TabBar(
-                controller: _tabController,
-                indicator: BoxDecoration(
-                  color: const Color(0xFF0284C7),
-                  borderRadius: BorderRadius.circular(8),
+      body: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+        child: MobileOverviewCard(
+          title: AppTranslations.pick(
+            lang,
+            en: 'Voter Forms Overview',
+            mr: 'मतदार अर्ज आढावा',
+            hi: 'मतदाता फॉर्म अवलोकन',
+          ),
+          lang: lang,
+          expandChild: true,
+          child: Column(
+            children: [
+              Container(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: TabBar(
+                    controller: _tabController,
+                    indicator: BoxDecoration(
+                      color: const Color(0xFF0284C7),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    labelColor: Colors.white,
+                    unselectedLabelColor: const Color(0xFF64748B),
+                    labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    dividerColor: Colors.transparent,
+                    tabs: [
+                      Tab(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.description_outlined, size: 16),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                AppTranslations.pick(
+                                  lang,
+                                  en: 'ECI Forms & Guides',
+                                  mr: 'निवडणूक अर्ज व माहिती',
+                                  hi: 'चुनाव फॉर्म व दिशानिर्देश',
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Tab(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.history_edu_outlined, size: 16),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                AppTranslations.pick(
+                                  lang,
+                                  en: 'Application History',
+                                  mr: 'अर्जांचा इतिहास',
+                                  hi: 'आवेदन इतिहास',
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                labelColor: Colors.white,
-                unselectedLabelColor: const Color(0xFF64748B),
-                labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                dividerColor: Colors.transparent,
-                tabs: [
-                  Tab(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.description_outlined, size: 16),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            AppTranslations.pick(
-                              lang,
-                              en: 'ECI Forms & Guides',
-                              mr: 'निवडणूक अर्ज व माहिती',
-                              hi: 'चुनाव फॉर्म व दिशानिर्देश',
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Tab(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.history_edu_outlined, size: 16),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            AppTranslations.pick(
-                              lang,
-                              en: 'Application History',
-                              mr: 'अर्जांचा इतिहास',
-                              hi: 'आवेदन इतिहास',
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
               ),
-            ),
+              const SizedBox(height: 10),
+              Expanded(
+                child: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    _buildOfficialFormsTab(lang),
+                    _buildApplicationsHistoryTab(lang),
+                  ],
+                ),
+              ),
+            ],
           ),
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _buildOfficialFormsTab(lang),
-                _buildApplicationsHistoryTab(lang),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -1445,11 +1458,6 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen> with Single
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 4 KPI Summary Widgets
-          _buildStatsGrid(lang),
-
-          const SizedBox(height: 16),
-
           // Search and Filters Bar
           _buildSearchAndFilters(lang),
 

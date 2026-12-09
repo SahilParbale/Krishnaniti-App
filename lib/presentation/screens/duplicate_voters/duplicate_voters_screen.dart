@@ -13,6 +13,7 @@ import '../../providers/language_provider.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
+import '../../widgets/mobile_overview_card.dart';
 
 class DuplicateVotersScreen extends ConsumerStatefulWidget {
   const DuplicateVotersScreen({super.key});
@@ -268,19 +269,27 @@ class _DuplicateVotersScreenState extends ConsumerState<DuplicateVotersScreen> {
         onRefresh: _loadDuplicates,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 3 KPI Metric Cards
-              _buildStatsRow(lang),
+              // Duplicate Voters Overview Card
+              MobileOverviewCard(
+                title: AppTranslations.pick(
+                  lang,
+                  en: 'Duplicate Voters Overview',
+                  mr: 'दुबार मतदार आढावा',
+                  hi: 'डुप्लिकेट मतदाता अवलोकन',
+                ),
+                count: _duplicateGroups.length,
+                lang: lang,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Search & Match Type Selector
+                    _buildSearchAndFilters(lang),
 
-              const SizedBox(height: 16),
-
-              // Search & Match Type Selector
-              _buildSearchAndFilters(lang),
-
-              const SizedBox(height: 14),
+                    const SizedBox(height: 14),
 
               // Controls Bar (Expand / Collapse All & Counts)
               Wrap(
@@ -367,6 +376,9 @@ class _DuplicateVotersScreenState extends ConsumerState<DuplicateVotersScreen> {
                   label: AppTranslations.pick(lang, en: 'groups', mr: 'गट', hi: 'समूह'),
                   isMarathi: lang == 'mr',
                 ),
+                  ],
+                ),
+              ),
 
               const SizedBox(height: 40),
             ],

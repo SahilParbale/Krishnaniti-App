@@ -13,6 +13,7 @@ import '../../widgets/app_pdf_button.dart';
 import 'opposition_detail_screen.dart';
 import 'opposition_report_generator.dart';
 import '../../widgets/app_dropdown.dart';
+import '../../widgets/mobile_overview_card.dart';
 
 class OppositionScreen extends ConsumerStatefulWidget {
   const OppositionScreen({super.key});
@@ -752,10 +753,19 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen> {
         onRefresh: _loadOppositionData,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 80),
+          child: MobileOverviewCard(
+            title: AppTranslations.pick(
+              lang,
+              en: 'Opposition Overview',
+              mr: 'विरोधक आढावा',
+              hi: 'विपक्ष अवलोकन',
+            ),
+            count: _members.length,
+            lang: lang,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
               // ==========================================
               // 2. SEARCH & VIEW TOGGLE
               // ==========================================
@@ -969,9 +979,8 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen> {
               else
                 // SPREADSHEET TABLE VIEW
                 _buildSpreadsheetTable(repo, lang),
-
-              const SizedBox(height: 30),
             ],
+          ),
           ),
         ),
       ),

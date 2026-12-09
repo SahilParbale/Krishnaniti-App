@@ -12,6 +12,7 @@ import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
+import '../../widgets/mobile_overview_card.dart';
 import 'scheme_detail_screen.dart';
 import 'scheme_report_generator.dart';
 import '../../widgets/app_dropdown.dart';
@@ -1048,43 +1049,59 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                 padding: EdgeInsets.all(16),
                 child: AppShimmerList(count: 6),
               )
-            : Column(
-                children: [
-                  // 1) PRIMARY TABS: Schemes vs Applications
-                  Container(
-                    color: Colors.white,
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            _buildPrimaryTab(
-                              id: 'schemes',
-                              label: AppTranslations.pick(lang, en: 'Schemes', mr: 'शासकीय योजना', hi: 'सरकारी योजनाएं'),
-                              count: _schemes.length,
-                              lang: lang,
-                              isActive: _activeTab == 'schemes',
-                            ),
-                            _buildPrimaryTab(
-                              id: 'applications',
-                              label: AppTranslations.pick(lang, en: 'Applications', mr: 'लाभार्थी व अर्ज', hi: 'लाभार्थी व आवेदन'),
-                              count: _applications.length,
-                              lang: lang,
-                              isActive: _activeTab == 'applications',
-                            ),
-                          ],
+            : Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                child: MobileOverviewCard(
+                  title: _activeTab == 'schemes'
+                      ? AppTranslations.pick(
+                          lang,
+                          en: 'Schemes Overview',
+                          mr: 'योजना आढावा',
+                          hi: 'योजना अवलोकन',
+                        )
+                      : AppTranslations.pick(
+                          lang,
+                          en: 'Applications Overview',
+                          mr: 'अर्ज आढावा',
+                          hi: 'आवेदन अवलोकन',
                         ),
-                        const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-                      ],
-                    ),
-                  ),
+                  count: _activeTab == 'schemes'
+                      ? displayedSchemes.length
+                      : displayedApps.length,
+                  lang: lang,
+                  expandChild: true,
+                  child: Column(
+                    children: [
+                      // 1) PRIMARY TABS: Schemes vs Applications
+                      Row(
+                        children: [
+                          _buildPrimaryTab(
+                            id: 'schemes',
+                            label: AppTranslations.pick(lang, en: 'Schemes', mr: 'शासकीय योजना', hi: 'सरकारी योजनाएं'),
+                            count: _schemes.length,
+                            lang: lang,
+                            isActive: _activeTab == 'schemes',
+                          ),
+                          _buildPrimaryTab(
+                            id: 'applications',
+                            label: AppTranslations.pick(lang, en: 'Applications', mr: 'लाभार्थी व अर्ज', hi: 'लाभार्थी व आवेदन'),
+                            count: _applications.length,
+                            lang: lang,
+                            isActive: _activeTab == 'applications',
+                          ),
+                        ],
+                      ),
+                      const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
 
-                  // 2) TAB CONTENT
-                  Expanded(
-                    child: _activeTab == 'schemes'
-                        ? _buildSchemesView(lang, displayedSchemes)
-                        : _buildApplicationsView(lang, displayedApps),
+                      // 2) TAB CONTENT
+                      Expanded(
+                        child: _activeTab == 'schemes'
+                            ? _buildSchemesView(lang, displayedSchemes)
+                            : _buildApplicationsView(lang, displayedApps),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
         floatingActionButton: _activeTab == 'schemes'
             ? FloatingActionButton.extended(

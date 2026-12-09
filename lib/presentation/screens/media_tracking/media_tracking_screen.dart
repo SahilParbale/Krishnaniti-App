@@ -11,6 +11,7 @@ import '../../navigation/app_drawer.dart';
 import '../../widgets/app_pdf_button.dart';
 import 'media_tracking_detail_screen.dart';
 import 'media_tracking_report_generator.dart';
+import '../../widgets/mobile_overview_card.dart';
 
 class MediaTrackingScreen extends ConsumerStatefulWidget {
   const MediaTrackingScreen({super.key});
@@ -353,31 +354,33 @@ class _MediaTrackingScreenState extends ConsumerState<MediaTrackingScreen> {
                     _buildProfilesCarousel(lang),
                     const SizedBox(height: 14),
 
-                    // 3) 4 EXECUTIVE SUMMARY KPI CARDS
-                    _buildKpiGrid(
-                      total: totalCount,
-                      positive: positiveCount,
-                      negative: negativeCount,
-                      ratio: positiveRatio,
-                      reach: totalReach,
-                      lang: lang,
-                    ),
-                    const SizedBox(height: 14),
-
-                    // 4) TELEMETRY TERMINAL LOGS (Collapsible)
+                    // 3) TELEMETRY TERMINAL LOGS (Collapsible)
                     if (_showTelemetry) ...[
                       _buildTelemetryTerminal(lang),
                       const SizedBox(height: 14),
                     ],
 
-                    // 5) SENTIMENT FILTER TABS
-                    _buildSentimentTabs(
-                      total: totalCount,
-                      positive: positiveCount,
-                      negative: negativeCount,
+                    // 5) MEDIA COVERAGE OVERVIEW CARD
+                    MobileOverviewCard(
+                      title: AppTranslations.pick(
+                        lang,
+                        en: 'Media Coverage Overview',
+                        mr: 'मीडिया ट्रॅकिंग आढावा',
+                        hi: 'मीडिया कवरेज अवलोकन',
+                      ),
+                      count: filtered.length,
                       lang: lang,
-                    ),
-                    const SizedBox(height: 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // SENTIMENT FILTER TABS
+                          _buildSentimentTabs(
+                            total: totalCount,
+                            positive: positiveCount,
+                            negative: negativeCount,
+                            lang: lang,
+                          ),
+                          const SizedBox(height: 12),
 
                     // 6) RESULTS COUNT
                     Row(
@@ -491,6 +494,9 @@ class _MediaTrackingScreenState extends ConsumerState<MediaTrackingScreen> {
                       ...filtered.map((item) => _buildStreamCard(item, lang))
                     else
                       _buildTableView(filtered, lang),
+                        ],
+                      ),
+                    ),
 
                     const SizedBox(height: 24),
                   ],

@@ -78,12 +78,6 @@ class _NagarsevakAppDrawerState extends ConsumerState<NagarsevakAppDrawer> {
       if (key == 'complaints') ref.read(mainTabIndexProvider.notifier).setTab(1);
       if (key == 'letters') ref.read(mainTabIndexProvider.notifier).setTab(2);
       if (key == 'profile_settings' || key == 'bar_customization') ref.read(mainTabIndexProvider.notifier).setTab(3);
-      if (widget.onTabChange != null) {
-        if (key == 'dashboard') widget.onTabChange!(0);
-        if (key == 'complaints') widget.onTabChange!(1);
-        if (key == 'letters') widget.onTabChange!(2);
-        if (key == 'profile_settings' || key == 'bar_customization') widget.onTabChange!(3);
-      }
       return;
     }
   }

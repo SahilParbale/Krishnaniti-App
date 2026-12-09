@@ -16,6 +16,7 @@ import '../../widgets/app_shimmer_card.dart';
 import 'voter_profile_screen.dart';
 import 'voter_slip_generator.dart';
 import '../../widgets/app_dropdown.dart';
+import '../../widgets/mobile_overview_card.dart';
 
 class VotersScreen extends ConsumerStatefulWidget {
   const VotersScreen({super.key});
@@ -1275,53 +1276,63 @@ class _VotersScreenState extends ConsumerState<VotersScreen> {
         onRefresh: _loadVoters,
         color: const Color(0xFF0284C7),
         child: ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 80),
           children: [
-            // KPI Stats Header Row
-            _buildKpiStrip(totalRoll, favCount, neutralCount, boothsCount, lang),
-            const SizedBox(height: 14),
-
-            // Search & Booth Filter Bar
-            _buildSearchBar(lang),
-            const SizedBox(height: 10),
-
-            // Political Stance Filter Chips Row
-            _buildStanceFilterChips(lang),
-            const SizedBox(height: 10),
-
-            // View Mode & Result Count Row
-            _buildViewModeBar(filtered, _totalItems > 0 ? _totalItems : totalRoll, lang),
-            const SizedBox(height: 14),
-
-            // Render Voters by Selected View Mode
-            if (_isLoading)
-              const AppShimmerList(count: 6)
-            else if (filtered.isEmpty)
-              _buildEmptyState(lang)
-            else if (_viewMode == 'family')
-              ..._buildFamilyGroupedCards(lang)
-            else if (_viewMode == 'table')
-              _buildTableView(filtered, lang)
-            else
-              ...filtered.map((v) => _buildVoterCard(v, lang)),
-
-            if (!_isLoading && filtered.isNotEmpty)
-              AppLoadMoreFooter(
-                currentCount: _allVoters.length,
-                totalCount: _totalItems,
-                isLoading: _isLoadingMore,
-                pageSize: _pageSize,
-                onLoadMore: _loadMoreVoters,
-                label: AppTranslations.pick(
-                  lang,
-                  en: 'voters',
-                  mr: 'मतदार',
-                  hi: 'मतदाता',
-                ),
-                isMarathi: lang == 'mr',
+            // Voters Overview Card
+            MobileOverviewCard(
+              title: AppTranslations.pick(
+                lang,
+                en: 'Voters Overview',
+                mr: 'मतदार आढावा',
+                hi: 'मतदाता अवलोकन',
               ),
+              count: _totalItems > 0 ? _totalItems : totalRoll,
+              lang: lang,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Search & Booth Filter Bar
+                  _buildSearchBar(lang),
+                  const SizedBox(height: 10),
 
-            const SizedBox(height: 20),
+                  // Political Stance Filter Chips Row
+                  _buildStanceFilterChips(lang),
+                  const SizedBox(height: 10),
+
+                  // View Mode & Result Count Row
+                  _buildViewModeBar(filtered, _totalItems > 0 ? _totalItems : totalRoll, lang),
+                  const SizedBox(height: 14),
+
+                  // Render Voters by Selected View Mode
+                  if (_isLoading)
+                    const AppShimmerList(count: 6)
+                  else if (filtered.isEmpty)
+                    _buildEmptyState(lang)
+                  else if (_viewMode == 'family')
+                    ..._buildFamilyGroupedCards(lang)
+                  else if (_viewMode == 'table')
+                    _buildTableView(filtered, lang)
+                  else
+                    ...filtered.map((v) => _buildVoterCard(v, lang)),
+
+                  if (!_isLoading && filtered.isNotEmpty)
+                    AppLoadMoreFooter(
+                      currentCount: _allVoters.length,
+                      totalCount: _totalItems,
+                      isLoading: _isLoadingMore,
+                      pageSize: _pageSize,
+                      onLoadMore: _loadMoreVoters,
+                      label: AppTranslations.pick(
+                        lang,
+                        en: 'voters',
+                        mr: 'मतदार',
+                        hi: 'मतदाता',
+                      ),
+                      isMarathi: lang == 'mr',
+                    ),
+                ],
+              ),
+            ),
           ],
         ),
       ),

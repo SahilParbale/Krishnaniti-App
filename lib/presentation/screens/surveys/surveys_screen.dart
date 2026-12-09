@@ -18,6 +18,7 @@ import 'create_survey_screen.dart';
 import 'survey_detail_screen.dart';
 import 'survey_report_generator.dart';
 import '../../widgets/app_dropdown.dart';
+import '../../widgets/mobile_overview_card.dart';
 
 class SurveysScreen extends ConsumerStatefulWidget {
   const SurveysScreen({super.key});
@@ -464,41 +465,51 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen> {
               onRefresh: _loadSurveys,
               color: const Color(0xFF0284C7),
               child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 80),
                 children: [
-                  // KPI Stats Cards Row
-                  _buildKpiStatsRow(activeCount, lang),
-                  const SizedBox(height: 16),
-
-                  // Search & Area Filter Bar
-                  _buildSearchAndFilterBar(filtered, lang),
-                  const SizedBox(height: 12),
-
-                  // Status Chips & View Mode Switcher Row
-                  _buildStatusTabsRow(filtered.length, lang),
-                  const SizedBox(height: 16),
-
-                  // Surveys List (Cards or Table)
-                  if (filtered.isEmpty)
-                    _buildEmptyState(lang)
-                  else if (_displayMode == 'table')
-                    _buildSurveysTable(_visibleSurveys, lang)
-                  else
-                    ..._visibleSurveys.map((s) => _buildSurveyCard(s, lang)),
-
-                  if (!_isLoading && filtered.isNotEmpty)
-                    AppLoadMoreFooter(
-                      currentCount: _visibleSurveys.length,
-                      totalCount: filtered.length,
-                      pageSize: 20,
-                      onLoadMore: () {
-                        setState(() => _displayedLimit += 20);
-                      },
-                      label: AppTranslations.pick(lang, en: 'surveys', mr: 'सर्व्हेक्षणे', hi: 'सर्वेक्षण'),
-                      isMarathi: lang == 'mr',
+                  // Surveys Overview Card
+                  MobileOverviewCard(
+                    title: AppTranslations.pick(
+                      lang,
+                      en: 'Surveys Overview',
+                      mr: 'सर्वेक्षण आढावा',
+                      hi: 'सर्वेक्षण अवलोकन',
                     ),
+                    count: filtered.length,
+                    lang: lang,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Search & Area Filter Bar
+                        _buildSearchAndFilterBar(filtered, lang),
+                        const SizedBox(height: 12),
 
-                  const SizedBox(height: 80),
+                        // Status Chips & View Mode Switcher Row
+                        _buildStatusTabsRow(filtered.length, lang),
+                        const SizedBox(height: 16),
+
+                        // Surveys List (Cards or Table)
+                        if (filtered.isEmpty)
+                          _buildEmptyState(lang)
+                        else if (_displayMode == 'table')
+                          _buildSurveysTable(_visibleSurveys, lang)
+                        else
+                          ..._visibleSurveys.map((s) => _buildSurveyCard(s, lang)),
+
+                        if (!_isLoading && filtered.isNotEmpty)
+                          AppLoadMoreFooter(
+                            currentCount: _visibleSurveys.length,
+                            totalCount: filtered.length,
+                            pageSize: 20,
+                            onLoadMore: () {
+                              setState(() => _displayedLimit += 20);
+                            },
+                            label: AppTranslations.pick(lang, en: 'surveys', mr: 'सर्व्हेक्षणे', hi: 'सर्वेक्षण'),
+                            isMarathi: lang == 'mr',
+                          ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),

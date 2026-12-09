@@ -11,6 +11,7 @@ import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_pdf_button.dart';
 import 'result_analysis_report_generator.dart';
+import '../../widgets/mobile_overview_card.dart';
 
 class ResultAnalysisScreen extends ConsumerStatefulWidget {
   const ResultAnalysisScreen({super.key});
@@ -241,18 +242,34 @@ class _ResultAnalysisScreenState extends ConsumerState<ResultAnalysisScreen> {
 
                     const SizedBox(height: 20),
 
-                    // Booths Performance Section Header & View Switcher
-                    _buildSectionControls(lang),
+                    // Election Results Overview Card
+                    MobileOverviewCard(
+                      title: AppTranslations.pick(
+                        lang,
+                        en: 'Election Results Overview',
+                        mr: 'निवडणूक निकाल आढावा',
+                        hi: 'चुनाव परिणाम अवलोकन',
+                      ),
+                      count: _filteredBooths.length,
+                      lang: lang,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Booths Performance Section Header & View Switcher
+                          _buildSectionControls(lang),
 
-                    const SizedBox(height: 12),
+                          const SizedBox(height: 12),
 
-                    // Content: Cards or Table
-                    if (_filteredBooths.isEmpty)
-                      _buildEmptyState(lang)
-                    else if (_displayMode == 'table' || isDesktop)
-                      _buildTableView(lang)
-                    else
-                      _buildCardsView(lang),
+                          // Content: Cards or Table
+                          if (_filteredBooths.isEmpty)
+                            _buildEmptyState(lang)
+                          else if (_displayMode == 'table' || isDesktop)
+                            _buildTableView(lang)
+                          else
+                            _buildCardsView(lang),
+                        ],
+                      ),
+                    ),
 
                     const SizedBox(height: 24),
                   ],

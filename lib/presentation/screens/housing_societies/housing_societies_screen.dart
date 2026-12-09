@@ -15,6 +15,7 @@ import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
 import 'housing_society_detail_screen.dart';
 import 'housing_society_report_generator.dart';
+import '../../widgets/mobile_overview_card.dart';
 
 class HousingSocietiesScreen extends ConsumerStatefulWidget {
   const HousingSocietiesScreen({super.key});
@@ -912,17 +913,25 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
         onRefresh: _loadData,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 80),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 4 KPI Summary Widgets
-              _buildStatsGrid(lang),
-
-              const SizedBox(height: 16),
-
-              // Search & Filter Box
-              _buildSearchAndFilters(lang),
+              // Housing Societies Overview Card
+              MobileOverviewCard(
+                title: AppTranslations.pick(
+                  lang,
+                  en: 'Housing Societies Overview',
+                  mr: 'गृहनिर्माण संस्था आढावा',
+                  hi: 'आवासीय सोसायटी अवलोकन',
+                ),
+                count: _societies.length,
+                lang: lang,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Search & Filter Box
+                    _buildSearchAndFilters(lang),
 
               const SizedBox(height: 16),
 
@@ -1064,8 +1073,11 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
                   isMarathi: lang == 'mr',
                 ),
               ],
+                  ],
+                ),
+              ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 60),
             ],
           ),
         ),

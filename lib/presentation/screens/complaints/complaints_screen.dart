@@ -14,6 +14,7 @@ import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
+import '../../widgets/mobile_overview_card.dart';
 import 'complaint_report_generator.dart';
 
 class ComplaintsScreen extends ConsumerStatefulWidget {
@@ -224,220 +225,21 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
         ),
         body: Column(
           children: [
-            // 1. Dual Primary Tabs: 'Area Complaints' & 'Personal Help'
-            Container(
-              color: Colors.white,
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                padding: const EdgeInsets.all(4),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _TabButton(
-                        label: AppTranslations.pick(
-                          lang,
-                          en: 'Area Complaints',
-                          mr: 'परिसरातील तक्रारी',
-                          hi: 'क्षेत्रीय शिकायतें',
-                        ),
-                        icon: Icons.domain_rounded,
-                        badgeCount: _areaComplaints.length,
-                        lang: lang,
-                        isSelected: _activeTab == 'Complaints',
-                        onTap: () {
-                          setState(() {
-                            _activeTab = 'Complaints';
-                            _selectedStatus = 'All';
-                            _displayedLimit = 20;
-                          });
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: _TabButton(
-                        label: AppTranslations.pick(
-                          lang,
-                          en: 'Personal Help',
-                          mr: 'वैयक्तिक मदत',
-                          hi: 'व्यक्तिगत सहायता',
-                        ),
-                        icon: Icons.volunteer_activism_rounded,
-                        badgeCount: _personalRequests.length,
-                        lang: lang,
-                        isSelected: _activeTab == 'Personal Help',
-                        onTap: () {
-                          setState(() {
-                            _activeTab = 'Personal Help';
-                            _selectedStatus = 'All';
-                            _displayedLimit = 20;
-                          });
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // 2. Interactive KPI Stats Strip matching Nagarsevak-Managment
-            Container(
-              color: Colors.white,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _KpiStatCard(
-                      label: AppTranslations.t('common.all', lang: lang),
-                      count: totalCount,
-                      lang: lang,
-                      color: const Color(0xFF0284C7),
-                      bgColor: const Color(0xFFF0F9FF),
-                      isSelected: _selectedStatus == 'All',
-                      onTap: () => setState(() {
-                        _selectedStatus = 'All';
-                        _displayedLimit = 20;
-                      }),
-                    ),
+            // Complaints Overview Card
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                child: MobileOverviewCard(
+                  title: AppTranslations.pick(
+                    lang,
+                    en: 'Complaints Overview',
+                    mr: 'तक्रार आढावा',
+                    hi: 'शिकायत अवलोकन',
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _KpiStatCard(
-                      label: AppTranslations.getStatus('pending', lang),
-                      count: pendingCount,
-                      lang: lang,
-                      color: const Color(0xFFDC2626),
-                      bgColor: const Color(0xFFFEF2F2),
-                      isSelected: _selectedStatus == 'Pending',
-                      onTap: () => setState(() {
-                        _selectedStatus = 'Pending';
-                        _displayedLimit = 20;
-                      }),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _KpiStatCard(
-                      label: AppTranslations.getStatus('inprogress', lang),
-                      count: inProgressCount,
-                      lang: lang,
-                      color: const Color(0xFFD97706),
-                      bgColor: const Color(0xFFFFFBEB),
-                      isSelected: _selectedStatus == 'InProgress',
-                      onTap: () => setState(() {
-                        _selectedStatus = 'InProgress';
-                        _displayedLimit = 20;
-                      }),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _KpiStatCard(
-                      label: AppTranslations.getStatus('resolved', lang),
-                      count: resolvedCount,
-                      lang: lang,
-                      color: const Color(0xFF16A34A),
-                      bgColor: const Color(0xFFF0FDF4),
-                      isSelected: _selectedStatus == 'Resolved',
-                      onTap: () => setState(() {
-                        _selectedStatus = 'Resolved';
-                        _displayedLimit = 20;
-                      }),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // 3. Search and Area Filter Bar
-            Container(
-              color: Colors.white,
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: Row(
-                children: [
-                  // Search Box
-                  Expanded(
-                    child: Container(
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      child: TextField(
-                        controller: _searchController,
-                        onChanged: (val) => setState(() {
-                          _searchQuery = val.trim();
-                          _displayedLimit = 20;
-                        }),
-                        style: const TextStyle(fontSize: 13.5, color: Color(0xFF0F172A)),
-                        decoration: InputDecoration(
-                          hintText: AppTranslations.pick(
-                            lang,
-                            en: 'Search title, citizen, phone...',
-                            mr: 'तक्रार, नागरिक किंवा फोन शोधा...',
-                            hi: 'शिकायत, नागरिक या फोन खोजें...',
-                          ),
-                          hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
-                          prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF94A3B8), size: 19),
-                          suffixIcon: _searchQuery.isNotEmpty
-                              ? IconButton(
-                                  icon: const Icon(Icons.close_rounded, size: 16, color: Color(0xFF64748B)),
-                                  onPressed: () {
-                                    _searchController.clear();
-                                    setState(() {
-                                      _searchQuery = '';
-                                      _displayedLimit = 20;
-                                    });
-                                  },
-                                )
-                              : null,
-                          border: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-
-                  // Area Filter Dropdown (Themed Component)
-                  AppDropdown<String>(
-                    title: AppTranslations.pick(lang, en: 'Filter by Area', mr: 'भाग निवडा', hi: 'क्षेत्र चुनें'),
-                    value: _selectedArea,
-                    height: 42,
-                    isExpanded: false,
-                    backgroundColor: _selectedArea == 'All' ? const Color(0xFFF8FAFC) : const Color(0xFFE0F2FE),
-                    borderColor: _selectedArea == 'All' ? const Color(0xFFCBD5E1) : const Color(0xFF0284C7),
-                    prefixIcon: Icon(
-                      Icons.location_on_outlined,
-                      size: 17,
-                      color: _selectedArea == 'All' ? const Color(0xFF64748B) : const Color(0xFF0284C7),
-                    ),
-                    items: _availableAreas.map((area) {
-                      return DropdownMenuItem<String>(
-                        value: area,
-                        child: Text(area == 'All'
-                            ? AppTranslations.pick(lang, en: 'All Areas', mr: 'सर्व भाग', hi: 'सभी क्षेत्र')
-                            : AppTranslations.getAreaName(area, lang)),
-                      );
-                    }).toList(),
-                    onChanged: (val) {
-                      if (val != null) {
-                        setState(() {
-                          _selectedArea = val;
-                          _displayedLimit = 20;
-                        });
-                      }
-                    },
-                  ),
-                  const SizedBox(width: 8),
-
-                  // Download Complaints PDF Report Button
-                  AppPdfButton.icon(
+                  count: filtered.length,
+                  lang: lang,
+                  expandChild: true,
+                  trailing: AppPdfButton.icon(
                     tooltip: AppTranslations.getDownloadReport(lang),
                     onPressed: () {
                       ComplaintReportGenerator.generateAndPrintReport(
@@ -461,185 +263,326 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
                       );
                     },
                   ),
-                ],
-              ),
-            ),
-
-            // 4. Horizontal Status Filter Pills
-            Container(
-              width: double.infinity,
-              color: Colors.white,
-              padding: const EdgeInsets.only(bottom: 12),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    _FilterPill(
-                      label: '${AppTranslations.t("common.all", lang: lang)} (${AppTranslations.formatDigits(_currentList.length, lang)})',
-                      isSelected: _selectedStatus == 'All',
-                      onTap: () => setState(() {
-                        _selectedStatus = 'All';
-                        _displayedLimit = 20;
-                      }),
-                    ),
-                    const SizedBox(width: 8),
-                    _FilterPill(
-                      label: '${AppTranslations.getStatus("pending", lang)} (${AppTranslations.formatDigits(pendingCount, lang)})',
-                      color: const Color(0xFFDC2626),
-                      isSelected: _selectedStatus == 'Pending',
-                      onTap: () => setState(() {
-                        _selectedStatus = 'Pending';
-                        _displayedLimit = 20;
-                      }),
-                    ),
-                    if (_activeTab == 'Complaints') ...[
-                      const SizedBox(width: 8),
-                      _FilterPill(
-                        label: AppTranslations.getStatus('assigned', lang),
-                        color: const Color(0xFF0284C7),
-                        isSelected: _selectedStatus == 'Assigned',
-                        onTap: () => setState(() {
-                          _selectedStatus = 'Assigned';
-                          _displayedLimit = 20;
-                        }),
-                      ),
-                    ],
-                    const SizedBox(width: 8),
-                    _FilterPill(
-                      label: '${AppTranslations.getStatus("inprogress", lang)} (${AppTranslations.formatDigits(inProgressCount, lang)})',
-                      color: const Color(0xFFD97706),
-                      isSelected: _selectedStatus == 'InProgress',
-                      onTap: () => setState(() {
-                        _selectedStatus = 'InProgress';
-                        _displayedLimit = 20;
-                      }),
-                    ),
-                    const SizedBox(width: 8),
-                    _FilterPill(
-                      label: '${AppTranslations.getStatus("resolved", lang)} (${AppTranslations.formatDigits(resolvedCount, lang)})',
-                      color: const Color(0xFF16A34A),
-                      isSelected: _selectedStatus == 'Resolved',
-                      onTap: () => setState(() {
-                        _selectedStatus = 'Resolved';
-                        _displayedLimit = 20;
-                      }),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-
-            // 5. Main Complaints List
-            Expanded(
-              child: _isLoading
-                  ? const AppShimmerList(count: 6)
-                  : filtered.isEmpty
-                      ? Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
-                                width: 56,
-                                height: 56,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF1F5F9),
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                child: const Icon(Icons.assignment_late_outlined, size: 28, color: Color(0xFF94A3B8)),
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                AppTranslations.pick(
+                  child: Column(
+                    children: [
+                      // Dual Primary Tabs: 'Area Complaints' & 'Personal Help'
+                      Container(
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.all(4),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: _TabButton(
+                                label: AppTranslations.pick(
                                   lang,
-                                  en: 'No matching requests found',
-                                  mr: 'कोणतीही तक्रार आढळली नाही',
-                                  hi: 'कोई शिकायत नहीं मिली',
+                                  en: 'Area Complaints',
+                                  mr: 'परिसरातील तक्रारी',
+                                  hi: 'क्षेत्रीय शिकायतें',
                                 ),
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF334155),
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                AppTranslations.pick(
-                                  lang,
-                                  en: 'Try clearing filters or register a new request',
-                                  mr: 'नवीन तक्रार अथवा विनंती नोंदवा',
-                                  hi: 'नई शिकायत या अनुरोध दर्ज करें',
-                                ),
-                                style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
-                              ),
-                              const SizedBox(height: 14),
-                              ElevatedButton.icon(
-                                onPressed: () async {
-                                  final created = await NewComplaintBottomSheet.show(
-                                    context,
-                                    initialTab: _activeTab,
-                                  );
-                                  if (created == true) {
-                                    _fetchComplaints();
-                                  }
+                                icon: Icons.domain_rounded,
+                                badgeCount: _areaComplaints.length,
+                                lang: lang,
+                                isSelected: _activeTab == 'Complaints',
+                                onTap: () {
+                                  setState(() {
+                                    _activeTab = 'Complaints';
+                                    _selectedStatus = 'All';
+                                    _displayedLimit = 20;
+                                  });
                                 },
-                                icon: const Icon(Icons.add_rounded, size: 18),
-                                label: Text(
-                                  _activeTab == 'Complaints'
-                                      ? AppTranslations.pick(
-                                          lang,
-                                          en: 'Add New Complaint',
-                                          mr: 'नवीन तक्रार नोंदवा',
-                                          hi: 'नई शिकायत दर्ज करें',
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: _TabButton(
+                                label: AppTranslations.pick(
+                                  lang,
+                                  en: 'Personal Help',
+                                  mr: 'वैयक्तिक मदत',
+                                  hi: 'व्यक्तिगत सहायता',
+                                ),
+                                icon: Icons.volunteer_activism_rounded,
+                                badgeCount: _personalRequests.length,
+                                lang: lang,
+                                isSelected: _activeTab == 'Personal Help',
+                                onTap: () {
+                                  setState(() {
+                                    _activeTab = 'Personal Help';
+                                    _selectedStatus = 'All';
+                                    _displayedLimit = 20;
+                                  });
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 10),
+
+                      // Search and Area Filter Bar
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Container(
+                              height: 42,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                              ),
+                              child: TextField(
+                                controller: _searchController,
+                                onChanged: (val) => setState(() {
+                                  _searchQuery = val.trim();
+                                  _displayedLimit = 20;
+                                }),
+                                style: const TextStyle(fontSize: 13.5, color: Color(0xFF0F172A)),
+                                decoration: InputDecoration(
+                                  hintText: AppTranslations.pick(
+                                    lang,
+                                    en: 'Search title, citizen, phone...',
+                                    mr: 'तक्रार, नागरिक किंवा फोन शोधा...',
+                                    hi: 'शिकायत, नागरिक या फोन खोजें...',
+                                  ),
+                                  hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+                                  prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF94A3B8), size: 19),
+                                  suffixIcon: _searchQuery.isNotEmpty
+                                      ? IconButton(
+                                          icon: const Icon(Icons.close_rounded, size: 16, color: Color(0xFF64748B)),
+                                          onPressed: () {
+                                            _searchController.clear();
+                                            setState(() {
+                                              _searchQuery = '';
+                                              _displayedLimit = 20;
+                                            });
+                                          },
                                         )
-                                      : AppTranslations.pick(
-                                          lang,
-                                          en: 'Add Personal Request',
-                                          mr: 'नवीन वैयक्तिक विनंती',
-                                          hi: 'नया व्यक्तिगत अनुरोध',
-                                        ),
-                                  style: const TextStyle(fontWeight: FontWeight.w700),
+                                      : null,
+                                  border: InputBorder.none,
+                                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
                                 ),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF0284C7),
-                                  foregroundColor: Colors.white,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+
+                          // Area Filter Dropdown
+                          AppDropdown<String>(
+                            title: AppTranslations.pick(lang, en: 'Filter by Area', mr: 'भाग निवडा', hi: 'क्षेत्र चुनें'),
+                            value: _selectedArea,
+                            height: 42,
+                            isExpanded: false,
+                            backgroundColor: _selectedArea == 'All' ? const Color(0xFFF8FAFC) : const Color(0xFFE0F2FE),
+                            borderColor: _selectedArea == 'All' ? const Color(0xFFCBD5E1) : const Color(0xFF0284C7),
+                            prefixIcon: Icon(
+                              Icons.location_on_outlined,
+                              size: 17,
+                              color: _selectedArea == 'All' ? const Color(0xFF64748B) : const Color(0xFF0284C7),
+                            ),
+                            items: _availableAreas.map((area) {
+                              return DropdownMenuItem<String>(
+                                value: area,
+                                child: Text(area == 'All'
+                                    ? AppTranslations.pick(lang, en: 'All Areas', mr: 'सर्व भाग', hi: 'सभी क्षेत्र')
+                                    : AppTranslations.getAreaName(area, lang)),
+                              );
+                            }).toList(),
+                            onChanged: (val) {
+                              if (val != null) {
+                                setState(() {
+                                  _selectedArea = val;
+                                  _displayedLimit = 20;
+                                });
+                              }
+                            },
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 10),
+
+                      // Horizontal Status Filter Pills
+                      SizedBox(
+                        width: double.infinity,
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              _FilterPill(
+                                label: '${AppTranslations.t("common.all", lang: lang)} (${AppTranslations.formatDigits(_currentList.length, lang)})',
+                                isSelected: _selectedStatus == 'All',
+                                onTap: () => setState(() {
+                                  _selectedStatus = 'All';
+                                  _displayedLimit = 20;
+                                }),
+                              ),
+                              const SizedBox(width: 8),
+                              _FilterPill(
+                                label: '${AppTranslations.getStatus("pending", lang)} (${AppTranslations.formatDigits(pendingCount, lang)})',
+                                color: const Color(0xFFDC2626),
+                                isSelected: _selectedStatus == 'Pending',
+                                onTap: () => setState(() {
+                                  _selectedStatus = 'Pending';
+                                  _displayedLimit = 20;
+                                }),
+                              ),
+                              if (_activeTab == 'Complaints') ...[
+                                const SizedBox(width: 8),
+                                _FilterPill(
+                                  label: AppTranslations.getStatus('assigned', lang),
+                                  color: const Color(0xFF0284C7),
+                                  isSelected: _selectedStatus == 'Assigned',
+                                  onTap: () => setState(() {
+                                    _selectedStatus = 'Assigned';
+                                    _displayedLimit = 20;
+                                  }),
                                 ),
+                              ],
+                              const SizedBox(width: 8),
+                              _FilterPill(
+                                label: '${AppTranslations.getStatus("inprogress", lang)} (${AppTranslations.formatDigits(inProgressCount, lang)})',
+                                color: const Color(0xFFD97706),
+                                isSelected: _selectedStatus == 'InProgress',
+                                onTap: () => setState(() {
+                                  _selectedStatus = 'InProgress';
+                                  _displayedLimit = 20;
+                                }),
+                              ),
+                              const SizedBox(width: 8),
+                              _FilterPill(
+                                label: '${AppTranslations.getStatus("resolved", lang)} (${AppTranslations.formatDigits(resolvedCount, lang)})',
+                                color: const Color(0xFF16A34A),
+                                isSelected: _selectedStatus == 'Resolved',
+                                onTap: () => setState(() {
+                                  _selectedStatus = 'Resolved';
+                                  _displayedLimit = 20;
+                                }),
                               ),
                             ],
                           ),
-                        )
-                      : RefreshIndicator(
-                          onRefresh: _fetchComplaints,
-                          color: const Color(0xFF0284C7),
-                          child: ListView.builder(
-                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-                            itemCount: _visibleComplaints.length +
-                                (filtered.isNotEmpty ? 1 : 0),
-                            itemBuilder: (context, index) {
-                              if (index == _visibleComplaints.length) {
-                                return AppLoadMoreFooter(
-                                  currentCount: _visibleComplaints.length,
-                                  totalCount: filtered.length,
-                                  pageSize: 20,
-                                  onLoadMore: () {
-                                    setState(() => _displayedLimit += 20);
-                                  },
-                                  label: AppTranslations.pick(lang, en: 'complaints', mr: 'तक्रारी', hi: 'शिकायतें'),
-                                );
-                              }
-                              final item = _visibleComplaints[index];
-                              return _ComplaintCard(
-                                complaint: item,
-                                lang: lang,
-                                onTap: () => _openDetailSheet(item),
-                                onQuickStatusTap: () => _openDetailSheet(item),
-                              );
-                            },
-                          ),
                         ),
+                      ),
+
+                      const SizedBox(height: 10),
+                      const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
+
+                      // Main Complaints List
+                      Expanded(
+                        child: _isLoading
+                            ? const AppShimmerList(count: 6)
+                            : filtered.isEmpty
+                                ? Center(
+                                    child: Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Container(
+                                          width: 56,
+                                          height: 56,
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFF1F5F9),
+                                            borderRadius: BorderRadius.circular(16),
+                                          ),
+                                          child: const Icon(Icons.assignment_late_outlined, size: 28, color: Color(0xFF94A3B8)),
+                                        ),
+                                        const SizedBox(height: 12),
+                                        Text(
+                                          AppTranslations.pick(
+                                            lang,
+                                            en: 'No matching requests found',
+                                            mr: 'कोणतीही तक्रार आढळली नाही',
+                                            hi: 'कोई शिकायत नहीं मिली',
+                                          ),
+                                          style: const TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFF334155),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          AppTranslations.pick(
+                                            lang,
+                                            en: 'Try clearing filters or register a new request',
+                                            mr: 'नवीन तक्रार अथवा विनंती नोंदवा',
+                                            hi: 'नई शिकायत या अनुरोध दर्ज करें',
+                                          ),
+                                          style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+                                        ),
+                                        const SizedBox(height: 14),
+                                        ElevatedButton.icon(
+                                          onPressed: () async {
+                                            final created = await NewComplaintBottomSheet.show(
+                                              context,
+                                              initialTab: _activeTab,
+                                            );
+                                            if (created == true) {
+                                              _fetchComplaints();
+                                            }
+                                          },
+                                          icon: const Icon(Icons.add_rounded, size: 18),
+                                          label: Text(
+                                            _activeTab == 'Complaints'
+                                                ? AppTranslations.pick(
+                                                    lang,
+                                                    en: 'Add New Complaint',
+                                                    mr: 'नवीन तक्रार नोंदवा',
+                                                    hi: 'नई शिकायत दर्ज करें',
+                                                  )
+                                                : AppTranslations.pick(
+                                                    lang,
+                                                    en: 'Add Personal Request',
+                                                    mr: 'नवीन वैयक्तिक विनंती',
+                                                    hi: 'नया व्यक्तिगत अनुरोध',
+                                                  ),
+                                            style: const TextStyle(fontWeight: FontWeight.w700),
+                                          ),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: const Color(0xFF0284C7),
+                                            foregroundColor: Colors.white,
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                : RefreshIndicator(
+                                    onRefresh: _fetchComplaints,
+                                    color: const Color(0xFF0284C7),
+                                    child: ListView.builder(
+                                      padding: const EdgeInsets.only(top: 10, bottom: 72),
+                                      itemCount: _visibleComplaints.length +
+                                          (filtered.isNotEmpty ? 1 : 0),
+                                      itemBuilder: (context, index) {
+                                        if (index == _visibleComplaints.length) {
+                                          return AppLoadMoreFooter(
+                                            currentCount: _visibleComplaints.length,
+                                            totalCount: filtered.length,
+                                            pageSize: 20,
+                                            onLoadMore: () {
+                                              setState(() => _displayedLimit += 20);
+                                            },
+                                            label: AppTranslations.pick(lang, en: 'complaints', mr: 'तक्रारी', hi: 'शिकायतें'),
+                                          );
+                                        }
+                                        final item = _visibleComplaints[index];
+                                        return _ComplaintCard(
+                                          complaint: item,
+                                          lang: lang,
+                                          onTap: () => _openDetailSheet(item),
+                                          onQuickStatusTap: () => _openDetailSheet(item),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ],
         ),

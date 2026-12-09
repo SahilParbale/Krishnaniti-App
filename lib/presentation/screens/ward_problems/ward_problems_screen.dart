@@ -13,6 +13,7 @@ import 'ward_problems_report_generator.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
+import '../../widgets/mobile_overview_card.dart';
 
 /// WardWiseProblem Screen matching EXACTLY the web page:
 /// Nagarsevak-Managment/src/pages/ward/WardWiseProblem.tsx
@@ -318,22 +319,17 @@ class _WardProblemsScreenState extends ConsumerState<WardProblemsScreen> {
                 child: ListView(
                   padding: const EdgeInsets.only(top: 10),
                   children: [
-                    // Search and Filters Card matching WardWiseProblem.tsx lines 358-472
-                    Container(
-                      margin: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.02),
-                            blurRadius: 4,
-                            offset: const Offset(0, 1),
-                          ),
-                        ],
+                    // Ward Problems Overview Card
+                    MobileOverviewCard(
+                      title: AppTranslations.pick(
+                        lang,
+                        en: 'Ward Problems Overview',
+                        mr: 'प्रभाग समस्या आढावा',
+                        hi: 'वार्ड समस्या अवलोकन',
                       ),
+                      count: filtered.length,
+                      lang: lang,
+                      margin: const EdgeInsets.fromLTRB(12, 6, 12, 12),
                       child: Column(
                         children: [
                           // 1) General Search Input
@@ -639,33 +635,12 @@ class _WardProblemsScreenState extends ConsumerState<WardProblemsScreen> {
                       ),
                     ),
 
-                    // Secondary Tools: Count, View Mode & PDF Export
+                    // Secondary Tools: View Mode & PDF Export
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                       child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        mainAxisAlignment: MainAxisAlignment.end,
                         children: [
-                          Flexible(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFE0F2FE),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFFBAE6FD)),
-                              ),
-                              child: Text(
-                                '${AppTranslations.pick(lang, en: "Total Issues", mr: "एकूण समस्या", hi: "कुल समस्याएं")}: ${AppTranslations.formatDigits(filtered.length, lang)}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF0284C7),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
                           Row(
                             children: [
                               // View Mode Toggle (Grid / Report Table)

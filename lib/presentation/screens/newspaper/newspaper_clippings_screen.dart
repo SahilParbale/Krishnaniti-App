@@ -17,6 +17,7 @@ import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
 import 'newspaper_clipping_detail_screen.dart';
 import 'newspaper_report_generator.dart';
+import '../../widgets/mobile_overview_card.dart';
 
 class NewspaperClippingsScreen extends ConsumerStatefulWidget {
   const NewspaperClippingsScreen({super.key});
@@ -737,17 +738,28 @@ class _NewspaperClippingsScreenState
                 onRefresh: _loadData,
                 color: const Color(0xFF0284C7),
                 child: ListView(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 14, vertical: 14),
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 80),
                   children: [
-                    // 1) SENTIMENT TABS (Positive vs Negative News)
-                    _buildSentimentTabs(
-                      positiveCount: positiveCount,
-                      negativeCount: negativeCount,
-                      totalCount: totalCount,
+                    MobileOverviewCard(
+                      title: AppTranslations.pick(
+                        lang,
+                        en: 'Newspaper Overview',
+                        mr: 'वृत्तपत्र आढावा',
+                        hi: 'समाचार पत्र अवलोकन',
+                      ),
+                      count: filtered.length,
                       lang: lang,
-                    ),
-                    const SizedBox(height: 14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // 1) SENTIMENT TABS (Positive vs Negative News)
+                          _buildSentimentTabs(
+                            positiveCount: positiveCount,
+                            negativeCount: negativeCount,
+                            totalCount: totalCount,
+                            lang: lang,
+                          ),
+                          const SizedBox(height: 14),
 
 
                     // 3) SEARCH & FILTER BAR
@@ -862,8 +874,9 @@ class _NewspaperClippingsScreenState
                         isMarathi: lang == 'mr',
                       ),
                     ],
-
-                    const SizedBox(height: 80),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),

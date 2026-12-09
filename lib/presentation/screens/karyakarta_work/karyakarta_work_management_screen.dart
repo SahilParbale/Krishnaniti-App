@@ -15,6 +15,7 @@ import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_date_picker.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
+import '../../widgets/mobile_overview_card.dart';
 
 class KaryakartaWorkManagementScreen extends ConsumerStatefulWidget {
   const KaryakartaWorkManagementScreen({super.key});
@@ -497,10 +498,19 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
         onRefresh: _loadData,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 20),
+          child: MobileOverviewCard(
+            title: AppTranslations.pick(
+              lang,
+              en: 'Karyakarta Work Overview',
+              mr: 'कार्यकर्ता काम आढावा',
+              hi: 'कार्यकर्ता कार्य अवलोकन',
+            ),
+            count: _workloads.length,
+            lang: lang,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
               // 1. Team Tab Navigation
               _buildCategoryTabBar(lang),
               const SizedBox(height: 12),
@@ -509,11 +519,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
               _buildFilterBar(lang),
               const SizedBox(height: 14),
 
-              // 3. 4 KPI Dashboard Counters
-              _buildKpiDashboard(lang),
-              const SizedBox(height: 16),
-
-              // 4. Drilldown Details Panel (if a member is selected)
+              // 3. Drilldown Details Panel (if a member is selected)
               if (_selectedMemberWorkload != null) ...[
                 _buildMemberDrilldownPanel(_selectedMemberWorkload!, lang),
                 const SizedBox(height: 16),
@@ -598,9 +604,10 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
               // 7. Unassigned Work Pool Section
               if (_unassignedTasks.isNotEmpty || _unassignedComplaints.isNotEmpty) ...[
                 _buildUnassignedWorkPool(lang),
-                const SizedBox(height: 20),
+                const SizedBox(height: 12),
               ],
             ],
+          ),
           ),
         ),
       ),

@@ -98,6 +98,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     _subscribeRealtime();
   }
 
+  void _openScreen(String key) {
+    HapticFeedback.selectionClick();
+    ref.read(activeScreenProvider.notifier).pushScreen(key);
+    if (key == 'dashboard') ref.read(mainTabIndexProvider.notifier).setTab(0);
+    if (key == 'complaints') ref.read(mainTabIndexProvider.notifier).setTab(1);
+    if (key == 'letters') ref.read(mainTabIndexProvider.notifier).setTab(2);
+    if (key == 'profile_settings') ref.read(mainTabIndexProvider.notifier).setTab(3);
+  }
+
   @override
   void dispose() {
     if (_realtimeChannel != null) {
@@ -388,7 +397,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                             child: ElevatedButton(
                               onPressed: () {
                                 Navigator.pop(ctx);
-                                widget.onTabChange(1);
+                                _openScreen('complaints');
                               },
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xFF0284C7),
@@ -708,7 +717,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                             borderColor: const Color(0xFFFECACA),
                             onTap: () {
                               setState(() => _activityFilter = 'pending');
-                              widget.onTabChange(1);
+                              _openScreen('complaints');
                             },
                           ),
                         ),
@@ -725,7 +734,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                             iconColor: const Color(0xFFD97706),
                             badgeColor: const Color(0xFFFFFBEB),
                             borderColor: const Color(0xFFFDE68A),
-                            onTap: () => widget.onTabChange(1),
+                            onTap: () => _openScreen('complaints'),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -737,7 +746,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                             iconColor: const Color(0xFF16A34A),
                             badgeColor: const Color(0xFFF0FDF4),
                             borderColor: const Color(0xFFBBF7D0),
-                            onTap: () => widget.onTabChange(1),
+                            onTap: () => _openScreen('complaints'),
                           ),
                         ),
                       ],
@@ -795,7 +804,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                 _QuickActionPill(
                                   icon: Icons.campaign_outlined,
                                   label: AppTranslations.pick(lang, en: 'Complaints', mr: 'तक्रारी पहा', hi: 'शिकायतें देखें'),
-                                  onTap: () => widget.onTabChange(1),
+                                  onTap: () => _openScreen('complaints'),
                                 ),
                                 const SizedBox(width: 8),
                                 _QuickActionPill(
@@ -806,7 +815,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                     mr: 'पत्र व्यवहार (${AppTranslations.formatDigits(_lettersCount, lang)})',
                                     hi: 'पत्र व्यवहार (${AppTranslations.formatDigits(_lettersCount, lang)})',
                                   ),
-                                  onTap: () => widget.onTabChange(2),
+                                  onTap: () => _openScreen('letters'),
                                 ),
                                 const SizedBox(width: 8),
                                 _QuickActionPill(
@@ -1159,7 +1168,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                 ),
                               ),
                               InkWell(
-                                onTap: () => widget.onTabChange(1),
+                                onTap: () => _openScreen('complaints'),
                                 child: Text(
                                   AppTranslations.pick(lang, en: 'View All', mr: 'सर्व पहा', hi: 'सभी देखें'),
                                   style: const TextStyle(
@@ -1491,7 +1500,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                           SizedBox(
                             width: double.infinity,
                             child: OutlinedButton(
-                              onPressed: () => widget.onTabChange(1),
+                              onPressed: () => _openScreen('complaints'),
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: const Color(0xFF0284C7),
                                 side: const BorderSide(color: Color(0xFFCBD5E1)),

@@ -18,6 +18,7 @@ import '../../widgets/app_shimmer_card.dart';
 import 'gallery_detail_screen.dart';
 import 'gallery_report_generator.dart';
 import '../../widgets/app_dropdown.dart';
+import '../../widgets/mobile_overview_card.dart';
 
 class GalleryScreen extends ConsumerStatefulWidget {
   const GalleryScreen({super.key});
@@ -560,37 +561,45 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                 color: const Color(0xFF0284C7),
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Search & Filter Card
-                      _buildSearchAndFiltersCard(filtered, lang),
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 80),
+                  child: MobileOverviewCard(
+                    title: AppTranslations.pick(
+                      lang,
+                      en: 'Gallery Overview',
+                      mr: 'गॅलरी आढावा',
+                      hi: 'गैलरी अवलोकन',
+                    ),
+                    count: filtered.length,
+                    lang: lang,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Search & Filter Card
+                        _buildSearchAndFiltersCard(filtered, lang),
 
-                      const SizedBox(height: 16),
+                        const SizedBox(height: 16),
 
-                      // Gallery Grid or List Content
-                      if (_viewMode == 'grid')
-                        _buildGridView(_visibleItems, lang)
-                      else
-                        _buildListView(_visibleItems, lang),
-                      if (!_isLoading && filtered.isNotEmpty)
-                        AppLoadMoreFooter(
-                          currentCount: _visibleItems.length,
-                          totalCount: filtered.length,
-                          pageSize: 20,
-                          onLoadMore: () => setState(() => _displayedLimit += 20),
-                          label: AppTranslations.pick(
-                            lang,
-                            en: 'photos',
-                            mr: 'छायाचित्रे',
-                            hi: 'फ़ोटो',
+                        // Gallery Grid or List Content
+                        if (_viewMode == 'grid')
+                          _buildGridView(_visibleItems, lang)
+                        else
+                          _buildListView(_visibleItems, lang),
+                        if (!_isLoading && filtered.isNotEmpty)
+                          AppLoadMoreFooter(
+                            currentCount: _visibleItems.length,
+                            totalCount: filtered.length,
+                            pageSize: 20,
+                            onLoadMore: () => setState(() => _displayedLimit += 20),
+                            label: AppTranslations.pick(
+                              lang,
+                              en: 'photos',
+                              mr: 'छायाचित्रे',
+                              hi: 'फ़ोटो',
+                            ),
+                            isMarathi: isMarathi,
                           ),
-                          isMarathi: isMarathi,
-                        ),
-
-                      const SizedBox(height: 60),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

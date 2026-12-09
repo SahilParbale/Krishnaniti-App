@@ -166,6 +166,7 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
   Offset _fabCenterOffset = Offset.zero;
   Timer? _fabHoldTimer;
   Offset? _fabDownPosition;
+  DateTime? _lastBackPressTime;
 
   @override
   void dispose() {
@@ -416,15 +417,47 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
           return;
         }
 
-        // 3. Wherever the user is across the app, redirect back to the Dashboard page!
-        if (activeScreen != 'dashboard') {
+        // 3. Pop back through screen history (instead of abruptly exiting)
+        final currentScreen = ref.read(activeScreenProvider);
+        if (currentScreen != 'dashboard') {
           HapticFeedback.lightImpact();
-          ref.read(activeScreenProvider.notifier).resetToDashboard();
-          ref.read(mainTabIndexProvider.notifier).setTab(0);
+          final popped = ref.read(activeScreenProvider.notifier).popScreen();
+          if (popped) {
+            final newScreen = ref.read(activeScreenProvider);
+            final newTabIdx = customBottomKeys.indexOf(newScreen);
+            if (newTabIdx != -1) {
+              ref.read(mainTabIndexProvider.notifier).setTab(newTabIdx);
+            } else if (newScreen == 'profile_settings' || newScreen == 'bar_customization') {
+              ref.read(mainTabIndexProvider.notifier).setTab(3);
+            }
+          }
           return;
         }
 
-        // 4. If already on dashboard and no popups open, minimize/exit app cleanly
+        // 4. On dashboard: require double-tap within 2s before exiting the app
+        final now = DateTime.now();
+        if (_lastBackPressTime == null ||
+            now.difference(_lastBackPressTime!) > const Duration(seconds: 2)) {
+          _lastBackPressTime = now;
+          HapticFeedback.lightImpact();
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(
+                  AppTranslations.pick(
+                    lang,
+                    en: 'Press back again to exit',
+                    mr: 'बाहेर पडण्यासाठी पुन्हा मागे दाबा',
+                    hi: 'बाहर निकलने के लिए फिर से बैक दबाएं',
+                  ),
+                ),
+                duration: const Duration(seconds: 2),
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          return;
+        }
         SystemNavigator.pop();
       },
       child: Stack(

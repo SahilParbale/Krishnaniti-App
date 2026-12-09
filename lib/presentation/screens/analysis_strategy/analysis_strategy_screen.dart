@@ -10,6 +10,7 @@ import '../../providers/language_provider.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_pdf_button.dart';
 import 'analysis_strategy_report_generator.dart';
+import '../../widgets/mobile_overview_card.dart';
 
 class AreaMetrics {
   final String areaName;
@@ -520,70 +521,79 @@ class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
           ],
         ],
       ),
-      body: Column(
-        children: [
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            alignment: Alignment.centerLeft,
-            child: Container(
-              height: 40,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: TabBar(
-                controller: _tabController,
-                indicator: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(8),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.06),
-                      blurRadius: 4,
-                      offset: const Offset(0, 1),
+      body: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+        child: MobileOverviewCard(
+          title: AppTranslations.pick(
+            lang,
+            en: 'Analysis & Strategy Overview',
+            mr: 'विश्लेषण आणि रणनीती आढावा',
+            hi: 'विश्लेषण और रणनीति अवलोकन',
+          ),
+          lang: lang,
+          expandChild: true,
+          child: Column(
+            children: [
+              Container(
+                height: 40,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: TabBar(
+                  controller: _tabController,
+                  indicator: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.06),
+                        blurRadius: 4,
+                        offset: const Offset(0, 1),
+                      ),
+                    ],
+                  ),
+                  labelColor: const Color(0xFF0284C7),
+                  unselectedLabelColor: const Color(0xFF64748B),
+                  labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                  unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  dividerColor: Colors.transparent,
+                  tabs: [
+                    Tab(
+                      icon: const Icon(Icons.psychology_outlined, size: 16),
+                      text: AppTranslations.pick(
+                        lang,
+                        en: 'Strategy Mode',
+                        mr: 'रणनीती मोड',
+                        hi: 'रणनीति मोड',
+                      ),
+                    ),
+                    Tab(
+                      icon: const Icon(Icons.bar_chart_rounded, size: 16),
+                      text: AppTranslations.pick(
+                        lang,
+                        en: 'Analytical Data',
+                        mr: 'विश्लेषणात्मक डेटा',
+                        hi: 'विश्लेषणात्मक डेटा',
+                      ),
                     ),
                   ],
                 ),
-                labelColor: const Color(0xFF0284C7),
-                unselectedLabelColor: const Color(0xFF64748B),
-                labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
-                indicatorSize: TabBarIndicatorSize.tab,
-                dividerColor: Colors.transparent,
-                tabs: [
-                  Tab(
-                    icon: const Icon(Icons.psychology_outlined, size: 16),
-                    text: AppTranslations.pick(
-                      lang,
-                      en: 'Strategy Mode',
-                      mr: 'रणनीती मोड',
-                      hi: 'रणनीति मोड',
-                    ),
-                  ),
-                  Tab(
-                    icon: const Icon(Icons.bar_chart_rounded, size: 16),
-                    text: AppTranslations.pick(
-                      lang,
-                      en: 'Analytical Data',
-                      mr: 'विश्लेषणात्मक डेटा',
-                      hi: 'विश्लेषणात्मक डेटा',
-                    ),
-                  ),
-                ],
               ),
-            ),
+              const SizedBox(height: 10),
+              Expanded(
+                child: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    _buildStrategyTab(theme, isDark, lang),
+                    _buildAnalyticalTab(theme, isDark, lang),
+                  ],
+                ),
+              ),
+            ],
           ),
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _buildStrategyTab(theme, isDark, lang),
-                _buildAnalyticalTab(theme, isDark, lang),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

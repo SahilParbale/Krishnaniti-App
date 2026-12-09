@@ -17,6 +17,7 @@ import '../../widgets/app_shimmer_card.dart';
 import 'sadasya_profile_screen.dart';
 import 'sadasya_report_generator.dart';
 import '../../widgets/app_dropdown.dart';
+import '../../widgets/mobile_overview_card.dart';
 
 class SadasyaScreen extends ConsumerStatefulWidget {
   const SadasyaScreen({super.key});
@@ -165,50 +166,57 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen> {
         color: const Color(0xFF0284C7),
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 80),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header Summary Banner
-              _buildHeaderBanner(totalCount, lang),
-
-              const SizedBox(height: 14),
-
-              const SizedBox(height: 16),
-
-              // Controls: Search, Area Pills & View Switcher
-              _buildSearchAndFilters(lang),
-
-              const SizedBox(height: 12),
-
-              // List / Table
-              if (_isLoading)
-                const AppShimmerList(count: 6)
-              else if (_filteredMembers.isEmpty)
-                _buildEmptyState(lang)
-              else if (_displayMode == 'table' || isDesktop)
-                _buildTableView(lang)
-              else
-                _buildCardsView(lang),
-
-              if (!_isLoading && _filteredMembers.isNotEmpty)
-                AppLoadMoreFooter(
-                  currentCount: _visibleMembers.length,
-                  totalCount: _filteredMembers.length,
-                  pageSize: 20,
-                  onLoadMore: () {
-                    setState(() => _displayedLimit += 20);
-                  },
-                  label: AppTranslations.pick(
-                    lang,
-                    en: 'members',
-                    mr: 'सदस्य',
-                    hi: 'सदस्य',
-                  ),
-                  isMarathi: lang == 'mr',
+              // Sadasya Overview Card
+              MobileOverviewCard(
+                title: AppTranslations.pick(
+                  lang,
+                  en: 'Sadasya Overview',
+                  mr: 'सदस्य आढावा',
+                  hi: 'सदस्य अवलोकन',
                 ),
+                count: _filteredMembers.length,
+                lang: lang,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Controls: Search, Area Pills & View Switcher
+                    _buildSearchAndFilters(lang),
 
-              const SizedBox(height: 20),
+                    const SizedBox(height: 12),
+
+                    // List / Table
+                    if (_isLoading)
+                      const AppShimmerList(count: 6)
+                    else if (_filteredMembers.isEmpty)
+                      _buildEmptyState(lang)
+                    else if (_displayMode == 'table' || isDesktop)
+                      _buildTableView(lang)
+                    else
+                      _buildCardsView(lang),
+
+                    if (!_isLoading && _filteredMembers.isNotEmpty)
+                      AppLoadMoreFooter(
+                        currentCount: _visibleMembers.length,
+                        totalCount: _filteredMembers.length,
+                        pageSize: 20,
+                        onLoadMore: () {
+                          setState(() => _displayedLimit += 20);
+                        },
+                        label: AppTranslations.pick(
+                          lang,
+                          en: 'members',
+                          mr: 'सदस्य',
+                          hi: 'सदस्य',
+                        ),
+                        isMarathi: lang == 'mr',
+                      ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),

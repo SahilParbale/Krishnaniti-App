@@ -14,6 +14,7 @@ import '../../widgets/app_shimmer_card.dart';
 import 'improvement_detail_screen.dart';
 import 'improvement_report_generator.dart';
 import '../../widgets/app_dropdown.dart';
+import '../../widgets/mobile_overview_card.dart';
 
 /// PossibleImprovements Screen matching EXACTLY the web page:
 /// Nagarsevak-Managment/src/pages/ward/PossibleImprovements.tsx
@@ -678,22 +679,17 @@ class _PossibleImprovementsScreenState extends ConsumerState<PossibleImprovement
                 child: ListView(
                   padding: const EdgeInsets.only(top: 10),
                   children: [
-                    // Filters Card matching PossibleImprovements.tsx lines 282-383
-                    Container(
-                      margin: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.02),
-                            blurRadius: 4,
-                            offset: const Offset(0, 1),
-                          ),
-                        ],
+                    // Improvements Overview Card
+                    MobileOverviewCard(
+                      title: AppTranslations.pick(
+                        lang,
+                        en: 'Improvements Overview',
+                        mr: 'सुधारणा आढावा',
+                        hi: 'सुधार अवलोकन',
                       ),
+                      count: filtered.length,
+                      lang: lang,
+                      margin: const EdgeInsets.fromLTRB(12, 6, 12, 12),
                       child: Column(
                         children: [
                           // 1) Main Search Input
@@ -971,28 +967,12 @@ class _PossibleImprovementsScreenState extends ConsumerState<PossibleImprovement
                       ),
                     ),
 
-                    // Secondary Tools: Count, View Mode & PDF Export
+                    // Secondary Tools: View Mode & PDF Export
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                       child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        mainAxisAlignment: MainAxisAlignment.end,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFE0F2FE),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: const Color(0xFFBAE6FD)),
-                            ),
-                            child: Text(
-                              '${AppTranslations.pick(lang, en: "Total Items", mr: "उपलब्ध सुधारणा", hi: "कुल प्रस्ताव")}: ${AppTranslations.formatDigits('${filtered.length}', lang)}',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF0284C7),
-                              ),
-                            ),
-                          ),
                           Row(
                             children: [
                               // View Mode Toggle (Grid / Report Table)
