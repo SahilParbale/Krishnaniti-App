@@ -343,20 +343,26 @@ class _CreateSurveyBottomSheetState extends ConsumerState<CreateSurveyBottomShee
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.help_outline_rounded, color: Color(0xFF0284C7), size: 20),
-                        const SizedBox(width: 8),
-                        Text(
-                          AppTranslations.pick(
-                            lang,
-                            en: 'Survey Questions',
-                            mr: 'सर्व्हेक्षण प्रश्न',
-                            hi: 'सर्वेक्षण प्रश्न',
+                    Expanded(
+                      child: Row(
+                        children: [
+                          const Icon(Icons.help_outline_rounded, color: Color(0xFF0284C7), size: 20),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              AppTranslations.pick(
+                                lang,
+                                en: 'Survey Questions',
+                                mr: 'सर्व्हेक्षण प्रश्न',
+                                hi: 'सर्वेक्षण प्रश्न',
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                            ),
                           ),
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                     TextButton.icon(
                       onPressed: _addNewQuestion,

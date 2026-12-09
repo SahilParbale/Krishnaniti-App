@@ -181,10 +181,65 @@ class _AppReportPreviewModalState extends State<AppReportPreviewModal> {
           lang,
         );
 
+        final isCompact = MediaQuery.of(context).size.width < 640;
+
+        final printButton = OutlinedButton.icon(
+          onPressed: _handlePrint,
+          icon: const Icon(Icons.print_rounded, size: 16, color: Color(0xFF334155)),
+          label: Text(
+            AppTranslations.pick(lang, en: 'Print', mr: 'प्रिंट करा', hi: 'प्रिंट करें'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Color(0xFF334155), fontWeight: FontWeight.w600, fontSize: 13),
+          ),
+          style: OutlinedButton.styleFrom(
+            backgroundColor: Colors.white,
+            side: const BorderSide(color: Color(0xFFE2E8F0)),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        );
+
+        final downloadButton = ElevatedButton.icon(
+          onPressed: _downloading ? null : _handleDownload,
+          icon: _downloading
+              ? const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                )
+              : const Icon(Icons.download_rounded, size: 16, color: Colors.white),
+          label: Text(
+            _downloading
+                ? AppTranslations.pick(lang, en: 'Downloading...', mr: 'डाउनलोड होत आहे...', hi: 'डाउनलोड हो रहा है...')
+                : AppTranslations.pick(lang, en: 'Download PDF', mr: 'पीडीएफ डाउनलोड करा', hi: 'पीडीएफ डाउनलोड करें'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Colors.white),
+          ),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF0284C7),
+            elevation: 0,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        );
+
+        final closeButton = IconButton(
+          onPressed: () => Navigator.pop(context),
+          tooltip: AppTranslations.pick(lang, en: 'Close', mr: 'बंद करा', hi: 'बंद करें'),
+          icon: const Icon(Icons.close_rounded, size: 20, color: Color(0xFF64748B)),
+          padding: const EdgeInsets.all(6),
+          constraints: const BoxConstraints(),
+          splashRadius: 18,
+        );
+
         return Dialog(
           backgroundColor: Colors.transparent,
           elevation: 0,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+          insetPadding: isCompact
+              ? const EdgeInsets.symmetric(horizontal: 12, vertical: 16)
+              : const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
           child: Center(
             child: Container(
               width: 960,
@@ -205,105 +260,83 @@ class _AppReportPreviewModalState extends State<AppReportPreviewModal> {
               child: Column(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                    padding: EdgeInsets.symmetric(horizontal: isCompact ? 14 : 20, vertical: 14),
                     decoration: const BoxDecoration(
                       color: Color(0xFFF8FAFC),
                       border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Expanded(
-                          child: Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF0F9FF),
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: const Color(0xFFBAE6FD)),
-                                ),
-                                child: const Icon(Icons.description_rounded, size: 20, color: Color(0xFF0284C7)),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      effectiveTitle,
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w700,
-                                        color: Color(0xFF0F172A),
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      effectiveSubtitle,
-                                      style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
                         Row(
-                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            OutlinedButton.icon(
-                              onPressed: _handlePrint,
-                              icon: const Icon(Icons.print_rounded, size: 16, color: Color(0xFF334155)),
-                              label: Text(
-                                AppTranslations.pick(lang, en: 'Print', mr: 'प्रिंट करा', hi: 'प्रिंट करें'),
-                                style: const TextStyle(color: Color(0xFF334155), fontWeight: FontWeight.w600, fontSize: 13),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                backgroundColor: Colors.white,
-                                side: const BorderSide(color: Color(0xFFE2E8F0)),
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF0F9FF),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: const Color(0xFFBAE6FD)),
+                                    ),
+                                    child: const Icon(Icons.description_rounded, size: 20, color: Color(0xFF0284C7)),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          effectiveTitle,
+                                          style: const TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFF0F172A),
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          effectiveSubtitle,
+                                          style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            const SizedBox(width: 10),
-                            ElevatedButton.icon(
-                              onPressed: _downloading ? null : _handleDownload,
-                              icon: _downloading
-                                  ? const SizedBox(
-                                      width: 14,
-                                      height: 14,
-                                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                                    )
-                                  : const Icon(Icons.download_rounded, size: 16, color: Colors.white),
-                              label: Text(
-                                _downloading
-                                    ? AppTranslations.pick(lang, en: 'Downloading...', mr: 'डाउनलोड होत आहे...', hi: 'डाउनलोड हो रहा है...')
-                                    : AppTranslations.pick(lang, en: 'Download PDF', mr: 'पीडीएफ डाउनलोड करा', hi: 'पीडीएफ डाउनलोड करें'),
-                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Colors.white),
+                            if (!isCompact) ...[
+                              const SizedBox(width: 12),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  printButton,
+                                  const SizedBox(width: 10),
+                                  downloadButton,
+                                  const SizedBox(width: 12),
+                                  closeButton,
+                                ],
                               ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF0284C7),
-                                elevation: 0,
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            IconButton(
-                              onPressed: () => Navigator.pop(context),
-                              tooltip: AppTranslations.pick(lang, en: 'Close', mr: 'बंद करा', hi: 'बंद करें'),
-                              icon: const Icon(Icons.close_rounded, size: 20, color: Color(0xFF64748B)),
-                              padding: const EdgeInsets.all(6),
-                              constraints: const BoxConstraints(),
-                              splashRadius: 18,
-                            ),
+                            ] else
+                              closeButton,
                           ],
                         ),
+                        if (isCompact) ...[
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(child: printButton),
+                              const SizedBox(width: 8),
+                              Expanded(flex: 2, child: downloadButton),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),

@@ -809,10 +809,15 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  '${AppTranslations.formatDigits('${selectedPermissions.length}', lang)} / ${AppTranslations.formatDigits('${availablePermissions.length}', lang)} ${AppTranslations.pick(lang, en: 'selected', mr: 'अधिकार निवडले', hi: 'चयनित')}',
-                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                                Expanded(
+                                  child: Text(
+                                    '${AppTranslations.formatDigits('${selectedPermissions.length}', lang)} / ${AppTranslations.formatDigits('${availablePermissions.length}', lang)} ${AppTranslations.pick(lang, en: 'selected', mr: 'अधिकार निवडले', hi: 'चयनित')}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                                  ),
                                 ),
+                                const SizedBox(width: 8),
                                 TextButton(
                                   onPressed: () {
                                     setModalState(() {
@@ -823,7 +828,12 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                                       }
                                     });
                                   },
-                                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                                  style: TextButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  ),
                                   child: Text(
                                     selectedPermissions.length == availablePermissions.length
                                         ? AppTranslations.pick(lang, en: 'Deselect All', mr: 'सर्व काढा', hi: 'सभी हटाएँ')
@@ -836,31 +846,34 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                             const Divider(height: 8, color: Color(0xFFE2E8F0)),
                             SizedBox(
                               height: 180,
-                              child: ListView.builder(
-                                shrinkWrap: true,
-                                itemCount: availablePermissions.length,
-                                itemBuilder: (context, idx) {
-                                  final perm = availablePermissions[idx];
-                                  final permId = perm['id']!;
-                                  final isChecked = selectedPermissions.contains(permId);
-                                  return CheckboxListTile(
-                                    dense: true,
-                                    visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
-                                    contentPadding: EdgeInsets.zero,
-                                    activeColor: const Color(0xFF0284C7),
-                                    title: Text(perm['label']!, style: const TextStyle(fontSize: 12.5)),
-                                    value: isChecked,
-                                    onChanged: (val) {
-                                      setModalState(() {
-                                        if (val == true) {
-                                          selectedPermissions.add(permId);
-                                        } else {
-                                          selectedPermissions.remove(permId);
-                                        }
-                                      });
-                                    },
-                                  );
-                                },
+                              child: Material(
+                                type: MaterialType.transparency,
+                                child: ListView.builder(
+                                  shrinkWrap: true,
+                                  itemCount: availablePermissions.length,
+                                  itemBuilder: (context, idx) {
+                                    final perm = availablePermissions[idx];
+                                    final permId = perm['id']!;
+                                    final isChecked = selectedPermissions.contains(permId);
+                                    return CheckboxListTile(
+                                      dense: true,
+                                      visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
+                                      contentPadding: EdgeInsets.zero,
+                                      activeColor: const Color(0xFF0284C7),
+                                      title: Text(perm['label']!, style: const TextStyle(fontSize: 12.5)),
+                                      value: isChecked,
+                                      onChanged: (val) {
+                                        setModalState(() {
+                                          if (val == true) {
+                                            selectedPermissions.add(permId);
+                                          } else {
+                                            selectedPermissions.remove(permId);
+                                          }
+                                        });
+                                      },
+                                    );
+                                  },
+                                ),
                               ),
                             ),
                           ],

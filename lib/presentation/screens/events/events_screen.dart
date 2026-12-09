@@ -204,15 +204,18 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          fieldLabel(
-                            AppTranslations.pick(
-                              lang,
-                              en: 'Description',
-                              mr: 'तपशील / वर्णन',
-                              hi: 'विवरण',
+                          Expanded(
+                            child: fieldLabel(
+                              AppTranslations.pick(
+                                lang,
+                                en: 'Description',
+                                mr: 'तपशील / वर्णन',
+                                hi: 'विवरण',
+                              ),
+                              isRequired: true,
                             ),
-                            isRequired: true,
                           ),
+                          const SizedBox(width: 8),
                           InkWell(
                             onTap: () {
                               if (titleCtrl.text.isNotEmpty) {
@@ -297,13 +300,17 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                                       children: [
                                         const Icon(Icons.calendar_today_rounded, size: 16, color: Color(0xFF0284C7)),
                                         const SizedBox(width: 8),
-                                        Text(
-                                          AppTranslations.formatDate(
-                                            selectedDate,
-                                            lang,
-                                            pattern: 'dd/MM/yyyy',
+                                        Expanded(
+                                          child: Text(
+                                            AppTranslations.formatDate(
+                                              selectedDate,
+                                              lang,
+                                              pattern: 'dd/MM/yyyy',
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
                                           ),
-                                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
                                         ),
                                       ],
                                     ),
@@ -347,9 +354,13 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                                       children: [
                                         const Icon(Icons.access_time_rounded, size: 16, color: Color(0xFF0284C7)),
                                         const SizedBox(width: 8),
-                                        Text(
-                                          AppTranslations.formatDigits(selectedTime.format(ctx), lang),
-                                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
+                                        Expanded(
+                                          child: Text(
+                                            AppTranslations.formatDigits(selectedTime.format(ctx), lang),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
+                                          ),
                                         ),
                                       ],
                                     ),
