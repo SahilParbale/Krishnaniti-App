@@ -68,16 +68,22 @@ class _AppImagePickerFieldState extends State<AppImagePickerField> {
       final isDesktopPlatform = kIsWeb || (!kIsWeb && (Platform.isWindows || Platform.isMacOS || Platform.isLinux));
       if (source == ImageSource.gallery || isDesktopPlatform) {
         // Use FilePicker to allow images and PDF / document files matching web MultiFileUpload
+        const supportedExtensions = [
+          'jpg', 'jpeg', 'png', 'webp', 'heic', 'gif',
+          'mp4', 'mov', 'webm', 'mkv',
+          'mp3', 'm4a', 'wav',
+          'pdf', 'doc', 'docx', 'xlsx', 'xls', 'txt',
+        ];
         final List<PlatformFile> platformFiles;
         if (widget.allowMultiple) {
           platformFiles = await FilePicker.pickFiles(
             type: FileType.custom,
-            allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx', 'xlsx', 'xls', 'txt'],
+            allowedExtensions: supportedExtensions,
           );
         } else {
           final single = await FilePicker.pickFile(
             type: FileType.custom,
-            allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx', 'xlsx', 'xls', 'txt'],
+            allowedExtensions: supportedExtensions,
           );
           platformFiles = single != null ? [single] : [];
         }
@@ -486,7 +492,27 @@ class _AppImagePickerFieldState extends State<AppImagePickerField> {
                                     ),
                                   )
                                 : kIsWeb
-                                    ? Image.network(file.path, fit: BoxFit.cover)
+                                    ? FutureBuilder<Uint8List>(
+                                        future: file.readAsBytes(),
+                                        builder: (context, snap) {
+                                          if (snap.hasData && snap.data!.isNotEmpty) {
+                                            return Image.memory(
+                                              snap.data!,
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (_, _, _) => const Center(
+                                                child: Icon(Icons.insert_drive_file_rounded, size: 22, color: Color(0xFF0284C7)),
+                                              ),
+                                            );
+                                          }
+                                          return const Center(
+                                            child: SizedBox(
+                                              width: 16,
+                                              height: 16,
+                                              child: CircularProgressIndicator(strokeWidth: 2),
+                                            ),
+                                          );
+                                        },
+                                      )
                                     : Image.file(
                                         File(file.path),
                                         fit: BoxFit.cover,

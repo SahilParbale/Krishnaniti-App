@@ -13,6 +13,7 @@ import '../../../../data/repositories/work_history_repository.dart';
 import '../../../screens/works/work_detail_screen.dart';
 import '../../../screens/works/work_report_generator.dart';
 import '../../../screens/works/ahwal_report_generator.dart';
+import '../../../widgets/app_date_picker.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
 
@@ -156,12 +157,12 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
     final titleController = TextEditingController();
     final descController = TextEditingController();
     final locationController = TextEditingController();
-    final areaController = TextEditingController(text: 'Ward 12');
+    final areaController = TextEditingController();
     final peopleController = TextEditingController();
     final amountController = TextEditingController();
-    String selectedStatus = 'Planned';
-    String completionDate = DateTime.now().toIso8601String().split('T')[0];
+    DateTime? completionDate;
     bool isGeneratingAI = false;
+    bool isSaving = false;
 
     showDialog(
       context: context,
@@ -171,12 +172,7 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
         builder: (ctx, lang, _) => StatefulBuilder(
           builder: (ctx, setModalState) {
             return DesktopModalDialog(
-              title: AppTranslations.pick(
-                lang,
-                en: 'Add New Work',
-                mr: 'नवीन काम जोडा',
-                hi: 'नया कार्य जोड़ें',
-              ),
+              title: AppTranslations.t('work_history.modal_title', lang: lang),
               subtitle: AppTranslations.pick(
                 lang,
                 en: 'Record completed, in-progress, and planned ward development works',
@@ -190,86 +186,109 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
                 DesktopModalDialog.cancelButton(ctx),
                 const SizedBox(width: 12),
                 DesktopModalDialog.primaryButton(
-                  text: AppTranslations.pick(
-                    lang,
-                    en: 'Add Work',
-                    mr: 'काम जोडा',
-                    hi: 'कार्य जोड़ें',
-                  ),
-                  onPressed: () async {
-                    if (titleController.text.trim().isEmpty) return;
-                    final parsedAmount = double.tryParse(
-                      AppTranslations.normalizeAsciiDigits(amountController.text.trim()),
-                    );
-                    final parsedPeople = int.tryParse(
-                      AppTranslations.normalizeAsciiDigits(peopleController.text.trim()),
-                    );
-                    final newWork = WorkHistoryModel(
-                      id: 'work-${DateTime.now().millisecondsSinceEpoch}',
-                      source: 'Manual',
-                      title: titleController.text.trim(),
-                      description: descController.text.trim(),
-                      location: locationController.text.trim().isEmpty ? 'Ward 12' : locationController.text.trim(),
-                      area: areaController.text.trim().isEmpty ? 'Ward 12' : areaController.text.trim(),
-                      status: selectedStatus,
-                      date: completionDate,
-                      amount: parsedAmount,
-                      peopleBenefited: parsedPeople,
-                    );
+                  text: AppTranslations.t('work_history.save_project', lang: lang),
+                  isLoading: isSaving,
+                  onPressed: isSaving
+                      ? () {}
+                      : () async {
+                          final title = titleController.text.trim();
+                          if (title.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  AppTranslations.pick(
+                                    lang,
+                                    en: 'Please enter project title',
+                                    mr: 'कृपया कामाचे नाव प्रविष्ट करा',
+                                    hi: 'कृपया कार्य का नाम दर्ज करें',
+                                  ),
+                                ),
+                                backgroundColor: const Color(0xFFDC2626),
+                              ),
+                            );
+                            return;
+                          }
+                          setModalState(() => isSaving = true);
+                          try {
+                            final parsedAmount = double.tryParse(
+                              AppTranslations.normalizeAsciiDigits(amountController.text.trim()),
+                            );
+                            final parsedPeople = int.tryParse(
+                              AppTranslations.normalizeAsciiDigits(peopleController.text.trim()),
+                            );
+                            final dateStr = completionDate != null
+                                ? DateFormat('yyyy-MM-dd').format(completionDate!)
+                                : '';
+                            final newWork = WorkHistoryModel(
+                              id: 'work-${DateTime.now().millisecondsSinceEpoch}',
+                              source: 'Manual',
+                              title: title,
+                              description: descController.text.trim(),
+                              location: locationController.text.trim(),
+                              area: areaController.text.trim(),
+                              status: 'Planned',
+                              date: dateStr,
+                              amount: parsedAmount,
+                              peopleBenefited: parsedPeople,
+                            );
 
-                    final repo = ref.read(workHistoryRepoProvider);
-                    await repo.addWork(newWork);
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    _fetchData();
-                  },
+                            final repo = ref.read(workHistoryRepoProvider);
+                            await repo.addWork(newWork);
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(AppTranslations.t('work_history.work_added', lang: lang)),
+                                  backgroundColor: const Color(0xFF16A34A),
+                                ),
+                              );
+                            }
+                            _fetchData();
+                          } catch (e) {
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('${AppTranslations.t('work_history.work_failed', lang: lang)}: $e'),
+                                  backgroundColor: const Color(0xFFDC2626),
+                                ),
+                              );
+                            }
+                          } finally {
+                            if (ctx.mounted) setModalState(() => isSaving = false);
+                          }
+                        },
                 ),
               ],
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Title
+                  // 1. Project Title *
                   Text(
-                    AppTranslations.pick(
-                      lang,
-                      en: 'Project Title *',
-                      mr: 'प्रकल्पाचे शीर्षक *',
-                      hi: 'परियोजना शीर्षक *',
-                    ),
+                    '${AppTranslations.t('work_history.project_title', lang: lang)} *',
                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                   ),
                   const SizedBox(height: 6),
                   TextField(
                     controller: titleController,
-                    decoration: InputDecoration(
+                    onChanged: (_) => setModalState(() {}),
+                    decoration: desktopInputDecoration(
                       hintText: AppTranslations.pick(
                         lang,
                         en: 'e.g. Main road asphalting...',
                         mr: 'उदा. मुख्य रस्ता डांबरीकरण...',
                         hi: 'उदा. मुख्य सड़क डामरीकरण...',
                       ),
-                      hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                      focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                      fillColor: const Color(0xFFF8FAFC),
-                      filled: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     ),
                   ),
                   const SizedBox(height: 16),
 
-                  // Description + AI Button
+                  // 2. Description + AI Auto-Draft
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        AppTranslations.pick(
-                          lang,
-                          en: 'Description *',
-                          mr: 'वर्णन *',
-                          hi: 'विवरण *',
-                        ),
+                        AppTranslations.t('work_history.description', lang: lang),
                         style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                       ),
                       TextButton.icon(
@@ -277,7 +296,7 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
                             ? null
                             : () async {
                                 setModalState(() => isGeneratingAI = true);
-                                await Future.delayed(const Duration(milliseconds: 600));
+                                await Future.delayed(const Duration(milliseconds: 500));
                                 final titleText = titleController.text.trim();
                                 descController.text = AppTranslations.pick(
                                   lang,
@@ -285,7 +304,7 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
                                   mr: '$titleText अंतर्गत नागरिकांसाठी दर्जेदार साहित्याचा वापर करून विकास काम वेळेत पूर्ण केले जाईल.',
                                   hi: '$titleText के अंतर्गत नागरिकों के लिए उच्च गुणवत्ता वाली सामग्री का उपयोग करके विकास कार्य समय पर पूरा किया जाएगा।',
                                 );
-                                setModalState(() => isGeneratingAI = false);
+                                if (ctx.mounted) setModalState(() => isGeneratingAI = false);
                               },
                         icon: isGeneratingAI
                             ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
@@ -303,25 +322,23 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
                   TextField(
                     controller: descController,
                     maxLines: 3,
-                    decoration: InputDecoration(
+                    decoration: desktopInputDecoration(
                       hintText: AppTranslations.pick(
                         lang,
                         en: 'Describe the work details...',
                         mr: 'कामाचा सविस्तर तपशील लिहा...',
                         hi: 'कार्य का विस्तृत विवरण लिखें...',
                       ),
-                      hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                      focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                      fillColor: const Color(0xFFF8FAFC),
-                      filled: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    AppTranslations.t('work_history.auto_draft_hint', lang: lang),
+                    style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
                   ),
                   const SizedBox(height: 16),
 
-                  // Location & Area
+                  // 3. Location & Area / Locality
                   Row(
                     children: [
                       Expanded(
@@ -329,31 +346,19 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              AppTranslations.pick(
-                                lang,
-                                en: 'Location *',
-                                mr: 'ठिकाण *',
-                                hi: 'स्थान *',
-                              ),
+                              AppTranslations.t('work_history.location', lang: lang),
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                             ),
                             const SizedBox(height: 6),
                             TextField(
                               controller: locationController,
-                              decoration: InputDecoration(
+                              decoration: desktopInputDecoration(
                                 hintText: AppTranslations.pick(
                                   lang,
                                   en: 'e.g. Shivaji Chowk',
                                   mr: 'उदा. शिवाजी चौक',
                                   hi: 'उदा. शिवाजी चौक',
                                 ),
-                                hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                                fillColor: const Color(0xFFF8FAFC),
-                                filled: true,
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                               ),
                             ),
                           ],
@@ -365,31 +370,19 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              AppTranslations.pick(
-                                lang,
-                                en: 'Ward / Area',
-                                mr: 'प्रभाग / परिसर',
-                                hi: 'वार्ड / क्षेत्र',
-                              ),
+                              AppTranslations.t('work_history.area_locality', lang: lang),
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                             ),
                             const SizedBox(height: 6),
                             TextField(
                               controller: areaController,
-                              decoration: InputDecoration(
+                              decoration: desktopInputDecoration(
                                 hintText: AppTranslations.pick(
                                   lang,
                                   en: 'e.g. Ward 12',
                                   mr: 'उदा. प्रभाग १२',
                                   hi: 'उदा. वार्ड १२',
                                 ),
-                                hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                                fillColor: const Color(0xFFF8FAFC),
-                                filled: true,
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                               ),
                             ),
                           ],
@@ -399,7 +392,7 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
                   ),
                   const SizedBox(height: 16),
 
-                  // Status & Amount
+                  // 4. Completion Date & People Benefited
                   Row(
                     children: [
                       Expanded(
@@ -407,37 +400,54 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              AppTranslations.pick(
-                                lang,
-                                en: 'Status',
-                                mr: 'स्थिती',
-                                hi: 'स्थिति',
-                              ),
+                              AppTranslations.t('work_history.completion_date', lang: lang),
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                             ),
                             const SizedBox(height: 6),
-                            AppDropdown<String>(
-                              value: selectedStatus,
-                              height: 44,
-                              backgroundColor: const Color(0xFFF8FAFC),
-                              borderColor: const Color(0xFFE2E8F0),
-                              items: [
-                                DropdownMenuItem(
-                                  value: 'Planned',
-                                  child: Text(AppTranslations.getStatus('planned', lang)),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'InProgress',
-                                  child: Text(AppTranslations.getStatus('in_progress', lang)),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'Completed',
-                                  child: Text(AppTranslations.getStatus('completed', lang)),
-                                ),
-                              ],
-                              onChanged: (val) {
-                                if (val != null) setModalState(() => selectedStatus = val);
+                            InkWell(
+                              onTap: () async {
+                                final picked = await showThemedDatePicker(
+                                  context: ctx,
+                                  initialDate: completionDate ?? DateTime.now(),
+                                  firstDate: DateTime(2015),
+                                  lastDate: DateTime(2035),
+                                );
+                                if (picked != null) {
+                                  setModalState(() => completionDate = picked);
+                                }
                               },
+                              borderRadius: BorderRadius.circular(10),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: AppColors.slate200),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.calendar_today_rounded, size: 15, color: Color(0xFF64748B)),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        completionDate != null
+                                            ? AppTranslations.formatDate(completionDate!, lang, pattern: 'dd/MM/yyyy')
+                                            : AppTranslations.pick(lang, en: 'Select date', mr: 'तारीख निवडा', hi: 'तिथि चुनें'),
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          color: completionDate != null ? const Color(0xFF0F172A) : const Color(0xFF94A3B8),
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    if (completionDate != null)
+                                      GestureDetector(
+                                        onTap: () => setModalState(() => completionDate = null),
+                                        child: const Icon(Icons.close_rounded, size: 16, color: Color(0xFF94A3B8)),
+                                      ),
+                                  ],
+                                ),
+                              ),
                             ),
                           ],
                         ),
@@ -448,28 +458,15 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              AppTranslations.pick(
-                                lang,
-                                en: 'Amount (₹)',
-                                mr: 'रक्कम (₹)',
-                                hi: 'राशि (₹)',
-                              ),
+                              AppTranslations.t('work_history.people_benefited', lang: lang),
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                             ),
                             const SizedBox(height: 6),
                             TextField(
-                              controller: amountController,
+                              controller: peopleController,
                               keyboardType: TextInputType.number,
-                              decoration: InputDecoration(
-                                prefixText: '₹ ',
-                                hintText: AppTranslations.formatDigits('50000', lang),
-                                hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                                fillColor: const Color(0xFFF8FAFC),
-                                filled: true,
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                              decoration: desktopInputDecoration(
+                                hintText: AppTranslations.t('work_history.people_benefited_placeholder', lang: lang),
                               ),
                             ),
                           ],
@@ -479,35 +476,18 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
                   ),
                   const SizedBox(height: 16),
 
-                  // People Benefited
+                  // 5. Total Amount Spent
                   Text(
-                    AppTranslations.pick(
-                      lang,
-                      en: 'People Benefited',
-                      mr: 'लाभार्थी नागरिक',
-                      hi: 'लाभान्वित नागरिक',
-                    ),
+                    AppTranslations.t('work_history.total_amount_spent', lang: lang),
                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                   ),
                   const SizedBox(height: 6),
                   TextField(
-                    controller: peopleController,
+                    controller: amountController,
                     keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      hintText: AppTranslations.pick(
-                        lang,
-                        en: 'e.g. 1200',
-                        mr: 'उदा. १२००',
-                        hi: 'उदा. १२००',
-                      ),
-                      hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                      focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                      fillColor: const Color(0xFFF8FAFC),
-                      filled: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    ),
+                    decoration: desktopInputDecoration(
+                      hintText: AppTranslations.t('work_history.amount_placeholder', lang: lang),
+                    ).copyWith(prefixText: '₹ '),
                   ),
                 ],
               ),

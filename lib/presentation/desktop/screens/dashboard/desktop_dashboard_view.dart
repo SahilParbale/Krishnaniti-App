@@ -515,6 +515,12 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(complaintsRefreshProvider, (prev, next) {
+      if (prev != next && mounted) {
+        _fetchDashboardData(showLoading: false);
+      }
+    });
+
     final lang = ref.watch(appLanguageProvider);
 
     if (_loading) {

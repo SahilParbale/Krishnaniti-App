@@ -11,6 +11,7 @@ import '../../../../data/models/gb_register_entry_model.dart';
 import '../../../../data/repositories/diary_repository.dart';
 import '../../common/desktop_modal_dialog.dart';
 import '../../../screens/gb_register/gb_register_report_generator.dart';
+import '../../../widgets/app_date_picker.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
 
@@ -123,13 +124,14 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
     final subjectController = TextEditingController(text: entry?.subject ?? '');
     final descController = TextEditingController(text: entry?.description ?? '');
     final deptController = TextEditingController(text: entry?.department ?? '');
-    final areaController = TextEditingController(text: entry?.area ?? 'Ward 12');
+    final areaController = TextEditingController(text: entry?.area ?? '');
     final beneficiariesController = TextEditingController(text: entry?.beneficiaries ?? '');
     final responseController = TextEditingController(text: entry?.response ?? '');
     String selectedType = entry?.meetingType ?? 'GB';
     String selectedStatus = entry?.status ?? 'Raised';
     DateTime selectedDate = entry?.meetingDate ?? DateTime.now();
     bool isGeneratingAI = false;
+    bool isSaving = false;
 
     showDialog(
       context: context,
@@ -140,18 +142,8 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
           builder: (ctx, setModalState) {
             return DesktopModalDialog(
               title: entry == null
-                  ? AppTranslations.pick(
-                      lang,
-                      en: 'Add GB Register Entry',
-                      mr: 'नवीन जीबी नोंद जोडा',
-                      hi: 'नई जीबी रजिस्टर प्रविष्टि जोड़ें',
-                    )
-                  : AppTranslations.pick(
-                      lang,
-                      en: 'Edit GB Register Entry',
-                      mr: 'जीबी नोंद संपादित करा',
-                      hi: 'जीबी रजिस्टर प्रविष्टि संपादित करें',
-                    ),
+                  ? AppTranslations.t('diary.new_entry_title', lang: lang)
+                  : AppTranslations.t('diary.edit_entry_title', lang: lang),
               subtitle: AppTranslations.pick(
                 lang,
                 en: 'Log and track resolutions, questions, and discussions from official meetings',
@@ -159,46 +151,92 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
                 hi: 'आधिकारिक बैठकों के प्रस्तावों, प्रश्नों और चर्चाओं को दर्ज और ट्रैक करें',
               ),
               icon: Icons.menu_book_rounded,
-              width: 620,
+              width: 640,
               onClose: () => Navigator.pop(ctx),
               actions: [
                 DesktopModalDialog.cancelButton(ctx),
                 const SizedBox(width: 12),
                 DesktopModalDialog.primaryButton(
                   text: entry == null
-                      ? AppTranslations.pick(lang, en: 'Add Entry', mr: 'नोंद जोडा', hi: 'प्रविष्टि जोड़ें')
+                      ? AppTranslations.t('diary.save_entry', lang: lang)
                       : AppTranslations.pick(lang, en: 'Save Changes', mr: 'बदल जतन करा', hi: 'परिवर्तन सहेजें'),
-                  onPressed: () async {
-                    if (subjectController.text.trim().isEmpty) return;
-                    final newEntry = DiaryEntryModel(
-                      id: entry?.id ?? 'diary-',
-                      meetingDate: selectedDate,
-                      meetingType: selectedType,
-                      subject: subjectController.text.trim(),
-                      description: descController.text.trim(),
-                      department: deptController.text.trim(),
-                      area: areaController.text.trim(),
-                      status: selectedStatus,
-                      beneficiaries: beneficiariesController.text.trim(),
-                      response: responseController.text.trim(),
-                    );
+                  isLoading: isSaving,
+                  onPressed: isSaving
+                      ? () {}
+                      : () async {
+                          final subject = subjectController.text.trim();
+                          if (subject.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  AppTranslations.pick(
+                                    lang,
+                                    en: 'Please enter subject',
+                                    mr: 'कृपया विषय प्रविष्ट करा',
+                                    hi: 'कृपया विषय दर्ज करें',
+                                  ),
+                                ),
+                                backgroundColor: const Color(0xFFDC2626),
+                              ),
+                            );
+                            return;
+                          }
 
-                    final repo = ref.read(diaryRepositoryProvider);
-                    if (entry == null) {
-                      await repo.addEntry(newEntry);
-                    } else {
-                      await repo.updateEntry(entry.id, newEntry.toJson());
-                    }
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    _fetchEntries();
-                  },
+                          setModalState(() => isSaving = true);
+                          try {
+                            final newEntry = DiaryEntryModel(
+                              id: entry?.id ?? 'diary-',
+                              meetingDate: selectedDate,
+                              meetingType: selectedType,
+                              subject: subject,
+                              description: descController.text.trim(),
+                              department: deptController.text.trim(),
+                              area: areaController.text.trim(),
+                              status: selectedStatus,
+                              beneficiaries: beneficiariesController.text.trim(),
+                              response: responseController.text.trim(),
+                            );
+
+                            final repo = ref.read(diaryRepositoryProvider);
+                            if (entry == null) {
+                              await repo.addEntry(newEntry);
+                            } else {
+                              await repo.updateEntry(entry.id, newEntry.toJson());
+                            }
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    entry == null
+                                        ? AppTranslations.pick(lang, en: 'Entry added successfully!', mr: 'नोंद यशस्वीरीत्या जतन केली!', hi: 'प्रविष्टि सफलतापूर्वक सहेजी गई!')
+                                        : AppTranslations.pick(lang, en: 'Entry updated successfully!', mr: 'नोंद यशस्वीरीत्या अद्ययावत केली!', hi: 'प्रविष्टि सफलतापूर्वक अपडेट की गई!'),
+                                  ),
+                                  backgroundColor: const Color(0xFF16A34A),
+                                ),
+                              );
+                            }
+                            _fetchEntries();
+                          } catch (e) {
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Error: $e'),
+                                  backgroundColor: const Color(0xFFDC2626),
+                                ),
+                              );
+                            }
+                          } finally {
+                            if (ctx.mounted) setModalState(() => isSaving = false);
+                          }
+                        },
                 ),
               ],
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Meeting Type & Date
+                  // 1. Meeting Date * & Meeting Type (matching DiaryList.tsx lines 519-541)
                   Row(
                     children: [
                       Expanded(
@@ -206,56 +244,21 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              AppTranslations.pick(
-                                lang,
-                                en: 'Meeting Type *',
-                                mr: 'सभेचा प्रकार *',
-                                hi: 'बैठक का प्रकार *',
-                              ),
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                            ),
-                            const SizedBox(height: 6),
-                            AppDropdown<String>(
-                              value: selectedType,
-                              height: 44,
-                              backgroundColor: const Color(0xFFF8FAFC),
-                              borderColor: const Color(0xFFE2E8F0),
-                              items: {
-                                ...ref.watch(wardSetupProvider).meetingTypes,
-                                selectedType,
-                              }.map((t) => DropdownMenuItem(value: t, child: Text(_localizeMeetingType(t, lang)))).toList(),
-                              onChanged: (val) {
-                                if (val != null) setModalState(() => selectedType = val);
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              AppTranslations.pick(
-                                lang,
-                                en: 'Meeting Date *',
-                                mr: 'सभेचा दिनांक *',
-                                hi: 'बैठक की तिथि *',
-                              ),
+                              '${AppTranslations.t('diary.meeting_date', lang: lang)} *',
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                             ),
                             const SizedBox(height: 6),
                             InkWell(
                               onTap: () async {
-                                final picked = await showDatePicker(
-                                  context: context,
+                                final picked = await showThemedDatePicker(
+                                  context: ctx,
                                   initialDate: selectedDate,
                                   firstDate: DateTime(2020),
                                   lastDate: DateTime(2030),
                                 );
                                 if (picked != null) setModalState(() => selectedDate = picked);
                               },
+                              borderRadius: BorderRadius.circular(10),
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                                 decoration: BoxDecoration(
@@ -278,47 +281,57 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
                           ],
                         ),
                       ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppTranslations.t('diary.meeting_type', lang: lang),
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                            ),
+                            const SizedBox(height: 6),
+                            AppDropdown<String>(
+                              value: selectedType,
+                              height: 44,
+                              backgroundColor: const Color(0xFFF8FAFC),
+                              borderColor: const Color(0xFFE2E8F0),
+                              items: {
+                                ...ref.watch(wardSetupProvider).meetingTypes,
+                                selectedType,
+                              }.map((t) => DropdownMenuItem(value: t, child: Text(_localizeMeetingType(t, lang)))).toList(),
+                              onChanged: (val) {
+                                if (val != null) setModalState(() => selectedType = val);
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 16),
 
-                  // Subject
+                  // 2. Subject *
                   Text(
-                    AppTranslations.pick(
-                      lang,
-                      en: 'Subject / Question *',
-                      mr: 'विषय / प्रश्न *',
-                      hi: 'विषय / प्रश्न *',
-                    ),
+                    '${AppTranslations.t('diary.subject', lang: lang)} *',
                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                   ),
                   const SizedBox(height: 6),
                   TextField(
                     controller: subjectController,
-                    decoration: InputDecoration(
-                      hintText: AppTranslations.pick(
-                        lang,
-                        en: 'e.g. Sanction increased water supply quota for the ward...',
-                        mr: 'उदा. प्रभागासाठी वाढीव पाणी पुरवठा कोटा मंजूर करणे...',
-                        hi: 'जैसे वार्ड के लिए बढ़ा हुआ जल आपूर्ति कोटा स्वीकृत करना...',
-                      ),
-                      hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                      focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                      fillColor: const Color(0xFFF8FAFC),
-                      filled: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    onChanged: (_) => setModalState(() {}),
+                    decoration: desktopInputDecoration(
+                      hintText: AppTranslations.t('diary.subject_placeholder', lang: lang),
                     ),
                   ),
                   const SizedBox(height: 16),
 
-                  // Description + AI
+                  // 3. Description + AI
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        AppTranslations.pick(lang, en: 'Description', mr: 'तपशील', hi: 'विवरण'),
+                        AppTranslations.t('diary.description', lang: lang),
                         style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                       ),
                       TextButton.icon(
@@ -326,7 +339,7 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
                             ? null
                             : () async {
                                 setModalState(() => isGeneratingAI = true);
-                                await Future.delayed(const Duration(milliseconds: 600));
+                                await Future.delayed(const Duration(milliseconds: 500));
                                 final subj = subjectController.text.trim();
                                 descController.text = AppTranslations.pick(
                                   lang,
@@ -334,7 +347,7 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
                                   mr: '$subj या संदर्भात सर्वसाधारण सभेत ठराव सादर करून तातडीने प्रशासकीय अंमलबजावणीची मागणी करण्यात आली.',
                                   hi: '$subj के संबंध में सामान्य सभा में प्रस्ताव प्रस्तुत कर तत्काल प्रशासनिक कार्यान्वयन की मांग की गई।',
                                 );
-                                setModalState(() => isGeneratingAI = false);
+                                if (ctx.mounted) setModalState(() => isGeneratingAI = false);
                               },
                         icon: isGeneratingAI
                             ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
@@ -352,25 +365,18 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
                   TextField(
                     controller: descController,
                     maxLines: 3,
-                    decoration: InputDecoration(
-                      hintText: AppTranslations.pick(
-                        lang,
-                        en: 'Enter details of the motion raised in the meeting...',
-                        mr: 'सभेत मांडलेल्या प्रस्तावाचा तपशील लिहा...',
-                        hi: 'बैठक में उठाए गए प्रस्ताव का विवरण दर्ज करें...',
-                      ),
-                      hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                      focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                      fillColor: const Color(0xFFF8FAFC),
-                      filled: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: desktopInputDecoration(
+                      hintText: AppTranslations.t('diary.desc_placeholder', lang: lang),
                     ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    AppTranslations.t('work_history.auto_draft_hint', lang: lang),
+                    style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
                   ),
                   const SizedBox(height: 16),
 
-                  // Department & Area
+                  // 4. Area & Beneficiaries (matching DiaryList.tsx lines 577-598)
                   Row(
                     children: [
                       Expanded(
@@ -378,26 +384,14 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              AppTranslations.pick(lang, en: 'Department', mr: 'विभाग', hi: 'विभाग'),
+                              AppTranslations.t('diary.area', lang: lang),
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                             ),
                             const SizedBox(height: 6),
                             TextField(
-                              controller: deptController,
-                              decoration: InputDecoration(
-                                hintText: AppTranslations.pick(
-                                  lang,
-                                  en: 'e.g. Water Supply Department',
-                                  mr: 'उदा. पाणी पुरवठा विभाग',
-                                  hi: 'जैसे जल आपूर्ति विभाग',
-                                ),
-                                hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                                fillColor: const Color(0xFFF8FAFC),
-                                filled: true,
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                              controller: areaController,
+                              decoration: desktopInputDecoration(
+                                hintText: AppTranslations.t('diary.area_placeholder', lang: lang),
                               ),
                             ),
                           ],
@@ -409,19 +403,14 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              AppTranslations.pick(lang, en: 'Ward / Area', mr: 'प्रभाग / परिसर', hi: 'वार्ड / क्षेत्र'),
+                              AppTranslations.t('diary.beneficiaries', lang: lang),
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                             ),
                             const SizedBox(height: 6),
                             TextField(
-                              controller: areaController,
-                              decoration: InputDecoration(
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                                fillColor: const Color(0xFFF8FAFC),
-                                filled: true,
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                              controller: beneficiariesController,
+                              decoration: desktopInputDecoration(
+                                hintText: AppTranslations.t('diary.beneficiaries_placeholder', lang: lang),
                               ),
                             ),
                           ],
@@ -431,7 +420,7 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Status & Response
+                  // 5. Department & Status (matching DiaryList.tsx lines 600-624)
                   Row(
                     children: [
                       Expanded(
@@ -439,7 +428,26 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              AppTranslations.pick(lang, en: 'Status *', mr: 'स्थिती *', hi: 'स्थिति *'),
+                              AppTranslations.t('diary.department', lang: lang),
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                            ),
+                            const SizedBox(height: 6),
+                            TextField(
+                              controller: deptController,
+                              decoration: desktopInputDecoration(
+                                hintText: AppTranslations.t('diary.dept_placeholder', lang: lang),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppTranslations.t('diary.status', lang: lang),
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                             ),
                             const SizedBox(height: 6),
@@ -461,43 +469,22 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
                           ],
                         ),
                       ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              AppTranslations.pick(
-                                lang,
-                                en: 'Administrative Response',
-                                mr: 'प्रशासकीय प्रतिसाद / निर्णय',
-                                hi: 'प्रशासनिक प्रतिक्रिया / निर्णय',
-                              ),
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                            ),
-                            const SizedBox(height: 6),
-                            TextField(
-                              controller: responseController,
-                              decoration: InputDecoration(
-                                hintText: AppTranslations.pick(
-                                  lang,
-                                  en: 'e.g. Ordered immediate survey',
-                                  mr: 'उदा. तात्काळ सर्वेक्षणाचे आदेश दिले',
-                                  hi: 'जैसे तत्काल सर्वेक्षण का आदेश दिया गया',
-                                ),
-                                hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                                fillColor: const Color(0xFFF8FAFC),
-                                filled: true,
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
                     ],
+                  ),
+                  const SizedBox(height: 16),
+
+                  // 6. Administrative Response (matching DiaryList.tsx lines 626-635)
+                  Text(
+                    AppTranslations.t('diary.response', lang: lang),
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: responseController,
+                    maxLines: 3,
+                    decoration: desktopInputDecoration(
+                      hintText: AppTranslations.t('diary.resp_placeholder', lang: lang),
+                    ),
                   ),
                 ],
               ),

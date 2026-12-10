@@ -78,14 +78,38 @@ class _DesktopSurveysViewState extends ConsumerState<DesktopSurveysView> {
   }
 
   void _showAddSurveyModal({SurveyModel? item}) {
-    final initialLang = ref.read(desktopLanguageProvider);
     final titleController = TextEditingController(text: item?.title ?? '');
     final descController = TextEditingController(text: item?.description ?? '');
-    final areaController = TextEditingController(text: item?.area ?? 'Ward 12');
-    final sampleSizeController = TextEditingController(
-      text: AppTranslations.formatDigits((item?.targetSampleSize ?? 100).toString(), initialLang),
-    );
-    String status = item?.status ?? 'Active';
+    final areaController = TextEditingController(text: item?.area ?? '');
+    final status = item?.status ?? 'Active';
+    bool isSaving = false;
+
+    final List<_DesktopSurveyQuestionDraft> draftQuestions = item != null && item.questions.isNotEmpty
+        ? item.questions
+            .map(
+              (q) => _DesktopSurveyQuestionDraft(
+                id: q.id,
+                textController: TextEditingController(text: q.text),
+                type: q.type,
+                optionControllers: q.options
+                    .map((o) => TextEditingController(text: o))
+                    .toList(),
+              ),
+            )
+            .toList()
+        : [
+            _DesktopSurveyQuestionDraft(
+              id: 'q_${DateTime.now().millisecondsSinceEpoch}',
+              textController: TextEditingController(),
+              type: SurveyQuestionType.mcq,
+              optionControllers: [
+                TextEditingController(text: 'Option 1'),
+                TextEditingController(text: 'Option 2'),
+                TextEditingController(text: 'Option 3'),
+                TextEditingController(text: 'Option 4'),
+              ],
+            ),
+          ];
 
     showDialog(
       context: context,
@@ -104,9 +128,9 @@ class _DesktopSurveysViewState extends ConsumerState<DesktopSurveysView> {
                     )
                   : AppTranslations.pick(
                       lang,
-                      en: 'Edit Survey Details',
-                      mr: 'सर्व्हे तपशील संपादित करा',
-                      hi: 'सर्वेक्षण विवरण संपादित करें',
+                      en: 'Edit Survey',
+                      mr: 'सर्व्हे संपादित करा',
+                      hi: 'सर्वेक्षण संपादित करें',
                     ),
               subtitle: AppTranslations.pick(
                 lang,
@@ -115,58 +139,167 @@ class _DesktopSurveysViewState extends ConsumerState<DesktopSurveysView> {
                 hi: 'जनमत सर्वेक्षण और वार्ड प्रतिक्रिया प्रश्नावली तैयार करें',
               ),
               icon: Icons.poll_rounded,
-              width: 600,
+              width: 660,
               onClose: () => Navigator.pop(ctx),
               actions: [
                 DesktopModalDialog.cancelButton(ctx),
                 const SizedBox(width: 12),
                 DesktopModalDialog.primaryButton(
-                  text: item == null
-                      ? AppTranslations.pick(
-                          lang,
-                          en: 'Create Survey',
-                          mr: 'सर्व्हे तयार करा',
-                          hi: 'सर्वेक्षण बनाएं',
-                        )
-                      : AppTranslations.pick(
-                          lang,
-                          en: 'Save Changes',
-                          mr: 'बदल जतन करा',
-                          hi: 'परिवर्तन सहेजें',
-                        ),
-                  onPressed: () async {
-                    if (titleController.text.trim().isEmpty) return;
-                    final parsedSample = int.tryParse(
-                          AppTranslations.normalizeAsciiDigits(sampleSizeController.text.trim()),
-                        ) ??
-                        100;
-                    final newSurvey = SurveyModel(
-                      id: item?.id ?? 'srv-${DateTime.now().millisecondsSinceEpoch}',
-                      title: titleController.text.trim(),
-                      description: descController.text.trim(),
-                      area: areaController.text.trim(),
-                      targetSampleSize: parsedSample,
-                      status: status,
-                      questions: item?.questions ?? const [],
-                      createdAt: item?.createdAt ?? DateTime.now(),
-                    );
+                  text: isSaving
+                      ? AppTranslations.pick(lang, en: 'Saving...', mr: 'जतन होत आहे...', hi: 'सहेजा जा रहा है...')
+                      : item == null
+                          ? AppTranslations.pick(
+                              lang,
+                              en: 'Create Survey',
+                              mr: 'सर्व्हे तयार करा',
+                              hi: 'सर्वेक्षण बनाएं',
+                            )
+                          : AppTranslations.pick(
+                              lang,
+                              en: 'Update Survey',
+                              mr: 'सर्व्हे अपडेट करा',
+                              hi: 'सर्वेक्षण अपडेट करें',
+                            ),
+                  onPressed: isSaving
+                      ? () {}
+                      : () async {
+                          final title = titleController.text.trim();
+                          if (title.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  AppTranslations.pick(
+                                    lang,
+                                    en: 'Please enter a survey title',
+                                    mr: 'कृपया सर्व्हेचे शीर्षक भरा',
+                                    hi: 'कृपया सर्वेक्षण शीर्षक दर्ज करें',
+                                  ),
+                                ),
+                                backgroundColor: const Color(0xFFDC2626),
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                            return;
+                          }
+                          if (draftQuestions.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  AppTranslations.pick(
+                                    lang,
+                                    en: 'Please add at least one question',
+                                    mr: 'कृपया किमान एक प्रश्न जोडा',
+                                    hi: 'कृपया कम से कम एक प्रश्न जोड़ें',
+                                  ),
+                                ),
+                                backgroundColor: const Color(0xFFDC2626),
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                            return;
+                          }
 
-                    final repo = ref.read(surveysRepoProvider);
-                    if (item == null) {
-                      await repo.addSurvey(newSurvey);
-                    } else {
-                      await repo.updateSurvey(newSurvey);
-                    }
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    _fetchSurveys();
-                  },
+                          final questions = <SurveyQuestionModel>[];
+                          for (int i = 0; i < draftQuestions.length; i++) {
+                            final qDraft = draftQuestions[i];
+                            final qText = qDraft.textController.text.trim();
+                            if (qText.isEmpty) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    AppTranslations.pick(
+                                      lang,
+                                      en: 'Please enter text for Question ${i + 1}',
+                                      mr: 'कृपया प्रश्न ${AppTranslations.formatDigits(i + 1, lang)} चा मजकूर भरा',
+                                      hi: 'कृपया प्रश्न ${AppTranslations.formatDigits(i + 1, lang)} का पाठ दर्ज करें',
+                                    ),
+                                  ),
+                                  backgroundColor: const Color(0xFFDC2626),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                              return;
+                            }
+                            final opts = qDraft.type == SurveyQuestionType.mcq
+                                ? qDraft.optionControllers
+                                    .map((c) => c.text.trim())
+                                    .where((o) => o.isNotEmpty)
+                                    .toList()
+                                : <String>[];
+                            questions.add(
+                              SurveyQuestionModel(
+                                id: qDraft.id.isNotEmpty ? qDraft.id : 'q_${i + 1}',
+                                text: qText,
+                                type: qDraft.type,
+                                options: opts,
+                              ),
+                            );
+                          }
+
+                          setModalState(() => isSaving = true);
+                          try {
+                            final newSurvey = SurveyModel(
+                              id: item?.id ?? '',
+                              title: title,
+                              description: descController.text.trim(),
+                              area: areaController.text.trim(),
+                              targetSampleSize: item?.targetSampleSize ?? 100,
+                              status: status,
+                              questions: questions,
+                              createdAt: item?.createdAt ?? DateTime.now(),
+                            );
+
+                            final repo = ref.read(surveysRepoProvider);
+                            if (item == null) {
+                              await repo.addSurvey(newSurvey);
+                            } else {
+                              await repo.updateSurvey(newSurvey);
+                            }
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            await _fetchSurveys();
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    item == null
+                                        ? AppTranslations.pick(
+                                            lang,
+                                            en: 'Survey created successfully!',
+                                            mr: 'सर्व्हे यशस्वीरित्या तयार झाला!',
+                                            hi: 'सर्वेक्षण सफलतापूर्वक बनाया गया!',
+                                          )
+                                        : AppTranslations.pick(
+                                            lang,
+                                            en: 'Survey updated successfully!',
+                                            mr: 'सर्व्हे माहिती अद्यतनित केली!',
+                                            hi: 'सर्वेक्षण अपडेट किया गया!',
+                                          ),
+                                  ),
+                                  backgroundColor: const Color(0xFF16A34A),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            if (ctx.mounted) setModalState(() => isSaving = false);
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Failed to save survey: $e'),
+                                  backgroundColor: const Color(0xFFDC2626),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            }
+                          }
+                        },
                 ),
               ],
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Title
+                  // 1. Survey Title *
                   Text(
                     AppTranslations.pick(
                       lang,
@@ -182,9 +315,9 @@ class _DesktopSurveysViewState extends ConsumerState<DesktopSurveysView> {
                     decoration: InputDecoration(
                       hintText: AppTranslations.pick(
                         lang,
-                        en: 'e.g. Ward 12 Sanitation & Waste Management Survey...',
-                        mr: 'उदा. प्रभाग १२ स्वच्छता आणि कचरा व्यवस्थापन सर्व्हे...',
-                        hi: 'उदा. वार्ड १२ स्वच्छता एवं अपशिष्ट प्रबंधन सर्वेक्षण...',
+                        en: 'e.g. Sanitation & Water Supply Feedback...',
+                        mr: 'उदा. स्वच्छता आणि पाणी पुरवठा अभिप्राय...',
+                        hi: 'उदा. स्वच्छता एवं जल आपूर्ति प्रतिक्रिया...',
                       ),
                       hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
@@ -195,102 +328,28 @@ class _DesktopSurveysViewState extends ConsumerState<DesktopSurveysView> {
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
 
-                  // Area & Sample Size
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              AppTranslations.pick(
-                                lang,
-                                en: 'Ward / Area',
-                                mr: 'प्रभाग / परिसर',
-                                hi: 'वार्ड / क्षेत्र',
-                              ),
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                            ),
-                            const SizedBox(height: 6),
-                            TextField(
-                              controller: areaController,
-                              decoration: InputDecoration(
-                                hintText: AppTranslations.pick(
-                                  lang,
-                                  en: 'e.g. Ward 12',
-                                  mr: 'उदा. प्रभाग १२',
-                                  hi: 'उदा. वार्ड १२',
-                                ),
-                                hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                                fillColor: const Color(0xFFF8FAFC),
-                                filled: true,
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              AppTranslations.pick(
-                                lang,
-                                en: 'Target Sample Size',
-                                mr: 'लक्ष्य नमुना संख्या',
-                                hi: 'लक्ष्य नमूना आकार',
-                              ),
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                            ),
-                            const SizedBox(height: 6),
-                            TextField(
-                              controller: sampleSizeController,
-                              keyboardType: TextInputType.number,
-                              decoration: InputDecoration(
-                                hintText: AppTranslations.formatDigits('100', lang),
-                                hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                                fillColor: const Color(0xFFF8FAFC),
-                                filled: true,
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Description
+                  // 2. Description (Optional)
                   Text(
                     AppTranslations.pick(
                       lang,
-                      en: 'Description',
-                      mr: 'वर्णन',
-                      hi: 'विवरण',
+                      en: 'Description (Optional)',
+                      mr: 'वर्णन (ऐच्छिक)',
+                      hi: 'विवरण (वैकल्पिक)',
                     ),
                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                   ),
                   const SizedBox(height: 6),
                   TextField(
                     controller: descController,
-                    maxLines: 3,
+                    maxLines: 2,
                     decoration: InputDecoration(
                       hintText: AppTranslations.pick(
                         lang,
-                        en: 'Objectives and questions outline...',
-                        mr: 'उद्दिष्टे आणि प्रश्नांची रूपरेषा...',
-                        hi: 'उद्देश्य और प्रश्नों की रूपरेखा...',
+                        en: 'Objectives and instructions...',
+                        mr: 'उद्दिष्टे आणि सूचना...',
+                        hi: 'उद्देश्य और निर्देश...',
                       ),
                       hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
@@ -301,6 +360,220 @@ class _DesktopSurveysViewState extends ConsumerState<DesktopSurveysView> {
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     ),
                   ),
+                  const SizedBox(height: 14),
+
+                  // 3. Ward / Area (Optional)
+                  Text(
+                    AppTranslations.pick(
+                      lang,
+                      en: 'Ward / Area',
+                      mr: 'प्रभाग / परिसर',
+                      hi: 'वार्ड / क्षेत्र',
+                    ),
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: areaController,
+                    decoration: InputDecoration(
+                      hintText: AppTranslations.pick(
+                        lang,
+                        en: 'e.g. Ward 12, Shaniwar Peth',
+                        mr: 'उदा. प्रभाग १२, शनिवार पेठ',
+                        hi: 'उदा. वार्ड १२, शनिवार पेठ',
+                      ),
+                      hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                      focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
+                      fillColor: const Color(0xFFF8FAFC),
+                      filled: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+
+                  // 4. Questions Builder matching Web CreateSurvey.tsx
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        '${AppTranslations.pick(lang, en: 'Questions', mr: 'प्रश्न', hi: 'प्रश्न')} (${AppTranslations.formatDigits(draftQuestions.length, lang)}) *',
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                      ),
+                      TextButton.icon(
+                        onPressed: () {
+                          setModalState(() {
+                            draftQuestions.add(
+                              _DesktopSurveyQuestionDraft(
+                                id: 'q_${DateTime.now().millisecondsSinceEpoch}_${draftQuestions.length + 1}',
+                                textController: TextEditingController(),
+                                type: SurveyQuestionType.mcq,
+                                optionControllers: [
+                                  TextEditingController(text: 'Option 1'),
+                                  TextEditingController(text: 'Option 2'),
+                                  TextEditingController(text: 'Option 3'),
+                                  TextEditingController(text: 'Option 4'),
+                                ],
+                              ),
+                            );
+                          });
+                        },
+                        icon: const Icon(Icons.add_circle_outline, size: 16, color: Color(0xFF0284C7)),
+                        label: Text(
+                          AppTranslations.pick(lang, en: 'Add Question', mr: 'प्रश्न जोडा', hi: 'प्रश्न जोड़ें'),
+                          style: const TextStyle(color: Color(0xFF0284C7), fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+
+                  ...draftQuestions.asMap().entries.map((entry) {
+                    final idx = entry.key;
+                    final qDraft = entry.value;
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                width: 26,
+                                height: 26,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: const Color(0xFFCBD5E1)),
+                                ),
+                                child: Text(
+                                  AppTranslations.formatDigits(idx + 1, lang),
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF0F172A)),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: TextField(
+                                  controller: qDraft.textController,
+                                  decoration: InputDecoration(
+                                    hintText: AppTranslations.pick(lang, en: 'Enter question...', mr: 'प्रश्न प्रविष्ट करा...', hi: 'प्रश्न दर्ज करें...'),
+                                    hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                                    fillColor: Colors.white,
+                                    filled: true,
+                                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.slate200)),
+                                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.slate200)),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              SizedBox(
+                                width: 150,
+                                child: AppDropdown<SurveyQuestionType>(
+                                  value: qDraft.type,
+                                  height: 40,
+                                  backgroundColor: Colors.white,
+                                  borderColor: const Color(0xFFE2E8F0),
+                                  items: [
+                                    DropdownMenuItem(value: SurveyQuestionType.mcq, child: Text(AppTranslations.pick(lang, en: 'MCQ', mr: 'बहुपर्यायी (MCQ)', hi: 'MCQ'))),
+                                    DropdownMenuItem(value: SurveyQuestionType.yesNo, child: Text(AppTranslations.pick(lang, en: 'Yes / No', mr: 'होय / नाही', hi: 'हाँ / नहीं'))),
+                                    DropdownMenuItem(value: SurveyQuestionType.rating, child: Text(AppTranslations.pick(lang, en: 'Rating', mr: 'रेटिंग', hi: 'रेटिंग'))),
+                                  ],
+                                  onChanged: (val) {
+                                    if (val != null) {
+                                      setModalState(() {
+                                        qDraft.type = val;
+                                        if (val == SurveyQuestionType.mcq && qDraft.optionControllers.isEmpty) {
+                                          qDraft.optionControllers.addAll([
+                                            TextEditingController(text: 'Option 1'),
+                                            TextEditingController(text: 'Option 2'),
+                                            TextEditingController(text: 'Option 3'),
+                                            TextEditingController(text: 'Option 4'),
+                                          ]);
+                                        }
+                                      });
+                                    }
+                                  },
+                                ),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFDC2626)),
+                                tooltip: AppTranslations.pick(lang, en: 'Delete Question', mr: 'प्रश्न हटवा', hi: 'प्रश्न हटाएं'),
+                                onPressed: () {
+                                  if (draftQuestions.length <= 1) return;
+                                  setModalState(() => draftQuestions.removeAt(idx));
+                                },
+                              ),
+                            ],
+                          ),
+                          if (qDraft.type == SurveyQuestionType.mcq) ...[
+                            const SizedBox(height: 10),
+                            Padding(
+                              padding: const EdgeInsets.only(left: 36),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  ...qDraft.optionControllers.asMap().entries.map((optEntry) {
+                                    final optIdx = optEntry.key;
+                                    final optCtrl = optEntry.value;
+                                    return Padding(
+                                      padding: const EdgeInsets.only(bottom: 6),
+                                      child: Row(
+                                        children: [
+                                          const Icon(Icons.radio_button_unchecked, size: 14, color: Color(0xFF94A3B8)),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: TextField(
+                                              controller: optCtrl,
+                                              decoration: InputDecoration(
+                                                hintText: '${AppTranslations.pick(lang, en: 'Option', mr: 'पर्याय', hi: 'विकल्प')} ${optIdx + 1}',
+                                                fillColor: Colors.white,
+                                                filled: true,
+                                                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                                isDense: true,
+                                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.slate200)),
+                                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.slate200)),
+                                              ),
+                                            ),
+                                          ),
+                                          if (qDraft.optionControllers.length > 2)
+                                            IconButton(
+                                              icon: const Icon(Icons.close, size: 15, color: Color(0xFF94A3B8)),
+                                              onPressed: () {
+                                                setModalState(() => qDraft.optionControllers.removeAt(optIdx));
+                                              },
+                                            ),
+                                        ],
+                                      ),
+                                    );
+                                  }),
+                                  TextButton.icon(
+                                    onPressed: () {
+                                      setModalState(() {
+                                        qDraft.optionControllers.add(
+                                          TextEditingController(text: 'Option ${qDraft.optionControllers.length + 1}'),
+                                        );
+                                      });
+                                    },
+                                    icon: const Icon(Icons.add, size: 14),
+                                    label: Text(AppTranslations.pick(lang, en: 'Add Option', mr: 'पर्याय जोडा', hi: 'विकल्प जोड़ें'), style: const TextStyle(fontSize: 12)),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    );
+                  }),
                 ],
               ),
             );
@@ -347,10 +620,22 @@ class _DesktopSurveysViewState extends ConsumerState<DesktopSurveysView> {
             ),
             ElevatedButton(
               onPressed: () async {
-                final repo = ref.read(surveysRepoProvider);
-                await repo.deleteSurvey(item.id);
-                if (ctx.mounted) Navigator.pop(ctx);
-                _fetchSurveys();
+                try {
+                  final repo = ref.read(surveysRepoProvider);
+                  await repo.deleteSurvey(item.id);
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  await _fetchSurveys();
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Failed to delete survey: $e'),
+                        backgroundColor: const Color(0xFFDC2626),
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  }
+                }
               },
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
               child: Text(
@@ -931,4 +1216,18 @@ class _DesktopSurveysViewState extends ConsumerState<DesktopSurveysView> {
       child: const CircularProgressIndicator(strokeWidth: 2.5),
     );
   }
+}
+
+class _DesktopSurveyQuestionDraft {
+  final String id;
+  final TextEditingController textController;
+  SurveyQuestionType type;
+  final List<TextEditingController> optionControllers;
+
+  _DesktopSurveyQuestionDraft({
+    required this.id,
+    required this.textController,
+    required this.type,
+    required this.optionControllers,
+  });
 }

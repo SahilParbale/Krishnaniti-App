@@ -1,6 +1,9 @@
 import 'dart:io';
+import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/constants/app_config.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/delta_sync_cache.dart';
 import '../models/letter_model.dart';
@@ -13,34 +16,44 @@ class LettersRepository {
   final SupabaseClient _client = SupabaseService.instance.client;
 
   String? get _tenantId => SupabaseService.instance.activeTenantId;
+  String get _resolvedTenantId =>
+      (_tenantId != null && _tenantId!.trim().isNotEmpty)
+          ? _tenantId!.trim()
+          : AppConfig.defaultTenantId;
 
   Future<List<LetterModel>> getLetters({required bool isIncoming, int limit = 50}) async {
+    final tableName = isIncoming ? 'incoming_letters' : 'letter_requests';
+    final cacheKey = '${tableName}_$_resolvedTenantId';
     try {
-      final tableName = isIncoming ? 'incoming_letters' : 'letter_requests';
-      final cacheKey = '${tableName}_${_tenantId ?? 'default'}';
-      final cached = await DeltaSyncCache.load(cacheKey);
-
       var query = _client.from(tableName).select('*');
 
-      if (_tenantId != null) {
+      if (_tenantId != null && _tenantId!.isNotEmpty) {
         query = query.eq('tenant_id', _tenantId!);
       }
-      if (cached.lastSyncedAt != null && cached.rows.isNotEmpty) {
-        query = query.gt('updated_at', cached.lastSyncedAt!);
-      }
 
+      // Note: `incoming_letters` and `letter_requests` only track `created_at` (no `updated_at` column).
       final response = await query.order('created_at', ascending: false).limit(limit);
-      final deltaRows = (response as List<dynamic>)
+      final rows = (response as List<dynamic>)
           .map((item) => Map<String, dynamic>.from(item as Map))
           .toList();
-      final mergedRows = await DeltaSyncCache.mergeAndSave(cacheKey, cached.rows, deltaRows);
 
-      final list = mergedRows
+      await DeltaSyncCache.mergeAndSave(
+        cacheKey,
+        const <Map<String, dynamic>>[],
+        rows,
+        updatedField: 'created_at',
+      );
+
+      return rows
           .map((item) => LetterModel.fromJson(item, isIncoming: isIncoming))
           .toList();
-
-      return list;
     } catch (_) {
+      final cached = await DeltaSyncCache.load(cacheKey);
+      if (cached.rows.isNotEmpty) {
+        return cached.rows
+            .map((item) => LetterModel.fromJson(item, isIncoming: isIncoming))
+            .toList();
+      }
       return [];
     }
   }
@@ -122,7 +135,6 @@ class LettersRepository {
   Future<void> updateLetterStatus(String id, String newStatus) async {
     var query = _client.from('letter_requests').update({
       'status': newStatus,
-      'updated_at': DateTime.now().toIso8601String(),
     }).eq('id', id);
 
     if (_tenantId != null) {
@@ -143,6 +155,49 @@ class LettersRepository {
     await query;
   }
 
+  @visibleForTesting
+  static Map<String, dynamic> buildLetterRequestInsertPayload({
+    required String tenantId,
+    required String type,
+    required String name,
+    required String subject,
+    required String address,
+    required String purpose,
+    String? area,
+    String? mobile,
+    String? gender,
+    String? voterId,
+    String? addedByStaffId,
+    List<String> attachments = const [],
+    Map<String, dynamic>? additionalDetails,
+  }) {
+    final parsedVoterId = voterId != null ? int.tryParse(voterId.trim()) : null;
+    final cleanMobile = mobile?.trim() ?? '';
+    return <String, dynamic>{
+      'type': type,
+      'user_id': cleanMobile.isNotEmpty ? cleanMobile : name.trim(),
+      if (area != null && area.trim().isNotEmpty) 'area': area.trim(),
+      if (parsedVoterId != null) 'voter_id': parsedVoterId,
+      'details': {
+        'name': name.trim(),
+        'subject': subject.trim(),
+        'text': address.trim(),
+        'address': address.trim(),
+        'purpose': purpose.trim(),
+        if (cleanMobile.isNotEmpty) 'mobile': cleanMobile,
+        if (gender != null && gender.trim().isNotEmpty) 'gender': gender.trim(),
+        if (voterId != null && voterId.trim().isNotEmpty) 'voter_id': voterId.trim(),
+        if (addedByStaffId != null && addedByStaffId.trim().isNotEmpty)
+          'added_by_staff_id': addedByStaffId.trim(),
+        if (attachments.isNotEmpty) 'attachments': attachments,
+        if (additionalDetails != null) ...additionalDetails,
+      },
+      'status': 'Pending',
+      'tenant_id': tenantId,
+      'created_at': DateTime.now().toIso8601String(),
+    };
+  }
+
   Future<LetterModel> createLetterRequest({
     required String type,
     required String name,
@@ -157,49 +212,56 @@ class LettersRepository {
     List<String> attachments = const [],
     Map<String, dynamic>? additionalDetails,
   }) async {
-    final payload = {
-      'type': type,
-      'user_id': mobile?.isNotEmpty == true ? mobile! : name,
-      'area': area,
-      'details': {
-        'name': name,
-        'subject': subject,
-        'text': address,
-        'address': address,
-        'purpose': purpose,
-        'mobile': mobile,
-        if (gender != null) 'gender': gender,
-        if (voterId != null) 'voter_id': voterId,
-        if (addedByStaffId != null) 'added_by_staff_id': addedByStaffId,
-        if (attachments.isNotEmpty) 'attachments': attachments,
-        if (additionalDetails != null) ...additionalDetails,
-      },
-      if (addedByStaffId != null) 'added_by_staff_id': addedByStaffId,
-      'status': 'Pending',
-      'tenant_id': _tenantId,
+    final payload = buildLetterRequestInsertPayload(
+      tenantId: _resolvedTenantId,
+      type: type,
+      name: name,
+      subject: subject,
+      address: address,
+      purpose: purpose,
+      area: area,
+      mobile: mobile,
+      gender: gender,
+      voterId: voterId,
+      addedByStaffId: addedByStaffId,
+      attachments: attachments,
+      additionalDetails: additionalDetails,
+    );
+
+    final res = await _client.from('letter_requests').insert(payload).select().single();
+    return LetterModel.fromJson(res, isIncoming: false);
+  }
+
+  @visibleForTesting
+  static Map<String, dynamic> buildIncomingLetterInsertPayload({
+    required String tenantId,
+    required String title,
+    required String description,
+    String? area,
+    required DateTime receivedDate,
+    required String fileUrl,
+    required String fileType,
+    String? bearerName,
+    String? bearerMobile,
+  }) {
+    String finalDesc = description;
+    if (bearerName != null && bearerName.isNotEmpty) {
+      finalDesc += '\n\n--- Bearer Details ---\nName: $bearerName';
+      if (bearerMobile != null && bearerMobile.isNotEmpty) {
+        finalDesc += '\nMobile: $bearerMobile';
+      }
+    }
+
+    return <String, dynamic>{
+      'title': title.trim(),
+      'description': finalDesc,
+      if (area != null && area.trim().isNotEmpty) 'area': area.trim(),
+      'scanned_file_url': fileUrl,
+      'file_type': fileType,
+      'received_date': receivedDate.toIso8601String(),
+      'tenant_id': tenantId,
       'created_at': DateTime.now().toIso8601String(),
     };
-
-    try {
-      final res = await _client.from('letter_requests').insert(payload).select().single();
-      return LetterModel.fromJson(res, isIncoming: false);
-    } catch (_) {
-      // Fallback offline model
-      return LetterModel(
-        id: 'REQ-LTR-${DateTime.now().millisecondsSinceEpoch.toString().substring(8)}',
-        title: subject.isNotEmpty ? subject : '$type - $name',
-        letterType: type,
-        recipient: name,
-        sender: 'Nagarsevak Office',
-        userId: name,
-        area: area,
-        details: payload['details'] as Map<String, dynamic>,
-        status: 'Pending',
-        isIncoming: false,
-        createdAt: DateTime.now(),
-        tenantId: _tenantId,
-      );
-    }
   }
 
   Future<LetterModel> uploadIncomingLetter({
@@ -214,76 +276,47 @@ class LettersRepository {
     String? addedByStaffId,
     String? voterId,
   }) async {
-    String finalDesc = description;
-    if (bearerName != null && bearerName.isNotEmpty) {
-      finalDesc += '\n\n--- Bearer Details ---\nName: $bearerName';
-      if (bearerMobile != null && bearerMobile.isNotEmpty) {
-        finalDesc += '\nMobile: $bearerMobile';
-      }
-    }
+    final payload = buildIncomingLetterInsertPayload(
+      tenantId: _resolvedTenantId,
+      title: title,
+      description: description,
+      area: area,
+      receivedDate: receivedDate,
+      fileUrl: fileUrl,
+      fileType: fileType,
+      bearerName: bearerName,
+      bearerMobile: bearerMobile,
+    );
 
-    final payload = {
-      'title': title,
-      'description': finalDesc,
-      'area': area,
-      'scanned_file_url': fileUrl,
-      'file_type': fileType,
-      'received_date': receivedDate.toIso8601String(),
-      if (addedByStaffId != null) 'added_by_staff_id': addedByStaffId,
-      if (voterId != null) 'voter_id': voterId,
-      'tenant_id': _tenantId,
-      'created_at': DateTime.now().toIso8601String(),
-    };
+    final res = await _client.from('incoming_letters').insert(payload).select().single();
+    return LetterModel.fromJson(res, isIncoming: true);
+  }
 
+  Future<String?> uploadLetterBytes(
+    Uint8List bytes,
+    String fileName, {
+    String? contentType,
+  }) async {
     try {
-      final res = await _client.from('incoming_letters').insert(payload).select().single();
-      return LetterModel.fromJson(res, isIncoming: true);
-    } catch (_) {
-      // Fallback offline model
-      return LetterModel(
-        id: 'INC-LTR-${DateTime.now().millisecondsSinceEpoch.toString().substring(8)}',
-        title: title,
-        letterType: 'Incoming Letter',
-        sender: bearerName ?? 'Citizen / Dept',
-        recipient: 'Nagarsevak Office',
-        area: area,
-        details: {
-          'title': title,
-          'bearer_name': bearerName,
-          'bearer_mobile': bearerMobile,
-          'file_url': fileUrl,
-        },
-        status: 'Received',
-        isIncoming: true,
-        letterUrl: fileUrl,
-        fileType: fileType,
-        description: finalDesc,
-        receivedDate: receivedDate,
-        createdAt: DateTime.now(),
-        tenantId: _tenantId,
+      return await SupabaseService.instance.uploadBytes(
+        bucket: 'documents',
+        module: 'letters',
+        bytes: bytes,
+        fileName: fileName,
+        contentType: contentType,
       );
+    } catch (_) {
+      return null;
     }
   }
 
   Future<String?> uploadLetterFile(String localPath, String fileName) async {
     try {
-      final file = File(localPath);
-      final bytes = await file.readAsBytes();
-      final path = '${_tenantId ?? 'default'}/letters/${DateTime.now().millisecondsSinceEpoch}_$fileName';
-
-      await _client.storage.from('documents').uploadBinary(
-            path,
-            bytes,
-            fileOptions: const FileOptions(upsert: true),
-          );
-
-      try {
-        final signed = await SupabaseService.instance.getSignedStorageUrl(path, bucket: 'documents');
-        if (signed.isNotEmpty) return signed;
-      } catch (_) {}
-
-      final publicUrl = _client.storage.from('documents').getPublicUrl(path);
-      return publicUrl;
+      return await SupabaseService.instance.uploadFile(
+        bucket: 'documents',
+        module: 'letters',
+        file: File(localPath),
+      );
     } catch (_) {
       return null;
     }

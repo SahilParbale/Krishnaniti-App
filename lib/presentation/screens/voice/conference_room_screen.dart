@@ -1,13 +1,12 @@
-import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
-import '../../../core/services/supabase_service.dart';
 import '../../../core/services/translation_service.dart';
+import '../../../data/models/conference_meeting_model.dart';
 import '../../../data/models/voter_model.dart';
-import '../../../data/repositories/sms_repository.dart';
+import '../../../data/repositories/conference_repository.dart';
 import '../../navigation/app_drawer.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
@@ -17,76 +16,7 @@ import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
 import 'conference_meeting_report_generator.dart';
 
-class ConferenceMeetingModel {
-  final String id;
-  final String title;
-  final String meetLink;
-  final DateTime scheduledAt;
-  final DateTime createdAt;
-  final String status; // 'scheduled' | 'active' | 'ended'
-  final int invitedCount;
-  final String? notes;
-
-  ConferenceMeetingModel({
-    required this.id,
-    required this.title,
-    required this.meetLink,
-    required this.scheduledAt,
-    required this.createdAt,
-    this.status = 'scheduled',
-    this.invitedCount = 0,
-    this.notes,
-  });
-
-  ConferenceMeetingModel copyWith({
-    String? id,
-    String? title,
-    String? meetLink,
-    DateTime? scheduledAt,
-    DateTime? createdAt,
-    String? status,
-    int? invitedCount,
-    String? notes,
-  }) {
-    return ConferenceMeetingModel(
-      id: id ?? this.id,
-      title: title ?? this.title,
-      meetLink: meetLink ?? this.meetLink,
-      scheduledAt: scheduledAt ?? this.scheduledAt,
-      createdAt: createdAt ?? this.createdAt,
-      status: status ?? this.status,
-      invitedCount: invitedCount ?? this.invitedCount,
-      notes: notes ?? this.notes,
-    );
-  }
-
-  factory ConferenceMeetingModel.fromJson(Map<String, dynamic> json) {
-    return ConferenceMeetingModel(
-      id: json['id']?.toString() ?? '',
-      title: json['title']?.toString() ?? 'Ward Conference Meeting',
-      meetLink: json['meet_link']?.toString() ?? '',
-      scheduledAt: json['scheduled_at'] != null
-          ? DateTime.tryParse(json['scheduled_at'].toString()) ?? DateTime.now()
-          : DateTime.now(),
-      createdAt: json['created_at'] != null
-          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
-          : DateTime.now(),
-      status: json['status']?.toString() ?? 'scheduled',
-      invitedCount: (json['invited_count'] as num?)?.toInt() ?? 0,
-      notes: json['notes']?.toString(),
-    );
-  }
-
-  Map<String, dynamic> toJson({String? tenantId}) => {
-        ...?tenantId != null ? {'tenant_id': tenantId} : null,
-        'title': title,
-        'meet_link': meetLink,
-        'scheduled_at': scheduledAt.toIso8601String(),
-        'status': status,
-        'invited_count': invitedCount,
-        ...?notes != null ? {'notes': notes} : null,
-      };
-}
+export '../../../data/models/conference_meeting_model.dart';
 
 class ConferenceRoomScreen extends ConsumerStatefulWidget {
   const ConferenceRoomScreen({super.key});
@@ -130,46 +60,13 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
   }
 
   String _generateMeetLink(String title) {
-    final slug = title
-        .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9\s]'), '')
-        .trim()
-        .replaceAll(RegExp(r'\s+'), '-');
-    final cleanSlug = slug.isEmpty ? 'meeting' : (slug.length > 30 ? slug.substring(0, 30) : slug);
-    final rand = (Random().nextInt(900000) + 100000).toRadixString(36);
-    return 'https://meet.jit.si/nagarsevak-$cleanSlug-$rand';
+    return ConferenceRepository.generateMeetLink(title);
   }
 
   Future<void> _loadMeetings() async {
     setState(() => _isLoading = true);
     try {
-      final client = SupabaseService.instance.client;
-      final tenantId = SupabaseService.instance.activeTenantId;
-
-      List<ConferenceMeetingModel> list = [];
-      try {
-        var query = client.from('conference_rooms').select('*');
-        if (tenantId != null && tenantId.isNotEmpty) {
-          query = query.eq('tenant_id', tenantId);
-        }
-        final response = await query.order('scheduled_at', ascending: false).limit(50);
-        list = (response as List<dynamic>)
-            .map((item) => ConferenceMeetingModel.fromJson(item as Map<String, dynamic>))
-            .toList();
-      } catch (_) {
-        // Fallback to conference_meetings table
-        try {
-          var query2 = client.from('conference_meetings').select('*');
-          if (tenantId != null && tenantId.isNotEmpty) {
-            query2 = query2.eq('tenant_id', tenantId);
-          }
-          final response2 = await query2.order('scheduled_at', ascending: false).limit(50);
-          list = (response2 as List<dynamic>)
-              .map((item) => ConferenceMeetingModel.fromJson(item as Map<String, dynamic>))
-              .toList();
-        } catch (_) {}
-      }
-
+      final list = await ref.read(conferenceRepoProvider).getMeetings();
       if (mounted) {
         setState(() {
           _meetings = list;
@@ -271,6 +168,7 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
     String generatedLink = '';
     bool isCopied = false;
     bool isSaving = false;
+    String? formError;
 
     showModalBottomSheet(
       context: context,
@@ -685,15 +583,44 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
                             ],
                           ),
                         ),
-                        const SizedBox(height: 22),
+                        const SizedBox(height: 16),
+                        if (formError != null) ...[
+                          Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(bottom: 14),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEF2F2),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: const Color(0xFFFECACA)),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.error_outline, size: 18, color: Color(0xFFDC2626)),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    formError!,
+                                    style: const TextStyle(color: Color(0xFFB91C1C), fontSize: 13, fontWeight: FontWeight.w500),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
 
                         // Step 2 Action Buttons
                         Row(
                           children: [
                             OutlinedButton.icon(
-                              onPressed: () {
-                                setDlgState(() => currentStep = 'form');
-                              },
+                              onPressed: isSaving
+                                  ? null
+                                  : () {
+                                      setDlgState(() {
+                                        currentStep = 'form';
+                                        formError = null;
+                                      });
+                                    },
                               style: OutlinedButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                                 side: const BorderSide(color: Color(0xFFCBD5E1)),
@@ -717,7 +644,10 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
                                     ? null
                                     : () async {
                                         final messenger = ScaffoldMessenger.of(context);
-                                        setDlgState(() => isSaving = true);
+                                        setDlgState(() {
+                                          isSaving = true;
+                                          formError = null;
+                                        });
                                         final scheduled = DateTime(
                                           selectedDate.year,
                                           selectedDate.month,
@@ -726,53 +656,48 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
                                           selectedTime.minute,
                                         );
 
-                                        final newMeeting = ConferenceMeetingModel(
-                                          id: 'conf-${DateTime.now().millisecondsSinceEpoch}',
-                                          title: titleController.text.trim(),
-                                          meetLink: generatedLink,
-                                          scheduledAt: scheduled,
-                                          createdAt: DateTime.now(),
-                                          status: 'scheduled',
-                                          invitedCount: 0,
-                                          notes: notesController.text.trim().isEmpty ? null : notesController.text.trim(),
-                                        );
-
                                         try {
-                                          final client = SupabaseService.instance.client;
-                                          final tenantId = SupabaseService.instance.activeTenantId;
-                                          try {
-                                            await client.from('conference_rooms').insert(newMeeting.toJson(tenantId: tenantId));
-                                          } catch (_) {
-                                            await client.from('conference_meetings').insert(newMeeting.toJson(tenantId: tenantId));
-                                          }
-                                        } catch (_) {}
-
-                                        if (mounted) {
-                                          setState(() {
-                                            _meetings.insert(0, newMeeting);
-                                          });
-                                        }
-
-                                        if (sheetContext.mounted) {
-                                          Navigator.pop(sheetContext);
-                                        }
-
-                                        if (mounted) {
-                                          messenger.showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                AppTranslations.pick(
-                                                  lang,
-                                                  en: 'Conference meeting created successfully!',
-                                                  mr: 'कॉन्फरन्स बैठक यशस्वीरित्या सेव्ह केली!',
-                                                  hi: 'कॉन्फ्रेंस मीटिंग सफलतापूर्वक सहेजी गई!',
-                                                ),
-                                              ),
-                                              backgroundColor: const Color(0xFF0284C7),
-                                            ),
+                                          final created = await ref.read(conferenceRepoProvider).createMeeting(
+                                            title: titleController.text.trim(),
+                                            meetLink: generatedLink,
+                                            scheduledAt: scheduled,
+                                            notes: notesController.text.trim(),
                                           );
-                                          // Immediately open Invite Voters modal just like web app
-                                          _showInviteVoterModal(newMeeting);
+
+                                          if (mounted) {
+                                            setState(() {
+                                              _meetings.insert(0, created);
+                                            });
+                                          }
+
+                                          if (sheetContext.mounted) {
+                                            Navigator.pop(sheetContext);
+                                          }
+
+                                          if (mounted) {
+                                            messenger.showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  AppTranslations.pick(
+                                                    lang,
+                                                    en: 'Conference meeting created successfully!',
+                                                    mr: 'कॉन्फरन्स बैठक यशस्वीरित्या सेव्ह केली!',
+                                                    hi: 'कॉन्फ्रेंस मीटिंग सफलतापूर्वक सहेजी गई!',
+                                                  ),
+                                                ),
+                                                backgroundColor: const Color(0xFF0284C7),
+                                              ),
+                                            );
+                                            // Immediately open Invite Voters modal just like web app
+                                            _showInviteVoterModal(created);
+                                          }
+                                        } catch (e) {
+                                          if (modalCtx.mounted) {
+                                            setDlgState(() {
+                                              isSaving = false;
+                                              formError = e.toString().replaceFirst('Exception: ', '');
+                                            });
+                                          }
                                         }
                                       },
                                 style: ElevatedButton.styleFrom(
@@ -869,7 +794,7 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
           }
 
           if (allVoters.isEmpty && isLoadingVoters) {
-            ref.read(smsRepoProvider).getVotersWithMobile().then((list) {
+            ref.read(conferenceRepoProvider).getInvitableVoters().then((list) {
               if (modalCtx.mounted) {
                 final uniqueAddrs = list
                     .map((v) => v.address.trim())
@@ -1281,15 +1206,8 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
                                   }
                                 }
 
-                                try {
-                                  final client = SupabaseService.instance.client;
-                                  final newCount = meeting.invitedCount + count;
-                                  try {
-                                    await client.from('conference_rooms').update({'invited_count': newCount}).eq('id', meeting.id);
-                                  } catch (_) {
-                                    await client.from('conference_meetings').update({'invited_count': newCount}).eq('id', meeting.id);
-                                  }
-                                } catch (_) {}
+                                final newCount = meeting.invitedCount + count;
+                                await ref.read(conferenceRepoProvider).updateInvitedCount(meeting.id, newCount);
 
                                 if (mounted) {
                                   setState(() {
@@ -1399,7 +1317,7 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
   Widget build(BuildContext context) {
     final lang = ref.watch(appLanguageProvider);
     final now = DateTime.now();
-    final upcomingMeetings = _meetings.where((m) => m.scheduledAt.isAfter(now) || m.status == 'active').toList();
+    final upcomingMeetings = _meetings.where((m) => !m.scheduledAt.isBefore(now) || m.status == 'active').toList();
     final pastMeetings = _meetings.where((m) => m.scheduledAt.isBefore(now) && m.status != 'active').toList();
     final displayMeetings = _tabController.index == 0 ? upcomingMeetings : pastMeetings;
 

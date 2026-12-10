@@ -827,7 +827,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                               label: AppTranslations.pick(lang, en: 'Diary', mr: 'दैनंदिनी (डायरी)', hi: 'दैनिक डायरी'),
                               onTap: () => _openModuleDetail(
                                 'Diary',
-                                'Task management, daily visits and itinerary',
+                                'Daily visits, meetings and diary itinerary',
                                 'Daily work',
                                 Icons.check_box_outlined,
                                 ['4 appointments today', 'Inspection at 4:00 PM', 'GB agenda prep'],

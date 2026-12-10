@@ -7,7 +7,9 @@ import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
 import 'package:nagarsevak_mobile/data/models/scheme_model.dart';
+import 'package:nagarsevak_mobile/data/models/voter_model.dart';
 import 'package:nagarsevak_mobile/data/repositories/schemes_repository.dart';
+import 'package:nagarsevak_mobile/data/repositories/voters_repository.dart';
 import 'package:nagarsevak_mobile/presentation/desktop/common/desktop_modal_dialog.dart';
 import 'package:nagarsevak_mobile/presentation/screens/schemes/scheme_report_generator.dart';
 import 'package:nagarsevak_mobile/presentation/widgets/app_dropdown.dart';
@@ -1455,6 +1457,15 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView> {
     final mobileCtrl = TextEditingController();
     final addressCtrl = TextEditingController();
     final notesCtrl = TextEditingController();
+    final benefitCtrl = TextEditingController();
+    final rejectionReasonCtrl = TextEditingController();
+    final voterSearchCtrl = TextEditingController();
+
+    int? selectedVoterId;
+    bool isSearchMode = false;
+    bool isSearching = false;
+    List<VoterModel> searchResults = [];
+    int searchSeq = 0;
     bool saving = false;
 
     showDialog(
@@ -1462,21 +1473,55 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) {
           final dlgLang = ref.read(appLanguageProvider);
+          final selectedSchemeObj = initialScheme ??
+              _schemes.where((s) => s.id == selectedSchemeId).firstOrNull;
+
+          Future<void> runVoterSearch(String rawQuery) async {
+            final q = rawQuery.trim();
+            final mySeq = ++searchSeq;
+            if (q.isEmpty) {
+              setDlgState(() {
+                isSearching = false;
+                searchResults = [];
+              });
+              return;
+            }
+            setDlgState(() => isSearching = true);
+            try {
+              final results = await ref.read(votersRepoProvider).searchVoters(
+                    query: q,
+                    pageSize: 10,
+                  );
+              if (ctx.mounted && mySeq == searchSeq) {
+                setDlgState(() {
+                  searchResults = results;
+                  isSearching = false;
+                });
+              }
+            } catch (_) {
+              if (ctx.mounted && mySeq == searchSeq) {
+                setDlgState(() => isSearching = false);
+              }
+            }
+          }
+
           return DesktopModalDialog(
             title: AppTranslations.pick(
               dlgLang,
-              en: 'New Scheme Application',
-              mr: 'नवीन योजना अर्ज',
-              hi: 'नया योजना आवेदन',
+              en: 'Apply for Scheme',
+              mr: 'योजनेसाठी अर्ज करा',
+              hi: 'योजना के लिए आवेदन करें',
             ),
-            subtitle: AppTranslations.pick(
-              dlgLang,
-              en: 'Register a citizen application for a government scheme',
-              mr: 'शासकीय योजनेसाठी नागरिकाचा अर्ज नोंदवा',
-              hi: 'सरकारी योजना के लिए नागरिक का आवेदन दर्ज करें',
-            ),
+            subtitle: selectedSchemeObj != null
+                ? selectedSchemeObj.localizedNameFor(dlgLang)
+                : AppTranslations.pick(
+                    dlgLang,
+                    en: 'Register a citizen application for a government scheme',
+                    mr: 'शासकीय योजनेसाठी नागरिकाचा अर्ज नोंदवा',
+                    hi: 'सरकारी योजना के लिए नागरिक का आवेदन दर्ज करें',
+                  ),
             icon: Icons.assignment_ind_rounded,
-            width: 520,
+            width: 560,
             onClose: () => Navigator.pop(ctx),
             actions: [
               DesktopModalDialog.cancelButton(ctx),
@@ -1484,36 +1529,83 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView> {
               DesktopModalDialog.primaryButton(
                 text: AppTranslations.pick(
                   dlgLang,
-                  en: saving ? 'Saving...' : 'Submit Application',
-                  mr: saving ? 'जतन करत आहे...' : 'अर्ज सबमिट करा',
-                  hi: saving ? 'सहेजा जा रहा है...' : 'आवेदन जमा करें',
+                  en: saving ? 'Submitting...' : 'Submit Application',
+                  mr: saving ? 'जतन करत आहे...' : 'अर्ज सादर करा',
+                  hi: saving ? 'जमा हो रहा है...' : 'आवेदन जमा करें',
                 ),
+                isLoading: saving,
                 onPressed: saving
                     ? () {}
                     : () async {
-                        if (nameCtrl.text.trim().isEmpty || mobileCtrl.text.trim().isEmpty) {
+                        if (nameCtrl.text.trim().isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                AppTranslations.pick(
+                                  dlgLang,
+                                  en: 'Please enter applicant name',
+                                  mr: 'कृपया अर्जदाराचे नाव प्रविष्ट करा',
+                                  hi: 'कृपया आवेदक का नाम दर्ज करें',
+                                ),
+                              ),
+                              backgroundColor: const Color(0xFFDC2626),
+                            ),
+                          );
                           return;
                         }
                         setDlgState(() => saving = true);
-                        final selectedScheme = _schemes
-                            .where((s) => s.id == selectedSchemeId)
-                            .firstOrNull;
-                        final app = SchemeApplicationModel(
-                          id: 0,
-                          schemeId: selectedSchemeId,
-                          schemeName: selectedScheme?.name,
-                          applicantName: nameCtrl.text.trim(),
-                          mobile: mobileCtrl.text.trim(),
-                          address: addressCtrl.text.trim(),
-                          status: 'Pending',
-                          notes: notesCtrl.text.trim().isEmpty ? null : notesCtrl.text.trim(),
-                          createdAt: DateTime.now(),
-                        );
-                        await ref.read(schemesRepoProvider).createApplication(app);
-                        if (ctx.mounted) Navigator.pop(ctx);
-                        if (mounted) {
-                          setState(() => _activeTab = 'applications');
-                          _loadSchemes();
+                        try {
+                          final app = SchemeApplicationModel(
+                            id: 0,
+                            schemeId: selectedSchemeId,
+                            schemeName: selectedSchemeObj?.name,
+                            voterId: selectedVoterId,
+                            applicantName: nameCtrl.text.trim(),
+                            mobile: mobileCtrl.text.trim(),
+                            address: addressCtrl.text.trim(),
+                            status: 'Pending',
+                            notes: notesCtrl.text.trim(),
+                            benefit: benefitCtrl.text.trim(),
+                            rejectionReason: rejectionReasonCtrl.text.trim(),
+                            createdAt: DateTime.now(),
+                          );
+                          await ref.read(schemesRepoProvider).createApplication(app);
+                          if (ctx.mounted) Navigator.pop(ctx);
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  AppTranslations.pick(
+                                    dlgLang,
+                                    en: 'Application submitted successfully',
+                                    mr: 'अर्ज यशस्वीरित्या सादर झाला',
+                                    hi: 'आवेदन सफलतापूर्वक जमा हो गया',
+                                  ),
+                                ),
+                                backgroundColor: const Color(0xFF16A34A),
+                              ),
+                            );
+                            setState(() => _activeTab = 'applications');
+                            _loadSchemes();
+                          }
+                        } catch (e) {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  AppTranslations.pick(
+                                    dlgLang,
+                                    en: 'Failed to submit application: $e',
+                                    mr: 'अर्ज सादर करण्यात अयशस्वी: $e',
+                                    hi: 'आवेदन जमा करने में विफल: $e',
+                                  ),
+                                ),
+                                backgroundColor: const Color(0xFFDC2626),
+                              ),
+                            );
+                          }
+                        } finally {
+                          if (ctx.mounted) setDlgState(() => saving = false);
                         }
                       },
               ),
@@ -1522,32 +1614,202 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  AppTranslations.pick(dlgLang, en: 'Select Scheme *', mr: 'योजना निवडा *', hi: 'योजना चुनें *'),
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                ),
-                const SizedBox(height: 6),
-                AppDropdown<int>(
-                  value: selectedSchemeId,
-                  height: 44,
-                  backgroundColor: const Color(0xFFF8FAFC),
-                  borderColor: const Color(0xFFE2E8F0),
-                  items: _schemes
-                      .map((s) => DropdownMenuItem(
-                            value: s.id,
-                            child: AppTranslatedText(
-                              s.localizedNameFor(dlgLang),
-                              targetLanguage: dlgLang,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                // Link a Voter? Card / Search Mode (matching SchemeApplicationModal.tsx lines 137-206)
+                if (!isSearchMode)
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFBAE6FD)),
+                    ),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFE0F2FE),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF0284C7)),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          AppTranslations.pick(dlgLang, en: 'Link a Voter?', mr: 'मतदार जोडायचा का?', hi: 'मतदाता जोड़ें?'),
+                          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          AppTranslations.pick(
+                            dlgLang,
+                            en: 'Search and select a voter to auto-fill details',
+                            mr: 'तपशील आपोआप भरण्यासाठी मतदार शोधा आणि निवडा',
+                            hi: 'विवरण स्वतः भरने के लिए मतदाता खोजें और चुनें',
+                          ),
+                          style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 10),
+                        OutlinedButton.icon(
+                          onPressed: () => setDlgState(() => isSearchMode = true),
+                          icon: const Icon(Icons.person_search_rounded, size: 16),
+                          label: Text(
+                            AppTranslations.pick(dlgLang, en: 'Search Voter List', mr: 'मतदार यादी शोधा', hi: 'मतदाता सूची खोजें'),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFF0284C7),
+                            backgroundColor: Colors.white,
+                            side: const BorderSide(color: Color(0xFFBAE6FD)),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            TextButton.icon(
+                              onPressed: () => setDlgState(() => isSearchMode = false),
+                              icon: const Icon(Icons.arrow_back_rounded, size: 14),
+                              label: Text(
+                                AppTranslations.pick(dlgLang, en: 'Back to form', mr: 'फॉर्मवर परत जा', hi: 'फ़ॉर्म पर वापस जाएं'),
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
                             ),
-                          ))
-                      .toList(),
-                  onChanged: (val) {
-                    if (val != null) setDlgState(() => selectedSchemeId = val);
-                  },
-                ),
-                const SizedBox(height: 14),
+                            const SizedBox(width: 8),
+                            Text(
+                              AppTranslations.pick(dlgLang, en: 'Search Voter', mr: 'मतदार शोधा', hi: 'मतदाता खोजें'),
+                              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: voterSearchCtrl,
+                          autofocus: true,
+                          onChanged: runVoterSearch,
+                          decoration: desktopInputDecoration(
+                            hintText: AppTranslations.pick(
+                              dlgLang,
+                              en: 'Search by Name, Mobile or EPIC...',
+                              mr: 'नाव, मोबाईल किंवा EPIC ने शोधा...',
+                              hi: 'नाम, मोबाइल या EPIC से खोजें...',
+                            ),
+                            prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF94A3B8)),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          constraints: const BoxConstraints(maxHeight: 180),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: isSearching
+                              ? const Padding(
+                                  padding: EdgeInsets.all(16),
+                                  child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                                )
+                              : searchResults.isNotEmpty
+                                  ? ListView.separated(
+                                      shrinkWrap: true,
+                                      itemCount: searchResults.length,
+                                      separatorBuilder: (_, __) => const Divider(height: 1),
+                                      itemBuilder: (_, idx) {
+                                        final v = searchResults[idx];
+                                        final vName = v.displayNameFor(dlgLang);
+                                        return ListTile(
+                                          dense: true,
+                                          title: Text(
+                                            vName,
+                                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                                          ),
+                                          subtitle: Text(
+                                            '${v.age}Y • ${v.gender}${v.epicNo.isNotEmpty ? ' • ${v.epicNo}' : ''}',
+                                            style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                                          ),
+                                          trailing: const Icon(Icons.add_circle_outline_rounded, size: 18, color: Color(0xFF0284C7)),
+                                          onTap: () {
+                                            setDlgState(() {
+                                              selectedVoterId = int.tryParse(v.id);
+                                              nameCtrl.text = vName;
+                                              mobileCtrl.text = v.mobile ?? '';
+                                              addressCtrl.text = v.address;
+                                              isSearchMode = false;
+                                            });
+                                          },
+                                        );
+                                      },
+                                    )
+                                  : Padding(
+                                      padding: const EdgeInsets.all(14),
+                                      child: Center(
+                                        child: Text(
+                                          voterSearchCtrl.text.trim().isNotEmpty
+                                              ? AppTranslations.pick(dlgLang, en: 'No voters found', mr: 'कोणतेही मतदार सापडले नाहीत', hi: 'कोई मतदाता नहीं मिला')
+                                              : AppTranslations.pick(dlgLang, en: 'Type to search...', mr: 'शोधण्यासाठी टाइप करा...', hi: 'खोजने के लिए टाइप करें...'),
+                                          style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                                        ),
+                                      ),
+                                    ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                if (initialScheme == null) ...[
+                  Text(
+                    AppTranslations.pick(dlgLang, en: 'Select Scheme *', mr: 'योजना निवडा *', hi: 'योजना चुनें *'),
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                  ),
+                  const SizedBox(height: 6),
+                  AppDropdown<int>(
+                    value: selectedSchemeId,
+                    height: 44,
+                    backgroundColor: const Color(0xFFF8FAFC),
+                    borderColor: const Color(0xFFE2E8F0),
+                    items: _schemes
+                        .map((s) => DropdownMenuItem(
+                              value: s.id,
+                              child: AppTranslatedText(
+                                s.localizedNameFor(dlgLang),
+                                targetLanguage: dlgLang,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ))
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) setDlgState(() => selectedSchemeId = val);
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                ],
+
+                // 1. Applicant Name *
                 Text(
                   AppTranslations.pick(dlgLang, en: 'Applicant Name *', mr: 'अर्जदाराचे नाव *', hi: 'आवेदक का नाम *'),
                   style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
@@ -1556,21 +1818,29 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView> {
                 TextField(
                   controller: nameCtrl,
                   decoration: desktopInputDecoration(
-                    hintText: AppTranslations.pick(dlgLang, en: 'Full name of citizen', mr: 'नागरिकाचे पूर्ण नाव', hi: 'नागरिक का पूरा नाम'),
+                    hintText: AppTranslations.pick(dlgLang, en: 'Full Name', mr: 'पूर्ण नाव', hi: 'पूरा नाम'),
+                    prefixIcon: const Icon(Icons.person_outline_rounded, size: 17, color: Color(0xFF94A3B8)),
                   ),
                 ),
                 const SizedBox(height: 14),
+
+                // 2. Mobile Number
                 Text(
-                  AppTranslations.pick(dlgLang, en: 'Mobile Number *', mr: 'मोबाईल क्रमांक *', hi: 'मोबाइल नंबर *'),
+                  AppTranslations.pick(dlgLang, en: 'Mobile Number', mr: 'मोबाईल क्रमांक', hi: 'मोबाइल नंबर'),
                   style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                 ),
                 const SizedBox(height: 6),
                 TextField(
                   controller: mobileCtrl,
                   keyboardType: TextInputType.phone,
-                  decoration: desktopInputDecoration(hintText: '98XXXXXXXX'),
+                  decoration: desktopInputDecoration(
+                    hintText: '+91...',
+                    prefixIcon: const Icon(Icons.phone_outlined, size: 17, color: Color(0xFF94A3B8)),
+                  ),
                 ),
                 const SizedBox(height: 14),
+
+                // 3. Address
                 Text(
                   AppTranslations.pick(dlgLang, en: 'Address', mr: 'पत्ता', hi: 'पता'),
                   style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
@@ -1580,12 +1850,20 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView> {
                   controller: addressCtrl,
                   maxLines: 2,
                   decoration: desktopInputDecoration(
-                    hintText: AppTranslations.pick(dlgLang, en: 'Ward / Area / House no.', mr: 'प्रभाग / परिसर / घर क्र.', hi: 'वार्ड / क्षेत्र / मकान नं.'),
+                    hintText: AppTranslations.pick(dlgLang, en: 'Current Address', mr: 'सध्याचा पत्ता', hi: 'वर्तमान पता'),
+                    prefixIcon: const Icon(Icons.location_on_outlined, size: 17, color: Color(0xFF94A3B8)),
                   ),
                 ),
                 const SizedBox(height: 14),
+
+                // 4. Notes / Documents Submitted
                 Text(
-                  AppTranslations.pick(dlgLang, en: 'Notes', mr: 'टिपा', hi: 'टिप्पणी'),
+                  AppTranslations.pick(
+                    dlgLang,
+                    en: 'Notes / Documents Submitted',
+                    mr: 'टिपा / सादर केलेली कागदपत्रे',
+                    hi: 'टिप्पणी / जमा किए गए दस्तावेज़',
+                  ),
                   style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                 ),
                 const SizedBox(height: 6),
@@ -1593,9 +1871,98 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView> {
                   controller: notesCtrl,
                   maxLines: 2,
                   decoration: desktopInputDecoration(
-                    hintText: AppTranslations.pick(dlgLang, en: 'Document checklist or remarks...', mr: 'कागदपत्रे किंवा शेरा...', hi: 'दस्तावेज़ या टिप्पणी...'),
+                    hintText: AppTranslations.pick(dlgLang, en: 'Any additional details...', mr: 'इतर कोणताही तपशील...', hi: 'कोई अतिरिक्त विवरण...'),
                   ),
                 ),
+                const SizedBox(height: 14),
+
+                // 5. Benefit
+                Text(
+                  AppTranslations.pick(dlgLang, en: 'Benefit', mr: 'लाभ', hi: 'लाभ'),
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                ),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: benefitCtrl,
+                  maxLines: 2,
+                  decoration: desktopInputDecoration(
+                    hintText: AppTranslations.pick(
+                      dlgLang,
+                      en: 'Details about benefit provided...',
+                      mr: 'दिलेल्या लाभाचा तपशील...',
+                      hi: 'प्रदान किए गए लाभ का विवरण...',
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // 6. Rejection Reason
+                Text(
+                  AppTranslations.pick(dlgLang, en: 'Rejection Reason', mr: 'नाकारण्याचे कारण', hi: 'अस्वीकृति का कारण'),
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                ),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: rejectionReasonCtrl,
+                  maxLines: 2,
+                  decoration: desktopInputDecoration(
+                    hintText: AppTranslations.pick(
+                      dlgLang,
+                      en: 'If rejected, provide reason...',
+                      mr: 'नाकारल्यास कारण लिहा...',
+                      hi: 'यदि अस्वीकृत हो, तो कारण लिखें...',
+                    ),
+                  ),
+                ),
+
+                if (selectedVoterId != null) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0FDF4),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFBBF7D0)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.check_circle_outline_rounded, size: 17, color: Color(0xFF16A34A)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            AppTranslations.pick(
+                              dlgLang,
+                              en: 'Linked to Voter ID: $selectedVoterId',
+                              mr: 'मतदार क्रमांक जोडला: $selectedVoterId',
+                              hi: 'मतदाता आईडी से लिंक: $selectedVoterId',
+                            ),
+                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF15803D)),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            setDlgState(() {
+                              selectedVoterId = null;
+                              nameCtrl.clear();
+                              mobileCtrl.clear();
+                              addressCtrl.clear();
+                            });
+                          },
+                          style: TextButton.styleFrom(
+                            foregroundColor: const Color(0xFF15803D),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: Text(
+                            AppTranslations.pick(dlgLang, en: 'Remove', mr: 'काढा', hi: 'हटाएं'),
+                            style: const TextStyle(fontSize: 12, decoration: TextDecoration.underline),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
           );

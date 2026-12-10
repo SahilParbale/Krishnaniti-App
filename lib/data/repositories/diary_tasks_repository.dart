@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/constants/app_config.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/delta_sync_cache.dart';
 import '../models/diary_task_model.dart';
@@ -8,6 +10,19 @@ class DiaryTasksRepository {
   final SupabaseClient _client = SupabaseService.instance.client;
 
   String? get _tenantId => SupabaseService.instance.activeTenantId;
+  String get _resolvedTenantId =>
+      (_tenantId != null && _tenantId!.trim().isNotEmpty)
+          ? _tenantId!.trim()
+          : AppConfig.defaultTenantId;
+  String get _cacheKey => 'tasks_$_resolvedTenantId';
+
+  @visibleForTesting
+  static Map<String, dynamic> buildTaskPayload(
+    DiaryTaskModel task, {
+    required String tenantId,
+  }) {
+    return task.toJson(tenantId: tenantId);
+  }
 
   Future<List<DiaryTaskModel>> getTasks({
     String? status,
@@ -17,7 +32,7 @@ class DiaryTasksRepository {
   }) async {
     try {
       final canUseDelta = status == null || status == 'All';
-      final cacheKey = 'tasks_${_tenantId ?? 'default'}';
+      final cacheKey = _cacheKey;
       final rawList = canUseDelta
           ? await DeltaSyncCache.sync(cacheKey, (lastSyncedAt) async {
               var query = _client.from('tasks').select('*');
@@ -75,21 +90,23 @@ class DiaryTasksRepository {
   }
 
   Future<DiaryTaskModel?> addTask(DiaryTaskModel task) async {
-    final payload = task.toJson(tenantId: _tenantId);
+    final payload = buildTaskPayload(task, tenantId: _resolvedTenantId);
     final response = await _client.from('tasks').insert(payload).select().single();
+    await DeltaSyncCache.clear(_cacheKey);
     return DiaryTaskModel.fromJson(response);
   }
 
   Future<void> updateTask(String id, Map<String, dynamic> updates) async {
-    try {
-      var query = _client.from('tasks').update(updates).eq('id', id);
+    final payload = Map<String, dynamic>.from(updates)
+      ..['updated_at'] = DateTime.now().toIso8601String();
+    var query = _client.from('tasks').update(payload).eq('id', id);
 
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        query = query.eq('tenant_id', _tenantId!);
-      }
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
+      query = query.eq('tenant_id', _tenantId!);
+    }
 
-      await query;
-    } catch (_) {}
+    await query;
+    await DeltaSyncCache.clear(_cacheKey);
   }
 
   Future<void> toggleStatus(String id, bool isCurrentlyCompleted) async {
@@ -98,15 +115,14 @@ class DiaryTasksRepository {
   }
 
   Future<void> deleteTask(String id) async {
-    try {
-      var query = _client.from('tasks').delete().eq('id', id);
+    var query = _client.from('tasks').delete().eq('id', id);
 
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        query = query.eq('tenant_id', _tenantId!);
-      }
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
+      query = query.eq('tenant_id', _tenantId!);
+    }
 
-      await query;
-    } catch (_) {}
+    await query;
+    await DeltaSyncCache.clear(_cacheKey);
   }
 }
 

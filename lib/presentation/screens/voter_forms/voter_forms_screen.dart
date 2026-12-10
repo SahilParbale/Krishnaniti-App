@@ -113,15 +113,19 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen> with Single
     final nameCtrl = TextEditingController(text: appToEdit?.applicantName ?? '');
     final mobileCtrl = TextEditingController(text: appToEdit?.applicantMobile ?? '');
     final notesCtrl = TextEditingController(text: appToEdit?.notes ?? '');
-    String formType = appToEdit?.formType ?? 'Form 6';
-    String status = appToEdit?.status ?? 'Submitted';
-    String? linkedVoterId = appToEdit?.voterId;
+    String formType = VoterApplicationsRepository.normalizeFormType(appToEdit?.formType ?? 'Form 6');
+    String status = VoterApplicationsRepository.normalizeStatus(appToEdit?.status ?? 'Submitted');
+    String? linkedVoterId = (appToEdit?.voterId != null && appToEdit!.voterId!.trim().isNotEmpty)
+        ? appToEdit.voterId!.trim()
+        : null;
 
     // Search Mode State
     bool isSearchMode = false;
     final voterSearchCtrl = TextEditingController();
     List<VoterModel> voterSuggestions = [];
     bool isSearchingVoter = false;
+    bool isSaving = false;
+    String? formError;
 
     Widget fieldLabel(String text, {bool isRequired = false}) {
       return AppFieldLabel(label: text, isRequired: isRequired);
@@ -196,7 +200,9 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen> with Single
                     mr: 'फॉर्म ६, ६ए, ७ किंवा ८ अंतर्गत मतदार नोंदणी अर्ज',
                     hi: 'फॉर्म ६, ६ए, ७ या ८ के अंतर्गत मतदाता पंजीकरण आवेदन',
                   ),
-                  onClose: () => Navigator.pop(ctx),
+                  onClose: () {
+                    if (!isSaving) Navigator.pop(ctx);
+                  },
                 ),
 
                 // 2. SCROLLABLE BODY & BUTTONS
@@ -380,7 +386,7 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen> with Single
                                         trailing: const Icon(Icons.add_circle_outline_rounded, color: Color(0xFF0284C7), size: 20),
                                         onTap: () {
                                           setModalState(() {
-                                            nameCtrl.text = v.displayName;
+                                            nameCtrl.text = v.displayNameFor(lang);
                                             if (v.mobile != null && v.mobile!.isNotEmpty) {
                                               mobileCtrl.text = v.mobile!;
                                             }
@@ -389,7 +395,7 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen> with Single
                                             voterSuggestions = [];
                                             voterSearchCtrl.clear();
                                           });
-                                          ScaffoldMessenger.of(context).showSnackBar(
+                                          ScaffoldMessenger.of(this.context).showSnackBar(
                                             SnackBar(
                                               content: Text(
                                                 AppTranslations.pick(
@@ -624,6 +630,34 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen> with Single
                           ),
                         ),
                       ),
+                      if (formError != null) ...[
+                        const SizedBox(height: 16),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFFECACA)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.error_outline, size: 18, color: Color(0xFFDC2626)),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  formError!,
+                                  style: const TextStyle(
+                                    color: Color(0xFFB91C1C),
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 24),
 
                       // Form Buttons: Cancel & Save Application
@@ -635,7 +669,7 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen> with Single
                                 padding: const EdgeInsets.symmetric(vertical: 13),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                               ),
-                              onPressed: () => Navigator.pop(ctx),
+                              onPressed: isSaving ? null : () => Navigator.pop(ctx),
                               child: Text(
                                 AppTranslations.pick(lang, en: 'Cancel', mr: 'रद्द करा', hi: 'रद्द करें'),
                                 style: const TextStyle(fontWeight: FontWeight.bold),
@@ -646,71 +680,85 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen> with Single
                           Expanded(
                             flex: 2,
                             child: ElevatedButton.icon(
-                              onPressed: () async {
-                                final name = nameCtrl.text.trim();
-                                if (name.isEmpty) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        AppTranslations.pick(
-                                          lang,
-                                          en: 'Please enter applicant name.',
-                                          mr: 'कृपया अर्जदाराचे नाव प्रविष्ट करा.',
-                                          hi: 'कृपया आवेदक का नाम दर्ज करें।',
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                  return;
-                                }
+                              onPressed: isSaving
+                                  ? null
+                                  : () async {
+                                      final name = nameCtrl.text.trim();
+                                      if (name.isEmpty) {
+                                        setModalState(() {
+                                          formError = AppTranslations.pick(
+                                            lang,
+                                            en: 'Please enter applicant name.',
+                                            mr: 'कृपया अर्जदाराचे नाव प्रविष्ट करा.',
+                                            hi: 'कृपया आवेदक का नाम दर्ज करें।',
+                                          );
+                                        });
+                                        return;
+                                      }
 
-                                final normalizedMob = AppTranslations.normalizeAsciiDigits(mobileCtrl.text.trim());
-                                final messenger = ScaffoldMessenger.of(context);
-                                final appModel = VoterApplicationModel(
-                                  id: appToEdit?.id ?? 'app-${DateTime.now().millisecondsSinceEpoch}',
-                                  voterId: linkedVoterId,
-                                  applicantName: name,
-                                  applicantMobile: normalizedMob.isNotEmpty ? normalizedMob : null,
-                                  formType: formType,
-                                  status: status,
-                                  notes: notesCtrl.text.trim().isNotEmpty ? notesCtrl.text.trim() : null,
-                                  createdAt: appToEdit?.createdAt ?? DateTime.now(),
-                                );
+                                      final normalizedMob = AppTranslations.normalizeAsciiDigits(
+                                        mobileCtrl.text.trim(),
+                                      ).replaceAll(RegExp(r'\D'), '');
+                                      final appModel = VoterApplicationModel(
+                                        id: appToEdit?.id ?? '',
+                                        voterId: linkedVoterId,
+                                        applicantName: name,
+                                        applicantMobile: normalizedMob.isNotEmpty ? normalizedMob : null,
+                                        formType: formType,
+                                        status: status,
+                                        notes: notesCtrl.text.trim().isNotEmpty ? notesCtrl.text.trim() : null,
+                                        createdAt: appToEdit?.createdAt ?? DateTime.now(),
+                                      );
 
-                                final repo = ref.read(voterApplicationsRepoProvider);
-                                if (appToEdit == null) {
-                                  await repo.addApplication(appModel);
-                                } else {
-                                  await repo.updateApplication(appModel);
-                                }
+                                      setModalState(() {
+                                        formError = null;
+                                        isSaving = true;
+                                      });
 
-                                if (ctx.mounted) {
-                                  Navigator.pop(ctx);
-                                }
-                                if (!mounted) return;
-                                _loadApplications();
+                                      final messenger = ScaffoldMessenger.of(this.context);
+                                      final repo = ref.read(voterApplicationsRepoProvider);
+                                      try {
+                                        if (appToEdit == null) {
+                                          await repo.addApplication(appModel);
+                                        } else {
+                                          await repo.updateApplication(appModel);
+                                        }
 
-                                messenger.showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      appToEdit == null
-                                          ? AppTranslations.pick(
-                                              lang,
-                                              en: 'Application logged successfully!',
-                                              mr: 'अर्ज यशस्वीरित्या नोंदवला गेला!',
-                                              hi: 'आवेदन सफलतापूर्वक दर्ज किया गया!',
-                                            )
-                                          : AppTranslations.pick(
-                                              lang,
-                                              en: 'Application details updated!',
-                                              mr: 'अर्जाचे तपशील अद्यतनित केले!',
-                                              hi: 'आवेदन विवरण अपडेट किया गया!',
+                                        if (ctx.mounted) {
+                                          Navigator.pop(ctx);
+                                        }
+                                        if (!mounted) return;
+                                        _loadApplications();
+
+                                        messenger.showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              appToEdit == null
+                                                  ? AppTranslations.pick(
+                                                      lang,
+                                                      en: 'Application logged successfully!',
+                                                      mr: 'अर्ज यशस्वीरित्या नोंदवला गेला!',
+                                                      hi: 'आवेदन सफलतापूर्वक दर्ज किया गया!',
+                                                    )
+                                                  : AppTranslations.pick(
+                                                      lang,
+                                                      en: 'Application details updated!',
+                                                      mr: 'अर्जाचे तपशील अद्यतनित केले!',
+                                                      hi: 'आवेदन विवरण अपडेट किया गया!',
+                                                    ),
                                             ),
-                                    ),
-                                    backgroundColor: const Color(0xFF16A34A),
-                                  ),
-                                );
-                              },
+                                            backgroundColor: const Color(0xFF16A34A),
+                                          ),
+                                        );
+                                      } catch (e) {
+                                        if (ctx.mounted) {
+                                          setModalState(() {
+                                            isSaving = false;
+                                            formError = e.toString().replaceFirst('Exception: ', '');
+                                          });
+                                        }
+                                      }
+                                    },
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xFF0284C7),
                                 foregroundColor: Colors.white,
@@ -718,7 +766,13 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen> with Single
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                 elevation: 0,
                               ),
-                              icon: const Icon(Icons.check_circle_outline_rounded, size: 20),
+                              icon: isSaving
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                    )
+                                  : const Icon(Icons.check_circle_outline_rounded, size: 20),
                               label: Text(
                                 appToEdit == null
                                     ? AppTranslations.pick(lang, en: 'Save Application', mr: 'अर्ज जतन करा', hi: 'आवेदन सहेजें')
@@ -779,21 +833,30 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen> with Single
               Navigator.pop(ctx);
               final messenger = ScaffoldMessenger.of(context);
               final repo = ref.read(voterApplicationsRepoProvider);
-              await repo.deleteApplication(app.id);
-              if (!mounted) return;
-              _loadApplications();
-              messenger.showSnackBar(
-                SnackBar(
-                  content: Text(
-                    AppTranslations.pick(
-                      lang,
-                      en: 'Application deleted successfully.',
-                      mr: 'अर्ज यशस्वीरित्या हटवला.',
-                      hi: 'आवेदन सफलतापूर्वक हटा दिया गया।',
+              try {
+                await repo.deleteApplication(app.id);
+                if (!mounted) return;
+                _loadApplications();
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      AppTranslations.pick(
+                        lang,
+                        en: 'Application deleted successfully.',
+                        mr: 'अर्ज यशस्वीरित्या हटवला.',
+                        hi: 'आवेदन सफलतापूर्वक हटा दिया गया।',
+                      ),
                     ),
                   ),
-                ),
-              );
+                );
+              } catch (e) {
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(e.toString().replaceFirst('Exception: ', '')),
+                    backgroundColor: const Color(0xFFDC2626),
+                  ),
+                );
+              }
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
             child: Text(AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएं')),

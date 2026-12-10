@@ -257,6 +257,7 @@ class _NewspaperClippingsScreenState
     String sentiment = _activeSentiment == 'negative' ? 'negative' : 'positive';
     DateTime selectedDate = DateTime.now();
     XFile? pickedImage;
+    bool isSaving = false;
 
     InputDecoration inputDec({String? hint, String? prefixText, Widget? prefixIcon}) {
       return InputDecoration(
@@ -493,37 +494,41 @@ class _NewspaperClippingsScreenState
                             mr: 'कात्रण फोटो (कॅमेरा व मोबाइल स्टोरेज)',
                             hi: 'कतरन छवि (कैमरा व स्टोरेज)',
                           ),
-                          isRequired: false,
+                          isRequired: true,
                           isMarathi: lang == 'mr',
                           initialFiles: pickedImage != null ? [pickedImage!] : [],
                           onFilesChanged: (files) {
                             setModalState(() {
                               pickedImage = files.isNotEmpty ? files.first : null;
+                              if (pickedImage != null) {
+                                urlCtrl.clear();
+                              }
                             });
                           },
                         ),
                         const SizedBox(height: 14),
 
-                        // 5. URL
-                        AppFieldLabel(
-                          label: AppTranslations.pick(
-                            lang,
-                            en: 'Article / Web Link URL',
-                            mr: 'बातमी लिंक / वेब URL',
-                            hi: 'लेख / वेब लिंक URL',
+                        if (pickedImage == null) ...[
+                          // 5. URL (Web-parity alternative to file upload)
+                          AppFieldLabel(
+                            label: AppTranslations.pick(
+                              lang,
+                              en: 'OR Image URL',
+                              mr: 'किंवा बातमी फोटो / वेब URL',
+                              hi: 'या छवि / वेब URL',
+                            ),
+                            isRequired: false,
                           ),
-                          isRequired: false,
-                          optionalHint: AppTranslations.pick(lang, en: 'Optional', mr: 'ऐच्छिक', hi: 'वैकल्पिक'),
-                        ),
-                        TextField(
-                          controller: urlCtrl,
-                          keyboardType: TextInputType.url,
-                          decoration: inputDec(
-                            hint: 'https://example.com/news-article...',
-                            prefixIcon: const Icon(Icons.link_rounded, size: 18, color: Color(0xFF64748B)),
+                          TextField(
+                            controller: urlCtrl,
+                            keyboardType: TextInputType.url,
+                            decoration: inputDec(
+                              hint: 'https://...',
+                              prefixIcon: const Icon(Icons.link_rounded, size: 18, color: Color(0xFF64748B)),
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 14),
+                          const SizedBox(height: 14),
+                        ],
 
                         // 6. DESCRIPTION
                         AppFieldLabel(
@@ -580,70 +585,102 @@ class _NewspaperClippingsScreenState
                                 ),
                                 icon: const Icon(Icons.check_rounded, size: 18),
                                 label: Text(
-                                  AppTranslations.pick(lang, en: 'Save Clipping', mr: 'कात्रण जतन करा', hi: 'कतरन सहेजें'),
+                                  isSaving
+                                      ? AppTranslations.pick(lang, en: 'Saving...', mr: 'जतन होत आहे...', hi: 'सहेजा जा रहा है...')
+                                      : AppTranslations.pick(lang, en: 'Save Clipping', mr: 'कात्रण जतन करा', hi: 'कतरन सहेजें'),
                                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                                 ),
-                                onPressed: () async {
-                                  final title = titleCtrl.text.trim();
-                                  if (title.isEmpty) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          AppTranslations.pick(
-                                            lang,
-                                            en: 'Please enter headline for clipping.',
-                                            mr: 'कृपया बातमीचे शीर्षक प्रविष्ट करा',
-                                            hi: 'कृपया कतरन का शीर्षक दर्ज करें।',
-                                          ),
-                                        ),
-                                      ),
-                                    );
-                                    return;
-                                  }
+                                onPressed: isSaving
+                                    ? null
+                                    : () async {
+                                        final title = titleCtrl.text.trim();
+                                        final typedUrl = urlCtrl.text.trim();
+                                        if (title.isEmpty) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                AppTranslations.pick(
+                                                  lang,
+                                                  en: 'Please enter headline for clipping.',
+                                                  mr: 'कृपया बातमीचे शीर्षक प्रविष्ट करा',
+                                                  hi: 'कृपया कतरन का शीर्षक दर्ज करें।',
+                                                ),
+                                              ),
+                                              backgroundColor: const Color(0xFFDC2626),
+                                            ),
+                                          );
+                                          return;
+                                        }
+                                        if (pickedImage == null && typedUrl.isEmpty) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                AppTranslations.pick(
+                                                  lang,
+                                                  en: 'Please upload a clipping image or enter an image URL.',
+                                                  mr: 'कृपया कात्रण फोटो अपलोड करा किंवा इमेज URL प्रविष्ट करा.',
+                                                  hi: 'कृपया कतरन छवि अपलोड करें या छवि URL दर्ज करें।',
+                                                ),
+                                              ),
+                                              backgroundColor: const Color(0xFFDC2626),
+                                            ),
+                                          );
+                                          return;
+                                        }
 
-                                  final finalImageUrl = pickedImage != null
-                                      ? pickedImage!.path
-                                      : (urlCtrl.text.trim().isNotEmpty
-                                          ? urlCtrl.text.trim()
-                                          : 'https://images.unsplash.com/photo-1541888946425-d81bb19240f5?auto=format&fit=crop&q=80&w=800');
+                                        setModalState(() => isSaving = true);
+                                        try {
+                                          final repo = ref.read(newspaperClippingsRepoProvider);
+                                          final finalImageUrl = pickedImage != null
+                                              ? await repo.uploadClippingImage(pickedImage!)
+                                              : typedUrl;
 
-                                  final descText = descCtrl.text.trim();
-                                  final newClip = NewspaperClippingModel(
-                                    id: 'clip_${DateTime.now().millisecondsSinceEpoch}',
-                                    title: title,
-                                    titleMarathi: title,
-                                    newspaper: 'Newspaper',
-                                    date: dateStorage,
-                                    sentiment: sentiment,
-                                    imageUrl: finalImageUrl,
-                                    pageNumber: 'Page 1',
-                                    description: descText,
-                                    descriptionMarathi: descText,
-                                  );
+                                          final descText = descCtrl.text.trim();
+                                          final newClip = NewspaperClippingModel(
+                                            id: '',
+                                            title: title,
+                                            titleMarathi: title,
+                                            newspaper: '',
+                                            date: dateStorage,
+                                            sentiment: sentiment,
+                                            imageUrl: finalImageUrl,
+                                            description: descText,
+                                            descriptionMarathi: descText,
+                                          );
 
-                                  final repo = ref.read(newspaperClippingsRepoProvider);
-                                  await repo.addClipping(newClip);
-                                  if (modalCtx.mounted) {
-                                    Navigator.pop(modalCtx);
-                                  }
-                                  _loadData();
+                                          await repo.addClipping(newClip);
+                                          if (modalCtx.mounted) {
+                                            Navigator.pop(modalCtx);
+                                          }
+                                          await _loadData();
 
-                                  if (mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          AppTranslations.pick(
-                                            lang,
-                                            en: 'Newspaper clipping added successfully!',
-                                            mr: 'कात्रण यशस्वीरित्या जोडले!',
-                                            hi: 'समाचार कतरन सफलतापूर्वक जोड़ी गई!',
-                                          ),
-                                        ),
-                                        backgroundColor: const Color(0xFF16A34A),
-                                      ),
-                                    );
-                                  }
-                                },
+                                          if (mounted) {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  AppTranslations.pick(
+                                                    lang,
+                                                    en: 'Newspaper clipping added successfully!',
+                                                    mr: 'कात्रण यशस्वीरित्या जोडले!',
+                                                    hi: 'समाचार कतरन सफलतापूर्वक जोड़ी गई!',
+                                                  ),
+                                                ),
+                                                backgroundColor: const Color(0xFF16A34A),
+                                              ),
+                                            );
+                                          }
+                                        } catch (e) {
+                                          if (modalCtx.mounted) setModalState(() => isSaving = false);
+                                          if (mounted) {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(
+                                                content: Text('Failed to save clipping: $e'),
+                                                backgroundColor: const Color(0xFFDC2626),
+                                              ),
+                                            );
+                                          }
+                                        }
+                                      },
                               ),
                             ),
                           ],

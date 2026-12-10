@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../constants/app_config.dart';
 import 'storage_cap_guard.dart';
@@ -208,6 +209,50 @@ class SupabaseService {
     return resolveStorageUrl(pathOrUrl, bucket: bucket);
   }
 
+  /// Sanitizes a filename into an ASCII-safe storage object segment.
+  static String sanitizeStorageFileName(String rawName, {String fallbackExt = 'bin'}) {
+    final trimmed = rawName.trim();
+    if (trimmed.isEmpty) {
+      return 'file.$fallbackExt';
+    }
+    final sanitized = trimmed
+        .replaceAll(RegExp(r'\s+'), '_')
+        .replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+    return sanitized.isEmpty ? 'file.$fallbackExt' : sanitized;
+  }
+
+  /// Cross-platform binary upload (works on Android, iOS, Windows Desktop, and Flutter Web).
+  Future<String> uploadBytes({
+    required String bucket,
+    required String module,
+    required Uint8List bytes,
+    required String fileName,
+    String? contentType,
+    String? customFileName,
+  }) async {
+    final tenant = (activeTenantId != null && activeTenantId!.trim().isNotEmpty)
+        ? activeTenantId!.trim()
+        : AppConfig.defaultTenantId;
+    final safeName = sanitizeStorageFileName(fileName);
+    final uniqueId = customFileName != null
+        ? sanitizeStorageFileName(customFileName)
+        : '${DateTime.now().millisecondsSinceEpoch}_${(DateTime.now().microsecondsSinceEpoch % 10000)}_$safeName';
+    final relativePath = '$tenant/files/$module/$uniqueId';
+
+    StorageCapGuard.instance.assertAllowed(additionalBytes: bytes.length);
+    await client.storage.from(bucket).uploadBinary(
+      relativePath,
+      bytes,
+      fileOptions: FileOptions(
+        contentType: contentType ?? 'application/octet-stream',
+        cacheControl: '3600',
+        upsert: true,
+      ),
+    );
+
+    return relativePath;
+  }
+
   /// Uploads a file to tenant-isolated storage path
   /// Format: {activeTenantId}/files/{module}/{uniqueId}
   /// Mirrors web version's SecureStorageService.uploadFile
@@ -217,22 +262,14 @@ class SupabaseService {
     required File file,
     String? customFileName,
   }) async {
-    final tenant = activeTenantId ?? AppConfig.defaultTenantId;
-    final fileExt = file.path.split('.').last;
-    final uniqueId = customFileName ?? '${DateTime.now().millisecondsSinceEpoch}_${(DateTime.now().microsecondsSinceEpoch % 10000)}.$fileExt';
-    final relativePath = '$tenant/files/$module/$uniqueId';
-
+    final fileName = file.path.split(RegExp(r'[/\\]')).last;
     final bytes = await file.readAsBytes();
-    StorageCapGuard.instance.assertAllowed(additionalBytes: bytes.length);
-    await client.storage.from(bucket).uploadBinary(
-      relativePath,
-      bytes,
-      fileOptions: const FileOptions(
-        cacheControl: '3600',
-        upsert: false,
-      ),
+    return uploadBytes(
+      bucket: bucket,
+      module: module,
+      bytes: bytes,
+      fileName: fileName,
+      customFileName: customFileName,
     );
-
-    return relativePath;
   }
 }

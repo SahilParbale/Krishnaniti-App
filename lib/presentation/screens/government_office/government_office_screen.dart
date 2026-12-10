@@ -182,6 +182,7 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
   void _showAddModal({String? initialTab, TeamMemberModel? editingStaff}) {
     final lang = ref.read(appLanguageProvider);
     String modalTab = editingStaff != null ? 'Cooperative' : (initialTab ?? _activeTab);
+    bool isSaving = false;
 
     // Office Form Controllers
     final nameCtrl = TextEditingController();
@@ -192,8 +193,7 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
 
     // Staff Form Controllers
     final staffNameCtrl = TextEditingController(text: editingStaff?.name ?? '');
-    String initMobile = editingStaff?.mobile ?? '';
-    initMobile = initMobile.replaceAll('+91', '').trim();
+    final initMobile = editingStaff?.localMobileDigits ?? '';
     final staffMobileCtrl = TextEditingController(
       text: AppTranslations.formatDigits(initMobile, lang),
     );
@@ -450,65 +450,97 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                 ),
                                 icon: const Icon(Icons.business_rounded, size: 18),
-                                onPressed: () async {
-                                  final cleanPhone =
-                                      AppTranslations.normalizeAsciiDigits(phoneCtrl.text.trim());
-                                  if (nameCtrl.text.trim().isEmpty || cleanPhone.isEmpty) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          AppTranslations.pick(
-                                            lang,
-                                            en: 'Please fill required fields',
-                                            mr: 'कृपया सर्व आवश्यक माहिती भरा',
-                                            hi: 'कृपया सभी आवश्यक फ़ील्ड भरें',
-                                          ),
-                                        ),
-                                        behavior: SnackBarBehavior.floating,
-                                      ),
-                                    );
-                                    return;
-                                  }
+                                onPressed: isSaving
+                                    ? null
+                                    : () async {
+                                        final name = nameCtrl.text.trim();
+                                        final address = addrCtrl.text.trim();
+                                        final officer = officerCtrl.text.trim();
+                                        final cleanPhone =
+                                            AppTranslations.normalizeAsciiDigits(phoneCtrl.text.trim());
+                                        final area = areaCtrl.text.trim();
+                                        if (name.isEmpty ||
+                                            address.isEmpty ||
+                                            officer.isEmpty ||
+                                            cleanPhone.isEmpty ||
+                                            area.isEmpty) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                AppTranslations.pick(
+                                                  lang,
+                                                  en: 'Please fill all required fields',
+                                                  mr: 'कृपया सर्व आवश्यक माहिती भरा',
+                                                  hi: 'कृपया सभी आवश्यक फ़ील्ड भरें',
+                                                ),
+                                              ),
+                                              backgroundColor: const Color(0xFFDC2626),
+                                              behavior: SnackBarBehavior.floating,
+                                            ),
+                                          );
+                                          return;
+                                        }
 
-                                  final newOffice = GovernmentOfficeModel(
-                                    id: 'gov-${DateTime.now().millisecondsSinceEpoch}',
-                                    name: nameCtrl.text.trim(),
-                                    officerName: officerCtrl.text.trim().isNotEmpty ? officerCtrl.text.trim() : 'Officer In-Charge',
-                                    contactNumber: cleanPhone,
-                                    address: addrCtrl.text.trim(),
-                                    area: areaCtrl.text.trim().isNotEmpty ? areaCtrl.text.trim() : 'Ward 12',
-                                    createdAt: DateTime.now().toIso8601String(),
-                                  );
+                                        setModalState(() => isSaving = true);
+                                        try {
+                                          final newOffice = GovernmentOfficeModel(
+                                            id: '',
+                                            name: name,
+                                            officerName: officer,
+                                            contactNumber: cleanPhone,
+                                            address: address,
+                                            area: area,
+                                            createdAt: DateTime.now().toIso8601String(),
+                                          );
 
-                                  final repo = ref.read(governmentOfficeRepoProvider);
-                                  await repo.addOffice(newOffice);
-                                  await _loadData();
+                                          final repo = ref.read(governmentOfficeRepoProvider);
+                                          await repo.addOffice(newOffice);
+                                          await _loadData();
 
-                                  if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                                  if (mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          AppTranslations.pick(
-                                            lang,
-                                            en: 'Office added successfully!',
-                                            mr: 'सरकारी कार्यालय यशस्वीरित्या जोडले गेले!',
-                                            hi: 'सरकारी कार्यालय सफलतापूर्वक जोड़ा गया!',
-                                          ),
-                                        ),
-                                        backgroundColor: const Color(0xFF16A34A),
-                                        behavior: SnackBarBehavior.floating,
-                                      ),
-                                    );
-                                  }
-                                },
+                                          if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                                          if (mounted) {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  AppTranslations.pick(
+                                                    lang,
+                                                    en: 'Office added successfully!',
+                                                    mr: 'सरकारी कार्यालय यशस्वीरित्या जोडले गेले!',
+                                                    hi: 'सरकारी कार्यालय सफलतापूर्वक जोड़ा गया!',
+                                                  ),
+                                                ),
+                                                backgroundColor: const Color(0xFF16A34A),
+                                                behavior: SnackBarBehavior.floating,
+                                              ),
+                                            );
+                                          }
+                                        } catch (e) {
+                                          if (stCtx.mounted) setModalState(() => isSaving = false);
+                                          if (mounted) {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(
+                                                content: Text('Failed to add office: $e'),
+                                                backgroundColor: const Color(0xFFDC2626),
+                                                behavior: SnackBarBehavior.floating,
+                                              ),
+                                            );
+                                          }
+                                        }
+                                      },
                                 label: Text(
-                                  AppTranslations.pick(
-                                    lang,
-                                    en: 'Save Office',
-                                    mr: 'कार्यालय जतन करा',
-                                    hi: 'कार्यालय सहेजें',
-                                  ),
+                                  isSaving
+                                      ? AppTranslations.pick(
+                                          lang,
+                                          en: 'Saving...',
+                                          mr: 'जतन होत आहे...',
+                                          hi: 'सहेजा जा रहा है...',
+                                        )
+                                      : AppTranslations.pick(
+                                          lang,
+                                          en: 'Save Office',
+                                          mr: 'कार्यालय जतन करा',
+                                          hi: 'कार्यालय सहेजें',
+                                        ),
                                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                                 ),
                               ),
@@ -709,119 +741,141 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                 ),
                                 icon: const Icon(Icons.handyman_rounded, size: 18),
-                                onPressed: () async {
-                                  if (staffNameCtrl.text.trim().isEmpty || staffRoleCtrl.text.trim().isEmpty) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          AppTranslations.pick(
-                                            lang,
-                                            en: 'Please fill name and role',
-                                            mr: 'कृपया नाव आणि पद प्रविष्ट करा',
-                                            hi: 'कृपया नाम और पद दर्ज करें',
-                                          ),
-                                        ),
-                                        behavior: SnackBarBehavior.floating,
-                                      ),
-                                    );
-                                    return;
-                                  }
-
-                                  final cleanMobile = AppTranslations.normalizeAsciiDigits(
-                                    staffMobileCtrl.text.trim(),
-                                  ).replaceAll(RegExp(r'[^0-9]'), '');
-                                  if (cleanMobile.length != 10) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          AppTranslations.pick(
-                                            lang,
-                                            en: 'Please enter valid 10-digit mobile number',
-                                            mr: 'कृपया वैध १० अंकी मोबाइल क्रमांक प्रविष्ट करा',
-                                            hi: 'कृपया मान्य १० अंकों का मोबाइल नंबर दर्ज करें',
-                                          ),
-                                        ),
-                                        behavior: SnackBarBehavior.floating,
-                                      ),
-                                    );
-                                    return;
-                                  }
-
-                                  final fullMobile = '+91$cleanMobile';
-                                  final keywordsList = staffKeywordsCtrl.text
-                                      .split(',')
-                                      .map((k) => k.trim())
-                                      .where((k) => k.isNotEmpty)
-                                      .toList();
-
-                                  final teamRepo = ref.read(teamRepoProvider);
-
-                                  if (editingStaff != null) {
-                                    final updated = editingStaff.copyWith(
-                                      name: staffNameCtrl.text.trim(),
-                                      mobile: fullMobile,
-                                      role: staffRoleCtrl.text.trim(),
-                                      area: staffAreaCtrl.text.trim().isNotEmpty ? staffAreaCtrl.text.trim() : null,
-                                      category: 'Cooperative',
-                                      keywords: keywordsList,
-                                    );
-                                    await teamRepo.updateTeamMember(updated);
-                                  } else {
-                                    final newStaff = TeamMemberModel(
-                                      id: 'stf-${DateTime.now().millisecondsSinceEpoch}',
-                                      name: staffNameCtrl.text.trim(),
-                                      mobile: fullMobile,
-                                      role: staffRoleCtrl.text.trim(),
-                                      area: staffAreaCtrl.text.trim().isNotEmpty ? staffAreaCtrl.text.trim() : null,
-                                      category: 'Cooperative',
-                                      keywords: keywordsList,
-                                      joinedDate: DateTime.now(),
-                                      canAssignWork: false,
-                                    );
-                                    await teamRepo.addTeamMember(newStaff);
-                                  }
-
-                                  await _loadData();
-
-                                  if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                                  if (mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          editingStaff != null
-                                              ? AppTranslations.pick(
+                                onPressed: isSaving
+                                    ? null
+                                    : () async {
+                                        if (staffNameCtrl.text.trim().isEmpty || staffRoleCtrl.text.trim().isEmpty) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                AppTranslations.pick(
                                                   lang,
-                                                  en: 'Worker updated successfully!',
-                                                  mr: 'कर्मचारी माहिती अद्यतनित केली!',
-                                                  hi: 'कर्मचारी जानकारी अपडेट की गई!',
-                                                )
-                                              : AppTranslations.pick(
-                                                  lang,
-                                                  en: 'Worker added successfully!',
-                                                  mr: 'कर्मचारी यशस्वीरित्या जोडला गेला!',
-                                                  hi: 'कर्मचारी सफलतापूर्वक जोड़ा गया!',
+                                                  en: 'Please fill name and role',
+                                                  mr: 'कृपया नाव आणि पद प्रविष्ट करा',
+                                                  hi: 'कृपया नाम और पद दर्ज करें',
                                                 ),
-                                        ),
-                                        backgroundColor: const Color(0xFF16A34A),
-                                        behavior: SnackBarBehavior.floating,
-                                      ),
-                                    );
-                                  }
-                                },
+                                              ),
+                                              backgroundColor: const Color(0xFFDC2626),
+                                              behavior: SnackBarBehavior.floating,
+                                            ),
+                                          );
+                                          return;
+                                        }
+
+                                        final rawMobile = AppTranslations.normalizeAsciiDigits(
+                                          staffMobileCtrl.text.trim(),
+                                        ).replaceAll(RegExp(r'[^0-9]'), '');
+                                        final cleanMobile = rawMobile.length > 10 && rawMobile.startsWith('91')
+                                            ? rawMobile.substring(rawMobile.length - 10)
+                                            : rawMobile;
+                                        if (cleanMobile.length != 10) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                AppTranslations.pick(
+                                                  lang,
+                                                  en: 'Please enter valid 10-digit mobile number',
+                                                  mr: 'कृपया वैध १० अंकी मोबाइल क्रमांक प्रविष्ट करा',
+                                                  hi: 'कृपया मान्य १० अंकों का मोबाइल नंबर दर्ज करें',
+                                                ),
+                                              ),
+                                              backgroundColor: const Color(0xFFDC2626),
+                                              behavior: SnackBarBehavior.floating,
+                                            ),
+                                          );
+                                          return;
+                                        }
+
+                                        final fullMobile = '+91$cleanMobile';
+                                        final keywordsList = staffKeywordsCtrl.text
+                                            .split(',')
+                                            .map((k) => k.trim())
+                                            .where((k) => k.isNotEmpty)
+                                            .toList();
+
+                                        setModalState(() => isSaving = true);
+                                        try {
+                                          final teamRepo = ref.read(teamRepoProvider);
+
+                                          if (editingStaff != null) {
+                                            await teamRepo.updateCooperativeStaff(
+                                              id: editingStaff.id,
+                                              name: staffNameCtrl.text.trim(),
+                                              mobile: fullMobile,
+                                              role: staffRoleCtrl.text.trim(),
+                                              area: staffAreaCtrl.text.trim(),
+                                              keywords: keywordsList,
+                                            );
+                                          } else {
+                                            await teamRepo.addCooperativeStaff(
+                                              name: staffNameCtrl.text.trim(),
+                                              mobile: fullMobile,
+                                              role: staffRoleCtrl.text.trim(),
+                                              area: staffAreaCtrl.text.trim(),
+                                              keywords: keywordsList,
+                                            );
+                                          }
+
+                                          await _loadData();
+
+                                          if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                                          if (mounted) {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  editingStaff != null
+                                                      ? AppTranslations.pick(
+                                                          lang,
+                                                          en: 'Worker updated successfully!',
+                                                          mr: 'कर्मचारी माहिती अद्यतनित केली!',
+                                                          hi: 'कर्मचारी जानकारी अपडेट की गई!',
+                                                        )
+                                                      : AppTranslations.pick(
+                                                          lang,
+                                                          en: 'Worker added successfully!',
+                                                          mr: 'कर्मचारी यशस्वीरित्या जोडला गेला!',
+                                                          hi: 'कर्मचारी सफलतापूर्वक जोड़ा गया!',
+                                                        ),
+                                                ),
+                                                backgroundColor: const Color(0xFF16A34A),
+                                                behavior: SnackBarBehavior.floating,
+                                              ),
+                                            );
+                                          }
+                                        } catch (e) {
+                                          if (stCtx.mounted) setModalState(() => isSaving = false);
+                                          if (mounted) {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(
+                                                content: Text('Failed to save worker: $e'),
+                                                backgroundColor: const Color(0xFFDC2626),
+                                                behavior: SnackBarBehavior.floating,
+                                              ),
+                                            );
+                                          }
+                                        }
+                                      },
                                 label: Text(
-                                  editingStaff != null
+                                  isSaving
                                       ? AppTranslations.pick(
                                           lang,
-                                          en: 'Update',
-                                          mr: 'अपडेट करा',
-                                          hi: 'अपडेट करें',
+                                          en: 'Saving...',
+                                          mr: 'जतन होत आहे...',
+                                          hi: 'सहेजा जा रहा है...',
                                         )
-                                      : AppTranslations.pick(
-                                          lang,
-                                          en: 'Save',
-                                          mr: 'जतन करा',
-                                          hi: 'सहेजें',
-                                        ),
+                                      : editingStaff != null
+                                          ? AppTranslations.pick(
+                                              lang,
+                                              en: 'Update',
+                                              mr: 'अपडेट करा',
+                                              hi: 'अपडेट करें',
+                                            )
+                                          : AppTranslations.pick(
+                                              lang,
+                                              en: 'Save',
+                                              mr: 'जतन करा',
+                                              hi: 'सहेजें',
+                                            ),
                                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                                 ),
                               ),

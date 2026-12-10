@@ -5,9 +5,10 @@ import '../../../providers/language_provider.dart';
 import '../../common/desktop_modal_dialog.dart';
 import '../../common/desktop_overview_card.dart';
 import 'package:flutter/material.dart';
-import '../../../../core/services/ward_setup_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../../data/models/voter_application_model.dart';
+import '../../../../data/models/voter_model.dart';
 import '../../../../data/repositories/voter_applications_repository.dart';
 import '../../../screens/voter_forms/voter_forms_report_generator.dart';
 import '../../../widgets/app_dropdown.dart';
@@ -62,12 +63,28 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView> {
     }
   }
 
+  Future<void> _launchExternalUrl(String url) async {
+    final uri = Uri.parse(url);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
   void _showAddModal({VoterApplicationModel? item}) {
     final nameController = TextEditingController(text: item?.applicantName ?? '');
     final mobileController = TextEditingController(text: item?.applicantMobile ?? '');
     final notesController = TextEditingController(text: item?.notes ?? '');
-    String formType = item?.formType ?? 'Form 6';
-    String status = item?.status ?? 'Submitted';
+    final voterSearchCtrl = TextEditingController();
+    String formType = VoterApplicationsRepository.normalizeFormType(item?.formType ?? 'Form 6');
+    String status = VoterApplicationsRepository.normalizeStatus(item?.status ?? 'Submitted');
+    String? linkedVoterId = (item?.voterId != null && item!.voterId!.trim().isNotEmpty)
+        ? item.voterId!.trim()
+        : null;
+    bool isSearchMode = false;
+    bool isSearchingVoter = false;
+    List<VoterModel> voterSuggestions = [];
+    bool isSaving = false;
+    String? formError;
 
     showDialog(
       context: context,
@@ -98,12 +115,16 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView> {
                   hi: 'चुनाव आयोग फॉर्म ६, ७, ८ ट्रैकिंग और सबमिशन',
                 ),
                 icon: Icons.description_rounded,
-                width: 600,
-                onClose: () => Navigator.pop(ctx),
+                width: 620,
+                onClose: isSaving ? null : () => Navigator.pop(ctx),
                 actions: [
-                  DesktopModalDialog.cancelButton(ctx),
+                  DesktopModalDialog.cancelButton(
+                    ctx,
+                    onPressed: isSaving ? () {} : () => Navigator.pop(ctx),
+                  ),
                   const SizedBox(width: 12),
                   DesktopModalDialog.primaryButton(
+                    isLoading: isSaving,
                     text: item == null
                         ? AppTranslations.pick(
                             lang,
@@ -118,28 +139,76 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView> {
                             hi: 'परिवर्तन सहेजें',
                           ),
                     onPressed: () async {
-                      if (nameController.text.trim().isEmpty) return;
+                      if (nameController.text.trim().isEmpty) {
+                        setModalState(() {
+                          formError = AppTranslations.pick(
+                            lang,
+                            en: 'Please enter applicant name.',
+                            mr: 'कृपया अर्जदाराचे नाव प्रविष्ट करा.',
+                            hi: 'कृपया आवेदक का नाम दर्ज करें।',
+                          );
+                        });
+                        return;
+                      }
                       final cleanMobile = AppTranslations.normalizeAsciiDigits(
                         mobileController.text.trim(),
-                      );
+                      ).replaceAll(RegExp(r'\D'), '');
+
                       final newApp = VoterApplicationModel(
-                        id: item?.id ?? 'app-${DateTime.now().millisecondsSinceEpoch}',
+                        id: item?.id ?? '',
+                        voterId: linkedVoterId,
                         applicantName: nameController.text.trim(),
                         applicantMobile: cleanMobile.isNotEmpty ? cleanMobile : null,
                         formType: formType,
                         status: status,
-                        notes: notesController.text.trim(),
+                        notes: notesController.text.trim().isNotEmpty ? notesController.text.trim() : null,
                         createdAt: item?.createdAt ?? DateTime.now(),
                       );
 
+                      setModalState(() {
+                        formError = null;
+                        isSaving = true;
+                      });
+
+                      final messenger = ScaffoldMessenger.of(context);
                       final repo = ref.read(voterApplicationsRepoProvider);
-                      if (item == null) {
-                        await repo.addApplication(newApp);
-                      } else {
-                        await repo.updateApplication(newApp);
+                      try {
+                        if (item == null) {
+                          await repo.addApplication(newApp);
+                        } else {
+                          await repo.updateApplication(newApp);
+                        }
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (!mounted) return;
+                        _fetchApplications();
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              item == null
+                                  ? AppTranslations.pick(
+                                      lang,
+                                      en: 'Application logged successfully!',
+                                      mr: 'अर्ज यशस्वीरित्या नोंदवला गेला!',
+                                      hi: 'आवेदन सफलतापूर्वक दर्ज किया गया!',
+                                    )
+                                  : AppTranslations.pick(
+                                      lang,
+                                      en: 'Application details updated!',
+                                      mr: 'अर्जाचे तपशील अद्यतनित केले!',
+                                      hi: 'आवेदन विवरण अपडेट किया गया!',
+                                    ),
+                            ),
+                            backgroundColor: const Color(0xFF16A34A),
+                          ),
+                        );
+                      } catch (e) {
+                        if (ctx.mounted) {
+                          setModalState(() {
+                            isSaving = false;
+                            formError = e.toString().replaceFirst('Exception: ', '');
+                          });
+                        }
                       }
-                      if (ctx.mounted) Navigator.pop(ctx);
-                      _fetchApplications();
                     },
                   ),
                 ],
@@ -147,6 +216,250 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Link Voter Toggle Card (matching Web VoterForms.tsx)
+                    if (!isSearchMode && item == null && linkedVoterId == null) ...[
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF0F9FF),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFBAE6FD)),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFE0F2FE),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.person_search_rounded, color: Color(0xFF0284C7), size: 20),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    AppTranslations.pick(
+                                      lang,
+                                      en: 'Link Voter from Roll',
+                                      mr: 'मतदार यादीतून लिंक करा',
+                                      hi: 'मतदाता सूची से लिंक करें',
+                                    ),
+                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    AppTranslations.pick(
+                                      lang,
+                                      en: 'Search voter roll to auto-fill applicant name & mobile',
+                                      mr: 'अर्जदाराचे नाव व मोबाईल स्वयंचलित भरण्यासाठी मतदार यादी शोधा',
+                                      hi: 'आवेदक का नाम और मोबाइल स्वतः भरने के लिए मतदाता सूची खोजें',
+                                    ),
+                                    style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            OutlinedButton.icon(
+                              onPressed: () => setModalState(() => isSearchMode = true),
+                              icon: const Icon(Icons.search, size: 16),
+                              label: Text(
+                                AppTranslations.pick(
+                                  lang,
+                                  en: 'Search Voter List',
+                                  mr: 'मतदार यादी शोधा',
+                                  hi: 'मतदाता सूची खोजें',
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFF0284C7),
+                                backgroundColor: Colors.white,
+                                side: const BorderSide(color: Color(0xFFBAE6FD)),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+
+                    // Dedicated Voter Search Panel
+                    if (isSearchMode) ...[
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFCBD5E1)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                TextButton.icon(
+                                  onPressed: () => setModalState(() => isSearchMode = false),
+                                  icon: const Icon(Icons.arrow_back, size: 16),
+                                  label: Text(
+                                    AppTranslations.pick(
+                                      lang,
+                                      en: 'Back to form',
+                                      mr: 'अर्जाकडे परत जा',
+                                      hi: 'फॉर्म पर वापस जाएं',
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  AppTranslations.pick(
+                                    lang,
+                                    en: 'Search Voter',
+                                    mr: 'मतदार शोधा',
+                                    hi: 'मतदाता खोजें',
+                                  ),
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            TextField(
+                              controller: voterSearchCtrl,
+                              autofocus: true,
+                              decoration: InputDecoration(
+                                hintText: AppTranslations.pick(
+                                  lang,
+                                  en: 'Search by name, mobile or EPIC...',
+                                  mr: 'नाव, मोबाईल किंवा ओळखपत्र (EPIC) नंबर...',
+                                  hi: 'नाम, मोबाइल या EPIC नंबर से खोजें...',
+                                ),
+                                hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                                prefixIcon: const Icon(Icons.search, size: 18, color: Color(0xFF64748B)),
+                                suffixIcon: isSearchingVoter
+                                    ? const Padding(
+                                        padding: EdgeInsets.all(12),
+                                        child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+                                      )
+                                    : null,
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                                focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
+                                fillColor: Colors.white,
+                                filled: true,
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                              ),
+                              onChanged: (val) async {
+                                final cleanQ = AppTranslations.normalizeAsciiDigits(val);
+                                if (cleanQ.trim().length >= 2) {
+                                  setModalState(() => isSearchingVoter = true);
+                                  final results = await ref.read(voterApplicationsRepoProvider).searchVoters(cleanQ);
+                                  if (ctx.mounted) {
+                                    setModalState(() {
+                                      voterSuggestions = results;
+                                      isSearchingVoter = false;
+                                    });
+                                  }
+                                } else {
+                                  setModalState(() {
+                                    voterSuggestions = [];
+                                    isSearchingVoter = false;
+                                  });
+                                }
+                              },
+                            ),
+                            if (voterSuggestions.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Container(
+                                constraints: const BoxConstraints(maxHeight: 180),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                                ),
+                                child: ListView.separated(
+                                  shrinkWrap: true,
+                                  itemCount: voterSuggestions.length,
+                                  separatorBuilder: (_, _) => const Divider(height: 1),
+                                  itemBuilder: (_, idx) {
+                                    final v = voterSuggestions[idx];
+                                    return ListTile(
+                                      dense: true,
+                                      title: AppTranslatedText(
+                                        v.displayNameFor(lang),
+                                        targetLanguage: lang,
+                                        isName: true,
+                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                      ),
+                                      subtitle: Text(
+                                        '${AppTranslations.formatDigits(v.age, lang)}${AppTranslations.pick(lang, en: "Y", mr: "व", hi: "व")} • ${v.genderLabel(lang)} • EPIC: ${AppTranslations.formatDigits(v.epicNo, lang)}',
+                                        style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                                      ),
+                                      trailing: const Icon(Icons.add_circle_outline_rounded, color: Color(0xFF0284C7), size: 20),
+                                      onTap: () {
+                                        setModalState(() {
+                                          nameController.text = v.displayNameFor(lang);
+                                          if (v.mobile != null && v.mobile!.isNotEmpty) {
+                                            mobileController.text = v.mobile!;
+                                          }
+                                          linkedVoterId = v.id;
+                                          isSearchMode = false;
+                                          voterSuggestions = [];
+                                          voterSearchCtrl.clear();
+                                        });
+                                      },
+                                    );
+                                  },
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+
+                    // Linked Voter Display
+                    if (linkedVoterId != null && linkedVoterId!.isNotEmpty) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFDCFCE7),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFBBF7D0)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF16A34A)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                '${AppTranslations.pick(lang, en: "Linked to Voter ID", mr: "मतदार ओळखपत्र क्र. शी लिंक केले", hi: "मतदाता पहचान पत्र क्र. से लिंक किया गया")}: ${AppTranslations.formatDigits(linkedVoterId, lang)}',
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF15803D)),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () => setModalState(() => linkedVoterId = null),
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 8),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: Text(
+                                AppTranslations.pick(lang, en: 'Remove', mr: 'काढून टाका', hi: 'हटाएं'),
+                                style: const TextStyle(fontSize: 12, color: Color(0xFFDC2626), decoration: TextDecoration.underline),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+
                     // Applicant Name
                     Text(
                       AppTranslations.pick(
@@ -232,10 +545,15 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView> {
                                 height: 44,
                                 backgroundColor: const Color(0xFFF8FAFC),
                                 borderColor: const Color(0xFFE2E8F0),
-                                items: {
-                                  ...ref.watch(wardSetupProvider).voterFormTypes,
-                                  formType,
-                                }.map((f) => DropdownMenuItem(value: f, child: Text(f))).toList(),
+                                items: VoterApplicationsRepository.canonicalFormTypes.map((f) {
+                                  final label = VoterApplicationModel(
+                                    id: '',
+                                    applicantName: '',
+                                    formType: f,
+                                    createdAt: DateTime.now(),
+                                  ).formTypeLabel(lang);
+                                  return DropdownMenuItem(value: f, child: Text(label));
+                                }).toList(),
                                 onChanged: (val) {
                                   if (val != null) setModalState(() => formType = val);
                                 },
@@ -317,6 +635,31 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView> {
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       ),
                     ),
+
+                    if (formError != null) ...[
+                      const SizedBox(height: 14),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFFECACA)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.error_outline, size: 18, color: Color(0xFFDC2626)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                formError!,
+                                style: const TextStyle(color: Color(0xFFB91C1C), fontSize: 13, fontWeight: FontWeight.w500),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               );
@@ -365,10 +708,34 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView> {
             ),
             ElevatedButton(
               onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
                 final repo = ref.read(voterApplicationsRepoProvider);
-                await repo.deleteApplication(item.id);
-                if (ctx.mounted) Navigator.pop(ctx);
-                _fetchApplications();
+                try {
+                  await repo.deleteApplication(item.id);
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  if (!mounted) return;
+                  _fetchApplications();
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        AppTranslations.pick(
+                          lang,
+                          en: 'Application deleted successfully',
+                          mr: 'अर्ज यशस्वीरित्या हटवला',
+                          hi: 'आवेदन सफलतापूर्वक हटा दिया गया',
+                        ),
+                      ),
+                    ),
+                  );
+                } catch (e) {
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(e.toString().replaceFirst('Exception: ', '')),
+                      backgroundColor: const Color(0xFFDC2626),
+                    ),
+                  );
+                }
               },
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
               child: Text(
@@ -576,6 +943,7 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView> {
             color: const Color(0xFFEA580C),
             bg: const Color(0xFFFFF7ED),
             icon: Icons.search_rounded,
+            url: 'https://electoralsearch.eci.gov.in',
           ),
         ),
         const SizedBox(width: 14),
@@ -586,6 +954,7 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView> {
             color: const Color(0xFF0284C7),
             bg: const Color(0xFFF0F9FF),
             icon: Icons.person_add_alt_1_rounded,
+            url: 'https://voters.eci.gov.in/form6',
           ),
         ),
         const SizedBox(width: 14),
@@ -596,6 +965,7 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView> {
             color: const Color(0xFFDC2626),
             bg: const Color(0xFFFEF2F2),
             icon: Icons.person_remove_alt_1_rounded,
+            url: 'https://voters.eci.gov.in/form7',
           ),
         ),
         const SizedBox(width: 14),
@@ -606,6 +976,7 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView> {
             color: const Color(0xFF16A34A),
             bg: const Color(0xFFF0FDF4),
             icon: Icons.how_to_reg_rounded,
+            url: 'https://voters.eci.gov.in/form8',
           ),
         ),
       ],
@@ -618,29 +989,37 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView> {
     required Color color,
     required Color bg,
     required IconData icon,
+    required String url,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: bg,
+    return Material(
+      color: bg,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withValues(alpha: 0.2)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        onTap: () => _launchExternalUrl(url),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: color.withValues(alpha: 0.2)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, color: color, size: 24),
-              const Icon(Icons.open_in_new_rounded, size: 14, color: Color(0xFF94A3B8)),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Icon(icon, color: color, size: 24),
+                  const Icon(Icons.open_in_new_rounded, size: 14, color: Color(0xFF94A3B8)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: color), maxLines: 1, overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 2),
+              Text(subtitle, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)), maxLines: 1, overflow: TextOverflow.ellipsis),
             ],
           ),
-          const SizedBox(height: 12),
-          Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: color), maxLines: 1, overflow: TextOverflow.ellipsis),
-          const SizedBox(height: 2),
-          Text(subtitle, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)), maxLines: 1, overflow: TextOverflow.ellipsis),
-        ],
+        ),
       ),
     );
   }
@@ -677,7 +1056,42 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView> {
             ),
           ),
         ),
-        const SizedBox(width: 14),
+        const SizedBox(width: 12),
+
+        // Form Type Filter
+        AppDropdown<String>(
+          value: _selectedFormType,
+          height: 40,
+          width: 185,
+          prefixIcon: const Icon(Icons.description_outlined, size: 16, color: Color(0xFF94A3B8)),
+          backgroundColor: Colors.white,
+          borderColor: const Color(0xFFE2E8F0),
+          items: [
+            DropdownMenuItem(
+              value: 'All',
+              child: Text(AppTranslations.pick(lang, en: 'All Forms', mr: 'सर्व अर्ज', hi: 'सभी फॉर्म')),
+            ),
+            ...VoterApplicationsRepository.canonicalFormTypes.map((f) {
+              final label = VoterApplicationModel(
+                id: '',
+                applicantName: '',
+                formType: f,
+                createdAt: DateTime.now(),
+              ).formTypeLabel(lang);
+              return DropdownMenuItem(value: f, child: Text(label));
+            }),
+          ],
+          onChanged: (val) {
+            if (val != null) {
+              setState(() {
+                _displayedLimit = 20;
+                _selectedFormType = val;
+              });
+              _fetchApplications();
+            }
+          },
+        ),
+        const SizedBox(width: 12),
 
         // Status Filter
         AppDropdown<String>(

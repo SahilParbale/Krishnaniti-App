@@ -39,9 +39,15 @@ class ImprovementModel {
       area: json['area'] ?? 'Ward 12',
       status: json['status'] ?? 'Pending',
       completionDate: json['completion_date'] ?? json['completionDate'],
-      peopleBenefited: (json['metadata']?['people_benefited'] as num?)?.toInt() ??
-          (json['people_benefited'] as num?)?.toInt() ??
-          (json['peopleBenefited'] as num?)?.toInt(),
+      peopleBenefited: (json['metadata']?['people_benefited'] is num
+              ? (json['metadata']!['people_benefited'] as num).toInt()
+              : int.tryParse(json['metadata']?['people_benefited']?.toString() ?? '')) ??
+          (json['people_benefited'] is num
+              ? (json['people_benefited'] as num).toInt()
+              : int.tryParse(json['people_benefited']?.toString() ?? '')) ??
+          (json['peopleBenefited'] is num
+              ? (json['peopleBenefited'] as num).toInt()
+              : int.tryParse(json['peopleBenefited']?.toString() ?? '')),
       estimatedBudget: (json['estimated_budget'] as num?)?.toDouble() ??
           (json['budget'] as num?)?.toDouble(),
       createdAt: json['created_at'] ?? json['createdAt'] ?? '',

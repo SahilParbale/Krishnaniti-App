@@ -352,7 +352,7 @@ class _NagarsevakAppDrawerState extends ConsumerState<NagarsevakAppDrawer> {
                       title: 'Diary',
                       onTap: () => _navigateToModule(
                         title: 'Diary',
-                        subtitle: 'Task management, daily visits and itinerary',
+                        subtitle: 'Daily visits, meetings and diary itinerary',
                         category: 'Daily work',
                         icon: Icons.check_box_outlined,
                         description: 'Daily ward itinerary, scheduled official meetings, and action items.',

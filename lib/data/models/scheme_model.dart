@@ -229,18 +229,21 @@ class SchemeApplicationModel {
     );
   }
 
-  Map<String, dynamic> toJson() {
+  Map<String, dynamic> toJson({String? tenantId}) {
+    final resolvedTenantId = (tenantId != null && tenantId.trim().isNotEmpty)
+        ? tenantId.trim()
+        : (this.tenantId != null && this.tenantId!.trim().isNotEmpty ? this.tenantId!.trim() : null);
     return {
       'scheme_id': schemeId,
-      if (voterId != null) 'voter_id': voterId,
-      'applicant_name': applicantName,
-      'mobile': mobile,
-      'address': address,
+      'voter_id': voterId,
+      'applicant_name': applicantName.trim(),
+      'mobile': mobile.trim(),
+      'address': address.trim(),
       'status': status,
-      if (notes != null) 'notes': notes,
-      if (benefit != null) 'benefit': benefit,
-      if (rejectionReason != null) 'rejection_reason': rejectionReason,
-      if (tenantId != null) 'tenant_id': tenantId,
+      'notes': notes?.trim() ?? '',
+      'benefit': benefit?.trim() ?? '',
+      'rejection_reason': rejectionReason?.trim() ?? '',
+      if (resolvedTenantId != null) 'tenant_id': resolvedTenantId,
     };
   }
 

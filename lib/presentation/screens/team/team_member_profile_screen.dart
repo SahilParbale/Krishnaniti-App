@@ -648,11 +648,11 @@ class _TeamMemberProfileScreenState extends ConsumerState<TeamMemberProfileScree
           _buildInfoRow(
             Icons.location_on_outlined,
             AppTranslations.pick(lang, en: 'Work Area', mr: 'कार्यक्षेत्र', hi: 'कार्य क्षेत्र'),
-            _member.area != null && _member.area!.isNotEmpty
-                ? AppTranslations.getAreaName(_member.area!, lang)
-                : AppTranslations.pick(lang, en: 'Ward 12 Entire Area', mr: 'संपूर्ण प्रभाग १२', hi: 'पूरा वार्ड १२ क्षेत्र'),
+            _member.area != null && _member.area!.trim().isNotEmpty
+                ? AppTranslations.getAreaName(_member.area!.trim(), lang)
+                : AppTranslations.pick(lang, en: 'N/A', mr: 'उपलब्ध नाही', hi: 'उपलब्ध नहीं'),
             lang: lang,
-            translateValue: _member.area != null && _member.area!.isNotEmpty,
+            translateValue: _member.area != null && _member.area!.trim().isNotEmpty,
           ),
           _buildInfoRow(
             Icons.phone_iphone_rounded,

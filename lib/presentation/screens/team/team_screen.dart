@@ -280,35 +280,24 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
     bool isSaving = false;
     String? formError;
     final roleCtrl = TextEditingController(text: memberToEdit?.role ?? '');
-    final areaCtrl = TextEditingController(
-      text: memberToEdit?.area ??
-          AppTranslations.pick(lang, en: 'Ward 12, Shaniwar Peth', mr: 'प्रभाग १२, शनिवार पेठ', hi: 'वार्ड १२, शनिवार पेठ'),
-    );
+    final areaCtrl = TextEditingController(text: memberToEdit?.area ?? '');
     final societyCtrl = TextEditingController(text: memberToEdit?.societyName ?? '');
 
-    String category = memberToEdit?.category ?? 'Office';
+    String category = memberToEdit?.category ??
+        ((_selectedCategory == 'Office' || _selectedCategory == 'Party') ? _selectedCategory : 'Office');
     if (category != 'Office' && category != 'Party' && category != 'Cooperative') {
       category = 'Office';
     }
     String paksh = memberToEdit?.paksh ?? '';
-    String partyWing = memberToEdit?.partyWing ?? '';
-    String pad = memberToEdit?.pad ?? '';
+    final partyWingCtrl = TextEditingController(text: memberToEdit?.partyWing ?? '');
+    final padCtrl = TextEditingController(text: memberToEdit?.pad ?? '');
     bool canAssignWork = memberToEdit?.canAssignWork ?? false;
 
-    final complaintCategories = [
-      {'id': 'Road', 'label': AppTranslations.pick(lang, en: 'Roads', mr: 'रस्ते (Roads)', hi: 'सड़कें (Roads)')},
-      {'id': 'Water', 'label': AppTranslations.pick(lang, en: 'Water Supply', mr: 'पाणीपुरवठा', hi: 'जल आपूर्ति')},
-      {'id': 'StreetLight', 'label': AppTranslations.pick(lang, en: 'Electricity / Street Lights', mr: 'वीज / पथदिवे', hi: 'बिजली / स्ट्रीट लाइट')},
-      {'id': 'Cleaning', 'label': AppTranslations.pick(lang, en: 'Cleaning / Waste', mr: 'कचरा / स्वच्छता', hi: 'सफाई / कचरा')},
-      {'id': 'Drainage', 'label': AppTranslations.pick(lang, en: 'Drainage', mr: 'गटार / ड्रेनेज', hi: 'नाली / ड्रेनेज')},
-      {'id': 'Other', 'label': AppTranslations.pick(lang, en: 'Other', mr: 'इतर', hi: 'अन्य')},
-    ];
-
     List<String> selectedCategories = (memberToEdit?.keywords ?? [])
-        .where((k) => complaintCategories.any((c) => c['id'] == k))
+        .where((k) => TeamRepository.complaintCategories.any((c) => c.id == k))
         .toList();
     final manualKeywordsInit = (memberToEdit?.keywords ?? [])
-        .where((k) => !complaintCategories.any((c) => c['id'] == k))
+        .where((k) => !TeamRepository.complaintCategories.any((c) => c.id == k))
         .join(', ');
     final keywordsCtrl = TextEditingController(text: manualKeywordsInit);
 
@@ -321,43 +310,6 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
             tenantState,
           );
     String permSearch = '';
-
-    final partyWingsOptions = [
-      (val: 'युवक आघाडी', en: 'Youth Wing', mr: 'युवक आघाडी', hi: 'युवा मोर्चा'),
-      (val: 'महिला आघाडी', en: 'Women Wing', mr: 'महिला आघाडी', hi: 'महिला मोर्चा'),
-      (val: 'विद्यार्थी आघाडी', en: 'Student Wing', mr: 'विद्यार्थी आघाडी', hi: 'छात्र मोर्चा'),
-      (val: 'शेतकरी आघाडी', en: 'Farmers Wing', mr: 'शेतकरी आघाडी', hi: 'किसान मोर्चा'),
-      (val: 'कामगार आघाडी', en: 'Labour Wing', mr: 'कामगार आघाडी', hi: 'मजदूर मोर्चा'),
-      (val: 'व्यापारी आघाडी', en: 'Traders Wing', mr: 'व्यापारी आघाडी', hi: 'व्यापारी प्रकोष्ठ'),
-      (val: 'अल्पसंख्याक आघाडी', en: 'Minority Wing', mr: 'अल्पसंख्याक आघाडी', hi: 'अल्पसंख्यक मोर्चा'),
-      (val: 'ओबीसी आघाडी', en: 'OBC Wing', mr: 'ओबीसी आघाडी', hi: 'ओबीसी मोर्चा'),
-      (val: 'ज्येष्ठ नागरिक आघाडी', en: 'Senior Citizens Wing', mr: 'ज्येष्ठ नागरिक आघाडी', hi: 'वरिष्ठ नागरिक प्रकोष्ठ'),
-      (val: 'क्रीडा आघाडी', en: 'Sports Wing', mr: 'क्रीडा आघाडी', hi: 'खेल प्रकोष्ठ'),
-      (val: 'आयटी सेल', en: 'IT Cell', mr: 'आयटी सेल', hi: 'आईटी सेल'),
-      (val: 'सोशल मीडिया सेल', en: 'Social Media Cell', mr: 'सोशल मीडिया सेल', hi: 'सोशल मीडिया सेल'),
-      (val: 'जनसंपर्क विभाग', en: 'Public Relations Dept', mr: 'जनसंपर्क विभाग', hi: 'जनसंपर्क विभाग'),
-      (val: 'स्वयंसेवक संघटना', en: 'Volunteers Organization', mr: 'स्वयंसेवक संघटना', hi: 'स्वयंसेवक संगठन'),
-    ];
-
-    final partyPostsOptions = [
-      (code: 'अध्यक्ष', en: 'President', mr: 'अध्यक्ष', hi: 'अध्यक्ष'),
-      (code: 'उपाध्यक्ष', en: 'Vice President', mr: 'उपाध्यक्ष', hi: 'उपाध्यक्ष'),
-      (code: 'सचिव', en: 'Secretary', mr: 'सचिव', hi: 'सचिव'),
-      (code: 'सहसचिव', en: 'Joint Secretary', mr: 'सहसचिव', hi: 'सह-सचिव'),
-      (code: 'कोषाध्यक्ष', en: 'Treasurer', mr: 'कोषाध्यक्ष', hi: 'कोषाध्यक्ष'),
-      (code: 'संघटक', en: 'Organizer', mr: 'संघटक', hi: 'संगठक'),
-      (code: 'सदस्य', en: 'Member', mr: 'सदस्य', hi: 'सदस्य'),
-    ];
-
-    final roleSuggestions = [
-      (val: 'Office Admin', en: 'Office Admin', mr: 'कार्यालय प्रशासक', hi: 'कार्यालय प्रशासक'),
-      (val: 'Personal Assistant', en: 'Personal Assistant', mr: 'स्वीय सहाय्यक', hi: 'निजी सहायक'),
-      (val: 'Ward President', en: 'Ward President', mr: 'प्रभाग अध्यक्ष', hi: 'वार्ड अध्यक्ष'),
-      (val: 'Booth Pramukh', en: 'Booth Pramukh', mr: 'बूथ प्रमुख', hi: 'बूथ प्रमुख'),
-      (val: 'Electrician', en: 'Electrician', mr: 'इलेक्ट्रिशियन', hi: 'इलेक्ट्रीशियन'),
-      (val: 'Plumber', en: 'Plumber', mr: 'प्लंबर', hi: 'प्लंबर'),
-      (val: 'Sanitation Worker', en: 'Sanitation Worker', mr: 'स्वच्छता कर्मचारी', hi: 'सफाई कर्मचारी'),
-    ];
 
     Widget fieldLabel(String text, {bool isRequired = false, String? optionalNote}) {
       return AppFieldLabel(label: text, isRequired: isRequired, optionalHint: optionalNote);
@@ -457,7 +409,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                                     ),
                                     DropdownMenuItem(
                                       value: 'Party',
-                                      child: Text(AppTranslations.pick(lang, en: 'Party Cadre', mr: 'पक्ष पदाधिकारी / कार्यकर्ते', hi: 'पार्टी कार्यकर्ता'), style: const TextStyle(fontSize: 12.5)),
+                                      child: Text(AppTranslations.pick(lang, en: 'Party Workers', mr: 'पक्ष कार्यकर्ते', hi: 'पार्टी कार्यकर्ता'), style: const TextStyle(fontSize: 12.5)),
                                     ),
                                     DropdownMenuItem(
                                       value: 'Cooperative',
@@ -477,19 +429,14 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 AppDropdownFormField<String>(
-                                  label: AppTranslations.pick(lang, en: 'Political Party', mr: 'राजकीय पक्ष (पक्ष)', hi: 'राजनीतिक दल'),
-                                  value: paksh,
+                                  label: AppTranslations.pick(lang, en: 'Political Party (Optional)', mr: 'राजकीय पक्ष (ऐच्छिक)', hi: 'राजनीतिक दल (वैकल्पिक)'),
+                                  value: TeamRepository.politicalParties.any((p) => p.val == paksh) || paksh.isEmpty ? paksh : '',
                                   items: [
                                     DropdownMenuItem(value: '', child: Text(AppTranslations.pick(lang, en: 'Select Party', mr: 'पक्ष निवडा', hi: 'पार्टी चुनें'), style: const TextStyle(fontSize: 12.5))),
-                                    DropdownMenuItem(value: 'BJP', child: Text(AppTranslations.pick(lang, en: 'BJP (Bharatiya Janata Party)', mr: 'भाजप (भारतीय जनता पक्ष)', hi: 'भाजपा (भारतीय जनता पार्टी)'), style: const TextStyle(fontSize: 12.5))),
-                                    DropdownMenuItem(value: 'INC', child: Text(AppTranslations.pick(lang, en: 'INC (Congress)', mr: 'काँग्रेस (आय)', hi: 'कांग्रेस (INC)'), style: const TextStyle(fontSize: 12.5))),
-                                    DropdownMenuItem(value: 'NCP', child: Text(AppTranslations.pick(lang, en: 'NCP (Nationalist Congress Party)', mr: 'राष्ट्रवादी काँग्रेस', hi: 'राकांपा (NCP)'), style: const TextStyle(fontSize: 12.5))),
-                                    DropdownMenuItem(value: 'SHS', child: Text(AppTranslations.pick(lang, en: 'Shiv Sena', mr: 'शिवसेना', hi: 'शिवसेना'), style: const TextStyle(fontSize: 12.5))),
-                                    DropdownMenuItem(value: 'UBT', child: Text(AppTranslations.pick(lang, en: 'Shivsena (UBT)', mr: 'शिवसेना (UBT)', hi: 'शिवसेना (UBT)'), style: const TextStyle(fontSize: 12.5))),
-                                    DropdownMenuItem(value: 'MNS', child: Text(AppTranslations.pick(lang, en: 'MNS', mr: 'मनसे (MNS)', hi: 'मनसे (MNS)'), style: const TextStyle(fontSize: 12.5))),
-                                    DropdownMenuItem(value: 'AAP', child: Text(AppTranslations.pick(lang, en: 'AAP', mr: 'आप (Aam Aadmi Party)', hi: 'आप (AAP)'), style: const TextStyle(fontSize: 12.5))),
-                                    DropdownMenuItem(value: 'Independent', child: Text(AppTranslations.pick(lang, en: 'Independent', mr: 'अपक्ष', hi: 'निर्दलीय'), style: const TextStyle(fontSize: 12.5))),
-                                    DropdownMenuItem(value: 'Other', child: Text(AppTranslations.pick(lang, en: 'Other / None', mr: 'इतर / कोणताही नाही', hi: 'अन्य / कोई नहीं'), style: const TextStyle(fontSize: 12.5))),
+                                    ...TeamRepository.politicalParties.map((p) => DropdownMenuItem(
+                                          value: p.val,
+                                          child: Text(AppTranslations.pick(lang, en: p.en, mr: p.mr, hi: p.hi), style: const TextStyle(fontSize: 12.5)),
+                                        )),
                                   ],
                                   onChanged: (val) {
                                     if (val != null) setModalState(() => paksh = val);
@@ -593,7 +540,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                       Wrap(
                         spacing: 6,
                         runSpacing: 4,
-                        children: roleSuggestions.map((r) {
+                        children: TeamRepository.roleSuggestions.map((r) {
                           return ActionChip(
                             label: Text(
                               AppTranslations.pick(lang, en: r.en, mr: r.mr, hi: r.hi),
@@ -646,54 +593,53 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                       ),
                       const SizedBox(height: 14),
 
-                      // Party Wing & Designation/Post (Pad)
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                AppDropdownFormField<String>(
-                                  label: AppTranslations.pick(lang, en: 'Party Wing', mr: 'पक्ष आघाडी / सेल', hi: 'पार्टी प्रकोष्ठ / सेल'),
-                                  value: partyWingsOptions.any((w) => w.val == partyWing) ? partyWing : '',
-                                  items: [
-                                    DropdownMenuItem(value: '', child: Text(AppTranslations.pick(lang, en: 'Select Wing', mr: 'आघाडी निवडा', hi: 'प्रकोष्ठ चुनें'), style: const TextStyle(fontSize: 12.5))),
-                                    ...partyWingsOptions.map((w) => DropdownMenuItem(
-                                          value: w.val,
-                                          child: Text(AppTranslations.pick(lang, en: w.en, mr: w.mr, hi: w.hi), style: const TextStyle(fontSize: 12.5)),
-                                        )),
-                                  ],
-                                  onChanged: (val) {
-                                    if (val != null) setModalState(() => partyWing = val);
-                                  },
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                AppDropdownFormField<String>(
-                                  label: AppTranslations.pick(lang, en: 'Designation / Post', mr: 'पद (आघाडीतील पद)', hi: 'पद (प्रकोष्ठ पद)'),
-                                  value: partyPostsOptions.any((p) => p.code == pad) ? pad : '',
-                                  items: [
-                                    DropdownMenuItem(value: '', child: Text(AppTranslations.pick(lang, en: 'Select Post', mr: 'पद निवडा', hi: 'पद चुनें'), style: const TextStyle(fontSize: 12.5))),
-                                    ...partyPostsOptions.map((p) => DropdownMenuItem(
-                                          value: p.code,
-                                          child: Text(AppTranslations.pick(lang, en: p.en, mr: p.mr, hi: p.hi), style: const TextStyle(fontSize: 12.5)),
-                                        )),
-                                  ],
-                                  onChanged: (val) {
-                                    if (val != null) setModalState(() => pad = val);
-                                  },
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                      // Party Wing & Designation/Post (Pad) matching Web StaffList.tsx datalist
+                      fieldLabel(
+                        AppTranslations.pick(lang, en: 'Party Wing', mr: 'पक्ष आघाडी / सेल', hi: 'पार्टी प्रकोष्ठ / सेल'),
+                        optionalNote: AppTranslations.pick(lang, en: 'Optional', mr: 'ऐच्छिक', hi: 'वैकल्पिक'),
+                      ),
+                      TextField(
+                        controller: partyWingCtrl,
+                        decoration: inputDec(
+                          hintText: AppTranslations.pick(lang, en: 'Select or type party wing', mr: 'पक्ष आघाडी निवडा किंवा टाईप करा', hi: 'पार्टी प्रकोष्ठ चुनें या लिखें'),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: TeamRepository.partyWingsOptions.take(6).map((w) {
+                          return ActionChip(
+                            label: Text(AppTranslations.pick(lang, en: w.en, mr: w.mr, hi: w.hi), style: const TextStyle(fontSize: 11)),
+                            backgroundColor: const Color(0xFFFFF7ED),
+                            onPressed: () => setModalState(() => partyWingCtrl.text = w.val),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 14),
+
+                      fieldLabel(
+                        AppTranslations.pick(lang, en: 'Designation / Post (Pad)', mr: 'पद (पक्ष आघाडीतील पद)', hi: 'पद (प्रकोष्ठ पद)'),
+                        optionalNote: AppTranslations.pick(lang, en: 'Optional', mr: 'ऐच्छिक', hi: 'वैकल्पिक'),
+                      ),
+                      TextField(
+                        controller: padCtrl,
+                        decoration: inputDec(
+                          hintText: AppTranslations.pick(lang, en: 'e.g. President, Secretary', mr: 'उदा. अध्यक्ष, सचिव', hi: 'उदा. अध्यक्ष, सचिव'),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: TeamRepository.partyPostSuggestions.map((p) {
+                          final label = AppTranslations.pick(lang, en: p.en, mr: p.mr, hi: p.hi);
+                          return ActionChip(
+                            label: Text(label, style: const TextStyle(fontSize: 11)),
+                            backgroundColor: const Color(0xFFFFF7ED),
+                            onPressed: () => setModalState(() => padCtrl.text = label),
+                          );
+                        }).toList(),
                       ),
                       const SizedBox(height: 14),
 
@@ -733,11 +679,11 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                         child: Wrap(
                           spacing: 10,
                           runSpacing: 4,
-                          children: complaintCategories.map((cat) {
-                            final catId = cat['id']!;
+                          children: TeamRepository.complaintCategories.map((cat) {
+                            final catId = cat.id;
                             final isChecked = selectedCategories.contains(catId);
                             return FilterChip(
-                              label: Text(cat['label']!, style: TextStyle(fontSize: 12, color: isChecked ? Colors.indigo.shade900 : const Color(0xFF334155))),
+                              label: Text(cat.label, style: TextStyle(fontSize: 12, color: isChecked ? Colors.indigo.shade900 : const Color(0xFF334155))),
                               selected: isChecked,
                               selectedColor: const Color(0xFFC7D2FE),
                               checkmarkColor: Colors.indigo.shade900,
@@ -1079,6 +1025,17 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                                         selectedPermissions,
                                         tenantState,
                                       );
+                                      if (validPermissions.isEmpty) {
+                                        showValidationError(
+                                          AppTranslations.pick(
+                                            lang,
+                                            en: 'Please select at least one permission.',
+                                            mr: 'कृपया किमान एक परवानगी निवडा.',
+                                            hi: 'कृपया कम से कम एक अनुमति चुनें।',
+                                          ),
+                                        );
+                                        return;
+                                      }
                                       final manualKw = keywordsCtrl.text
                                           .split(',')
                                           .map((e) => e.trim())
@@ -1095,9 +1052,9 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                                         role: roleCtrl.text.trim(),
                                         category: category,
                                         area: areaCtrl.text.trim().isNotEmpty ? areaCtrl.text.trim() : '',
-                                        partyWing: partyWing.isNotEmpty ? partyWing : null,
+                                        partyWing: partyWingCtrl.text.trim().isNotEmpty ? partyWingCtrl.text.trim() : null,
                                         paksh: paksh.isNotEmpty ? paksh : null,
-                                        pad: pad.isNotEmpty ? pad : null,
+                                        pad: padCtrl.text.trim().isNotEmpty ? padCtrl.text.trim() : null,
                                         societyName: societyCtrl.text.trim().isNotEmpty ? societyCtrl.text.trim() : null,
                                         keywords: combinedKw,
                                         permissions: validPermissions,
@@ -1465,7 +1422,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
     final categories = [
       {'key': 'All', 'label': AppTranslations.pick(lang, en: 'All Team', mr: 'सर्व टीम', hi: 'पूरी टीम')},
       {'key': 'Office', 'label': AppTranslations.pick(lang, en: 'Office Team', mr: 'कार्यालयीन टीम', hi: 'कार्यालय टीम')},
-      {'key': 'Party', 'label': AppTranslations.pick(lang, en: 'Party Cadre', mr: 'पक्ष कार्यकर्ते', hi: 'पार्टी कार्यकर्ता')},
+      {'key': 'Party', 'label': AppTranslations.pick(lang, en: 'Party Workers', mr: 'पक्ष कार्यकर्ते', hi: 'पार्टी कार्यकर्ता')},
     ];
 
     return Row(
@@ -1641,6 +1598,19 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                                 style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                               ),
                             ),
+                            if (member.paksh != null && member.paksh!.trim().isNotEmpty)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF0F9FF),
+                                  borderRadius: BorderRadius.circular(5),
+                                  border: Border.all(color: const Color(0xFFBAE6FD)),
+                                ),
+                                child: Text(
+                                  member.paksh!.trim(),
+                                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF075985)),
+                                ),
+                              ),
                           ],
                         ),
                       ],
@@ -1701,20 +1671,22 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
 
               Row(
                 children: [
-                  Icon(Icons.location_on_outlined, size: 13, color: Colors.grey.shade500),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: AppTranslatedText(
-                      AppTranslations.getAreaName(member.area ?? 'Ward 12', lang),
-                      targetLanguage: lang,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
+                  if (member.area != null && member.area!.trim().isNotEmpty) ...[
+                    Icon(Icons.location_on_outlined, size: 13, color: Colors.grey.shade500),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: AppTranslatedText(
+                        AppTranslations.getAreaName(member.area!.trim(), lang),
+                        targetLanguage: lang,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text('•', style: TextStyle(color: Colors.grey.shade400)),
-                  const SizedBox(width: 8),
+                    const SizedBox(width: 8),
+                    Text('•', style: TextStyle(color: Colors.grey.shade400)),
+                    const SizedBox(width: 8),
+                  ],
                   Icon(Icons.phone_iphone_rounded, size: 12, color: Colors.grey.shade500),
                   const SizedBox(width: 2),
                   Text(
@@ -1951,11 +1923,13 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                         : AppTranslatedText(sub, targetLanguage: lang, isName: m.category == 'Cooperative', style: const TextStyle(fontSize: 11)),
                   ),
                   DataCell(
-                    AppTranslatedText(
-                      AppTranslations.getAreaName(m.area ?? 'Ward 12', lang),
-                      targetLanguage: lang,
-                      style: const TextStyle(fontSize: 11),
-                    ),
+                    (m.area != null && m.area!.trim().isNotEmpty)
+                        ? AppTranslatedText(
+                            AppTranslations.getAreaName(m.area!.trim(), lang),
+                            targetLanguage: lang,
+                            style: const TextStyle(fontSize: 11),
+                          )
+                        : const Text('-', style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
                   ),
                   DataCell(Text(AppTranslations.formatDigits(m.displayMobile, lang), style: const TextStyle(fontSize: 11))),
                   DataCell(

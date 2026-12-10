@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/constants/app_config.dart';
+import '../../core/localization/app_translations.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/delta_sync_cache.dart';
 import '../models/event_model.dart';
@@ -31,26 +34,83 @@ class EventsRepository {
   final SupabaseClient _client = SupabaseService.instance.client;
 
   String? get _tenantId => SupabaseService.instance.activeTenantId;
+  String get _resolvedTenantId =>
+      (_tenantId != null && _tenantId!.trim().isNotEmpty)
+          ? _tenantId!.trim()
+          : AppConfig.defaultTenantId;
+  String get _cacheKey => 'events_$_resolvedTenantId';
+
+  /// Formats hour/minute into 24-hour `HH:mm` for Postgres `time without time zone`.
+  @visibleForTesting
+  static String formatTime24h(int hour, int minute) {
+    final h = hour.clamp(0, 23).toString().padLeft(2, '0');
+    final m = minute.clamp(0, 59).toString().padLeft(2, '0');
+    return '$h:$m';
+  }
+
+  /// Normalizes strings like `10:00`, `10:00 AM`, `02:30 PM`, or `१०:०० AM` to `HH:mm`.
+  @visibleForTesting
+  static String normalizeEventTimeForDb(String raw) {
+    final clean = AppTranslations.normalizeAsciiDigits(raw.trim());
+    if (clean.isEmpty) return '';
+    final match24 = RegExp(r'^(\d{1,2}):(\d{2})(?::\d{2})?$').firstMatch(clean);
+    if (match24 != null) {
+      final h = int.tryParse(match24.group(1)!) ?? 0;
+      final m = int.tryParse(match24.group(2)!) ?? 0;
+      return formatTime24h(h, m);
+    }
+    final match12 = RegExp(r'^(\d{1,2}):(\d{2})\s*(AM|PM)$', caseSensitive: false)
+        .firstMatch(clean);
+    if (match12 != null) {
+      var h = int.tryParse(match12.group(1)!) ?? 0;
+      final m = int.tryParse(match12.group(2)!) ?? 0;
+      final meridiem = match12.group(3)!.toUpperCase();
+      if (meridiem == 'PM' && h < 12) h += 12;
+      if (meridiem == 'AM' && h == 12) h = 0;
+      return formatTime24h(h, m);
+    }
+    return clean;
+  }
+
+  /// Builds the `public.events` insert/update payload matching Web `EventManagement.tsx`.
+  @visibleForTesting
+  static Map<String, dynamic> buildEventPayload(
+    EventModel event, {
+    String? tenantId,
+    bool includeTenantId = true,
+  }) {
+    final normalizedTime = normalizeEventTimeForDb(event.eventTime);
+    final payload = <String, dynamic>{
+      'title': event.title.trim(),
+      'description': event.description.trim(),
+      'event_date': event.eventDate.toIso8601String().split('T')[0],
+      if (normalizedTime.isNotEmpty) 'event_time': normalizedTime,
+      'location': event.location.trim(),
+      'area': event.area.trim(),
+      'type': event.type.id,
+      'target_audience': event.targetAudience.trim().isNotEmpty
+          ? event.targetAudience.trim()
+          : 'All',
+      'status': event.status.trim().isNotEmpty ? event.status.trim() : 'Planned',
+      if (includeTenantId && tenantId != null && tenantId.trim().isNotEmpty)
+        'tenant_id': tenantId.trim(),
+    };
+    return payload;
+  }
 
   Future<List<EventModel>> getEvents() async {
     try {
-      var query = _client.from('events').select('*, event_rsvps(*)');
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        query = query.eq('tenant_id', _tenantId!);
-      }
-      final cacheKey = 'events_${_tenantId ?? 'default'}';
-      final response = await DeltaSyncCache.sync(cacheKey, (lastSyncedAt) async {
-        var q = query;
-        if (lastSyncedAt != null) {
-          q = q.gt('updated_at', lastSyncedAt);
+      final response = await DeltaSyncCache.sync(_cacheKey, (_) async {
+        var query = _client.from('events').select('*, event_rsvps(*)');
+        if (_tenantId != null && _tenantId!.isNotEmpty) {
+          query = query.eq('tenant_id', _tenantId!);
         }
-        final res = await q.order('event_date', ascending: false);
+        final res = await query.order('event_date', ascending: false);
         return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
       });
-      final list = (response as List<dynamic>)
+      return (response as List<dynamic>)
           .map((item) => EventModel.fromJson(Map<String, dynamic>.from(item as Map)))
           .toList();
-      return list;
     } catch (_) {
       // Fallback if event_rsvps join fails
       try {
@@ -85,37 +145,42 @@ class EventsRepository {
   }
 
   Future<EventModel> createEvent(EventModel event) async {
-    try {
-      final payload = event.toJson(tenantId: _tenantId);
-      final response = await _client.from('events').insert(payload).select('*, event_rsvps(*)').single();
-      return EventModel.fromJson(Map<String, dynamic>.from(response));
-    } catch (_) {
-      return event;
-    }
+    final payload = buildEventPayload(
+      event,
+      tenantId: _resolvedTenantId,
+      includeTenantId: true,
+    );
+    final response = await _client
+        .from('events')
+        .insert(payload)
+        .select('*, event_rsvps(*)')
+        .single();
+    await DeltaSyncCache.clear(_cacheKey);
+    return EventModel.fromJson(Map<String, dynamic>.from(response));
   }
 
   Future<EventModel> updateEvent(EventModel event) async {
-    try {
-      final payload = event.toJson(tenantId: _tenantId);
-      var query = _client.from('events').update(payload).eq('id', event.id);
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        query = query.eq('tenant_id', _tenantId!);
-      }
-      final response = await query.select('*, event_rsvps(*)').single();
-      return EventModel.fromJson(Map<String, dynamic>.from(response));
-    } catch (_) {
-      return event;
+    final payload = buildEventPayload(
+      event,
+      tenantId: _resolvedTenantId,
+      includeTenantId: false,
+    );
+    var query = _client.from('events').update(payload).eq('id', event.id);
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
+      query = query.eq('tenant_id', _tenantId!);
     }
+    final response = await query.select('*, event_rsvps(*)').single();
+    await DeltaSyncCache.clear(_cacheKey);
+    return EventModel.fromJson(Map<String, dynamic>.from(response));
   }
 
   Future<void> deleteEvent(String id) async {
-    try {
-      var query = _client.from('events').delete().eq('id', id);
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        query = query.eq('tenant_id', _tenantId!);
-      }
-      await query;
-    } catch (_) {}
+    var query = _client.from('events').delete().eq('id', id);
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
+      query = query.eq('tenant_id', _tenantId!);
+    }
+    await query;
+    await DeltaSyncCache.clear(_cacheKey);
   }
 
   Future<void> addRsvp(String eventId, EventRsvpModel rsvp) async {

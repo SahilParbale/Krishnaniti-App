@@ -105,20 +105,22 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView> {
   }
 
   void _showAddVoterModal() {
-    final currentLang = ref.read(desktopLanguageProvider);
-    final nameMrController = TextEditingController();
-    final nameEnController = TextEditingController();
     final epicController = TextEditingController();
-    final boothController = TextEditingController(
-      text: AppTranslations.formatDigits('12', currentLang),
-    );
-    final ageController = TextEditingController();
     final mobileController = TextEditingController();
-    final addressController = TextEditingController();
+    final nameEnController = TextEditingController();
+    final nameMrController = TextEditingController();
+    final ageController = TextEditingController();
+    final casteController = TextEditingController();
+    final addressEnController = TextEditingController();
+    final addressMrController = TextEditingController();
     final houseNoController = TextEditingController();
+    final wardNoController = TextEditingController();
+    final acNoController = TextEditingController();
+    final partNoController = TextEditingController();
+    final serialNoController = TextEditingController();
     String gender = 'M';
-    final String favour = 'Neutral';
     String? epicError;
+    bool isSaving = false;
 
     showDialog(
       context: context,
@@ -137,7 +139,7 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView> {
                   hi: 'वार्ड मतदाता सूची में नए मतदाता का पंजीकरण करें',
                 ),
                 icon: Icons.how_to_reg_rounded,
-                width: 600,
+                width: 660,
                 onClose: () => Navigator.pop(ctx),
                 actions: [
                   DesktopModalDialog.cancelButton(
@@ -146,110 +148,116 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView> {
                   ),
                   const SizedBox(width: 12),
                   DesktopModalDialog.primaryButton(
-                    text: AppTranslations.pick(lang, en: 'Save Voter', mr: 'मतदार जतन करा', hi: 'मतदाता सहेजें'),
-                    onPressed: () async {
-                      if (epicController.text.trim().isEmpty) {
-                        setModalState(() {
-                          epicError = AppTranslations.pick(
-                            lang,
-                            en: 'Please enter EPIC number',
-                            mr: 'कृपया ओळखपत्र क्रमांक (EPIC) प्रविष्ट करा',
-                            hi: 'कृपया मतदाता पहचान पत्र क्रमांक (EPIC) दर्ज करें',
-                          );
-                        });
-                        return;
-                      }
-                      final normalizedAge = AppTranslations.normalizeAsciiDigits(ageController.text.trim());
-                      final normalizedMobile = AppTranslations.normalizeAsciiDigits(mobileController.text.trim());
-                      final newVoter = VoterModel(
-                        id: 'vot-${DateTime.now().millisecondsSinceEpoch}',
-                        nameMarathi: nameMrController.text.trim().isNotEmpty
-                            ? nameMrController.text.trim()
-                            : nameEnController.text.trim(),
-                        nameEnglish: nameEnController.text.trim().isNotEmpty
-                            ? nameEnController.text.trim()
-                            : nameMrController.text.trim(),
-                        epicNo: AppTranslations.normalizeAsciiDigits(epicController.text.trim()),
-                        booth: AppTranslations.normalizeAsciiDigits(boothController.text.trim()),
-                        age: int.tryParse(normalizedAge) ?? 0,
-                        gender: gender,
-                        mobile: normalizedMobile.isNotEmpty ? normalizedMobile : null,
-                        houseNo: houseNoController.text.trim().isNotEmpty
-                            ? AppTranslations.normalizeAsciiDigits(houseNoController.text.trim())
-                            : null,
-                        address: addressController.text.trim(),
-                        favour: favour,
-                      );
+                    text: isSaving
+                        ? AppTranslations.pick(lang, en: 'Adding...', mr: 'जतन होत आहे...', hi: 'जोड़ा जा रहा है...')
+                        : AppTranslations.pick(lang, en: 'Save Voter', mr: 'मतदार जतन करा', hi: 'मतदाता सहेजें'),
+                    onPressed: isSaving
+                        ? () {}
+                        : () async {
+                            final epic = AppTranslations.normalizeAsciiDigits(epicController.text.trim());
+                            final nameEn = nameEnController.text.trim();
+                            final ageInt = int.tryParse(
+                              AppTranslations.normalizeAsciiDigits(ageController.text.trim()),
+                            );
 
-                      final repo = ref.read(votersRepoProvider);
-                      await repo.addVoter(newVoter);
-                      if (ctx.mounted) Navigator.pop(ctx);
-                      _fetchVoters();
-                    },
+                            if (epic.isEmpty) {
+                              setModalState(() {
+                                epicError = AppTranslations.pick(
+                                  lang,
+                                  en: 'Please enter EPIC number',
+                                  mr: 'कृपया ओळखपत्र क्रमांक (EPIC) प्रविष्ट करा',
+                                  hi: 'कृपया मतदाता पहचान पत्र क्रमांक (EPIC) दर्ज करें',
+                                );
+                              });
+                            }
+                            if (epic.isEmpty || nameEn.isEmpty || ageInt == null || ageInt <= 0) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    AppTranslations.pick(
+                                      lang,
+                                      en: 'Please fill EPIC No, Name (English), and Age',
+                                      mr: 'कृपया EPIC क्रमांक, नाव (इंग्रजी) आणि वय भरा',
+                                      hi: 'कृपया EPIC नं., नाम (अंग्रेज़ी) और आयु भरें',
+                                    ),
+                                  ),
+                                  backgroundColor: const Color(0xFFDC2626),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                              return;
+                            }
+
+                            setModalState(() => isSaving = true);
+                            try {
+                              final acNo = int.tryParse(
+                                AppTranslations.normalizeAsciiDigits(acNoController.text.trim()),
+                              );
+                              final partNo = int.tryParse(
+                                AppTranslations.normalizeAsciiDigits(partNoController.text.trim()),
+                              );
+
+                              final repo = ref.read(votersRepoProvider);
+                              await repo.addVoterRecord(
+                                epicNo: epic,
+                                mobile: mobileController.text.trim(),
+                                nameEnglish: nameEn,
+                                nameMarathi: nameMrController.text.trim(),
+                                age: ageInt,
+                                gender: gender,
+                                caste: casteController.text.trim(),
+                                addressEnglish: addressEnController.text.trim(),
+                                addressMarathi: addressMrController.text.trim(),
+                                houseNo: houseNoController.text.trim(),
+                                wardNo: wardNoController.text.trim(),
+                                acNo: acNo,
+                                partNo: partNo,
+                                serialNo: serialNoController.text.trim(),
+                              );
+
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              await _fetchVoters();
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      AppTranslations.pick(
+                                        lang,
+                                        en: 'Voter added successfully!',
+                                        mr: 'मतदार यशस्वीरित्या जोडला गेला!',
+                                        hi: 'मतदाता सफलतापूर्वक जोड़ा गया!',
+                                      ),
+                                    ),
+                                    backgroundColor: const Color(0xFF16A34A),
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
+                              }
+                            } catch (e) {
+                              if (ctx.mounted) setModalState(() => isSaving = false);
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Failed to add voter: $e'),
+                                    backgroundColor: const Color(0xFFDC2626),
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
+                              }
+                            }
+                          },
                   ),
                 ],
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Names
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                AppTranslations.pick(
-                                  lang,
-                                  en: 'Voter Name *',
-                                  mr: 'मतदाराचे नाव *',
-                                  hi: 'मतदाता का नाम *',
-                                ),
-                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                              ),
-                              const SizedBox(height: 6),
-                              TextField(
-                                controller: nameMrController,
-                                decoration: desktopInputDecoration(
-                                  hintText: AppTranslations.pick(
-                                    lang,
-                                    en: 'e.g. Ramesh P. Kadam',
-                                    mr: 'उदा. रमेश पां. कदम',
-                                    hi: 'उदा. रमेश पां. कदम',
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                AppTranslations.pick(
-                                  lang,
-                                  en: 'Name (English)',
-                                  mr: 'नाव (इंग्रजी)',
-                                  hi: 'नाम (अंग्रेज़ी)',
-                                ),
-                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                              ),
-                              const SizedBox(height: 6),
-                              TextField(
-                                controller: nameEnController,
-                                decoration: desktopInputDecoration(hintText: 'e.g. Ramesh Pandurang Kadam'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                    // Section 1: Basic Information matching Web AddVoter.tsx
+                    Text(
+                      AppTranslations.pick(lang, en: 'Basic Information', mr: 'प्राथमिक माहिती', hi: 'बुनियादी जानकारी'),
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
                     ),
-                    const SizedBox(height: 16),
-
-                    // EPIC & Booth
+                    const SizedBox(height: 10),
                     Row(
                       children: [
                         Expanded(
@@ -287,14 +295,15 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                AppTranslations.pick(lang, en: 'Booth No', mr: 'बूथ क्र.', hi: 'बूथ क्र.'),
+                                AppTranslations.pick(lang, en: 'Mobile', mr: 'मोबाईल', hi: 'मोबाइल'),
                                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                               ),
                               const SizedBox(height: 6),
                               TextField(
-                                controller: boothController,
+                                controller: mobileController,
+                                keyboardType: TextInputType.phone,
                                 decoration: desktopInputDecoration(
-                                  hintText: AppTranslations.pick(lang, en: 'e.g. 104', mr: 'उदा. १०४', hi: 'उदा. १०४'),
+                                  hintText: AppTranslations.formatDigits('98XXXXXXXX', lang),
                                 ),
                               ),
                             ],
@@ -302,9 +311,8 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
 
-                    // Age, Gender, Mobile
                     Row(
                       children: [
                         Expanded(
@@ -312,7 +320,58 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                AppTranslations.pick(lang, en: 'Age', mr: 'वय', hi: 'आयु'),
+                                AppTranslations.pick(
+                                  lang,
+                                  en: 'Name (English) *',
+                                  mr: 'नाव (इंग्रजी) *',
+                                  hi: 'नाम (अंग्रेज़ी) *',
+                                ),
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                              ),
+                              const SizedBox(height: 6),
+                              TextField(
+                                controller: nameEnController,
+                                decoration: desktopInputDecoration(hintText: 'e.g. Ramesh Kadam'),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                AppTranslations.pick(
+                                  lang,
+                                  en: 'Name (Marathi)',
+                                  mr: 'नाव (मराठी)',
+                                  hi: 'नाम (मराठी/हिंदी)',
+                                ),
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                              ),
+                              const SizedBox(height: 6),
+                              TextField(
+                                controller: nameMrController,
+                                decoration: desktopInputDecoration(
+                                  hintText: AppTranslations.pick(lang, en: 'e.g. रमेश कदम', mr: 'उदा. रमेश कदम', hi: 'उदा. रमेश कदम'),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                AppTranslations.pick(lang, en: 'Age *', mr: 'वय *', hi: 'आयु *'),
                                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                               ),
                               const SizedBox(height: 6),
@@ -340,27 +399,9 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView> {
                                 backgroundColor: const Color(0xFFF8FAFC),
                                 borderColor: const Color(0xFFE2E8F0),
                                 items: [
-                                  DropdownMenuItem(
-                                    value: 'M',
-                                    child: Padding(
-                                      padding: EdgeInsets.zero,
-                                      child: Text(AppTranslations.getGender('M', lang), maxLines: 1, overflow: TextOverflow.ellipsis),
-                                    ),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'F',
-                                    child: Padding(
-                                      padding: EdgeInsets.zero,
-                                      child: Text(AppTranslations.getGender('F', lang), maxLines: 1, overflow: TextOverflow.ellipsis),
-                                    ),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'O',
-                                    child: Padding(
-                                      padding: EdgeInsets.zero,
-                                      child: Text(AppTranslations.getGender('O', lang), maxLines: 1, overflow: TextOverflow.ellipsis),
-                                    ),
-                                  ),
+                                  DropdownMenuItem(value: 'M', child: Text(AppTranslations.getGender('M', lang))),
+                                  DropdownMenuItem(value: 'F', child: Text(AppTranslations.getGender('F', lang))),
+                                  DropdownMenuItem(value: 'O', child: Text(AppTranslations.getGender('O', lang))),
                                 ],
                                 onChanged: (val) {
                                   if (val != null) setModalState(() => gender = val);
@@ -375,15 +416,14 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                AppTranslations.pick(lang, en: 'Mobile', mr: 'मोबाईल', hi: 'मोबाइल'),
+                                AppTranslations.pick(lang, en: 'Caste', mr: 'जात / प्रवर्ग', hi: 'जाति / वर्ग'),
                                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                               ),
                               const SizedBox(height: 6),
                               TextField(
-                                controller: mobileController,
-                                keyboardType: TextInputType.phone,
+                                controller: casteController,
                                 decoration: desktopInputDecoration(
-                                  hintText: AppTranslations.formatDigits('98XXXXXXXX', lang),
+                                  hintText: AppTranslations.pick(lang, en: 'e.g. Open, OBC', mr: 'उदा. ओपन, ओबीसी', hi: 'उदा. सामान्य, ओबीसी'),
                                 ),
                               ),
                             ],
@@ -391,13 +431,48 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 18),
 
-                    // House No & Address
+                    // Section 2: Address & Booth Details matching Web AddVoter.tsx
+                    Text(
+                      AppTranslations.pick(
+                        lang,
+                        en: 'Address & Booth Details',
+                        mr: 'पत्ता आणि मतदान केंद्र तपशील',
+                        hi: 'पता और मतदान केंद्र विवरण',
+                      ),
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      AppTranslations.pick(lang, en: 'Address (English)', mr: 'पत्ता (इंग्रजी)', hi: 'पता (अंग्रेज़ी)'),
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: addressEnController,
+                      maxLines: 2,
+                      decoration: desktopInputDecoration(hintText: 'Full address in English...'),
+                    ),
+                    const SizedBox(height: 12),
+
+                    Text(
+                      AppTranslations.pick(lang, en: 'Address (Marathi)', mr: 'पत्ता (मराठी)', hi: 'पता (मराठी/हिंदी)'),
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: addressMrController,
+                      maxLines: 2,
+                      decoration: desktopInputDecoration(
+                        hintText: AppTranslations.pick(lang, en: 'Full address in Marathi...', mr: 'संपूर्ण पत्ता (मराठी)...', hi: 'पूरा पता...'),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
                     Row(
                       children: [
                         Expanded(
-                          flex: 1,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -408,34 +483,83 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView> {
                               const SizedBox(height: 6),
                               TextField(
                                 controller: houseNoController,
-                                decoration: desktopInputDecoration(
-                                  hintText: AppTranslations.pick(lang, en: 'A-102', mr: 'ए-१०२', hi: 'ए-१०२'),
-                                ),
+                                decoration: desktopInputDecoration(hintText: AppTranslations.formatDigits('42', lang)),
                               ),
                             ],
                           ),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
-                          flex: 2,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                AppTranslations.pick(lang, en: 'Address', mr: 'पत्ता', hi: 'पता'),
+                                AppTranslations.pick(lang, en: 'Ward No', mr: 'प्रभाग क्र.', hi: 'वार्ड क्र.'),
                                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                               ),
                               const SizedBox(height: 6),
                               TextField(
-                                controller: addressController,
-                                decoration: desktopInputDecoration(
-                                  hintText: AppTranslations.pick(
-                                    lang,
-                                    en: 'Lane No. 3, Shaniwar Peth, Pune',
-                                    mr: 'गल्ली क्र. ३, शनिवार पेठ, पुणे',
-                                    hi: 'गली नं. ३, शनिवार पेठ, पुणे',
-                                  ),
-                                ),
+                                controller: wardNoController,
+                                decoration: desktopInputDecoration(hintText: AppTranslations.formatDigits('12', lang)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                AppTranslations.pick(lang, en: 'AC No', mr: 'विधानसभा क्र.', hi: 'विधानसभा क्र.'),
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                              ),
+                              const SizedBox(height: 6),
+                              TextField(
+                                controller: acNoController,
+                                keyboardType: TextInputType.number,
+                                decoration: desktopInputDecoration(hintText: AppTranslations.formatDigits('214', lang)),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                AppTranslations.pick(lang, en: 'Part / Booth No', mr: 'यादी भाग / केंद्र', hi: 'भाग / बूथ नं.'),
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                              ),
+                              const SizedBox(height: 6),
+                              TextField(
+                                controller: partNoController,
+                                keyboardType: TextInputType.number,
+                                decoration: desktopInputDecoration(hintText: AppTranslations.formatDigits('28', lang)),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                AppTranslations.pick(lang, en: 'Serial No', mr: 'अनुक्रमांक', hi: 'क्रमांक'),
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                              ),
+                              const SizedBox(height: 6),
+                              TextField(
+                                controller: serialNoController,
+                                keyboardType: TextInputType.number,
+                                decoration: desktopInputDecoration(hintText: AppTranslations.formatDigits('145', lang)),
                               ),
                             ],
                           ),

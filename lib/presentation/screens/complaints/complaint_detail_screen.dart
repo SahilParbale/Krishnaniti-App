@@ -2935,7 +2935,77 @@ class _StatusUpdateBottomSheetState extends State<_StatusUpdateBottomSheet> {
   late String _status;
   final TextEditingController _noteController = TextEditingController();
   List<XFile> _selectedFiles = [];
-  final bool _isSaving = false;
+  bool _isSaving = false;
+
+  static String _inferProgressMimeType(String fileName) {
+    final lower = fileName.toLowerCase();
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    if (lower.endsWith('.gif')) return 'image/gif';
+    if (lower.endsWith('.pdf')) return 'application/pdf';
+    if (lower.endsWith('.mp4')) return 'video/mp4';
+    if (lower.endsWith('.mov')) return 'video/quicktime';
+    return 'image/jpeg';
+  }
+
+  Future<void> _submitProgress() async {
+    final lang = widget.lang;
+    final note = _noteController.text.trim();
+    if (note.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            lang == 'mr'
+                ? 'कृपया प्रगती शेरा प्रविष्ट करा.'
+                : (lang == 'hi' ? 'कृपया प्रगति विवरण दर्ज करें।' : 'Please enter progress remarks.'),
+          ),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isSaving = true);
+    try {
+      final repo = ComplaintsRepository();
+      final attachments = <ComplaintAttachment>[];
+      for (final f in _selectedFiles) {
+        final isRemote = f.path.startsWith('http://') || f.path.startsWith('https://');
+        final mimeType = _inferProgressMimeType(f.name);
+        if (isRemote) {
+          attachments.add(ComplaintAttachment(
+            url: f.path,
+            type: mimeType,
+            name: f.name,
+          ));
+        } else {
+          final bytes = await f.readAsBytes();
+          final uploadedPath = await repo.uploadMediaBytes(
+            bytes,
+            f.name,
+            contentType: mimeType,
+          );
+          if (uploadedPath == null || uploadedPath.trim().isEmpty) {
+            throw Exception('Failed to upload ${f.name}');
+          }
+          attachments.add(ComplaintAttachment(
+            url: uploadedPath,
+            type: mimeType,
+            name: f.name,
+            size: bytes.length,
+          ));
+        }
+      }
+      widget.onSubmit(note, _status, attachments);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to upload media: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
 
   @override
   void initState() {
@@ -3197,29 +3267,7 @@ class _StatusUpdateBottomSheetState extends State<_StatusUpdateBottomSheet> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: ElevatedButton(
-                          onPressed: _isSaving
-                              ? null
-                              : () {
-                                  final note = _noteController.text.trim();
-                                  if (note.isEmpty) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          lang == 'mr'
-                                              ? 'कृपया प्रगती शेरा प्रविष्ट करा.'
-                                              : (lang == 'hi' ? 'कृपया प्रगति विवरण दर्ज करें।' : 'Please enter progress remarks.'),
-                                        ),
-                                      ),
-                                    );
-                                    return;
-                                  }
-                                  final attachments = _selectedFiles.map((f) => ComplaintAttachment(
-                                    url: f.path,
-                                    type: 'image/jpeg',
-                                    name: f.name,
-                                  )).toList();
-                                  widget.onSubmit(note, _status, attachments);
-                                },
+                          onPressed: _isSaving ? null : _submitProgress,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: isInProgress ? const Color(0xFF0284C7) : const Color(0xFF16A34A),
                             foregroundColor: Colors.white,
@@ -3261,29 +3309,7 @@ class _StatusUpdateBottomSheetState extends State<_StatusUpdateBottomSheet> {
                   ),
                   const SizedBox(width: 10),
                   ElevatedButton.icon(
-                    onPressed: _isSaving
-                        ? null
-                        : () {
-                            final note = _noteController.text.trim();
-                            if (note.isEmpty) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    lang == 'mr'
-                                        ? 'कृपया प्रगती शेरा प्रविष्ट करा.'
-                                        : (lang == 'hi' ? 'कृपया प्रगति विवरण दर्ज करें।' : 'Please enter progress remarks.'),
-                                  ),
-                                ),
-                              );
-                              return;
-                            }
-                            final attachments = _selectedFiles.map((f) => ComplaintAttachment(
-                              url: f.path,
-                              type: 'image/jpeg',
-                              name: f.name,
-                            )).toList();
-                            widget.onSubmit(note, _status, attachments);
-                          },
+                    onPressed: _isSaving ? null : _submitProgress,
                     icon: Icon(
                       isInProgress ? Icons.access_time_rounded : Icons.check_circle_outline_rounded,
                       size: 16,

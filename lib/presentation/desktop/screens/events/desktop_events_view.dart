@@ -122,12 +122,21 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView> {
     final titleController = TextEditingController(text: item?.title ?? '');
     final descController = TextEditingController(text: item?.description ?? '');
     final locationController = TextEditingController(text: item?.location ?? '');
-    final areaController = TextEditingController(text: item?.area ?? 'Ward 12');
+    final areaController = TextEditingController(text: item?.area ?? '');
     EventType selectedType = item?.type ?? EventType.publicMeeting;
+    const validAudiences = ['All', 'OPEN', 'OBC', 'SC', 'ST', 'VJNT', 'SBC'];
+    String targetAudience =
+        (item != null && validAudiences.contains(item.targetAudience))
+            ? item.targetAudience
+            : 'All';
     String dateStr = item != null
         ? DateFormat('yyyy-MM-dd').format(item.eventDate)
         : DateTime.now().toIso8601String().split('T')[0];
-    String timeStr = item?.eventTime ?? '10:00 AM';
+    String timeStr = item != null
+        ? EventsRepository.normalizeEventTimeForDb(item.eventTime)
+        : '10:00';
+    if (timeStr.isEmpty) timeStr = '10:00';
+    bool isSaving = false;
 
     showDialog(
       context: context,
@@ -141,9 +150,9 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView> {
               title: item == null
                   ? AppTranslations.pick(
                       lang,
-                      en: 'Schedule New Event',
-                      mr: 'नवीन कार्यक्रम नियोजित करा',
-                      hi: 'नया कार्यक्रम निर्धारित करें',
+                      en: 'Create New Event',
+                      mr: 'नवीन कार्यक्रम तयार करा',
+                      hi: 'नया कार्यक्रम बनाएं',
                     )
                   : AppTranslations.pick(
                       lang,
@@ -164,58 +173,118 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView> {
                 DesktopModalDialog.cancelButton(ctx),
                 const SizedBox(width: 12),
                 DesktopModalDialog.primaryButton(
-                  text: item == null
-                      ? AppTranslations.pick(
-                          lang,
-                          en: 'Schedule Event',
-                          mr: 'कार्यक्रम जोडा',
-                          hi: 'कार्यक्रम निर्धारित करें',
-                        )
-                      : AppTranslations.pick(
-                          lang,
-                          en: 'Save Changes',
-                          mr: 'बदल जतन करा',
-                          hi: 'परिवर्तन सहेजें',
-                        ),
-                  onPressed: () async {
-                    if (titleController.text.trim().isEmpty) return;
-                    final newEvt = EventModel(
-                      id: item?.id ?? 'evt-${DateTime.now().millisecondsSinceEpoch}',
-                      title: titleController.text.trim(),
-                      titleMr: titleController.text.trim(),
-                      description: descController.text.trim(),
-                      location: locationController.text.trim().isEmpty
-                          ? 'Ward 12'
-                          : locationController.text.trim(),
-                      locationMr: locationController.text.trim().isEmpty
-                          ? 'Ward 12'
-                          : locationController.text.trim(),
-                      area: areaController.text.trim().isEmpty
-                          ? 'Ward 12'
-                          : areaController.text.trim(),
-                      eventDate: DateTime.tryParse(dateStr) ?? DateTime.now(),
-                      eventTime: timeStr,
-                      type: selectedType,
-                      status: item?.status ?? 'Planned',
-                      createdAt: item?.createdAt ?? DateTime.now(),
-                    );
+                  text: isSaving
+                      ? AppTranslations.pick(lang, en: 'Saving...', mr: 'जतन होत आहे...', hi: 'सहेजा जा रहा है...')
+                      : item == null
+                          ? AppTranslations.pick(
+                              lang,
+                              en: 'Create Event',
+                              mr: 'कार्यक्रम तयार करा',
+                              hi: 'कार्यक्रम बनाएं',
+                            )
+                          : AppTranslations.pick(
+                              lang,
+                              en: 'Save Changes',
+                              mr: 'बदल जतन करा',
+                              hi: 'परिवर्तन सहेजें',
+                            ),
+                  onPressed: isSaving
+                      ? () {}
+                      : () async {
+                          final title = titleController.text.trim();
+                          final desc = descController.text.trim();
+                          final location = locationController.text.trim();
+                          if (title.isEmpty ||
+                              desc.isEmpty ||
+                              location.isEmpty ||
+                              dateStr.trim().isEmpty ||
+                              timeStr.trim().isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  AppTranslations.pick(
+                                    lang,
+                                    en: 'Please fill all required fields',
+                                    mr: 'कृपया सर्व आवश्यक माहिती भरा',
+                                    hi: 'कृपया सभी आवश्यक फ़ील्ड भरें',
+                                  ),
+                                ),
+                                backgroundColor: const Color(0xFFDC2626),
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                            return;
+                          }
 
-                    final repo = ref.read(eventsRepoProvider);
-                    if (item == null) {
-                      await repo.createEvent(newEvt);
-                    } else {
-                      await repo.updateEvent(newEvt);
-                    }
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    _fetchEvents();
-                  },
+                          setModalState(() => isSaving = true);
+                          try {
+                            final newEvt = EventModel(
+                              id: item?.id ?? '',
+                              title: title,
+                              titleMr: title,
+                              description: desc,
+                              location: location,
+                              locationMr: location,
+                              area: areaController.text.trim(),
+                              eventDate: DateTime.tryParse(dateStr) ?? DateTime.now(),
+                              eventTime: EventsRepository.normalizeEventTimeForDb(timeStr),
+                              type: selectedType,
+                              targetAudience: targetAudience,
+                              status: item?.status ?? 'Planned',
+                              createdAt: item?.createdAt ?? DateTime.now(),
+                            );
+
+                            final repo = ref.read(eventsRepoProvider);
+                            if (item == null) {
+                              await repo.createEvent(newEvt);
+                            } else {
+                              await repo.updateEvent(newEvt);
+                            }
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            await _fetchEvents();
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    item == null
+                                        ? AppTranslations.pick(
+                                            lang,
+                                            en: 'Event created successfully!',
+                                            mr: 'नवीन कार्यक्रम यशस्वीरित्या तयार केला!',
+                                            hi: 'नया कार्यक्रम सफलतापूर्वक बनाया गया!',
+                                          )
+                                        : AppTranslations.pick(
+                                            lang,
+                                            en: 'Event updated successfully!',
+                                            mr: 'कार्यक्रम माहिती अद्यतनित केली!',
+                                            hi: 'कार्यक्रम अपडेट किया गया!',
+                                          ),
+                                  ),
+                                  backgroundColor: const Color(0xFF16A34A),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            if (ctx.mounted) setModalState(() => isSaving = false);
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Failed to save event: $e'),
+                                  backgroundColor: const Color(0xFFDC2626),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            }
+                          }
+                        },
                 ),
               ],
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Title
+                  // 1. Title
                   Text(
                     AppTranslations.pick(
                       lang,
@@ -231,47 +300,42 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView> {
                     decoration: desktopInputDecoration(
                       hintText: AppTranslations.pick(
                         lang,
-                        en: 'e.g. Ward 12 Community Health Camp...',
-                        mr: 'उदा. प्रभाग १२ सार्वजनिक आरोग्य शिबिर...',
-                        hi: 'जैसे वार्ड १२ सामुदायिक स्वास्थ्य शिविर...',
+                        en: 'e.g. Community Health Camp...',
+                        mr: 'उदा. सार्वजनिक आरोग्य शिबिर...',
+                        hi: 'जैसे सामुदायिक स्वास्थ्य शिविर...',
                       ),
                     ),
                   ),
                   const SizedBox(height: 16),
 
-                  // Type & Date
+                  // 2. Description
+                  Text(
+                    AppTranslations.pick(
+                      lang,
+                      en: 'Description *',
+                      mr: 'तपशील *',
+                      hi: 'विवरण *',
+                    ),
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: descController,
+                    maxLines: 3,
+                    decoration: desktopInputDecoration(
+                      hintText: AppTranslations.pick(
+                        lang,
+                        en: 'Event agenda and details...',
+                        mr: 'कार्यक्रमाची रूपरेषा आणि तपशील...',
+                        hi: 'कार्यक्रम की कार्यसूची और विवरण...',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // 3. Date & Time
                   Row(
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              AppTranslations.pick(
-                                lang,
-                                en: 'Event Type *',
-                                mr: 'कार्यक्रमाचा प्रकार *',
-                                hi: 'कार्यक्रम का प्रकार *',
-                              ),
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                            ),
-                            const SizedBox(height: 6),
-                            AppDropdown<EventType>(
-                              value: selectedType,
-                              height: 44,
-                              backgroundColor: const Color(0xFFF8FAFC),
-                              borderColor: const Color(0xFFE2E8F0),
-                              items: EventType.values.map((t) {
-                                return DropdownMenuItem(value: t, child: Text(t.title(lang)));
-                              }).toList(),
-                              onChanged: (val) {
-                                if (val != null) setModalState(() => selectedType = val);
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 14),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -320,13 +384,7 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView> {
                           ],
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Time & Location
-                  Row(
-                    children: [
+                      const SizedBox(width: 14),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -334,22 +392,26 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView> {
                             Text(
                               AppTranslations.pick(
                                 lang,
-                                en: 'Time',
-                                mr: 'वेळ',
-                                hi: 'समय',
+                                en: 'Time *',
+                                mr: 'वेळ *',
+                                hi: 'समय *',
                               ),
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                             ),
                             const SizedBox(height: 6),
                             InkWell(
                               onTap: () async {
+                                final parts = timeStr.split(':');
+                                final initHour = int.tryParse(parts.first) ?? 10;
+                                final initMin = parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
                                 final picked = await showTimePicker(
                                   context: context,
-                                  initialTime: const TimeOfDay(hour: 10, minute: 0),
+                                  initialTime: TimeOfDay(hour: initHour.clamp(0, 23), minute: initMin.clamp(0, 59)),
                                 );
                                 if (picked != null) {
-                                  final dt = DateTime(2026, 1, 1, picked.hour, picked.minute);
-                                  setModalState(() => timeStr = DateFormat('hh:mm a').format(dt));
+                                  setModalState(() {
+                                    timeStr = EventsRepository.formatTime24h(picked.hour, picked.minute);
+                                  });
                                 }
                               },
                               child: Container(
@@ -374,6 +436,90 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView> {
                           ],
                         ),
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+
+                  // 4. Location
+                  Text(
+                    AppTranslations.pick(
+                      lang,
+                      en: 'Location *',
+                      mr: 'ठिकाण *',
+                      hi: 'स्थान *',
+                    ),
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: locationController,
+                    decoration: desktopInputDecoration(
+                      hintText: AppTranslations.pick(
+                        lang,
+                        en: 'e.g. Community Center Hall',
+                        mr: 'उदा. समाज मंदिर सभागृह',
+                        hi: 'जैसे सामुदायिक भवन हॉल',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // 5. Area (Optional)
+                  Text(
+                    AppTranslations.pick(
+                      lang,
+                      en: 'Area / Locality',
+                      mr: 'परिसर / भाग',
+                      hi: 'क्षेत्र / इलाका',
+                    ),
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: areaController,
+                    decoration: desktopInputDecoration(
+                      hintText: AppTranslations.pick(
+                        lang,
+                        en: 'e.g. Shaniwar Peth',
+                        mr: 'उदा. शनिवार पेठ',
+                        hi: 'जैसे शनिवार पेठ',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // 6. Event Type & Target Audience
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppTranslations.pick(
+                                lang,
+                                en: 'Event Type',
+                                mr: 'कार्यक्रमाचा प्रकार',
+                                hi: 'कार्यक्रम का प्रकार',
+                              ),
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                            ),
+                            const SizedBox(height: 6),
+                            AppDropdown<EventType>(
+                              value: selectedType,
+                              height: 44,
+                              backgroundColor: const Color(0xFFF8FAFC),
+                              borderColor: const Color(0xFFE2E8F0),
+                              items: EventType.values.map((t) {
+                                return DropdownMenuItem(value: t, child: Text(t.title(lang)));
+                              }).toList(),
+                              onChanged: (val) {
+                                if (val != null) setModalState(() => selectedType = val);
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Column(
@@ -382,53 +528,32 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView> {
                             Text(
                               AppTranslations.pick(
                                 lang,
-                                en: 'Location *',
-                                mr: 'ठिकाण *',
-                                hi: 'स्थान *',
+                                en: 'Target Audience',
+                                mr: 'लक्षित वर्ग / समाज',
+                                hi: 'लक्षित वर्ग',
                               ),
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                             ),
                             const SizedBox(height: 6),
-                            TextField(
-                              controller: locationController,
-                              decoration: desktopInputDecoration(
-                                hintText: AppTranslations.pick(
-                                  lang,
-                                  en: 'e.g. Community Center Hall',
-                                  mr: 'उदा. समाज मंदिर सभागृह',
-                                  hi: 'जैसे सामुदायिक भवन हॉल',
-                                ),
-                              ),
+                            AppDropdown<String>(
+                              value: targetAudience,
+                              height: 44,
+                              backgroundColor: const Color(0xFFF8FAFC),
+                              borderColor: const Color(0xFFE2E8F0),
+                              items: validAudiences.map((aud) {
+                                final label = aud == 'All'
+                                    ? AppTranslations.pick(lang, en: 'All Citizens', mr: 'सर्व नागरिक', hi: 'सभी नागरिक')
+                                    : aud;
+                                return DropdownMenuItem(value: aud, child: Text(label));
+                              }).toList(),
+                              onChanged: (val) {
+                                if (val != null) setModalState(() => targetAudience = val);
+                              },
                             ),
                           ],
                         ),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Description
-                  Text(
-                    AppTranslations.pick(
-                      lang,
-                      en: 'Description *',
-                      mr: 'तपशील *',
-                      hi: 'विवरण *',
-                    ),
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                  ),
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: descController,
-                    maxLines: 3,
-                    decoration: desktopInputDecoration(
-                      hintText: AppTranslations.pick(
-                        lang,
-                        en: 'Event agenda and details...',
-                        mr: 'कार्यक्रमाची रूपरेषा आणि तपशील...',
-                        hi: 'कार्यक्रम की कार्यसूची और विवरण...',
-                      ),
-                    ),
                   ),
                 ],
               ),
@@ -482,10 +607,22 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView> {
             ),
             ElevatedButton(
               onPressed: () async {
-                final repo = ref.read(eventsRepoProvider);
-                await repo.deleteEvent(item.id);
-                if (ctx.mounted) Navigator.pop(ctx);
-                _fetchEvents();
+                try {
+                  final repo = ref.read(eventsRepoProvider);
+                  await repo.deleteEvent(item.id);
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  await _fetchEvents();
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Failed to delete event: $e'),
+                        backgroundColor: const Color(0xFFDC2626),
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  }
+                }
               },
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
               child: Text(

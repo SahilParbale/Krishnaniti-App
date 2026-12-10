@@ -96,7 +96,9 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView> {
     final catController = TextEditingController();
     final totalController = TextEditingController();
     final utilizedController = TextEditingController(text: '0');
-    final areaController = TextEditingController(text: 'Ward 12');
+    final areaController = TextEditingController();
+    String selectedYear = (_year == '2024-2025' || _year == '2023-2024' || _year == '2022-2023') ? _year : '2024-2025';
+    bool isSaving = false;
 
     showDialog(
       context: context,
@@ -104,159 +106,212 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView> {
       builder: (ctx) => Consumer(
         builder: (ctx, modalRef, _) {
           final lang = modalRef.watch(desktopLanguageProvider);
-          return DesktopModalDialog(
-            title: AppTranslations.pick(
-              lang,
-              en: 'Add New Budget Provision',
-              mr: 'नवीन बजेट तरतूद जोडा',
-              hi: 'नया बजट प्रावधान जोड़ें',
-            ),
-            subtitle: AppTranslations.pick(
-              lang,
-              en: 'Sanction and track municipal budget allocations across ward sectors',
-              mr: 'प्रभाग क्षेत्रांमधील महापालिका बजेट वाटप मंजूर करा आणि ट्रॅक करा',
-              hi: 'वार्ड क्षेत्रों में नगर निगम बजट आवंटन स्वीकृत और ट्रैक करें',
-            ),
-            icon: Icons.account_balance_wallet_rounded,
-            width: 540,
-            onClose: () => Navigator.pop(ctx),
-            actions: [
-              DesktopModalDialog.cancelButton(ctx),
-              const SizedBox(width: 12),
-              DesktopModalDialog.primaryButton(
-                text: AppTranslations.pick(
+          return StatefulBuilder(
+            builder: (ctx, setModalState) {
+              return DesktopModalDialog(
+                title: AppTranslations.t('budget.new_allocation_title', lang: lang),
+                subtitle: AppTranslations.pick(
                   lang,
-                  en: 'Save Provision',
-                  mr: 'तरतूद जतन करा',
-                  hi: 'प्रावधान सहेजें',
+                  en: 'Sanction and track municipal budget allocations across ward sectors',
+                  mr: 'प्रभाग क्षेत्रांमधील महापालिका बजेट वाटप मंजूर करा आणि ट्रॅक करा',
+                  hi: 'वार्ड क्षेत्रों में नगर निगम बजट आवंटन स्वीकृत और ट्रैक करें',
                 ),
-                onPressed: () async {
-                  if (catController.text.trim().isEmpty) return;
-                  final newBudget = WardBudgetModel(
-                    id: 'budget-${DateTime.now().millisecondsSinceEpoch}',
-                    financialYear: _year,
-                    category: catController.text.trim(),
-                    totalAllocation: double.tryParse(
-                          AppTranslations.normalizeAsciiDigits(totalController.text.trim()),
-                        ) ??
-                        0,
-                    utilizedAmount: double.tryParse(
-                          AppTranslations.normalizeAsciiDigits(utilizedController.text.trim()),
-                        ) ??
-                        0,
-                    area: areaController.text.trim().isEmpty ? 'Ward 12' : areaController.text.trim(),
-                    createdAt: DateTime.now().toIso8601String(),
-                    updatedAt: DateTime.now().toIso8601String(),
-                  );
+                icon: Icons.account_balance_wallet_rounded,
+                width: 540,
+                onClose: () => Navigator.pop(ctx),
+                actions: [
+                  DesktopModalDialog.cancelButton(ctx),
+                  const SizedBox(width: 12),
+                  DesktopModalDialog.primaryButton(
+                    text: AppTranslations.t('budget.save_btn', lang: lang),
+                    isLoading: isSaving,
+                    onPressed: isSaving
+                        ? () {}
+                        : () async {
+                            final category = catController.text.trim();
+                            final alloc = double.tryParse(
+                              AppTranslations.normalizeAsciiDigits(totalController.text.trim()),
+                            );
+                            if (category.isEmpty || alloc == null || alloc < 0) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    category.isEmpty
+                                        ? AppTranslations.pick(lang, en: 'Please enter category head', mr: 'कृपया वर्गवारी / बजेट शीर्ष प्रविष्ट करा', hi: 'कृपया श्रेणी / बजट शीर्ष दर्ज करें')
+                                        : AppTranslations.pick(lang, en: 'Please enter valid budget amount', mr: 'कृपया वैध बजेट रक्कम प्रविष्ट करा', hi: 'कृपया मान्य बजट राशि दर्ज करें'),
+                                  ),
+                                  backgroundColor: const Color(0xFFDC2626),
+                                ),
+                              );
+                              return;
+                            }
 
-                  final repo = ref.read(wardBudgetRepoProvider);
-                  await repo.addBudget(newBudget);
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  _loadBudgets();
-                },
-              ),
-            ],
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  AppTranslations.pick(
-                    lang,
-                    en: 'Category / Work Title *',
-                    mr: 'वर्गवारी / कामाचे शीर्षक *',
-                    hi: 'श्रेणी / कार्य शीर्षक *',
+                            setModalState(() => isSaving = true);
+                            try {
+                              final newBudget = WardBudgetModel(
+                                id: 'budget-${DateTime.now().millisecondsSinceEpoch}',
+                                financialYear: selectedYear,
+                                category: category,
+                                totalAllocation: alloc,
+                                utilizedAmount: double.tryParse(
+                                      AppTranslations.normalizeAsciiDigits(utilizedController.text.trim()),
+                                    ) ??
+                                    0,
+                                area: areaController.text.trim(),
+                                status: 'Active',
+                                createdAt: DateTime.now().toIso8601String(),
+                                updatedAt: DateTime.now().toIso8601String(),
+                              );
+
+                              final repo = ref.read(wardBudgetRepoProvider);
+                              await repo.addBudget(newBudget);
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      AppTranslations.pick(
+                                        lang,
+                                        en: 'Budget allocation added successfully',
+                                        mr: 'बजेट तरतूद यशस्वीरित्या जोडली गेली',
+                                        hi: 'बजट आवंटन सफलतापूर्वक जोड़ा गया',
+                                      ),
+                                    ),
+                                    backgroundColor: const Color(0xFF16A34A),
+                                  ),
+                                );
+                              }
+                              _loadBudgets();
+                            } catch (e) {
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Failed to add budget: $e'),
+                                    backgroundColor: const Color(0xFFDC2626),
+                                  ),
+                                );
+                              }
+                            } finally {
+                              if (ctx.mounted) setModalState(() => isSaving = false);
+                            }
+                          },
                   ),
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                ),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: catController,
-                  decoration: desktopInputDecoration(
-                    hintText: AppTranslations.pick(
-                      lang,
-                      en: 'e.g. Road maintenance, Park development',
-                      mr: 'उदा. रस्ते देखभाल, उद्यान विकास',
-                      hi: 'उदा. सड़क रखरखाव, उद्यान विकास',
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
+                ],
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            AppTranslations.pick(
-                              lang,
-                              en: 'Sanctioned Allocation (₹) *',
-                              mr: 'मंजूर तरतूद (₹) *',
-                              hi: 'स्वीकृत आवंटन (₹) *',
-                            ),
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                          ),
-                          const SizedBox(height: 6),
-                          TextField(
-                            controller: totalController,
-                            keyboardType: TextInputType.number,
-                            decoration: desktopInputDecoration(
-                              hintText: AppTranslations.formatDigits('1000000', lang),
-                              prefixIcon: const Padding(
-                                padding: EdgeInsets.only(left: 14, right: 6),
-                                child: Text('₹ ', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF334155))),
-                              ),
-                            ),
-                          ),
-                        ],
+                    // 1. Financial Year (matching BudgetDashboard.tsx lines 408-419)
+                    Text(
+                      AppTranslations.t('budget.financial_year', lang: lang),
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                    ),
+                    const SizedBox(height: 6),
+                    AppDropdown<String>(
+                      value: selectedYear,
+                      height: 44,
+                      backgroundColor: const Color(0xFFF8FAFC),
+                      borderColor: const Color(0xFFE2E8F0),
+                      items: const [
+                        DropdownMenuItem(value: '2024-2025', child: Text('2024-2025')),
+                        DropdownMenuItem(value: '2023-2024', child: Text('2023-2024')),
+                        DropdownMenuItem(value: '2022-2023', child: Text('2022-2023')),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) setModalState(() => selectedYear = val);
+                      },
+                    ),
+                    const SizedBox(height: 14),
+
+                    // 2. Category Head *
+                    Text(
+                      '${AppTranslations.t('budget.category_head', lang: lang)} *',
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: catController,
+                      decoration: desktopInputDecoration(
+                        hintText: AppTranslations.t('budget.category_placeholder', lang: lang),
                       ),
                     ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            AppTranslations.pick(lang, en: 'Ward / Area', mr: 'प्रभाग / परिसर', hi: 'वार्ड / क्षेत्र'),
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                          ),
-                          const SizedBox(height: 6),
-                          TextField(
-                            controller: areaController,
-                            decoration: desktopInputDecoration(
-                              hintText: AppTranslations.pick(lang, en: 'Ward 12', mr: 'प्रभाग १२', hi: 'वार्ड १२'),
-                            ),
-                          ),
-                        ],
+                    const SizedBox(height: 14),
+
+                    // 3. Area / Location
+                    Text(
+                      AppTranslations.t('budget.area', lang: lang),
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: areaController,
+                      decoration: desktopInputDecoration(
+                        hintText: AppTranslations.t('budget.area_placeholder', lang: lang),
                       ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // 4. Budget Amount * & Initial Utilized Amount
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${AppTranslations.t('budget.amount', lang: lang)} *',
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                              ),
+                              const SizedBox(height: 6),
+                              TextField(
+                                controller: totalController,
+                                keyboardType: TextInputType.number,
+                                decoration: desktopInputDecoration(
+                                  hintText: '0',
+                                  prefixIcon: const Padding(
+                                    padding: EdgeInsets.only(left: 14, right: 6),
+                                    child: Text('₹ ', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF334155))),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                AppTranslations.pick(
+                                  lang,
+                                  en: 'Initial utilized amount (₹)',
+                                  mr: 'प्रारंभिक खर्च रक्कम (₹)',
+                                  hi: 'प्रारंभिक उपयोग की गई राशि (₹)',
+                                ),
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                              ),
+                              const SizedBox(height: 6),
+                              TextField(
+                                controller: utilizedController,
+                                keyboardType: TextInputType.number,
+                                decoration: desktopInputDecoration(
+                                  hintText: '0',
+                                  prefixIcon: const Padding(
+                                    padding: EdgeInsets.only(left: 14, right: 6),
+                                    child: Text('₹ ', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF334155))),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
-                Text(
-                  AppTranslations.pick(
-                    lang,
-                    en: 'Initial Utilized Amount (₹)',
-                    mr: 'प्रारंभिक खर्च रक्कम (₹)',
-                    hi: 'प्रारंभिक उपयोग की गई राशि (₹)',
-                  ),
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                ),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: utilizedController,
-                  keyboardType: TextInputType.number,
-                  decoration: desktopInputDecoration(
-                    hintText: AppTranslations.formatDigits('0', lang),
-                    prefixIcon: const Padding(
-                      padding: EdgeInsets.only(left: 14, right: 6),
-                      child: Text('₹ ', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF334155))),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              );
+            },
           );
         },
       ),
@@ -265,6 +320,7 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView> {
 
   void _showUpdateUtilizationModal(WardBudgetModel item) {
     final controller = TextEditingController(text: item.utilizedAmount.toInt().toString());
+    bool isSaving = false;
 
     showDialog(
       context: context,
@@ -272,87 +328,127 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView> {
       builder: (ctx) => Consumer(
         builder: (ctx, modalRef, _) {
           final lang = modalRef.watch(desktopLanguageProvider);
-          return DesktopModalDialog(
-            title: AppTranslations.pick(
-              lang,
-              en: 'Update Utilized Expenditure',
-              mr: 'खर्च अद्ययावत करा',
-              hi: 'उपयोग किया गया व्यय अपडेट करें',
-            ),
-            subtitle: item.category,
-            icon: Icons.edit_note_rounded,
-            width: 480,
-            onClose: () => Navigator.pop(ctx),
-            actions: [
-              DesktopModalDialog.cancelButton(ctx),
-              const SizedBox(width: 12),
-              DesktopModalDialog.primaryButton(
-                text: AppTranslations.pick(lang, en: 'Save Update', mr: 'बदल जतन करा', hi: 'अपडेट सहेजें'),
-                onPressed: () async {
-                  final val = double.tryParse(
-                        AppTranslations.normalizeAsciiDigits(controller.text.trim()),
-                      ) ??
-                      item.utilizedAmount;
-                  final repo = ref.read(wardBudgetRepoProvider);
-                  await repo.updateUtilization(item.id, val);
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  _loadBudgets();
-                },
-              ),
-            ],
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(10),
+          return StatefulBuilder(
+            builder: (ctx, setModalState) {
+              return DesktopModalDialog(
+                title: AppTranslations.t('budget.update_utilization_title', lang: lang),
+                subtitle: item.category,
+                icon: Icons.edit_note_rounded,
+                width: 480,
+                onClose: () => Navigator.pop(ctx),
+                actions: [
+                  DesktopModalDialog.cancelButton(ctx),
+                  const SizedBox(width: 12),
+                  DesktopModalDialog.primaryButton(
+                    text: AppTranslations.t('budget.update_btn', lang: lang),
+                    isLoading: isSaving,
+                    onPressed: isSaving
+                        ? () {}
+                        : () async {
+                            final val = double.tryParse(
+                              AppTranslations.normalizeAsciiDigits(controller.text.trim()),
+                            );
+                            if (val == null || val < 0) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(AppTranslations.pick(lang, en: 'Please enter a valid amount', mr: 'कृपया वैध रक्कम प्रविष्ट करा', hi: 'कृपया मान्य राशि दर्ज करें')),
+                                  backgroundColor: const Color(0xFFDC2626),
+                                ),
+                              );
+                              return;
+                            }
+                            setModalState(() => isSaving = true);
+                            try {
+                              final repo = ref.read(wardBudgetRepoProvider);
+                              await repo.updateUtilization(item.id, val);
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      AppTranslations.pick(
+                                        lang,
+                                        en: 'Utilization updated successfully',
+                                        mr: 'खर्च यशस्वीरित्या अद्ययावत केला',
+                                        hi: 'व्यय सफलतापूर्वक अपडेट किया गया',
+                                      ),
+                                    ),
+                                    backgroundColor: const Color(0xFF16A34A),
+                                  ),
+                                );
+                              }
+                              _loadBudgets();
+                            } catch (e) {
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Failed to update utilization: $e'),
+                                    backgroundColor: const Color(0xFFDC2626),
+                                  ),
+                                );
+                              }
+                            } finally {
+                              if (ctx.mounted) setModalState(() => isSaving = false);
+                            }
+                          },
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        AppTranslations.pick(lang, en: 'Total Sanctioned:', mr: 'एकूण मंजूर:', hi: 'कुल स्वीकृत:'),
-                        style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                ],
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(10),
                       ),
-                      Text(
-                        _formatCurrency(item.totalAllocation, lang),
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            AppTranslations.t('budget.current_utilized', lang: lang).toUpperCase(),
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B)),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _formatCurrency(item.utilizedAmount, lang),
+                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${AppTranslations.pick(lang, en: 'Total Sanctioned', mr: 'एकूण मंजूर', hi: 'कुल स्वीकृत')}: ${_formatCurrency(item.totalAllocation, lang)}',
+                            style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  AppTranslations.pick(
-                    lang,
-                    en: 'New Utilized Amount (₹) *',
-                    mr: 'नवीन खर्च रक्कम (₹) *',
-                    hi: 'नई उपयोग की गई राशि (₹) *',
-                  ),
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                ),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: controller,
-                  keyboardType: TextInputType.number,
-                  decoration: desktopInputDecoration(
-                    hintText: AppTranslations.pick(
-                      lang,
-                      en: 'Enter new amount',
-                      mr: 'नवीन रक्कम प्रविष्ट करा',
-                      hi: 'नई राशि दर्ज करें',
                     ),
-                    prefixIcon: const Padding(
-                      padding: EdgeInsets.only(left: 14, right: 6),
-                      child: Text('₹ ', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF334155))),
+                    const SizedBox(height: 16),
+                    Text(
+                      '${AppTranslations.t('budget.new_utilized', lang: lang)} *',
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                     ),
-                  ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: controller,
+                      keyboardType: TextInputType.number,
+                      decoration: desktopInputDecoration(
+                        hintText: AppTranslations.pick(
+                          lang,
+                          en: 'Enter new amount',
+                          mr: 'नवीन रक्कम प्रविष्ट करा',
+                          hi: 'नई राशि दर्ज करें',
+                        ),
+                        prefixIcon: const Padding(
+                          padding: EdgeInsets.only(left: 14, right: 6),
+                          child: Text('₹ ', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF334155))),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              );
+            },
           );
         },
       ),

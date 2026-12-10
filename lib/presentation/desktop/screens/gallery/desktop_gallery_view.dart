@@ -6,11 +6,13 @@ import '../../common/desktop_modal_dialog.dart';
 import '../../common/desktop_overview_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import '../../../../data/models/gallery_model.dart';
 import '../../../../data/repositories/gallery_repository.dart';
 import '../../../screens/gallery/gallery_report_generator.dart';
 import '../../../widgets/app_dropdown.dart';
+import '../../../widgets/app_image_picker.dart';
 import '../../../widgets/app_load_more_footer.dart';
 
 class DesktopGalleryView extends ConsumerStatefulWidget {
@@ -83,14 +85,15 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView> {
             : item.description);
     final titleController = TextEditingController(text: initialTitle);
     final descController = TextEditingController(text: initialDesc);
-    final imageController = TextEditingController(
-      text: item?.imageUrl ??
-          'https://images.unsplash.com/photo-1541888946425-d81bb19240f5?auto=format&fit=crop&q=80&w=800',
-    );
+    final imageController = TextEditingController(text: item?.imageUrl ?? '');
+    String? existingImageUrl =
+        (item != null && item.imageUrl.trim().isNotEmpty) ? item.imageUrl.trim() : null;
+    XFile? pickedImage;
     GalleryCategory selectedCat = item?.category ?? GalleryCategory.event;
     String dateStr = item != null
         ? DateFormat('yyyy-MM-dd').format(item.date)
         : DateTime.now().toIso8601String().split('T')[0];
+    bool isSaving = false;
 
     showDialog(
       context: context,
@@ -122,66 +125,112 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView> {
                 DesktopModalDialog.cancelButton(ctx),
                 const SizedBox(width: 12),
                 DesktopModalDialog.primaryButton(
-                  text: item == null
-                      ? AppTranslations.pick(lang, en: 'Add Photo', mr: 'फोटो जोडा', hi: 'फ़ोटो जोड़ें')
-                      : AppTranslations.pick(lang, en: 'Save Changes', mr: 'बदल जतन करा', hi: 'परिवर्तन सहेजें'),
-                  onPressed: () async {
-                    if (titleController.text.trim().isEmpty) return;
-                    final newPhoto = GalleryItemModel(
-                      id: item?.id ?? 'gal-${DateTime.now().millisecondsSinceEpoch}',
-                      title: titleController.text.trim(),
-                      titleMr: titleController.text.trim(),
-                      description: descController.text.trim(),
-                      descriptionMr: descController.text.trim(),
-                      category: selectedCat,
-                      imageUrl: imageController.text.trim(),
-                      date: DateTime.tryParse(dateStr) ?? DateTime.now(),
-                      location: item?.location ?? 'Ward 12',
-                      createdAt: item?.createdAt ?? DateTime.now(),
-                    );
+                  text: isSaving
+                      ? AppTranslations.pick(lang, en: 'Saving...', mr: 'जतन होत आहे...', hi: 'सहेजा जा रहा है...')
+                      : item == null
+                          ? AppTranslations.pick(lang, en: 'Add Photo', mr: 'फोटो जोडा', hi: 'फ़ोटो जोड़ें')
+                          : AppTranslations.pick(lang, en: 'Save Changes', mr: 'बदल जतन करा', hi: 'परिवर्तन सहेजें'),
+                  onPressed: isSaving
+                      ? () {}
+                      : () async {
+                          final rawTitle = titleController.text.trim();
+                          final typedUrl = imageController.text.trim();
+                          final hasImage = pickedImage != null ||
+                              typedUrl.isNotEmpty ||
+                              (existingImageUrl != null && existingImageUrl!.isNotEmpty);
+                          if (rawTitle.isEmpty || !hasImage) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  AppTranslations.pick(
+                                    lang,
+                                    en: 'Please enter title and upload a photo or provide an image URL',
+                                    mr: 'कृपया शीर्षक आणि फोटो अपलोड किंवा इमेज URL प्रविष्ट करा',
+                                    hi: 'कृपया शीर्षक और फ़ोटो अपलोड या छवि URL दर्ज करें',
+                                  ),
+                                ),
+                                backgroundColor: const Color(0xFFDC2626),
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                            return;
+                          }
 
-                    final repo = ref.read(galleryRepoProvider);
-                    if (item == null) {
-                      await repo.addGalleryItem(newPhoto);
-                    } else {
-                      await repo.updateGalleryItem(newPhoto);
-                    }
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    _fetchGallery();
-                  },
+                          setModalState(() => isSaving = true);
+                          try {
+                            final repo = ref.read(galleryRepoProvider);
+                            String finalImageUrl;
+                            if (pickedImage != null) {
+                              finalImageUrl = await repo.uploadGalleryImage(pickedImage!);
+                            } else if (typedUrl.isNotEmpty) {
+                              finalImageUrl = typedUrl;
+                            } else {
+                              finalImageUrl = existingImageUrl ?? '';
+                            }
+
+                            final newPhoto = GalleryItemModel(
+                              id: item?.id ?? '',
+                              title: rawTitle,
+                              titleMr: rawTitle,
+                              description: descController.text.trim(),
+                              descriptionMr: descController.text.trim(),
+                              category: selectedCat,
+                              imageUrl: finalImageUrl,
+                              date: DateTime.tryParse(dateStr) ?? DateTime.now(),
+                              location: item?.location ?? '',
+                              createdAt: item?.createdAt ?? DateTime.now(),
+                            );
+
+                            if (item == null) {
+                              await repo.addGalleryItem(newPhoto);
+                            } else {
+                              await repo.updateGalleryItem(newPhoto);
+                            }
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            await _fetchGallery();
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    item == null
+                                        ? AppTranslations.pick(
+                                            lang,
+                                            en: 'Photo added to gallery successfully!',
+                                            mr: 'फोटो गॅलरीमध्ये यशस्वीरित्या जोडला गेला!',
+                                            hi: 'फ़ोटो गैलरी में सफलतापूर्वक जोड़ी गई!',
+                                          )
+                                        : AppTranslations.pick(
+                                            lang,
+                                            en: 'Photo updated successfully!',
+                                            mr: 'फोटो तपशील अद्यतनित केला!',
+                                            hi: 'फ़ोटो विवरण अपडेट किया गया!',
+                                          ),
+                                  ),
+                                  backgroundColor: const Color(0xFF16A34A),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            if (ctx.mounted) setModalState(() => isSaving = false);
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Failed to save photo: $e'),
+                                  backgroundColor: const Color(0xFFDC2626),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            }
+                          }
+                        },
                 ),
               ],
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Title
-                  Text(
-                    AppTranslations.pick(lang, en: 'Title *', mr: 'शीर्षक *', hi: 'शीर्षक *'),
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                  ),
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: titleController,
-                    decoration: InputDecoration(
-                      hintText: AppTranslations.pick(
-                        lang,
-                        en: 'e.g. Ward 12 Community Center Inauguration...',
-                        mr: 'उदा. प्रभाग १२ समाज मंदिर उद्घाटन...',
-                        hi: 'जैसे वार्ड १२ सामुदायिक भवन उद्घाटन...',
-                      ),
-                      hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                      focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                      fillColor: const Color(0xFFF8FAFC),
-                      filled: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Category & Date
+                  // 1. Category & Date
                   Row(
                     children: [
                       Expanded(
@@ -198,7 +247,12 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView> {
                               height: 44,
                               backgroundColor: const Color(0xFFF8FAFC),
                               borderColor: const Color(0xFFE2E8F0),
-                              items: GalleryCategory.values.map((c) {
+                              items: {
+                                GalleryCategory.event,
+                                GalleryCategory.work,
+                                GalleryCategory.award,
+                                selectedCat,
+                              }.map((c) {
                                 return DropdownMenuItem(value: c, child: Text(c.title(lang)));
                               }).toList(),
                               onChanged: (val) {
@@ -214,7 +268,7 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              AppTranslations.pick(lang, en: 'Date', mr: 'दिनांक', hi: 'दिनांक'),
+                              AppTranslations.pick(lang, en: 'Date *', mr: 'दिनांक *', hi: 'दिनांक *'),
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                             ),
                             const SizedBox(height: 6),
@@ -224,7 +278,7 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView> {
                                   context: context,
                                   initialDate: parsedDate,
                                   firstDate: DateTime(2020),
-                                  lastDate: DateTime(2030),
+                                  lastDate: DateTime(2035),
                                 );
                                 if (picked != null) {
                                   setModalState(() => dateStr = DateFormat('yyyy-MM-dd').format(picked));
@@ -256,9 +310,82 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Description
+                  // 2. Title
                   Text(
-                    AppTranslations.pick(lang, en: 'Description', mr: 'तपशील', hi: 'विवरण'),
+                    AppTranslations.pick(lang, en: 'Title *', mr: 'शीर्षक *', hi: 'शीर्षक *'),
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: titleController,
+                    decoration: InputDecoration(
+                      hintText: AppTranslations.pick(
+                        lang,
+                        en: 'e.g. Community Center Inauguration...',
+                        mr: 'उदा. समाज मंदिर उद्घाटन...',
+                        hi: 'जैसे सामुदायिक भवन उद्घाटन...',
+                      ),
+                      hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                      focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
+                      fillColor: const Color(0xFFF8FAFC),
+                      filled: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // 3. Photo Upload OR URL
+                  AppImagePickerField(
+                    label: AppTranslations.pick(lang, en: 'Photo *', mr: 'फोटो *', hi: 'फ़ोटो *'),
+                    isRequired: true,
+                    isMarathi: lang == 'mr',
+                    enableCamera: false,
+                    initialFiles: pickedImage != null ? [pickedImage!] : const [],
+                    initialUrl: pickedImage == null ? existingImageUrl : null,
+                    onFilesChanged: (files) {
+                      setModalState(() {
+                        pickedImage = files.isNotEmpty ? files.first : null;
+                        if (pickedImage != null) {
+                          imageController.clear();
+                        }
+                      });
+                    },
+                    onInitialUrlRemoved: () {
+                      setModalState(() {
+                        existingImageUrl = null;
+                        imageController.clear();
+                      });
+                    },
+                  ),
+                  if (pickedImage == null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      AppTranslations.pick(lang, en: 'OR Image URL', mr: 'किंवा फोटो URL', hi: 'या छवि URL'),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: imageController,
+                      onChanged: (_) => setModalState(() {}),
+                      decoration: InputDecoration(
+                        hintText: 'https://...',
+                        hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                        focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
+                        fillColor: const Color(0xFFF8FAFC),
+                        filled: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+
+                  // 4. Description (Optional)
+                  Text(
+                    AppTranslations.pick(lang, en: 'Description (Optional)', mr: 'तपशील (ऐच्छिक)', hi: 'विवरण (वैकल्पिक)'),
                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                   ),
                   const SizedBox(height: 6),
@@ -273,25 +400,6 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView> {
                         hi: 'फ़ोटो का संक्षिप्त विवरण...',
                       ),
                       hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                      focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                      fillColor: const Color(0xFFF8FAFC),
-                      filled: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Image URL
-                  Text(
-                    AppTranslations.pick(lang, en: 'Image URL *', mr: 'फोटो URL *', hi: 'छवि URL *'),
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                  ),
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: imageController,
-                    decoration: InputDecoration(
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
                       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
                       focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
@@ -333,10 +441,22 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView> {
             ),
             ElevatedButton(
               onPressed: () async {
-                final repo = ref.read(galleryRepoProvider);
-                await repo.deleteGalleryItem(item.id);
-                if (ctx.mounted) Navigator.pop(ctx);
-                _fetchGallery();
+                try {
+                  final repo = ref.read(galleryRepoProvider);
+                  await repo.deleteGalleryItem(item.id);
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  await _fetchGallery();
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Failed to delete photo: $e'),
+                        backgroundColor: const Color(0xFFDC2626),
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  }
+                }
               },
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
               child: Text(

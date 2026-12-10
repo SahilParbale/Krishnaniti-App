@@ -239,7 +239,8 @@ class _SocialOrganizationsScreenState extends ConsumerState<SocialOrganizationsS
     final lang = ref.read(appLanguageProvider);
     final nameEnCtrl = TextEditingController(text: orgToEdit?.nameEnglish ?? orgToEdit?.name ?? '');
     final nameMrCtrl = TextEditingController(text: orgToEdit?.nameMarathi ?? orgToEdit?.name ?? '');
-    String type = orgToEdit?.type ?? 'ngo';
+    const allowedTypes = {'ngo', 'sports_cricket', 'ganpati_mandal', 'navratri_mandal', 'other'};
+    String type = (orgToEdit != null && allowedTypes.contains(orgToEdit.type)) ? orgToEdit.type : 'ngo';
     final areaCtrl = TextEditingController(text: orgToEdit?.area ?? '');
     final presNameCtrl = TextEditingController(text: orgToEdit?.presidentName ?? '');
     final presPhoneCtrl = TextEditingController(text: orgToEdit?.presidentMobile ?? '');
@@ -247,13 +248,15 @@ class _SocialOrganizationsScreenState extends ConsumerState<SocialOrganizationsS
     final estCtrl = TextEditingController(text: orgToEdit?.establishedYear ?? '');
     final supportCtrl = TextEditingController(text: orgToEdit?.supportReceived ?? '');
     final descCtrl = TextEditingController(text: orgToEdit?.description ?? '');
-    String status = orgToEdit?.status ?? 'Active';
+    String status = (orgToEdit?.status == 'Inactive') ? 'Inactive' : 'Active';
 
     List<SocialOrgEventModel> tempEvents = List.from(orgToEdit?.eventsConducted ?? []);
     final evtTitleEnCtrl = TextEditingController();
     final evtTitleMrCtrl = TextEditingController();
     final evtYearCtrl = TextEditingController(text: DateTime.now().year.toString());
     final evtDescCtrl = TextEditingController();
+    bool isSaving = false;
+    String? formError;
 
     InputDecoration inputDec({String? hint, String? prefixText}) {
       return InputDecoration(
@@ -495,7 +498,6 @@ class _SocialOrganizationsScreenState extends ConsumerState<SocialOrganizationsS
                                   mr: 'परिसर / प्रभाग क्षेत्र',
                                   hi: 'क्षेत्र / वार्ड',
                                 ),
-                                isRequired: true,
                               ),
                               TextField(
                                 controller: areaCtrl,
@@ -530,7 +532,6 @@ class _SocialOrganizationsScreenState extends ConsumerState<SocialOrganizationsS
                                   mr: 'प्रमुख व्यक्ती / अध्यक्ष नाव',
                                   hi: 'प्रमुख व्यक्ति / अध्यक्ष का नाम',
                                 ),
-                                isRequired: true,
                               ),
                               TextField(
                                 controller: presNameCtrl,
@@ -558,7 +559,6 @@ class _SocialOrganizationsScreenState extends ConsumerState<SocialOrganizationsS
                                   mr: 'मोबाईल नंबर',
                                   hi: 'मोबाइल नंबर',
                                 ),
-                                isRequired: true,
                               ),
                               TextField(
                                 controller: presPhoneCtrl,
@@ -968,7 +968,31 @@ class _SocialOrganizationsScreenState extends ConsumerState<SocialOrganizationsS
                         ],
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 16),
+
+                    if (formError != null) ...[
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 14),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFFECACA)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.error_outline_rounded, size: 18, color: Color(0xFFDC2626)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                formError!,
+                                style: const TextStyle(fontSize: 12.5, color: Color(0xFFB91C1C), fontWeight: FontWeight.w500),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
 
                     // Form Action Buttons: Cancel & Save Details
                     Row(
@@ -979,7 +1003,7 @@ class _SocialOrganizationsScreenState extends ConsumerState<SocialOrganizationsS
                               padding: const EdgeInsets.symmetric(vertical: 13),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
-                            onPressed: () => Navigator.pop(ctx),
+                            onPressed: isSaving ? null : () => Navigator.pop(ctx),
                             child: Text(
                               AppTranslations.pick(lang, en: 'Cancel', mr: 'रद्द करा', hi: 'रद्द करें'),
                               style: const TextStyle(fontWeight: FontWeight.bold),
@@ -989,76 +1013,100 @@ class _SocialOrganizationsScreenState extends ConsumerState<SocialOrganizationsS
                         const SizedBox(width: 12),
                         Expanded(
                           flex: 2,
-                          child: ElevatedButton(
-                            onPressed: () async {
-                              final name = nameMrCtrl.text.trim().isNotEmpty ? nameMrCtrl.text.trim() : nameEnCtrl.text.trim();
-                              if (name.isEmpty) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      AppTranslations.pick(
-                                        lang,
-                                        en: 'Please enter organization name.',
-                                        mr: 'कृपया संस्थेचे नाव टाका.',
-                                        hi: 'कृपया संगठन का नाम दर्ज करें।',
-                                      ),
-                                    ),
-                                  ),
-                                );
-                                return;
-                              }
+                          child: ElevatedButton.icon(
+                            icon: isSaving
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                  )
+                                : const Icon(Icons.check_circle_outline_rounded, size: 20),
+                            onPressed: isSaving
+                                ? null
+                                : () async {
+                                    final name = nameMrCtrl.text.trim().isNotEmpty
+                                        ? nameMrCtrl.text.trim()
+                                        : nameEnCtrl.text.trim();
+                                    if (name.isEmpty) {
+                                      setModalState(() {
+                                        formError = AppTranslations.pick(
+                                          lang,
+                                          en: 'Please enter organization name.',
+                                          mr: 'कृपया संस्थेचे नाव टाका.',
+                                          hi: 'कृपया संगठन का नाम दर्ज करें।',
+                                        );
+                                      });
+                                      return;
+                                    }
 
-                              final newOrg = SocialOrganizationModel(
-                                id: orgToEdit?.id ?? 'org-${DateTime.now().millisecondsSinceEpoch}',
-                                name: name,
-                                nameMarathi: nameMrCtrl.text.trim().isNotEmpty ? nameMrCtrl.text.trim() : name,
-                                nameEnglish: nameEnCtrl.text.trim().isNotEmpty ? nameEnCtrl.text.trim() : name,
-                                type: type,
-                                presidentName: presNameCtrl.text.trim(),
-                                presidentMobile: AppTranslations.normalizeAsciiDigits(presPhoneCtrl.text.trim()),
-                                membersCount: int.tryParse(AppTranslations.normalizeAsciiDigits(membersCtrl.text.trim())) ?? 0,
-                                area: areaCtrl.text.trim(),
-                                establishedYear: AppTranslations.normalizeAsciiDigits(estCtrl.text.trim()),
-                                supportReceived: supportCtrl.text.trim(),
-                                eventsConducted: tempEvents,
-                                description: descCtrl.text.trim(),
-                                status: status,
-                                createdAt: orgToEdit?.createdAt ?? DateTime.now(),
-                              );
+                                    final cleanPhone = AppTranslations.normalizeAsciiDigits(presPhoneCtrl.text.trim())
+                                        .replaceAll(RegExp(r'[^0-9]'), '');
+                                    final cleanEst = AppTranslations.normalizeAsciiDigits(estCtrl.text.trim())
+                                        .replaceAll(RegExp(r'[^0-9]'), '');
 
-                              final messenger = ScaffoldMessenger.of(context);
-                              final repo = ref.read(socialOrgRepoProvider);
-                              if (orgToEdit == null) {
-                                await repo.addOrganization(newOrg);
-                              } else {
-                                await repo.updateOrganization(newOrg);
-                              }
+                                    final newOrg = SocialOrganizationModel(
+                                      id: orgToEdit?.id ?? '',
+                                      name: name,
+                                      nameMarathi: nameMrCtrl.text.trim().isNotEmpty ? nameMrCtrl.text.trim() : name,
+                                      nameEnglish: nameEnCtrl.text.trim().isNotEmpty ? nameEnCtrl.text.trim() : name,
+                                      type: type,
+                                      presidentName: presNameCtrl.text.trim(),
+                                      presidentMobile: cleanPhone,
+                                      membersCount: int.tryParse(AppTranslations.normalizeAsciiDigits(membersCtrl.text.trim())) ?? 0,
+                                      area: areaCtrl.text.trim(),
+                                      establishedYear: cleanEst,
+                                      supportReceived: supportCtrl.text.trim(),
+                                      eventsConducted: tempEvents,
+                                      description: descCtrl.text.trim(),
+                                      status: status,
+                                      createdAt: orgToEdit?.createdAt ?? DateTime.now(),
+                                    );
 
-                              if (ctx.mounted) Navigator.pop(ctx);
-                              if (!mounted) return;
-                              _loadOrganizations();
+                                    setModalState(() {
+                                      isSaving = true;
+                                      formError = null;
+                                    });
 
-                              messenger.showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    orgToEdit == null
-                                        ? AppTranslations.pick(
-                                            lang,
-                                            en: 'Organization registered successfully!',
-                                            mr: 'नवीन संस्था नोंदणी यशस्वी झाली!',
-                                            hi: 'संगठन सफलतापूर्वक पंजीकृत हो गया!',
-                                          )
-                                        : AppTranslations.pick(
-                                            lang,
-                                            en: 'Details updated successfully!',
-                                            mr: 'संस्थेची माहिती अद्यतनित केली!',
-                                            hi: 'विवरण सफलतापूर्वक अपडेट किया गया!',
+                                    try {
+                                      final messenger = ScaffoldMessenger.of(context);
+                                      final repo = ref.read(socialOrgRepoProvider);
+                                      if (orgToEdit == null) {
+                                        await repo.addOrganization(newOrg);
+                                      } else {
+                                        await repo.updateOrganization(newOrg);
+                                      }
+
+                                      if (ctx.mounted) Navigator.pop(ctx);
+                                      if (!mounted) return;
+                                      _loadOrganizations();
+
+                                      messenger.showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            orgToEdit == null
+                                                ? AppTranslations.pick(
+                                                    lang,
+                                                    en: 'Organization registered successfully!',
+                                                    mr: 'नवीन संस्था नोंदणी यशस्वी झाली!',
+                                                    hi: 'संगठन सफलतापूर्वक पंजीकृत हो गया!',
+                                                  )
+                                                : AppTranslations.pick(
+                                                    lang,
+                                                    en: 'Details updated successfully!',
+                                                    mr: 'संस्थेची माहिती अद्यतनित केली!',
+                                                    hi: 'विवरण सफलतापूर्वक अपडेट किया गया!',
+                                                  ),
                                           ),
-                                  ),
-                                  backgroundColor: const Color(0xFF16A34A),
-                                ),
-                              );
-                            },
+                                          backgroundColor: const Color(0xFF16A34A),
+                                        ),
+                                      );
+                                    } catch (e) {
+                                      setModalState(() {
+                                        isSaving = false;
+                                        formError = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+                                      });
+                                    }
+                                  },
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF0284C7),
                               foregroundColor: Colors.white,
@@ -1066,10 +1114,12 @@ class _SocialOrganizationsScreenState extends ConsumerState<SocialOrganizationsS
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                               elevation: 0,
                             ),
-                            child: Text(
-                              orgToEdit == null
-                                  ? AppTranslations.pick(lang, en: 'Save Details', mr: 'माहिती जतन करा', hi: 'विवरण सहेजें')
-                                  : AppTranslations.pick(lang, en: 'Save Changes', mr: 'बदल जतन करा', hi: 'बदलाव सहेजें'),
+                            label: Text(
+                              isSaving
+                                  ? AppTranslations.pick(lang, en: 'Saving...', mr: 'जतन करत आहे...', hi: 'सहेजा जा रहा है...')
+                                  : (orgToEdit == null
+                                      ? AppTranslations.pick(lang, en: 'Save Details', mr: 'माहिती जतन करा', hi: 'विवरण सहेजें')
+                                      : AppTranslations.pick(lang, en: 'Save Changes', mr: 'बदल जतन करा', hi: 'बदलाव सहेजें')),
                               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                             ),
                           ),
@@ -1394,6 +1444,19 @@ class _SocialOrganizationsScreenState extends ConsumerState<SocialOrganizationsS
                     _buildFilterChip(
                       AppTranslations.pick(lang, en: 'NGOs & Trusts', mr: 'एनजीओ व ट्रस्ट', hi: 'एनजीओ और ट्रस्ट'),
                       'ngo',
+                      _selectedType,
+                      (val) {
+                        setState(() {
+                          _selectedType = val;
+                          _displayedLimit = 20;
+                        });
+                        _loadOrganizations();
+                      },
+                    ),
+                    const SizedBox(width: 6),
+                    _buildFilterChip(
+                      AppTranslations.pick(lang, en: 'Other', mr: 'इतर', hi: 'अन्य'),
+                      'other',
                       _selectedType,
                       (val) {
                         setState(() {

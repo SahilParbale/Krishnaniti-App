@@ -1597,13 +1597,28 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                   onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => SchemeDetailScreen(
-                          scheme: scheme,
-                          onSchemeUpdated: _loadData,
-                        ),
+                    showModalBottomSheet(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (_) => SchemeApplicationSheet(
+                        scheme: scheme,
+                        onApplied: () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                AppTranslations.pick(
+                                  lang,
+                                  en: 'Application submitted successfully',
+                                  mr: 'अर्ज यशस्वीरित्या सादर झाला',
+                                  hi: 'आवेदन सफलतापूर्वक जमा हो गया',
+                                ),
+                              ),
+                              backgroundColor: const Color(0xFF16A34A),
+                            ),
+                          );
+                          _loadData();
+                        },
                       ),
                     );
                   },

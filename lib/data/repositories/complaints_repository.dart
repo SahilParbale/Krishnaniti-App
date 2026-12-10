@@ -1,19 +1,161 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/constants/app_config.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/delta_sync_cache.dart';
 import '../models/complaint_model.dart';
 import '../models/paginated_result.dart';
 import '../models/staff_model.dart';
 
+class ComplaintsRefreshNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void bump() => state = state + 1;
+}
+
+final complaintsRefreshProvider =
+    NotifierProvider<ComplaintsRefreshNotifier, int>(ComplaintsRefreshNotifier.new);
+
 final complaintsRepoProvider = Provider((ref) => ComplaintsRepository());
 
 class ComplaintsRepository {
   final SupabaseClient _client = SupabaseService.instance.client;
 
+  static final RegExp _uuidRegex = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
   String? get _tenantId => SupabaseService.instance.activeTenantId;
+  String get _resolvedTenantId =>
+      (_tenantId != null && _tenantId!.trim().isNotEmpty)
+          ? _tenantId!.trim()
+          : AppConfig.defaultTenantId;
+
+  static String get _defaultSource =>
+      (!kIsWeb && (Platform.isWindows || Platform.isMacOS || Platform.isLinux))
+          ? 'Desktop App'
+          : 'Mobile App';
+
+  static String? _formatWardLocation(String? ward, String? effectiveArea) {
+    final trimmedWard = ward?.trim() ?? '';
+    if (trimmedWard.isNotEmpty) {
+      if (trimmedWard.startsWith('Sector') || trimmedWard.startsWith('Ward')) {
+        return trimmedWard;
+      }
+      return 'Ward $trimmedWard';
+    }
+    final trimmedArea = effectiveArea?.trim() ?? '';
+    return trimmedArea.isNotEmpty ? trimmedArea : null;
+  }
+
+  /// Builds an insert payload strictly aligned with the Postgres `public.complaints` schema
+  /// (never sending non-existent columns such as `ward`, `citizen_name`, `citizen_mobile`,
+  /// `title`, `description`, or `photos` which cause PostgREST PGRST204 insert failures).
+  @visibleForTesting
+  static Map<String, dynamic> buildComplaintInsertPayload({
+    required String tenantId,
+    required String title,
+    required String description,
+    required String category,
+    String? ward,
+    String? area,
+    String? society,
+    String? citizenName,
+    String? citizenMobile,
+    String? voterId,
+    String? addedByStaffId,
+    String? priority,
+    String? peopleAffected,
+    String? source,
+    String? assignedTo,
+    List<String> photos = const [],
+    List<ComplaintAttachment> attachments = const [],
+  }) {
+    final trimmedArea = area?.trim() ?? '';
+    final trimmedSociety = society?.trim() ?? '';
+    final effectiveArea = trimmedSociety.isNotEmpty
+        ? (trimmedArea.isNotEmpty ? '$trimmedSociety, $trimmedArea' : trimmedSociety)
+        : (trimmedArea.isNotEmpty ? trimmedArea : null);
+
+    final locationStr = _formatWardLocation(ward, effectiveArea);
+    final trimmedName = citizenName?.trim();
+    final trimmedMobile = citizenMobile?.trim();
+    final trimmedVoter = voterId?.trim();
+    final trimmedStaff = addedByStaffId?.trim();
+    final trimmedAffected = peopleAffected?.trim();
+    final trimmedAssigned = assignedTo?.trim();
+
+    final firstAttachmentImage = attachments
+        .where((a) => a.isImage && a.url.trim().isNotEmpty)
+        .map((a) => a.url.trim())
+        .firstOrNull;
+    final firstPhoto = photos
+        .where((p) => p.trim().isNotEmpty)
+        .map((p) => p.trim())
+        .firstOrNull;
+    final imageUrl = firstPhoto ?? firstAttachmentImage;
+
+    final meta = <String, dynamic>{
+      if (trimmedName != null && trimmedName.isNotEmpty) 'submitter_name': trimmedName,
+      if (trimmedMobile != null && trimmedMobile.isNotEmpty) 'submitter_mobile': trimmedMobile,
+      if (trimmedAffected != null && trimmedAffected.isNotEmpty) 'people_affected': trimmedAffected,
+      'original_title': title.trim(),
+      'original_description': description.trim(),
+      if (trimmedSociety.isNotEmpty) 'society': trimmedSociety,
+    };
+
+    return <String, dynamic>{
+      'tenant_id': tenantId,
+      'problem': description.trim().isNotEmpty ? '${title.trim()}\n${description.trim()}' : title.trim(),
+      'category': category,
+      'status': 'Pending',
+      'priority': (priority != null && priority.trim().isNotEmpty) ? priority.trim() : 'Medium',
+      if (locationStr != null && locationStr.isNotEmpty) 'location': locationStr,
+      if (effectiveArea != null && effectiveArea.isNotEmpty) 'area': effectiveArea,
+      'source': (source != null && source.trim().isNotEmpty) ? source.trim() : _defaultSource,
+      if (trimmedName != null && trimmedName.isNotEmpty) 'user_name': trimmedName,
+      if (trimmedVoter != null && trimmedVoter.isNotEmpty) 'voter_id': trimmedVoter,
+      if (trimmedStaff != null && _uuidRegex.hasMatch(trimmedStaff))
+        'added_by_staff_id': trimmedStaff,
+      if (trimmedAssigned != null && trimmedAssigned.isNotEmpty) 'assigned_to': trimmedAssigned,
+      if (imageUrl != null && imageUrl.isNotEmpty) 'image_url': imageUrl,
+      if (attachments.isNotEmpty) 'attachments': attachments.map((a) => a.toJson()).toList(),
+      'description_meta': meta,
+      'created_at': DateTime.now().toIso8601String(),
+    };
+  }
+
+  /// Builds an insert payload strictly aligned with `public.personal_requests`.
+  @visibleForTesting
+  static Map<String, dynamic> buildPersonalRequestInsertPayload({
+    required String tenantId,
+    required String reporterName,
+    required String reporterMobile,
+    required String requestType,
+    required String description,
+    String? voterId,
+    List<ComplaintAttachment> attachments = const [],
+  }) {
+    final parsedVoterId = voterId != null ? int.tryParse(voterId.trim()) : null;
+    return <String, dynamic>{
+      'tenant_id': tenantId,
+      'user_id': 'Manual',
+      'reporter_name': reporterName.trim(),
+      'reporter_mobile': reporterMobile.trim(),
+      'request_type': requestType,
+      'category': requestType,
+      'description': description.trim(),
+      'status': 'Pending',
+      if (attachments.isNotEmpty) 'attachments': attachments.map((a) => a.toJson()).toList(),
+      if (parsedVoterId != null) 'voter_id': parsedVoterId,
+      'created_at': DateTime.now().toIso8601String(),
+    };
+  }
 
   String _getTableForId(String id) {
     if (id.startsWith('pr-')) return 'personal_requests';
@@ -33,20 +175,10 @@ class ComplaintsRepository {
     int limit = 50,
   }) async {
     try {
-      final cacheKey = 'complaints_${_tenantId ?? 'default'}';
-      final canUseDelta = (statusFilter == null || statusFilter == 'All') &&
-          (searchQuery == null || searchQuery.trim().isEmpty);
-      final cached = canUseDelta
-          ? await DeltaSyncCache.load(cacheKey)
-          : (rows: <Map<String, dynamic>>[], lastSyncedAt: null);
-
       var query = _client.from('complaints').select('*');
 
       if (_tenantId != null) {
         query = query.eq('tenant_id', _tenantId!);
-      }
-      if (canUseDelta && cached.lastSyncedAt != null && cached.rows.isNotEmpty) {
-        query = query.gt('updated_at', cached.lastSyncedAt!);
       }
 
       if (statusFilter != null && statusFilter != 'All') {
@@ -73,20 +205,10 @@ class ComplaintsRepository {
     String? priorityFilter,
   }) async {
     try {
-      final cacheKey = 'complaints_${_tenantId ?? 'default'}';
-      final canUseDelta = (statusFilter == null || statusFilter == 'All') &&
-          (searchQuery == null || searchQuery.trim().isEmpty);
-      final cached = canUseDelta
-          ? await DeltaSyncCache.load(cacheKey)
-          : (rows: <Map<String, dynamic>>[], lastSyncedAt: null);
-
       var query = _client.from('complaints').select('*');
 
       if (_tenantId != null) {
         query = query.eq('tenant_id', _tenantId!);
-      }
-      if (canUseDelta && cached.lastSyncedAt != null && cached.rows.isNotEmpty) {
-        query = query.gt('updated_at', cached.lastSyncedAt!);
       }
 
       if (statusFilter != null && statusFilter != 'All' && statusFilter.isNotEmpty) {
@@ -437,25 +559,33 @@ class ComplaintsRepository {
     await deleteQuery;
   }
 
+  /// Cross-platform media upload (works on Android, iOS, Desktop, and Web).
+  Future<String?> uploadMediaBytes(
+    Uint8List bytes,
+    String fileName, {
+    String? contentType,
+  }) async {
+    try {
+      return await SupabaseService.instance.uploadBytes(
+        bucket: 'documents',
+        module: 'complaints',
+        bytes: bytes,
+        fileName: fileName,
+        contentType: contentType,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<String?> uploadMedia(String filePath, String fileName) async {
     try {
-      final file = File(filePath);
-      final bytes = await file.readAsBytes();
-      final path = '${_tenantId ?? 'default'}/complaints/${DateTime.now().millisecondsSinceEpoch}_$fileName';
-
-      await _client.storage.from('documents').uploadBinary(
-            path,
-            bytes,
-            fileOptions: const FileOptions(upsert: true),
-          );
-
-      try {
-        final signed = await SupabaseService.instance.getSignedStorageUrl(path, bucket: 'documents');
-        if (signed.isNotEmpty) return signed;
-      } catch (_) {}
-
-      final publicUrl = _client.storage.from('documents').getPublicUrl(path);
-      return publicUrl;
+      final path = await SupabaseService.instance.uploadFile(
+        bucket: 'documents',
+        module: 'complaints',
+        file: File(filePath),
+      );
+      return path;
     } catch (_) {
       return null;
     }
@@ -558,61 +688,26 @@ class ComplaintsRepository {
     List<String> photos = const [],
     List<ComplaintAttachment> attachments = const [],
   }) async {
-    final effectiveArea = (society != null && society.isNotEmpty)
-        ? (area != null && area.isNotEmpty ? '$society, $area' : society)
-        : area;
+    final payload = buildComplaintInsertPayload(
+      tenantId: _resolvedTenantId,
+      title: title,
+      description: description,
+      category: category,
+      ward: ward,
+      area: area,
+      society: society,
+      citizenName: citizenName,
+      citizenMobile: citizenMobile,
+      voterId: voterId,
+      addedByStaffId: addedByStaffId,
+      priority: priority,
+      peopleAffected: peopleAffected,
+      photos: photos,
+      attachments: attachments,
+    );
 
-    final payload = {
-      'problem': description.isNotEmpty ? '$title\n$description' : title,
-      'category': category,
-      'status': 'Pending',
-      'priority': priority ?? 'Medium',
-      'ward': ward,
-      'area': effectiveArea,
-      'location': ward != null ? (ward.startsWith('Sector') || ward.startsWith('Ward') ? ward : 'Ward $ward') : effectiveArea,
-      'source': 'Mobile App',
-      if (citizenName != null) 'user_name': citizenName,
-      if (citizenName != null) 'citizen_name': citizenName,
-      if (citizenMobile != null) 'citizen_mobile': citizenMobile,
-      if (voterId != null) 'voter_id': voterId,
-      if (addedByStaffId != null && addedByStaffId.isNotEmpty) 'added_by_staff_id': addedByStaffId,
-      if (photos.isNotEmpty) 'image_url': photos.first,
-      if (attachments.isNotEmpty) 'attachments': attachments.map((a) => a.toJson()).toList(),
-      'description_meta': {
-        if (citizenName != null) 'submitter_name': citizenName,
-        if (citizenMobile != null) 'submitter_mobile': citizenMobile,
-        if (peopleAffected != null) 'people_affected': peopleAffected,
-        'original_title': title,
-        'original_description': description,
-        if (society != null) 'society': society,
-      },
-      'tenant_id': _tenantId,
-      'created_at': DateTime.now().toIso8601String(),
-    };
-
-    try {
-      final res = await _client.from('complaints').insert(payload).select().single();
-      return ComplaintModel.fromJson(res);
-    } catch (_) {
-      // In offline / demo mode, return an in-memory ComplaintModel
-      return ComplaintModel(
-        id: 'REQ-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}',
-        title: title,
-        description: description,
-        category: category,
-        status: 'Pending',
-        ward: ward,
-        area: effectiveArea,
-        location: ward != null ? 'Ward $ward' : effectiveArea,
-        citizenName: citizenName,
-        citizenMobile: citizenMobile,
-        voterId: voterId,
-        addedByStaffId: addedByStaffId,
-        photos: photos,
-        attachments: attachments,
-        createdAt: DateTime.now(),
-      );
-    }
+    final res = await _client.from('complaints').insert(payload).select().single();
+    return ComplaintModel.fromJson(res);
   }
 
   Future<ComplaintModel> createPersonalRequest({
@@ -625,23 +720,16 @@ class ComplaintsRepository {
     List<String> photos = const [],
     List<ComplaintAttachment> attachments = const [],
   }) async {
-    final payload = {
-      'tenant_id': _tenantId,
-      'user_id': 'Manual',
-      'reporter_name': reporterName,
-      'reporter_mobile': reporterMobile.trim(),
-      'request_type': requestType,
-      'category': requestType,
-      'description': description,
-      'problem': description,
-      'status': 'Pending',
-      'priority': 'Medium',
-      'attachments': attachments.map((a) => a.toJson()).toList(),
-      'photos': photos,
-      if (voterId != null) 'voter_id': voterId,
-      if (addedByStaffId != null && addedByStaffId.isNotEmpty) 'added_by_staff_id': addedByStaffId,
-      'created_at': DateTime.now().toIso8601String(),
-    };
+    final tenantId = _resolvedTenantId;
+    final payload = buildPersonalRequestInsertPayload(
+      tenantId: tenantId,
+      reporterName: reporterName,
+      reporterMobile: reporterMobile,
+      requestType: requestType,
+      description: description,
+      voterId: voterId,
+      attachments: attachments,
+    );
 
     try {
       final res = await _client.from('personal_requests').insert(payload).select().single();
@@ -649,39 +737,21 @@ class ComplaintsRepository {
       map['id'] = 'pr-${map['id']}';
       return ComplaintModel.fromJson(map);
     } catch (_) {
-      // Fallback insert to complaints or generate offline ComplaintModel
-      try {
-        final fallbackPayload = {
-          'title': '$requestType - $reporterName',
-          'problem': description,
-          'description': description,
-          'category': requestType,
-          'status': 'Pending',
-          'citizen_name': reporterName,
-          'citizen_mobile': reporterMobile,
-          if (voterId != null) 'voter_id': voterId,
-          if (addedByStaffId != null && addedByStaffId.isNotEmpty) 'added_by_staff_id': addedByStaffId,
-          'tenant_id': _tenantId,
-          'created_at': DateTime.now().toIso8601String(),
-        };
-        final res = await _client.from('complaints').insert(fallbackPayload).select().single();
-        return ComplaintModel.fromJson(res);
-      } catch (_) {
-        return ComplaintModel(
-          id: 'PR-${DateTime.now().millisecondsSinceEpoch.toString().substring(8)}',
-          title: '$requestType Request',
-          description: description,
-          category: requestType,
-          status: 'Pending',
-          citizenName: reporterName,
-          citizenMobile: reporterMobile,
-          voterId: voterId,
-          addedByStaffId: addedByStaffId,
-          photos: photos,
-          attachments: attachments,
-          createdAt: DateTime.now(),
-        );
-      }
+      // Fallback insert into complaints using strictly valid `complaints` columns
+      final fallbackPayload = buildComplaintInsertPayload(
+        tenantId: tenantId,
+        title: '$requestType - ${reporterName.trim()}',
+        description: description,
+        category: requestType,
+        citizenName: reporterName,
+        citizenMobile: reporterMobile,
+        voterId: voterId,
+        addedByStaffId: addedByStaffId,
+        photos: photos,
+        attachments: attachments,
+      );
+      final res = await _client.from('complaints').insert(fallbackPayload).select().single();
+      return ComplaintModel.fromJson(res);
     }
   }
 
@@ -760,23 +830,19 @@ class ComplaintsRepository {
     String? assignedTo,
     List<String> photos = const [],
   }) async {
-    final payload = {
-      'title': title,
-      'problem': title,
-      'description': description,
-      'category': category.isEmpty ? 'SelfIdentified' : category,
-      'status': 'Pending',
-      'ward': 'Ward 12',
-      'area': area,
-      'location': location,
-      if (citizenName != null) 'citizen_name': citizenName,
-      if (citizenMobile != null) 'citizen_mobile': citizenMobile,
-      if (voterId != null) 'voter_id': voterId,
-      if (assignedTo != null) 'assigned_to': assignedTo,
-      'photos': photos,
-      'tenant_id': _tenantId,
-      'created_at': DateTime.now().toIso8601String(),
-    };
+    final payload = buildComplaintInsertPayload(
+      tenantId: _resolvedTenantId,
+      title: title,
+      description: description,
+      category: category.isEmpty ? 'SelfIdentified' : category,
+      ward: location ?? 'Ward 12',
+      area: area,
+      citizenName: citizenName,
+      citizenMobile: citizenMobile,
+      voterId: voterId,
+      assignedTo: assignedTo,
+      photos: photos,
+    );
     final res = await _client.from('complaints').insert(payload).select().single();
     return ComplaintModel.fromJson(res);
   }

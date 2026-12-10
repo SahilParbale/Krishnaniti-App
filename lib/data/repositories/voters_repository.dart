@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/constants/app_config.dart';
+import '../../core/localization/app_translations.dart';
 import '../../core/services/supabase_service.dart';
 import '../models/paginated_result.dart';
 import '../models/voter_model.dart';
@@ -10,6 +12,53 @@ final votersRepoProvider = Provider((ref) => VotersRepository());
 class VotersRepository {
   final SupabaseClient _client = SupabaseService.instance.client;
   String? get _tenantId => SupabaseService.instance.activeTenantId;
+  String get _resolvedTenantId =>
+      (_tenantId != null && _tenantId!.trim().isNotEmpty)
+          ? _tenantId!.trim()
+          : AppConfig.defaultTenantId;
+
+  /// Builds the exact `public.voters` insert payload matching Web `AddVoter.tsx`.
+  @visibleForTesting
+  static Map<String, dynamic> buildVoterInsertPayload({
+    required String epicNo,
+    required String nameEnglish,
+    String? nameMarathi,
+    required int age,
+    String gender = 'M',
+    String? mobile,
+    String? caste,
+    String? addressEnglish,
+    String? addressMarathi,
+    String? houseNo,
+    String? wardNo,
+    int? acNo,
+    int? partNo,
+    String? serialNo,
+    required String tenantId,
+  }) {
+    final cleanSerial = AppTranslations.normalizeAsciiDigits((serialNo ?? '').trim());
+    final parsedNewSerial = cleanSerial.isNotEmpty ? int.tryParse(cleanSerial) : null;
+    final cleanGender = gender.trim();
+
+    return {
+      'epic_no': AppTranslations.normalizeAsciiDigits(epicNo.trim()),
+      'name_english': nameEnglish.trim(),
+      'name_marathi': (nameMarathi ?? '').trim(),
+      'house_no': AppTranslations.normalizeAsciiDigits((houseNo ?? '').trim()),
+      'age': age,
+      'gender': cleanGender.isNotEmpty ? cleanGender : 'M',
+      'address_english': (addressEnglish ?? '').trim(),
+      'address_marathi': (addressMarathi ?? '').trim(),
+      'ac_no': acNo,
+      'part_no': partNo,
+      'serial_no': cleanSerial,
+      'new_serial_no': parsedNewSerial,
+      'mobile': AppTranslations.normalizeAsciiDigits((mobile ?? '').trim()),
+      'ward_no': AppTranslations.normalizeAsciiDigits((wardNo ?? '').trim()),
+      'caste': (caste ?? '').trim(),
+      'tenant_id': tenantId.trim(),
+    };
+  }
 
   Future<List<VoterModel>> getVoters({
     int page = 0,
@@ -342,11 +391,59 @@ class VotersRepository {
     return 0;
   }
 
+  Future<void> addVoterRecord({
+    required String epicNo,
+    required String nameEnglish,
+    String? nameMarathi,
+    required int age,
+    String gender = 'M',
+    String? mobile,
+    String? caste,
+    String? addressEnglish,
+    String? addressMarathi,
+    String? houseNo,
+    String? wardNo,
+    int? acNo,
+    int? partNo,
+    String? serialNo,
+  }) async {
+    final payload = buildVoterInsertPayload(
+      epicNo: epicNo,
+      nameEnglish: nameEnglish,
+      nameMarathi: nameMarathi,
+      age: age,
+      gender: gender,
+      mobile: mobile,
+      caste: caste,
+      addressEnglish: addressEnglish,
+      addressMarathi: addressMarathi,
+      houseNo: houseNo,
+      wardNo: wardNo,
+      acNo: acNo,
+      partNo: partNo,
+      serialNo: serialNo,
+      tenantId: _resolvedTenantId,
+    );
+    await _client.from('voters').insert(payload);
+  }
+
   Future<void> addVoter(VoterModel voter) async {
-    final payload = voter.toJson();
-    if (_tenantId != null && _tenantId!.isNotEmpty) {
-      payload['tenant_id'] = _tenantId;
-    }
+    final cleanBooth = AppTranslations.normalizeAsciiDigits(voter.booth.trim());
+    final payload = buildVoterInsertPayload(
+      epicNo: voter.epicNo,
+      nameEnglish: voter.nameEnglish,
+      nameMarathi: voter.nameMarathi,
+      age: voter.age,
+      gender: voter.gender,
+      mobile: voter.mobile,
+      caste: voter.caste,
+      addressEnglish: voter.address,
+      addressMarathi: voter.address,
+      houseNo: voter.houseNo,
+      partNo: cleanBooth.isNotEmpty ? int.tryParse(cleanBooth) : null,
+      serialNo: voter.serialNo?.toString(),
+      tenantId: _resolvedTenantId,
+    );
     await _client.from('voters').insert(payload);
   }
 

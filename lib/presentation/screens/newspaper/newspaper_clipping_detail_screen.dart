@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/newspaper_clipping_model.dart';
+import '../../../data/repositories/newspaper_clippings_repository.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_image_picker.dart';
@@ -120,8 +121,20 @@ class _NewspaperClippingDetailScreenState
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8)),
               ),
-              onPressed: () {
+              onPressed: () async {
+                final repo = ref.read(newspaperClippingsRepoProvider);
+                final ok = await repo.deleteClipping(_clipping.id);
+                if (!ctx.mounted || !mounted) return;
                 Navigator.pop(ctx);
+                if (!ok) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Failed to delete clipping'),
+                      backgroundColor: Color(0xFFDC2626),
+                    ),
+                  );
+                  return;
+                }
                 widget.onDeleted?.call();
                 Navigator.pop(context);
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -158,13 +171,13 @@ class _NewspaperClippingDetailScreenState
             ? _clipping.descriptionMarathi
             : _clipping.description);
     final urlCtrl = TextEditingController(
-        text: _clipping.imageUrl.startsWith('http') ? _clipping.imageUrl : '');
+        text: _clipping.imageUrl.trim());
+    String? existingImageUrl =
+        _clipping.imageUrl.trim().isNotEmpty ? _clipping.imageUrl.trim() : null;
     String sentiment = _clipping.sentiment;
     DateTime selectedDate = DateTime.tryParse(_clipping.date) ?? DateTime.now();
-    XFile? pickedImage = (!_clipping.imageUrl.startsWith('http') &&
-            _clipping.imageUrl.isNotEmpty)
-        ? XFile(_clipping.imageUrl)
-        : null;
+    XFile? pickedImage;
+    bool isSaving = false;
 
     showModalBottomSheet(
       context: context,
@@ -418,45 +431,52 @@ class _NewspaperClippingDetailScreenState
                             mr: 'कात्रण फोटो (कॅमेरा व मोबाइल स्टोरेज)',
                             hi: 'कतरन फ़ोटो (कैमरा व स्टोरेज)',
                           ),
-                          isRequired: false,
+                          isRequired: true,
                           isMarathi: lang == 'mr',
                           initialFiles:
                               pickedImage != null ? [pickedImage!] : [],
+                          initialUrl:
+                              pickedImage == null ? existingImageUrl : null,
                           onFilesChanged: (files) {
                             setModalState(() {
                               pickedImage =
                                   files.isNotEmpty ? files.first : null;
+                              if (pickedImage != null) {
+                                urlCtrl.clear();
+                              }
+                            });
+                          },
+                          onInitialUrlRemoved: () {
+                            setModalState(() {
+                              existingImageUrl = null;
+                              urlCtrl.clear();
                             });
                           },
                         ),
                         const SizedBox(height: 14),
 
-                        // 5. URL
-                        AppFieldLabel(
-                          label: AppTranslations.pick(
-                            lang,
-                            en: 'News Web URL',
-                            mr: 'बातमी लिंक / वेब URL',
-                            hi: 'समाचार वेब URL',
+                        if (pickedImage == null) ...[
+                          // 5. URL
+                          AppFieldLabel(
+                            label: AppTranslations.pick(
+                              lang,
+                              en: 'OR Image URL',
+                              mr: 'किंवा इमेज लिंक / वेब URL',
+                              hi: 'या छवि वेब URL',
+                            ),
+                            isRequired: false,
                           ),
-                          isRequired: false,
-                          optionalHint: AppTranslations.pick(
-                            lang,
-                            en: 'Optional',
-                            mr: 'ऐच्छिक',
-                            hi: 'वैकल्पिक',
+                          TextField(
+                            controller: urlCtrl,
+                            keyboardType: TextInputType.url,
+                            decoration: appInputDecoration(
+                              hint: 'https://...',
+                              prefixIcon: const Icon(Icons.link_rounded,
+                                  size: 18, color: Color(0xFF64748B)),
+                            ),
                           ),
-                        ),
-                        TextField(
-                          controller: urlCtrl,
-                          keyboardType: TextInputType.url,
-                          decoration: appInputDecoration(
-                            hint: 'https://example.com/news-article...',
-                            prefixIcon: const Icon(Icons.link_rounded,
-                                size: 18, color: Color(0xFF64748B)),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
+                          const SizedBox(height: 14),
+                        ],
 
                         // 6. Description
                         AppFieldLabel(
@@ -499,60 +519,103 @@ class _NewspaperClippingDetailScreenState
                               shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10)),
                             ),
-                            onPressed: () {
-                              final text = titleCtrl.text.trim();
-                              if (text.isEmpty) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      AppTranslations.pick(
-                                        lang,
-                                        en: 'Please enter news headline',
-                                        mr: 'कृपया बातमी शीर्षक प्रविष्ट करा',
-                                        hi: 'कृपया समाचार शीर्षक दर्ज करें',
-                                      ),
-                                    ),
-                                  ),
-                                );
-                                return;
-                              }
-                              final updated = _clipping.copyWith(
-                                titleMarathi: text,
-                                title: text,
-                                descriptionMarathi: descCtrl.text.trim(),
-                                description: descCtrl.text.trim(),
-                                date: dateStorage,
-                                sentiment: sentiment,
-                                imageUrl: pickedImage != null
-                                    ? pickedImage!.path
-                                    : (urlCtrl.text.trim().isNotEmpty
-                                        ? urlCtrl.text.trim()
-                                        : _clipping.imageUrl),
-                              );
-                              setState(() => _clipping = updated);
-                              widget.onUpdated?.call();
-                              Navigator.pop(ctx);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    AppTranslations.pick(
-                                      lang,
-                                      en: 'Clipping updated successfully!',
-                                      mr: 'कात्रण यशस्वीरित्या अद्यतनित केले!',
-                                      hi: 'कतरन सफलतापूर्वक अपडेट की गई!',
-                                    ),
-                                  ),
-                                  backgroundColor: const Color(0xFF16A34A),
-                                ),
-                              );
-                            },
+                            onPressed: isSaving
+                                ? null
+                                : () async {
+                                    final text = titleCtrl.text.trim();
+                                    final typedUrl = urlCtrl.text.trim();
+                                    final hasImage = pickedImage != null ||
+                                        typedUrl.isNotEmpty ||
+                                        (existingImageUrl != null &&
+                                            existingImageUrl!.isNotEmpty);
+                                    if (text.isEmpty || !hasImage) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            AppTranslations.pick(
+                                              lang,
+                                              en: 'Please enter headline and upload an image or provide a URL',
+                                              mr: 'कृपया बातमी शीर्षक आणि कात्रण फोटो किंवा URL प्रविष्ट करा',
+                                              hi: 'कृपया समाचार शीर्षक और छवि अपलोड या URL दर्ज करें',
+                                            ),
+                                          ),
+                                          backgroundColor: const Color(0xFFDC2626),
+                                        ),
+                                      );
+                                      return;
+                                    }
+
+                                    setModalState(() => isSaving = true);
+                                    try {
+                                      final repo = ref.read(
+                                          newspaperClippingsRepoProvider);
+                                      String finalImageUrl;
+                                      if (pickedImage != null) {
+                                        finalImageUrl =
+                                            await repo.uploadClippingImage(
+                                                pickedImage!);
+                                      } else if (typedUrl.isNotEmpty) {
+                                        finalImageUrl = typedUrl;
+                                      } else {
+                                        finalImageUrl = existingImageUrl ?? '';
+                                      }
+
+                                      final updated = _clipping.copyWith(
+                                        titleMarathi: text,
+                                        title: text,
+                                        descriptionMarathi: descCtrl.text.trim(),
+                                        description: descCtrl.text.trim(),
+                                        date: dateStorage,
+                                        sentiment: sentiment,
+                                        newspaper: '',
+                                        imageUrl: finalImageUrl,
+                                      );
+                                      await repo.updateClipping(updated);
+                                      if (!mounted) return;
+                                      setState(() => _clipping = updated);
+                                      widget.onUpdated?.call();
+                                      if (ctx.mounted) Navigator.pop(ctx);
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            AppTranslations.pick(
+                                              lang,
+                                              en: 'Clipping updated successfully!',
+                                              mr: 'कात्रण यशस्वीरित्या अद्यतनित केले!',
+                                              hi: 'कतरन सफलतापूर्वक अपडेट की गई!',
+                                            ),
+                                          ),
+                                          backgroundColor: const Color(0xFF16A34A),
+                                        ),
+                                      );
+                                    } catch (e) {
+                                      if (modalCtx.mounted) {
+                                        setModalState(() => isSaving = false);
+                                      }
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text('Failed to update clipping: $e'),
+                                            backgroundColor: const Color(0xFFDC2626),
+                                          ),
+                                        );
+                                      }
+                                    }
+                                  },
                             child: Text(
-                              AppTranslations.pick(
-                                lang,
-                                en: 'Save Changes',
-                                mr: 'बदल जतन करा',
-                                hi: 'बदलाव सहेजें',
-                              ),
+                              isSaving
+                                  ? AppTranslations.pick(
+                                      lang,
+                                      en: 'Saving...',
+                                      mr: 'जतन होत आहे...',
+                                      hi: 'सहेजा जा रहा है...',
+                                    )
+                                  : AppTranslations.pick(
+                                      lang,
+                                      en: 'Save Changes',
+                                      mr: 'बदल जतन करा',
+                                      hi: 'बदलाव सहेजें',
+                                    ),
                               style: const TextStyle(
                                   fontWeight: FontWeight.bold, fontSize: 15),
                             ),

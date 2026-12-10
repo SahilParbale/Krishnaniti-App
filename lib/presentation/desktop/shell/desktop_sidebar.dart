@@ -83,7 +83,7 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
     items: [
       NavItemData(key: 'complaints', label: 'Requests & Complaints', labelMr: 'Requests & Complaints', icon: Icons.newspaper_rounded, permission: 'complaints'),
       NavItemData(key: 'letters', label: 'Letters', labelMr: 'Letters', icon: Icons.description_outlined, permission: 'letters'),
-      NavItemData(key: 'diary', label: 'Task Management', labelMr: 'Task Management', icon: Icons.check_box_outlined, permission: 'tasks'),
+      NavItemData(key: 'diary', label: 'Diary', labelMr: 'Diary', icon: Icons.check_box_outlined, permission: 'tasks'),
       NavItemData(key: 'visitors', label: 'Visitor Log', labelMr: 'Visitor Log', icon: Icons.people_outline_rounded, permission: 'visitors'),
       NavItemData(key: 'schemes', label: 'Govt Schemes', labelMr: 'Govt Schemes', icon: Icons.assignment_turned_in_outlined, permission: 'schemes'),
     ],

@@ -581,14 +581,16 @@ class _VotersScreenState extends ConsumerState<VotersScreen> {
     final addressEnCtrl = TextEditingController();
     final addressMrCtrl = TextEditingController();
     final houseCtrl = TextEditingController();
-    final wardCtrl = TextEditingController(text: '12');
-    final acCtrl = TextEditingController(text: '214');
+    final wardCtrl = TextEditingController();
+    final acCtrl = TextEditingController();
+    final numericSelectedBooth = int.tryParse(
+      AppTranslations.normalizeAsciiDigits(_selectedBooth.trim()),
+    );
     final boothCtrl = TextEditingController(
-      text: _selectedBooth != 'All'
-          ? _selectedBooth
-          : AppTranslations.pick(lang, en: '28/Shaniwar Peth', mr: '२८/शनिवार पेठ', hi: '२८/शनिवार पेठ'),
+      text: numericSelectedBooth != null ? numericSelectedBooth.toString() : '',
     );
     final serialCtrl = TextEditingController();
+    bool isSaving = false;
 
     InputDecoration inputDec({String? hintText, Widget? prefixIcon, String? prefixText}) {
       return InputDecoration(
@@ -997,13 +999,9 @@ class _VotersScreenState extends ConsumerState<VotersScreen> {
                                       ),
                                       TextField(
                                         controller: boothCtrl,
+                                        keyboardType: TextInputType.number,
                                         decoration: inputDec(
-                                          hintText: AppTranslations.pick(
-                                            lang,
-                                            en: '28/Shaniwar Peth',
-                                            mr: '२८/शनिवार पेठ',
-                                            hi: '२८/शनिवार पेठ',
-                                          ),
+                                          hintText: AppTranslations.formatDigits('28', lang),
                                         ),
                                       ),
                                     ],
@@ -1061,107 +1059,94 @@ class _VotersScreenState extends ConsumerState<VotersScreen> {
                               ),
                               icon: const Icon(Icons.check_circle_outline_rounded, size: 20),
                               label: Text(
-                                AppTranslations.pick(lang, en: 'Save Voter', mr: 'मतदार जतन करा', hi: 'मतदाता सहेजें'),
+                                isSaving
+                                    ? AppTranslations.pick(lang, en: 'Saving...', mr: 'जतन होत आहे...', hi: 'सहेजा जा रहा है...')
+                                    : AppTranslations.pick(lang, en: 'Save Voter', mr: 'मतदार जतन करा', hi: 'मतदाता सहेजें'),
                                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                               ),
-                              onPressed: () async {
-                                if (epicNoCtrl.text.trim().isEmpty) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        AppTranslations.pick(
-                                          lang,
-                                          en: 'Please enter EPIC No.',
-                                          mr: 'कृपया ओळखपत्र क्र. (EPIC No) प्रविष्ट करा.',
-                                          hi: 'कृपया EPIC नंबर दर्ज करें।',
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                  return;
-                                }
-                                if (nameEnCtrl.text.trim().isEmpty && nameMrCtrl.text.trim().isEmpty) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        AppTranslations.pick(
-                                          lang,
-                                          en: 'Please enter voter name.',
-                                          mr: 'कृपया मतदाराचे नाव प्रविष्ट करा.',
-                                          hi: 'कृपया मतदाता का नाम दर्ज करें।',
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                  return;
-                                }
-                                if (ageCtrl.text.trim().isEmpty) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        AppTranslations.pick(
-                                          lang,
-                                          en: 'Please enter age.',
-                                          mr: 'कृपया वय प्रविष्ट करा.',
-                                          hi: 'कृपया उम्र दर्ज करें।',
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                  return;
-                                }
+                              onPressed: isSaving
+                                  ? null
+                                  : () async {
+                                      final epic = AppTranslations.normalizeAsciiDigits(
+                                        epicNoCtrl.text.trim(),
+                                      ).toUpperCase();
+                                      final nameEn = nameEnCtrl.text.trim();
+                                      final ageInt = int.tryParse(
+                                        AppTranslations.normalizeAsciiDigits(ageCtrl.text.trim()),
+                                      );
+                                      if (epic.isEmpty || nameEn.isEmpty || ageInt == null || ageInt <= 0) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              AppTranslations.pick(
+                                                lang,
+                                                en: 'Please fill EPIC No, Name (English), and Age.',
+                                                mr: 'कृपया EPIC क्र., नाव (इंग्रजी) आणि वय प्रविष्ट करा.',
+                                                hi: 'कृपया EPIC नं., नाम (अंग्रेज़ी) और उम्र दर्ज करें।',
+                                              ),
+                                            ),
+                                            backgroundColor: const Color(0xFFDC2626),
+                                          ),
+                                        );
+                                        return;
+                                      }
 
-                                final epic = AppTranslations.normalizeAsciiDigits(epicNoCtrl.text.trim()).toUpperCase();
-                                final nameEn = nameEnCtrl.text.trim().isNotEmpty ? nameEnCtrl.text.trim() : nameMrCtrl.text.trim();
-                                final nameMr = nameMrCtrl.text.trim().isNotEmpty ? nameMrCtrl.text.trim() : nameEn;
-                                final age = int.tryParse(AppTranslations.normalizeAsciiDigits(ageCtrl.text.trim())) ?? 18;
-                                final booth = boothCtrl.text.trim().isNotEmpty ? boothCtrl.text.trim() : '२८/शनिवार पेठ';
-                                final address = addressMrCtrl.text.trim().isNotEmpty
-                                    ? addressMrCtrl.text.trim()
-                                    : (addressEnCtrl.text.trim().isNotEmpty ? addressEnCtrl.text.trim() : 'शनिवार पेठ, पुणे');
-                                final serial = int.tryParse(AppTranslations.normalizeAsciiDigits(serialCtrl.text.trim()));
-                                final house = AppTranslations.normalizeAsciiDigits(houseCtrl.text.trim());
-                                final mobile = AppTranslations.normalizeAsciiDigits(mobileCtrl.text.trim());
+                                      setModalState(() => isSaving = true);
+                                      try {
+                                        final acNo = int.tryParse(
+                                          AppTranslations.normalizeAsciiDigits(acCtrl.text.trim()),
+                                        );
+                                        final partNo = int.tryParse(
+                                          AppTranslations.normalizeAsciiDigits(boothCtrl.text.trim()),
+                                        );
 
-                                final newVoter = VoterModel(
-                                  id: 'vtr-${DateTime.now().millisecondsSinceEpoch}',
-                                  nameMarathi: nameMr,
-                                  nameEnglish: nameEn,
-                                  epicNo: epic,
-                                  booth: booth,
-                                  serialNo: serial,
-                                  address: address,
-                                  houseNo: house.isNotEmpty ? house : null,
-                                  age: age,
-                                  gender: gender,
-                                  mobile: mobile.isNotEmpty ? mobile : null,
-                                  caste: casteCtrl.text.trim().isNotEmpty ? casteCtrl.text.trim() : null,
-                                  favour: 'Neutral',
-                                  isFriendRelative: false,
-                                  relationType: 'Self',
-                                );
+                                        final messenger = ScaffoldMessenger.of(context);
+                                        await ref.read(votersRepoProvider).addVoterRecord(
+                                              epicNo: epic,
+                                              mobile: mobileCtrl.text.trim(),
+                                              nameEnglish: nameEn,
+                                              nameMarathi: nameMrCtrl.text.trim(),
+                                              age: ageInt,
+                                              gender: gender,
+                                              caste: casteCtrl.text.trim(),
+                                              addressEnglish: addressEnCtrl.text.trim(),
+                                              addressMarathi: addressMrCtrl.text.trim(),
+                                              houseNo: houseCtrl.text.trim(),
+                                              wardNo: wardCtrl.text.trim(),
+                                              acNo: acNo,
+                                              partNo: partNo,
+                                              serialNo: serialCtrl.text.trim(),
+                                            );
 
-                                final messenger = ScaffoldMessenger.of(context);
-                                await ref.read(votersRepoProvider).addVoter(newVoter);
+                                        if (ctx.mounted) Navigator.pop(ctx);
+                                        if (!mounted) return;
+                                        await _loadVoters();
 
-                                if (ctx.mounted) Navigator.pop(ctx);
-                                if (!mounted) return;
-                                _loadVoters();
-
-                                messenger.showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      AppTranslations.pick(
-                                        lang,
-                                        en: 'Voter added successfully!',
-                                        mr: 'नवीन मतदार यशस्वीरित्या जोडला गेला!',
-                                        hi: 'नया मतदाता सफलतापूर्वक जोड़ा गया!',
-                                      ),
-                                    ),
-                                    backgroundColor: const Color(0xFF16A34A),
-                                  ),
-                                );
-                              },
+                                        messenger.showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              AppTranslations.pick(
+                                                lang,
+                                                en: 'Voter added successfully!',
+                                                mr: 'नवीन मतदार यशस्वीरित्या जोडला गेला!',
+                                                hi: 'नया मतदाता सफलतापूर्वक जोड़ा गया!',
+                                              ),
+                                            ),
+                                            backgroundColor: const Color(0xFF16A34A),
+                                          ),
+                                        );
+                                      } catch (e) {
+                                        if (ctx.mounted) setModalState(() => isSaving = false);
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text('Failed to add voter: $e'),
+                                              backgroundColor: const Color(0xFFDC2626),
+                                            ),
+                                          );
+                                        }
+                                      }
+                                    },
                             ),
                           ),
                         ],

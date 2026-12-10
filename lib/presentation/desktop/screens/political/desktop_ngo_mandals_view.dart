@@ -8,6 +8,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../data/models/social_organization_model.dart';
 import '../../../../data/repositories/social_organization_repository.dart';
 import '../../../providers/language_provider.dart';
+import '../../../screens/social_organizations/social_org_detail_screen.dart';
 import '../../../screens/social_organizations/social_org_report_generator.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
@@ -126,19 +127,29 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView> {
 
   void _showAddOrgModal({SocialOrganizationModel? item}) {
     final initialLang = ref.read(desktopLanguageProvider);
-    final initialName = item != null ? _orgNameFor(item, initialLang) : '';
-    final nameController = TextEditingController(text: initialName);
+    final nameEnController = TextEditingController(text: item?.nameEnglish ?? item?.name ?? '');
+    final nameMrController = TextEditingController(text: item?.nameMarathi ?? item?.name ?? '');
     final presNameController = TextEditingController(text: item?.presidentName ?? '');
     final presMobileController = TextEditingController(
-      text: item != null ? AppTranslations.formatDigits(item.presidentMobile, initialLang) : '',
+      text: item != null ? AppTranslations.normalizeAsciiDigits(item.presidentMobile) : '',
     );
-    final areaController = TextEditingController(
-      text: item?.area ?? AppTranslations.getAreaName('Ward 12', initialLang),
+    final areaController = TextEditingController(text: item?.area ?? '');
+    final membersCountController = TextEditingController(
+      text: item != null && item.membersCount > 0 ? item.membersCount.toString() : '',
     );
-    final membersCountController = TextEditingController(text: (item?.membersCount ?? 25).toString());
-    final establishedController = TextEditingController(text: item?.establishedYear ?? '2015');
+    final establishedController = TextEditingController(text: item?.establishedYear ?? '');
     final supportController = TextEditingController(text: item?.supportReceived ?? '');
+    final descriptionController = TextEditingController(text: item?.description ?? '');
     String type = item?.type ?? 'ngo';
+    String status = (item?.status == 'Inactive') ? 'Inactive' : 'Active';
+
+    final List<SocialOrgEventModel> tempEvents = List.from(item?.eventsConducted ?? const []);
+    final evtTitleEnController = TextEditingController();
+    final evtTitleMrController = TextEditingController();
+    final evtYearController = TextEditingController(text: DateTime.now().year.toString());
+    final evtDescController = TextEditingController();
+    bool isSaving = false;
+    String? formError;
 
     showDialog(
       context: context,
@@ -151,35 +162,39 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView> {
               title: item == null
                   ? AppTranslations.pick(
                       lang,
-                      en: 'Add Organization / Mandal',
-                      mr: 'संस्था / मंडळ जोडा',
-                      hi: 'संगठन / मंडल जोड़ें',
+                      en: 'Log New Organization / Mandal',
+                      mr: 'नवीन संस्था / मंडळ नोंदवा',
+                      hi: 'नया संगठन / मंडल दर्ज करें',
                     )
                   : AppTranslations.pick(
                       lang,
-                      en: 'Edit Organization',
-                      mr: 'संस्था संपादित करा',
-                      hi: 'संगठन संपादित करें',
+                      en: 'Edit Organization Info',
+                      mr: 'संस्थेची माहिती सुधारा',
+                      hi: 'संगठन जानकारी संपादित करें',
                     ),
               subtitle: AppTranslations.pick(
                 lang,
-                en: 'Community groups, Ganeshotsav mandals, and social trusts',
-                mr: 'सामाजिक संस्था, गणेशोत्सव मंडळे आणि सार्वजनिक न्यास',
-                hi: 'सामुदायिक समूह, गणेशोत्सव मंडल और सामाजिक ट्रस्ट',
+                en: 'Community groups, Ganeshotsav mandals, sports clubs and NGOs',
+                mr: 'प्रभागातील एनजीओ, क्रीडा क्लब व उत्सव मंडळे नोंदवा',
+                hi: 'सामुदायिक समूह, गणेशोत्सव मंडल, खेल क्लब और एनजीओ दर्ज करें',
               ),
               icon: Icons.diversity_3_rounded,
-              width: 600,
-              onClose: () => Navigator.pop(ctx),
+              width: 660,
+              onClose: isSaving ? null : () => Navigator.pop(ctx),
               actions: [
-                DesktopModalDialog.cancelButton(ctx),
+                DesktopModalDialog.cancelButton(
+                  ctx,
+                  onPressed: isSaving ? () {} : null,
+                ),
                 const SizedBox(width: 12),
                 DesktopModalDialog.primaryButton(
+                  isLoading: isSaving,
                   text: item == null
                       ? AppTranslations.pick(
                           lang,
-                          en: 'Add Organization',
-                          mr: 'संस्था जोडा',
-                          hi: 'संगठन जोड़ें',
+                          en: 'Save Details',
+                          mr: 'माहिती जतन करा',
+                          hi: 'विवरण सहेजें',
                         )
                       : AppTranslations.pick(
                           lang,
@@ -188,47 +203,90 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView> {
                           hi: 'बदलाव सहेजें',
                         ),
                   onPressed: () async {
-                    final rawName = nameController.text.trim();
-                    if (rawName.isEmpty) return;
+                    final rawMr = nameMrController.text.trim();
+                    final rawEn = nameEnController.text.trim();
+                    final nameMain = rawMr.isNotEmpty ? rawMr : rawEn;
+                    if (nameMain.isEmpty) {
+                      setModalState(() {
+                        formError = AppTranslations.pick(
+                          lang,
+                          en: 'Please enter organization name.',
+                          mr: 'कृपया संस्थेचे नाव टाका.',
+                          hi: 'कृपया संगठन का नाम दर्ज करें।',
+                        );
+                      });
+                      return;
+                    }
 
-                    final nameUnchanged = item != null && rawName == initialName;
-                    final savedName = nameUnchanged ? item.name : rawName;
-                    final savedNameMr = nameUnchanged
-                        ? item.nameMarathi
-                        : (DynamicTranslationService.containsDevanagari(rawName) ? rawName : item?.nameMarathi);
-                    final savedNameEn = nameUnchanged
-                        ? item.nameEnglish
-                        : (!DynamicTranslationService.containsDevanagari(rawName) ? rawName : item?.nameEnglish);
+                    final cleanMobile = AppTranslations.normalizeAsciiDigits(presMobileController.text.trim())
+                        .replaceAll(RegExp(r'[^0-9]'), '');
+                    final membersCount = int.tryParse(
+                          AppTranslations.normalizeAsciiDigits(membersCountController.text.trim()),
+                        ) ??
+                        0;
+                    final estYearRaw = AppTranslations.normalizeAsciiDigits(establishedController.text.trim())
+                        .replaceAll(RegExp(r'[^0-9]'), '');
 
                     final newOrg = SocialOrganizationModel(
-                      id: item?.id ?? 'soc-${DateTime.now().millisecondsSinceEpoch}',
-                      name: savedName,
-                      nameMarathi: savedNameMr,
-                      nameEnglish: savedNameEn,
+                      id: item?.id ?? '',
+                      name: nameMain,
+                      nameMarathi: rawMr.isNotEmpty ? rawMr : nameMain,
+                      nameEnglish: rawEn.isNotEmpty ? rawEn : nameMain,
                       type: type,
                       area: areaController.text.trim(),
                       presidentName: presNameController.text.trim(),
-                      presidentMobile: AppTranslations.normalizeAsciiDigits(presMobileController.text.trim()),
-                      membersCount: int.tryParse(
-                            AppTranslations.normalizeAsciiDigits(membersCountController.text.trim()),
-                          ) ??
-                          25,
-                      establishedYear: AppTranslations.normalizeAsciiDigits(establishedController.text.trim()),
+                      presidentMobile: cleanMobile,
+                      membersCount: membersCount,
+                      establishedYear: estYearRaw,
                       supportReceived: supportController.text.trim(),
-                      eventsConducted: item?.eventsConducted ?? const [],
-                      description: item?.description ?? '',
-                      status: item?.status ?? 'Active',
+                      eventsConducted: tempEvents,
+                      description: descriptionController.text.trim(),
+                      status: status,
                       createdAt: item?.createdAt ?? DateTime.now(),
                     );
 
-                    final repo = ref.read(socialOrgRepoProvider);
-                    if (item == null) {
-                      await repo.addOrganization(newOrg);
-                    } else {
-                      await repo.updateOrganization(newOrg);
+                    setModalState(() {
+                      isSaving = true;
+                      formError = null;
+                    });
+
+                    try {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final repo = ref.read(socialOrgRepoProvider);
+                      if (item == null) {
+                        await repo.addOrganization(newOrg);
+                      } else {
+                        await repo.updateOrganization(newOrg);
+                      }
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      if (!mounted) return;
+                      _fetchOrganizations();
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            item == null
+                                ? AppTranslations.pick(
+                                    lang,
+                                    en: 'Organization registered successfully!',
+                                    mr: 'नवीन संस्था नोंदणी यशस्वी झाली!',
+                                    hi: 'संगठन सफलतापूर्वक पंजीकृत हो गया!',
+                                  )
+                                : AppTranslations.pick(
+                                    lang,
+                                    en: 'Organization updated successfully!',
+                                    mr: 'माहिती यशस्वीरित्या अद्यतनित केली!',
+                                    hi: 'विवरण सफलतापूर्वक अपडेट किया गया!',
+                                  ),
+                          ),
+                          backgroundColor: const Color(0xFF16A34A),
+                        ),
+                      );
+                    } catch (e) {
+                      setModalState(() {
+                        isSaving = false;
+                        formError = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+                      });
                     }
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    _fetchOrganizations();
                   },
                 ),
               ],
@@ -236,34 +294,92 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Organization Name
-                  Text(
-                    AppTranslations.pick(
-                      lang,
-                      en: 'Organization Name *',
-                      mr: 'संस्थेचे / मंडळाचे नाव *',
-                      hi: 'संगठन / मंडल का नाम *',
-                    ),
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                  ),
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: nameController,
-                    decoration: InputDecoration(
-                      hintText: AppTranslations.pick(
-                        lang,
-                        en: 'e.g. Navtarun Youth Club...',
-                        mr: 'उदा. नवतरुण युवक मंडळ...',
-                        hi: 'उदा. नवतरुण युवक मंडल...',
+                  if (formError != null) ...[
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 14),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF2F2),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFFECACA)),
                       ),
-                      hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                      focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                      fillColor: const Color(0xFFF8FAFC),
-                      filled: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.error_outline_rounded, size: 18, color: Color(0xFFDC2626)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              formError!,
+                              style: const TextStyle(fontSize: 12.5, color: Color(0xFFB91C1C), fontWeight: FontWeight.w500),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
+                  ],
+
+                  // Organization Name (English & Marathi) matching Web SocialOrganizations.tsx
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppTranslations.pick(
+                                lang,
+                                en: 'Organization Name (English)',
+                                mr: 'संस्थेचे नाव (इंग्रजी)',
+                                hi: 'संगठन का नाम (अंग्रेजी)',
+                              ),
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                            ),
+                            const SizedBox(height: 6),
+                            TextField(
+                              controller: nameEnController,
+                              onChanged: (_) {
+                                if (formError != null) setModalState(() => formError = null);
+                              },
+                              decoration: desktopInputDecoration(
+                                hintText: 'e.g. Shivtej Sports Club',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppTranslations.pick(
+                                lang,
+                                en: 'Organization Name (Marathi) *',
+                                mr: 'संस्थेचे नाव (मराठी) *',
+                                hi: 'संगठन का नाम (मराठी) *',
+                              ),
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                            ),
+                            const SizedBox(height: 6),
+                            TextField(
+                              controller: nameMrController,
+                              onChanged: (_) {
+                                if (formError != null) setModalState(() => formError = null);
+                              },
+                              decoration: desktopInputDecoration(
+                                hintText: AppTranslations.pick(
+                                  lang,
+                                  en: 'e.g. शिवतेज क्रीडा मंडळ',
+                                  mr: 'उदा. शिवतेज क्रीडा मंडळ',
+                                  hi: 'उदा. शिवतेज खेल मंडल',
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 16),
 
@@ -275,7 +391,7 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              AppTranslations.pick(lang, en: 'Type *', mr: 'प्रकार *', hi: 'प्रकार *'),
+                              AppTranslations.pick(lang, en: 'Organization Type *', mr: 'संस्थेचा प्रकार *', hi: 'संगठन का प्रकार *'),
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                             ),
                             const SizedBox(height: 6),
@@ -286,6 +402,7 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView> {
                               borderColor: const Color(0xFFE2E8F0),
                               items: {
                                 ...ref.watch(wardSetupProvider).ngoTypes,
+                                'other',
                                 type,
                               }.map((t) => DropdownMenuItem(value: t, child: Text(_orgTypeLabel(t, lang)))).toList(),
                               onChanged: (val) {
@@ -301,26 +418,19 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              AppTranslations.pick(lang, en: 'Ward / Area', mr: 'प्रभाग / परिसर', hi: 'वार्ड / क्षेत्र'),
+                              AppTranslations.pick(lang, en: 'Area / Ward', mr: 'परिसर / प्रभाग क्षेत्र', hi: 'क्षेत्र / वार्ड'),
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                             ),
                             const SizedBox(height: 6),
                             TextField(
                               controller: areaController,
-                              decoration: InputDecoration(
+                              decoration: desktopInputDecoration(
                                 hintText: AppTranslations.pick(
                                   lang,
-                                  en: 'e.g. Main Street',
-                                  mr: 'उदा. मुख्य रस्ता',
-                                  hi: 'उदा. मुख्य मार्ग',
+                                  en: 'e.g. Nehru Chowk',
+                                  mr: 'उदा. नेहरू चौक',
+                                  hi: 'उदा. नेहरू चौक',
                                 ),
-                                hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                                fillColor: const Color(0xFFF8FAFC),
-                                filled: true,
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                               ),
                             ),
                           ],
@@ -340,29 +450,22 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView> {
                             Text(
                               AppTranslations.pick(
                                 lang,
-                                en: 'President / Head',
-                                mr: 'अध्यक्ष / प्रमुख',
-                                hi: 'अध्यक्ष / प्रमुख',
+                                en: 'President / Contact Person',
+                                mr: 'प्रमुख व्यक्ती / अध्यक्ष नाव',
+                                hi: 'प्रमुख व्यक्ति / अध्यक्ष का नाम',
                               ),
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                             ),
                             const SizedBox(height: 6),
                             TextField(
                               controller: presNameController,
-                              decoration: InputDecoration(
+                              decoration: desktopInputDecoration(
                                 hintText: AppTranslations.pick(
                                   lang,
-                                  en: 'Name of President...',
-                                  mr: 'अध्यक्षांचे नाव...',
-                                  hi: 'अध्यक्ष का नाम...',
+                                  en: 'e.g. Sachin Kadam',
+                                  mr: 'उदा. सचिन कदम',
+                                  hi: 'उदा. सचिन कदम',
                                 ),
-                                hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                                fillColor: const Color(0xFFF8FAFC),
-                                filled: true,
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                               ),
                             ),
                           ],
@@ -374,23 +477,17 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              AppTranslations.pick(lang, en: 'Mobile', mr: 'मोबाईल', hi: 'मोबाइल'),
+                              AppTranslations.pick(lang, en: 'Mobile Number', mr: 'मोबाईल नंबर', hi: 'मोबाइल नंबर'),
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                             ),
                             const SizedBox(height: 6),
                             TextField(
                               controller: presMobileController,
                               keyboardType: TextInputType.phone,
-                              decoration: InputDecoration(
+                              maxLength: 10,
+                              decoration: desktopInputDecoration(
                                 hintText: AppTranslations.formatDigits('98XXXXXXXX', lang),
-                                hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                                fillColor: const Color(0xFFF8FAFC),
-                                filled: true,
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                              ),
+                              ).copyWith(counterText: ''),
                             ),
                           ],
                         ),
@@ -399,13 +496,70 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Support Notes
+                  // Members Count & Established Year matching Web SocialOrganizations.tsx
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppTranslations.pick(
+                                lang,
+                                en: 'Members Count (Approx)',
+                                mr: 'सदस्य संख्या (अंदाजे)',
+                                hi: 'सदस्य संख्या (अनुमानित)',
+                              ),
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                            ),
+                            const SizedBox(height: 6),
+                            TextField(
+                              controller: membersCountController,
+                              keyboardType: TextInputType.number,
+                              decoration: desktopInputDecoration(
+                                hintText: AppTranslations.pick(lang, en: 'e.g. 50', mr: 'उदा. ५०', hi: 'उदा. ५०'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppTranslations.pick(
+                                lang,
+                                en: 'Established Year',
+                                mr: 'स्थापना वर्ष',
+                                hi: 'स्थापना वर्ष',
+                              ),
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                            ),
+                            const SizedBox(height: 6),
+                            TextField(
+                              controller: establishedController,
+                              keyboardType: TextInputType.number,
+                              maxLength: 4,
+                              decoration: desktopInputDecoration(
+                                hintText: AppTranslations.pick(lang, en: 'e.g. 2020', mr: 'उदा. २०२०', hi: 'उदा. २०२०'),
+                              ).copyWith(counterText: ''),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Support Received
                   Text(
                     AppTranslations.pick(
                       lang,
-                      en: 'Support Provided',
-                      mr: 'दिलेली मदत / सहकार्य',
-                      hi: 'प्रदान की गई सहायता',
+                      en: 'Support Provided by You (Nagar Sevak Support)',
+                      mr: 'आपल्या वतीने मिळालेली मदत / प्रायोजकत्व',
+                      hi: 'आपकी ओर से दी गई सहायता / प्रायोजन',
                     ),
                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                   ),
@@ -413,20 +567,248 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView> {
                   TextField(
                     controller: supportController,
                     maxLines: 2,
-                    decoration: InputDecoration(
+                    decoration: desktopInputDecoration(
                       hintText: AppTranslations.pick(
                         lang,
-                        en: 'Assistance provided, equipment, stage setup, civic support...',
-                        mr: 'दिलेली मदत, साहित्य, मंडप व्यवस्था, नागरी सहकार्य...',
-                        hi: 'प्रदान की गई सहायता, उपकरण, मंच व्यवस्था, नागरिक सहयोग...',
+                        en: 'e.g. Funded Ganesh pandal sound system, distributed cricket kits...',
+                        mr: 'उदा. क्रिकेट किट वाटप केले किंवा मंडप घालण्यास आर्थिक मदत पुरवली...',
+                        hi: 'उदा. क्रिकेट किट वितरित की या मंडप के लिए आर्थिक सहायता दी...',
                       ),
-                      hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                      focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                      fillColor: const Color(0xFFF8FAFC),
-                      filled: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // General Notes / Description matching Web SocialOrganizations.tsx
+                  Text(
+                    AppTranslations.pick(
+                      lang,
+                      en: 'General Notes / Description',
+                      mr: 'संस्थेची थोडक्यात माहिती / टिपण',
+                      hi: 'संगठन के बारे में संक्षिप्त जानकारी / विवरण',
+                    ),
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: descriptionController,
+                    maxLines: 2,
+                    decoration: desktopInputDecoration(
+                      hintText: AppTranslations.pick(
+                        lang,
+                        en: 'A brief description of goals, works or comments...',
+                        mr: 'संस्थेचे सामाजिक उद्देश किंवा इतर माहिती...',
+                        hi: 'संगठन के सामाजिक उद्देश्य, कार्य या टिप्पणी...',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Status Selection matching Web SocialOrganizations.tsx
+                  Row(
+                    children: [
+                      Text(
+                        AppTranslations.pick(lang, en: 'Status:', mr: 'संस्थेची स्थिती:', hi: 'संगठन की स्थिति:'),
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                      ),
+                      const SizedBox(width: 16),
+                      InkWell(
+                        onTap: () => setModalState(() => status = 'Active'),
+                        child: Row(
+                          children: [
+                            Radio<String>(
+                              value: 'Active',
+                              groupValue: status,
+                              activeColor: const Color(0xFF0284C7),
+                              onChanged: (val) {
+                                if (val != null) setModalState(() => status = val);
+                              },
+                            ),
+                            Text(
+                              AppTranslations.pick(lang, en: 'Active', mr: 'सक्रिय', hi: 'सक्रिय'),
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      InkWell(
+                        onTap: () => setModalState(() => status = 'Inactive'),
+                        child: Row(
+                          children: [
+                            Radio<String>(
+                              value: 'Inactive',
+                              groupValue: status,
+                              activeColor: const Color(0xFF0284C7),
+                              onChanged: (val) {
+                                if (val != null) setModalState(() => status = val);
+                              },
+                            ),
+                            Text(
+                              AppTranslations.pick(lang, en: 'Inactive', mr: 'निष्क्रिय', hi: 'निष्क्रिय'),
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Log Major Events & Programs subsection matching Web SocialOrganizations.tsx
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.calendar_month_rounded, size: 16, color: Color(0xFF475569)),
+                            const SizedBox(width: 6),
+                            Text(
+                              AppTranslations.pick(
+                                lang,
+                                en: 'Log Major Events & Programs',
+                                mr: 'प्रमुख उपक्रम / उत्सव नोंदवा',
+                                hi: 'प्रमुख कार्यक्रम / उत्सव दर्ज करें',
+                              ),
+                              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
+                            ),
+                          ],
+                        ),
+                        if (tempEvents.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          ...tempEvents.asMap().entries.map((entry) {
+                            final idx = entry.key;
+                            final evt = entry.value;
+                            final evtTitle = (lang == 'mr' && evt.titleMr != null && evt.titleMr!.isNotEmpty)
+                                ? evt.titleMr!
+                                : evt.title;
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 6),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      '$evtTitle (${AppTranslations.formatDigits(evt.year, lang)})',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.close_rounded, size: 16, color: Color(0xFFDC2626)),
+                                    constraints: const BoxConstraints(),
+                                    padding: EdgeInsets.zero,
+                                    onPressed: () => setModalState(() => tempEvents.removeAt(idx)),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }),
+                        ],
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              flex: 3,
+                              child: TextField(
+                                controller: evtTitleEnController,
+                                style: const TextStyle(fontSize: 12),
+                                decoration: desktopInputDecoration(
+                                  hintText: AppTranslations.pick(lang, en: 'Event Title (Eng)', mr: 'कार्यक्रम (इंग्रजी)', hi: 'कार्यक्रम (अंग्रेजी)'),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              flex: 3,
+                              child: TextField(
+                                controller: evtTitleMrController,
+                                style: const TextStyle(fontSize: 12),
+                                decoration: desktopInputDecoration(
+                                  hintText: AppTranslations.pick(lang, en: 'Event Title (Mar)', mr: 'कार्यक्रम (मराठी)', hi: 'कार्यक्रम (मराठी)'),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              flex: 2,
+                              child: TextField(
+                                controller: evtYearController,
+                                keyboardType: TextInputType.number,
+                                maxLength: 4,
+                                style: const TextStyle(fontSize: 12),
+                                decoration: desktopInputDecoration(
+                                  hintText: AppTranslations.pick(lang, en: 'Year', mr: 'वर्ष', hi: 'वर्ष'),
+                                ).copyWith(counterText: ''),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: evtDescController,
+                                style: const TextStyle(fontSize: 12),
+                                decoration: desktopInputDecoration(
+                                  hintText: AppTranslations.pick(lang, en: 'Brief details...', mr: 'थोडक्यात वर्णन...', hi: 'संक्षिप्त विवरण...'),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            OutlinedButton.icon(
+                              onPressed: () {
+                                final titleEn = evtTitleEnController.text.trim();
+                                final titleMr = evtTitleMrController.text.trim();
+                                if (titleEn.isEmpty && titleMr.isEmpty) {
+                                  setModalState(() {
+                                    formError = AppTranslations.pick(
+                                      lang,
+                                      en: 'Please enter event title.',
+                                      mr: 'कृपया कार्यक्रमाचे नाव टाका.',
+                                      hi: 'कृपया कार्यक्रम का नाम दर्ज करें।',
+                                    );
+                                  });
+                                  return;
+                                }
+                                final yr = int.tryParse(AppTranslations.normalizeAsciiDigits(evtYearController.text.trim())) ?? DateTime.now().year;
+                                final desc = evtDescController.text.trim();
+                                setModalState(() {
+                                  tempEvents.add(
+                                    SocialOrgEventModel(
+                                      id: 'evt-${DateTime.now().millisecondsSinceEpoch}',
+                                      title: titleEn.isNotEmpty ? titleEn : titleMr,
+                                      titleMr: titleMr.isNotEmpty ? titleMr : titleEn,
+                                      year: yr,
+                                      description: desc,
+                                      descriptionMr: desc,
+                                    ),
+                                  );
+                                  evtTitleEnController.clear();
+                                  evtTitleMrController.clear();
+                                  evtDescController.clear();
+                                  formError = null;
+                                });
+                              },
+                              icon: const Icon(Icons.add_rounded, size: 16),
+                              label: Text(AppTranslations.pick(lang, en: 'Add Event', mr: 'हा कार्यक्रम जोडा', hi: 'कार्यक्रम जोड़ें')),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -703,6 +1085,10 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView> {
         'key': 'navratri_mandal',
         'label': AppTranslations.pick(lang, en: 'Cultural Association', mr: 'सांस्कृतिक मंडळ', hi: 'सांस्कृतिक संघ'),
       },
+      {
+        'key': 'other',
+        'label': AppTranslations.pick(lang, en: 'Other', mr: 'इतर', hi: 'अन्य'),
+      },
     ];
 
     return Wrap(
@@ -841,171 +1227,208 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final crossAxisCount = constraints.maxWidth < 650 ? 2 : 3;
+        final cardWidth = (constraints.maxWidth - (crossAxisCount - 1) * 20) / crossAxisCount;
 
-        return GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: items.length,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: crossAxisCount,
-            crossAxisSpacing: 20,
-            mainAxisSpacing: 20,
-            mainAxisExtent: 250,
-          ),
-          itemBuilder: (context, index) {
-            final item = items[index];
+        return Wrap(
+          spacing: 20,
+          runSpacing: 20,
+          children: items.map((item) {
             final estYearStr = AppTranslations.formatDigits(
               item.establishedYear.isNotEmpty ? item.establishedYear : '-',
               lang,
             );
             final membersStr = AppTranslations.formatDigits(item.membersCount, lang);
+            final isActive = item.status.toLowerCase() != 'inactive';
 
-            return Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
+            return SizedBox(
+              width: cardWidth,
+              child: InkWell(
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-                boxShadow: const [BoxShadow(color: Color(0x04000000), blurRadius: 4, offset: Offset(0, 1))],
-              ),
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => SocialOrgDetailScreen(organization: item)),
+                  ).then((_) => _fetchOrganizations());
+                },
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    boxShadow: const [BoxShadow(color: Color(0x04000000), blurRadius: 4, offset: Offset(0, 1))],
+                  ),
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Flexible(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF0F9FF),
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: const Color(0xFFBAE6FD)),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF0F9FF),
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(color: const Color(0xFFBAE6FD)),
+                              ),
+                              child: Text(
+                                _orgTypeLabel(item.type, lang),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
+                              ),
+                            ),
                           ),
-                          child: Text(
-                            _orgTypeLabel(item.type, lang),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: isActive ? const Color(0xFFDCFCE7) : const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              isActive
+                                  ? AppTranslations.pick(lang, en: 'Active', mr: 'सक्रिय', hi: 'सक्रिय')
+                                  : AppTranslations.pick(lang, en: 'Inactive', mr: 'निष्क्रिय', hi: 'निष्क्रिय'),
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.bold,
+                                color: isActive ? const Color(0xFF15803D) : const Color(0xFF64748B),
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      Text(
-                        AppTranslations.pick(
-                          lang,
-                          en: 'Est: $estYearStr',
-                          mr: 'स्थापना: $estYearStr',
-                          hi: 'स्थापित: $estYearStr',
-                        ),
-                        style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
+                      const SizedBox(height: 12),
 
-                  // Title
-                  AppTranslatedText(
-                    _orgNameFor(item, lang),
-                    targetLanguage: lang,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
-                  ),
-                  const SizedBox(height: 6),
-
-                  // Area
-                  Row(
-                    children: [
-                      const Icon(Icons.location_on_outlined, size: 14, color: Color(0xFF94A3B8)),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: AppTranslatedText(
-                          AppTranslations.getAreaName(item.area.isNotEmpty ? item.area : 'Ward 12', lang),
-                          targetLanguage: lang,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-                        ),
+                      // Title
+                      AppTranslatedText(
+                        _orgNameFor(item, lang),
+                        targetLanguage: lang,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
+                      const SizedBox(height: 6),
 
-                  // President
-                  Row(
-                    children: [
-                      const Icon(Icons.person_outline_rounded, size: 14, color: Color(0xFF94A3B8)),
-                      const SizedBox(width: 4),
-                      Text(
-                        AppTranslations.pick(lang, en: 'President: ', mr: 'अध्यक्ष: ', hi: 'अध्यक्ष: '),
-                        style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
-                      ),
-                      Flexible(
-                        child: item.presidentName.trim().isNotEmpty
-                            ? AppTranslatedText(
-                                item.presidentName,
-                                isName: true,
+                      // Area
+                      if (item.area.trim().isNotEmpty) ...[
+                        Row(
+                          children: [
+                            const Icon(Icons.location_on_outlined, size: 14, color: Color(0xFF94A3B8)),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: AppTranslatedText(
+                                AppTranslations.getAreaName(item.area.trim(), lang),
                                 targetLanguage: lang,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
-                              )
-                            : Text(
-                                AppTranslations.pick(lang, en: 'Not recorded', mr: 'नोंद नाही', hi: 'दर्ज नहीं'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
+                                style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                               ),
-                      ),
-                      if (item.presidentMobile.isNotEmpty) ...[
-                        const SizedBox(width: 8),
-                        Text(
-                          '(${AppTranslations.formatDigits(item.presidentMobile, lang)})',
-                          style: const TextStyle(fontSize: 11, color: Color(0xFF16A34A), fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const Spacer(),
-
-                  // Bottom Action Buttons
-                  Container(
-                    padding: const EdgeInsets.only(top: 8),
-                    decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFF1F5F9)))),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          AppTranslations.pick(
-                            lang,
-                            en: 'Members: $membersStr',
-                            mr: 'सदस्य: $membersStr',
-                            hi: 'सदस्य: $membersStr',
-                          ),
-                          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                        ),
-                        Row(
-                          children: [
-                            IconButton(
-                              icon: const Icon(Icons.edit_outlined, size: 16),
-                              tooltip: AppTranslations.pick(lang, en: 'Edit', mr: 'संपादित करा', hi: 'संपादित करें'),
-                              onPressed: () => _showAddOrgModal(item: item),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.delete_outline, size: 16, color: Color(0xFFDC2626)),
-                              tooltip: AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएं'),
-                              onPressed: () => _showDeleteConfirm(item),
                             ),
                           ],
                         ),
+                        const SizedBox(height: 4),
                       ],
-                    ),
+
+                      // President
+                      Row(
+                        children: [
+                          const Icon(Icons.person_outline_rounded, size: 14, color: Color(0xFF94A3B8)),
+                          const SizedBox(width: 4),
+                          Text(
+                            AppTranslations.pick(lang, en: 'President: ', mr: 'अध्यक्ष: ', hi: 'अध्यक्ष: '),
+                            style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
+                          ),
+                          Flexible(
+                            child: item.presidentName.trim().isNotEmpty
+                                ? AppTranslatedText(
+                                    item.presidentName,
+                                    isName: true,
+                                    targetLanguage: lang,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
+                                  )
+                                : Text(
+                                    AppTranslations.pick(lang, en: 'Not recorded', mr: 'नोंद नाही', hi: 'दर्ज नहीं'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
+                                  ),
+                          ),
+                          if (item.presidentMobile.isNotEmpty) ...[
+                            const SizedBox(width: 8),
+                            Text(
+                              '(${AppTranslations.formatDigits(item.presidentMobile, lang)})',
+                              style: const TextStyle(fontSize: 11, color: Color(0xFF16A34A), fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ],
+                      ),
+
+                      if (item.eventsConducted.isNotEmpty || item.establishedYear.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 4,
+                          children: [
+                            if (item.establishedYear.isNotEmpty)
+                              Text(
+                                AppTranslations.pick(lang, en: 'Est: $estYearStr', mr: 'स्थापना: $estYearStr', hi: 'स्थापित: $estYearStr'),
+                                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                              ),
+                            if (item.eventsConducted.isNotEmpty)
+                              Text(
+                                '${AppTranslations.formatDigits('${item.eventsConducted.length}', lang)} ${AppTranslations.pick(lang, en: 'Events', mr: 'कार्यक्रम', hi: 'कार्यक्रम')}',
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF0284C7)),
+                              ),
+                          ],
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+
+                      // Bottom Action Buttons
+                      Container(
+                        padding: const EdgeInsets.only(top: 8),
+                        decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFF1F5F9)))),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              AppTranslations.pick(
+                                lang,
+                                en: 'Members: $membersStr',
+                                mr: 'सदस्य: $membersStr',
+                                hi: 'सदस्य: $membersStr',
+                              ),
+                              style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                            ),
+                            Row(
+                              children: [
+                                IconButton(
+                                  icon: const Icon(Icons.edit_outlined, size: 16),
+                                  tooltip: AppTranslations.pick(lang, en: 'Edit', mr: 'संपादित करा', hi: 'संपादित करें'),
+                                  onPressed: () => _showAddOrgModal(item: item),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.delete_outline, size: 16, color: Color(0xFFDC2626)),
+                                  tooltip: AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएं'),
+                                  onPressed: () => _showDeleteConfirm(item),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             );
-          },
+          }).toList(),
         );
       },
     );

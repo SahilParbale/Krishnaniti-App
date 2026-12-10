@@ -286,6 +286,77 @@ class _NewComplaintBottomSheetState
     );
   }
 
+  static String _inferMimeType(String fileName) {
+    final lower = fileName.toLowerCase();
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    if (lower.endsWith('.gif')) return 'image/gif';
+    if (lower.endsWith('.pdf')) return 'application/pdf';
+    if (lower.endsWith('.doc')) return 'application/msword';
+    if (lower.endsWith('.docx')) {
+      return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    }
+    if (lower.endsWith('.xls')) return 'application/vnd.ms-excel';
+    if (lower.endsWith('.xlsx')) {
+      return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    }
+    if (lower.endsWith('.txt')) return 'text/plain';
+    if (lower.endsWith('.mp4')) return 'video/mp4';
+    if (lower.endsWith('.mov')) return 'video/quicktime';
+    if (lower.endsWith('.mp3')) return 'audio/mpeg';
+    if (lower.endsWith('.m4a')) return 'audio/mp4';
+    return 'image/jpeg';
+  }
+
+  Future<({List<String> photos, List<ComplaintAttachment> attachments})>
+      _uploadPickedFiles(ComplaintsRepository repo) async {
+    if (_pickedFiles.isEmpty) {
+      return (photos: const <String>[], attachments: const <ComplaintAttachment>[]);
+    }
+
+    final uploadedPhotos = <String>[];
+    final uploadedAttachments = <ComplaintAttachment>[];
+
+    for (final f in _pickedFiles) {
+      final path = f.path;
+      final isRemote = path.startsWith('http://') || path.startsWith('https://');
+      final mimeType = _inferMimeType(f.name);
+      String? storedPath;
+      int fileSize = 0;
+
+      if (!isRemote) {
+        final bytes = await f.readAsBytes();
+        fileSize = bytes.length;
+        if (bytes.isEmpty) {
+          throw Exception('Selected file is empty: ${f.name}');
+        }
+        storedPath = await repo.uploadMediaBytes(
+          bytes,
+          f.name,
+          contentType: mimeType,
+        );
+        if (storedPath == null || storedPath.trim().isEmpty) {
+          throw Exception('Failed to upload attachment: ${f.name}');
+        }
+      } else {
+        storedPath = path;
+      }
+
+      final attachment = ComplaintAttachment(
+        url: storedPath,
+        type: mimeType,
+        name: f.name,
+        size: fileSize,
+      );
+      uploadedAttachments.add(attachment);
+      if (attachment.isImage) {
+        uploadedPhotos.add(storedPath);
+      }
+    }
+
+    return (photos: uploadedPhotos, attachments: uploadedAttachments);
+  }
+
   Future<void> _handleSubmit() async {
     final fullName = [
       _firstNameController.text.trim(),
@@ -322,16 +393,10 @@ class _NewComplaintBottomSheetState
 
       setState(() => _isSubmitting = true);
       try {
-        final photos = _pickedFiles.map((f) => f.path).toList();
-        final attachments = _pickedFiles.map((f) {
-          return ComplaintAttachment(
-            url: f.path,
-            type: 'image/jpeg',
-            name: f.name,
-          );
-        }).toList();
+        final repo = ref.read(complaintsRepoProvider);
+        final media = await _uploadPickedFiles(repo);
 
-        await ref.read(complaintsRepoProvider).createComplaint(
+        await repo.createComplaint(
           title: title,
           description: description,
           category: _selectedCategory,
@@ -346,11 +411,12 @@ class _NewComplaintBottomSheetState
           peopleAffected: _peopleAffectedController.text.trim().isNotEmpty
               ? _peopleAffectedController.text.trim()
               : null,
-          photos: photos,
-          attachments: attachments,
+          photos: media.photos,
+          attachments: media.attachments,
         );
 
         if (mounted) {
+          ref.read(complaintsRefreshProvider.notifier).bump();
           _showToast(
             lang == 'mr'
                 ? 'तक्रार यशस्वीरित्या दाखल केली गेली!'
@@ -416,27 +482,21 @@ class _NewComplaintBottomSheetState
 
       setState(() => _isSubmitting = true);
       try {
-        final photos = _pickedFiles.map((f) => f.path).toList();
-        final attachments = _pickedFiles.map((f) {
-          return ComplaintAttachment(
-            url: f.path,
-            type: 'image/jpeg',
-            name: f.name,
-          );
-        }).toList();
+        final repo = ref.read(complaintsRepoProvider);
+        final media = await _uploadPickedFiles(repo);
 
-        await ref.read(complaintsRepoProvider).createPersonalRequest(
+        await repo.createPersonalRequest(
           reporterName: fullName,
           reporterMobile: mobile,
           requestType: _selectedPersonalType,
           description: description,
           voterId: _selectedVoterId,
-          addedByStaffId: _selectedStaffId,
-          photos: photos,
-          attachments: attachments,
+          photos: media.photos,
+          attachments: media.attachments,
         );
 
         if (mounted) {
+          ref.read(complaintsRefreshProvider.notifier).bump();
           _showToast(
             lang == 'mr'
                 ? 'वैयक्तिक मदत विनंती यशस्वीरित्या जतन झाली!'
@@ -1029,42 +1089,6 @@ class _NewComplaintBottomSheetState
             placeholder: lang == 'mr' ? 'समस्येचे सविस्तर वर्णन करा...' : (lang == 'hi' ? 'समस्या का विस्तृत विवरण दर्ज करें...' : 'Describe the issue in detail...'),
             maxLines: 6,
             required: true,
-          ),
-          const SizedBox(height: 14),
-
-          // Added By (Staff)
-          _buildDropdown(
-            label: lang == 'mr' ? 'कर्मचारी (नोंदणीकर्ता) - ऐच्छिक' : (lang == 'hi' ? 'कर्मचारी (दर्जकर्ता) - वैकल्पिक' : 'Added By (Staff)'),
-            value: _selectedStaffId ?? '',
-            items: [
-              DropdownMenuItem(
-                value: '',
-                child: Text(lang == 'mr' ? 'कर्मचारी निवडा (ऐच्छिक)' : (lang == 'hi' ? 'कर्मचारी चुनें (वैकल्पिक)' : 'Select Staff (Optional)')),
-              ),
-              ..._staffList.map((s) {
-                final roleLabel = AppTranslations.getRoleName(s.role ?? 'Staff', lang);
-                return DropdownMenuItem(
-                  value: s.id,
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: AppTranslatedText(
-                          s.name,
-                          isName: true,
-                          targetLanguage: lang,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      Text(' ($roleLabel)', overflow: TextOverflow.ellipsis),
-                    ],
-                  ),
-                );
-              }),
-            ],
-            onChanged: (val) {
-              setState(() => _selectedStaffId = (val == null || val.isEmpty) ? null : val);
-            },
           ),
         ],
       ),

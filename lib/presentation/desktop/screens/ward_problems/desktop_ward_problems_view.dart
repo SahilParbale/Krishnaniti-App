@@ -134,7 +134,10 @@ class _DesktopWardProblemsViewState extends ConsumerState<DesktopWardProblemsVie
             color: Colors.white,
             borderRadius: BorderRadius.circular(20),
           ),
-          child: const NewComplaintScreen(),
+          child: const NewComplaintScreen(
+            initialTab: 'Complaints',
+            hidePersonalHelp: true,
+          ),
         ),
       ),
     ).then((res) {
@@ -150,6 +153,12 @@ class _DesktopWardProblemsViewState extends ConsumerState<DesktopWardProblemsVie
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(complaintsRefreshProvider, (prev, next) {
+      if (prev != next && mounted) {
+        _loadWardProblems(showLoading: false);
+      }
+    });
+
     if (_selectedProblem != null) {
       return ComplaintDetailScreen(
         complaint: _selectedProblem!,

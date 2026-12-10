@@ -130,36 +130,27 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen> {
     final lang = ref.read(appLanguageProvider);
     final nameCtrl = TextEditingController(text: memberToEdit?.name ?? '');
     final phoneCtrl = TextEditingController(text: memberToEdit?.mobile ?? '');
+    final partyCtrl = TextEditingController(text: memberToEdit?.party ?? '');
     final roleCtrl = TextEditingController(text: memberToEdit?.role ?? '');
     final areaCtrl = TextEditingController(text: memberToEdit?.area ?? '');
     final strongholdsCtrl = TextEditingController(text: memberToEdit != null ? memberToEdit.strongholds.join(', ') : '');
     final notesCtrl = TextEditingController(text: memberToEdit?.notes ?? '');
 
     bool isCandidate = memberToEdit?.isCandidate ?? false;
-    String party = memberToEdit?.party ?? 'INC';
-    String candidacyStatus = memberToEdit?.candidacyStatus ?? 'Declared';
-    final constCtrl = TextEditingController(
-      text: memberToEdit?.constituency ??
-          AppTranslations.pick(
-            lang,
-            en: 'Ward 12 (Pune PMC)',
-            mr: 'प्रभाग १२ (पुणे मनपा)',
-            hi: 'वार्ड १२ (पुणे मनपा)',
-          ),
-    );
-    final oppCtrl = TextEditingController(
-      text: memberToEdit?.opposingCandidate ??
-          AppTranslations.pick(
-            lang,
-            en: 'Sitting Corporator',
-            mr: 'विद्यमान नगरसेवक',
-            hi: 'वर्तमान पार्षद',
-          ),
-    );
-    String? selectedCandidateId = memberToEdit?.candidateId;
-
+    String candidacyStatus = (memberToEdit?.candidacyStatus != null &&
+            OppositionRepository.candidacyStatuses.contains(memberToEdit!.candidacyStatus))
+        ? memberToEdit.candidacyStatus!
+        : 'Declared';
+    final constCtrl = TextEditingController(text: memberToEdit?.constituency ?? '');
+    final oppCtrl = TextEditingController(text: memberToEdit?.opposingCandidate ?? '');
     final repo = ref.read(oppositionRepoProvider);
     final candidatesList = _members.where((m) => m.isCandidate && m.id != memberToEdit?.id).toList();
+    String? selectedCandidateId = (memberToEdit?.candidateId != null &&
+            candidatesList.any((c) => c.id == memberToEdit!.candidateId))
+        ? memberToEdit!.candidateId
+        : null;
+    bool isSaving = false;
+    String? formError;
 
     Widget fieldLabel(String text, {bool isRequired = false}) {
       return AppFieldLabel(label: text, isRequired: isRequired);
@@ -286,59 +277,60 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen> {
                     ),
                     const SizedBox(height: 14),
 
-                    // Full Name & Party side-by-side
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          flex: 5,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              fieldLabel(
-                                AppTranslations.pick(lang, en: 'Full Name', mr: 'पूर्ण नाव', hi: 'पूरा नाम'),
-                                isRequired: true,
-                              ),
-                              TextField(
-                                controller: nameCtrl,
-                                decoration: inputDec(
-                                  hintText: AppTranslations.pick(
-                                    lang,
-                                    en: 'e.g. Adv. Ramesh Shinde',
-                                    mr: 'उदा. ॲड. रमेश शिंदे',
-                                    hi: 'उदा. एड. रमेश शिंदे',
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+                    // Full Name & Role
+                    fieldLabel(
+                      AppTranslations.pick(lang, en: 'Full Name', mr: 'पूर्ण नाव', hi: 'पूरा नाम'),
+                      isRequired: true,
+                    ),
+                    TextField(
+                      controller: nameCtrl,
+                      onChanged: (_) {
+                        if (formError != null) setModalState(() => formError = null);
+                      },
+                      decoration: inputDec(
+                        hintText: AppTranslations.pick(
+                          lang,
+                          en: 'e.g. Anand Shinde',
+                          mr: 'उदा. आनंद शिंदे',
+                          hi: 'उदा. आनंद शिंदे',
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          flex: 5,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              AppDropdownFormField<String>(
-                                label: AppTranslations.pick(lang, en: 'Party', mr: 'पक्ष', hi: 'पार्टी'),
-                                isRequired: true,
-                                value: party,
-                                items: [
-                                  DropdownMenuItem(value: 'INC', child: Text(AppTranslations.pick(lang, en: 'Congress (INC)', mr: 'काँग्रेस (INC)', hi: 'कांग्रेस (INC)'))),
-                                  DropdownMenuItem(value: 'NCP', child: Text(AppTranslations.pick(lang, en: 'NCP', mr: 'राष्ट्रवादी (NCP)', hi: 'राकांपा (NCP)'))),
-                                  DropdownMenuItem(value: 'UBT', child: Text(AppTranslations.pick(lang, en: 'Shiv Sena (UBT)', mr: 'शिवसेना (UBT)', hi: 'शिवसेना (UBT)'))),
-                                  DropdownMenuItem(value: 'MNS', child: Text(AppTranslations.pick(lang, en: 'MNS', mr: 'मनसे (MNS)', hi: 'मनसे (MNS)'))),
-                                  DropdownMenuItem(value: 'BJP', child: Text(AppTranslations.pick(lang, en: 'BJP', mr: 'भाजप (BJP)', hi: 'भाजपा (BJP)'))),
-                                  DropdownMenuItem(value: 'Independent', child: Text(AppTranslations.pick(lang, en: 'Independent (Ind)', mr: 'अपक्ष (Independent)', hi: 'निर्दलीय (Ind)'))),
-                                ],
-                                onChanged: (val) {
-                                  if (val != null) setModalState(() => party = val);
-                                },
-                              ),
-                            ],
-                          ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Party / Affiliation (free text + preset chips matching Web)
+                    fieldLabel(
+                      AppTranslations.pick(lang, en: 'Party / Affiliation', mr: 'पक्ष / संलग्नता', hi: 'पार्टी / संबद्धता'),
+                      isRequired: true,
+                    ),
+                    TextField(
+                      controller: partyCtrl,
+                      onChanged: (_) {
+                        if (formError != null) setModalState(() => formError = null);
+                      },
+                      decoration: inputDec(
+                        hintText: AppTranslations.pick(
+                          lang,
+                          en: 'e.g. INC, NCP, UBT, MNS',
+                          mr: 'उदा. आयएनसी, एनसीपी, यूबीटी',
+                          hi: 'उदा. INC, NCP, UBT, MNS',
                         ),
-                      ],
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: OppositionRepository.partySuggestions.map((p) {
+                        return ActionChip(
+                          label: Text(p.val, style: const TextStyle(fontSize: 11)),
+                          backgroundColor: const Color(0xFFF0F9FF),
+                          onPressed: () => setModalState(() {
+                            partyCtrl.text = p.val;
+                            formError = null;
+                          }),
+                        );
+                      }).toList(),
                     ),
                     const SizedBox(height: 14),
 
@@ -354,8 +346,10 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen> {
                               TextField(
                                 controller: phoneCtrl,
                                 keyboardType: TextInputType.phone,
+                                maxLength: 10,
+                                buildCounter: (context, {required currentLength, required isFocused, maxLength}) => null,
                                 decoration: inputDec(
-                                  hintText: AppTranslations.formatDigits('98220xxxxx', lang),
+                                  hintText: AppTranslations.formatDigits('9876543210', lang),
                                 ),
                               ),
                             ],
@@ -370,12 +364,9 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen> {
                               TextField(
                                 controller: roleCtrl,
                                 decoration: inputDec(
-                                  hintText: AppTranslations.pick(
-                                    lang,
-                                    en: 'e.g. Ex-Corporator, Ward President',
-                                    mr: 'उदा. माजी नगरसेवक, प्रभाग अध्यक्ष',
-                                    hi: 'उदा. पूर्व पार्षद, वार्ड अध्यक्ष',
-                                  ),
+                                  hintText: isCandidate
+                                      ? AppTranslations.pick(lang, en: 'e.g. MLA Candidate', mr: 'उदा. आमदार उमेदवार', hi: 'उदा. विधायक उम्मीदवार')
+                                      : AppTranslations.pick(lang, en: 'e.g. Ward President', mr: 'उदा. प्रभाग अध्यक्ष', hi: 'उदा. वार्ड अध्यक्ष'),
                                 ),
                               ),
                             ],
@@ -538,7 +529,31 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 20),
+
+                    if (formError != null) ...[
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 14),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFFECACA)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.error_outline_rounded, size: 18, color: Color(0xFFDC2626)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                formError!,
+                                style: const TextStyle(fontSize: 12.5, color: Color(0xFFB91C1C), fontWeight: FontWeight.w500),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
 
                     // Submit Button
                     SizedBox(
@@ -553,80 +568,111 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen> {
                           ),
                           elevation: 0,
                         ),
-                        icon: const Icon(Icons.check_circle_outline_rounded, size: 20),
+                        icon: isSaving
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                              )
+                            : const Icon(Icons.check_circle_outline_rounded, size: 20),
                         label: Text(
-                          memberToEdit == null
-                              ? AppTranslations.pick(lang, en: 'Add Member', mr: 'सदस्य जतन करा', hi: 'सदस्य जोड़ें')
-                              : AppTranslations.pick(lang, en: 'Save Changes', mr: 'बदल जतन करा', hi: 'बदलाव सहेजें'),
+                          isSaving
+                              ? AppTranslations.pick(lang, en: 'Saving...', mr: 'जतन करत आहे...', hi: 'सहेजा जा रहा है...')
+                              : (memberToEdit == null
+                                  ? AppTranslations.pick(lang, en: 'Add Member', mr: 'सदस्य जतन करा', hi: 'सदस्य जोड़ें')
+                                  : AppTranslations.pick(lang, en: 'Save Changes', mr: 'बदल जतन करा', hi: 'बदलाव सहेजें')),
                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                         ),
-                        onPressed: () async {
-                          if (nameCtrl.text.trim().isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  AppTranslations.pick(
-                                    lang,
-                                    en: 'Please enter opposition member name.',
-                                    mr: 'कृपया विरोधी सदस्याचे नाव प्रविष्ट करा.',
-                                    hi: 'कृपया विपक्षी सदस्य का नाम दर्ज करें।',
-                                  ),
-                                ),
-                              ),
-                            );
-                            return;
-                          }
+                        onPressed: isSaving
+                            ? null
+                            : () async {
+                                if (nameCtrl.text.trim().isEmpty) {
+                                  setModalState(() {
+                                    formError = AppTranslations.pick(
+                                      lang,
+                                      en: 'Please enter opposition member name.',
+                                      mr: 'कृपया विरोधी सदस्याचे नाव प्रविष्ट करा.',
+                                      hi: 'कृपया विपक्षी सदस्य का नाम दर्ज करें।',
+                                    );
+                                  });
+                                  return;
+                                }
+                                if (partyCtrl.text.trim().isEmpty) {
+                                  setModalState(() {
+                                    formError = AppTranslations.pick(
+                                      lang,
+                                      en: 'Please enter party / affiliation.',
+                                      mr: 'कृपया पक्ष / संलग्नता प्रविष्ट करा.',
+                                      hi: 'कृपया दल / संबद्धता दर्ज करें।',
+                                    );
+                                  });
+                                  return;
+                                }
 
-                          final strongholdsList = strongholdsCtrl.text
-                              .split(',')
-                              .map((s) => s.trim())
-                              .where((s) => s.isNotEmpty)
-                              .toList();
+                                final strongholdsList = strongholdsCtrl.text
+                                    .split(',')
+                                    .map((s) => s.trim())
+                                    .where((s) => s.isNotEmpty)
+                                    .toList();
 
-                          final cleanMobile = AppTranslations.normalizeAsciiDigits(phoneCtrl.text.trim());
-                          final newMember = OppositionMemberModel(
-                            id: memberToEdit?.id ?? 'opp-${isCandidate ? "cand" : "wrk"}-${DateTime.now().millisecondsSinceEpoch}',
-                            name: nameCtrl.text.trim(),
-                            mobile: cleanMobile.isNotEmpty ? cleanMobile : null,
-                            party: party,
-                            role: roleCtrl.text.trim().isNotEmpty ? roleCtrl.text.trim() : null,
-                            area: areaCtrl.text.trim().isNotEmpty ? areaCtrl.text.trim() : null,
-                            strongholds: strongholdsList,
-                            notes: notesCtrl.text.trim().isNotEmpty ? notesCtrl.text.trim() : null,
-                            isCandidate: isCandidate,
-                            constituency: isCandidate ? constCtrl.text.trim() : null,
-                            opposingCandidate: isCandidate ? oppCtrl.text.trim() : null,
-                            candidacyStatus: isCandidate ? candidacyStatus : null,
-                            candidateId: !isCandidate ? selectedCandidateId : null,
-                            activities: memberToEdit?.activities ?? [],
-                            negativeStories: memberToEdit?.negativeStories ?? [],
-                            createdAt: memberToEdit?.createdAt ?? DateTime.now(),
-                          );
+                                final cleanMobile = AppTranslations.normalizeAsciiDigits(phoneCtrl.text.trim())
+                                    .replaceAll(RegExp(r'[^0-9]'), '');
+                                final newMember = OppositionMemberModel(
+                                  id: memberToEdit?.id ?? '',
+                                  name: nameCtrl.text.trim(),
+                                  mobile: cleanMobile.isNotEmpty ? cleanMobile : null,
+                                  party: partyCtrl.text.trim(),
+                                  role: roleCtrl.text.trim().isNotEmpty ? roleCtrl.text.trim() : null,
+                                  area: areaCtrl.text.trim().isNotEmpty ? areaCtrl.text.trim() : null,
+                                  strongholds: strongholdsList,
+                                  notes: notesCtrl.text.trim().isNotEmpty ? notesCtrl.text.trim() : null,
+                                  isCandidate: isCandidate,
+                                  constituency: isCandidate && constCtrl.text.trim().isNotEmpty ? constCtrl.text.trim() : null,
+                                  opposingCandidate: isCandidate && oppCtrl.text.trim().isNotEmpty ? oppCtrl.text.trim() : null,
+                                  candidacyStatus: isCandidate ? candidacyStatus : null,
+                                  candidateId: !isCandidate ? selectedCandidateId : null,
+                                  activities: memberToEdit?.activities ?? [],
+                                  negativeStories: memberToEdit?.negativeStories ?? [],
+                                  createdAt: memberToEdit?.createdAt ?? DateTime.now(),
+                                );
 
-                          if (memberToEdit == null) {
-                            await repo.addMember(newMember);
-                          } else {
-                            await repo.updateMember(newMember);
-                          }
+                                setModalState(() {
+                                  isSaving = true;
+                                  formError = null;
+                                });
 
-                          if (ctx.mounted) {
-                            Navigator.pop(ctx);
-                          }
-                          _loadOppositionData();
+                                try {
+                                  final messenger = ScaffoldMessenger.of(context);
+                                  if (memberToEdit == null) {
+                                    await repo.addMember(newMember);
+                                  } else {
+                                    await repo.updateMember(newMember);
+                                  }
 
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  memberToEdit == null
-                                      ? AppTranslations.pick(lang, en: 'Opposition member added successfully!', mr: 'विरोधी सदस्य यशस्वीरित्या जोडला!', hi: 'विपक्षी सदस्य सफलतापूर्वक जोड़ा गया!')
-                                      : AppTranslations.pick(lang, en: 'Details updated!', mr: 'तपशील अद्यतनित केले!', hi: 'विवरण अपडेट किए गए!'),
-                                ),
-                                backgroundColor: const Color(0xFF16A34A),
-                              ),
-                            );
-                          }
-                        },
+                                  if (ctx.mounted) {
+                                    Navigator.pop(ctx);
+                                  }
+                                  _loadOppositionData();
+
+                                  if (mounted) {
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          memberToEdit == null
+                                              ? AppTranslations.pick(lang, en: 'Opposition member added successfully!', mr: 'विरोधी सदस्य यशस्वीरित्या जोडला!', hi: 'विपक्षी सदस्य सफलतापूर्वक जोड़ा गया!')
+                                              : AppTranslations.pick(lang, en: 'Details updated!', mr: 'तपशील अद्यतनित केले!', hi: 'विवरण अपडेट किए गए!'),
+                                        ),
+                                        backgroundColor: const Color(0xFF16A34A),
+                                      ),
+                                    );
+                                  }
+                                } catch (e) {
+                                  setModalState(() {
+                                    isSaving = false;
+                                    formError = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+                                  });
+                                }
+                              },
                       ),
                     ),
                     const SizedBox(height: 24),

@@ -120,6 +120,7 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen> {
         : 'GB';
     String status = 'Raised';
     bool isGeneratingAi = false;
+    bool isSaving = false;
 
     showModalBottomSheet(
       context: context,
@@ -418,13 +419,13 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen> {
                             controller: descCtrl,
                             maxLines: 3,
                             decoration: inputDec(
-                              hintText: AppTranslations.pick(
-                                lang,
-                                en: 'Detailed description of the issue raised...',
-                                mr: 'मांडलेल्या मुद्द्याचे सविस्तर वर्णन...',
-                                hi: 'उठाए गए मुद्दे का विस्तृत विवरण...',
-                              ),
+                              hintText: AppTranslations.t('diary.desc_placeholder', lang: lang),
                             ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            AppTranslations.t('work_history.auto_draft_hint', lang: lang),
+                            style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                           ),
                           const SizedBox(height: 14),
 
@@ -573,18 +574,11 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen> {
                           ),
                           TextField(
                             controller: respCtrl,
-                            maxLines: 2,
+                            maxLines: 3,
                             decoration: inputDec(
-                              hintText: AppTranslations.pick(
-                                lang,
-                                en: 'Response received from administration...',
-                                mr: 'प्रशासनाकडून मिळालेले उत्तर...',
-                                hi: 'प्रशासन से प्राप्त उत्तर...',
-                              ),
+                              hintText: AppTranslations.t('diary.resp_placeholder', lang: lang),
                             ),
                           ),
-                          const SizedBox(height: 24),
-
                           const SizedBox(height: 20),
 
                           // Submit Button (Scrolls together with form)
@@ -597,70 +591,84 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen> {
                                 foregroundColor: Colors.white,
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                               ),
-                              icon: const Icon(Icons.assignment_turned_in_rounded, size: 18),
-                              onPressed: () async {
-                                if (subjectCtrl.text.trim().isEmpty) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        AppTranslations.pick(
-                                          lang,
-                                          en: 'Please enter a subject',
-                                          mr: 'कृपया विषय प्रविष्ट करा',
-                                          hi: 'कृपया विषय दर्ज करें',
-                                        ),
-                                      ),
-                                      behavior: SnackBarBehavior.floating,
-                                    ),
-                                  );
-                                  return;
-                                }
+                              icon: isSaving
+                                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                                  : const Icon(Icons.assignment_turned_in_rounded, size: 18),
+                              onPressed: isSaving
+                                  ? null
+                                  : () async {
+                                      if (subjectCtrl.text.trim().isEmpty) {
+                                        ScaffoldMessenger.of(sheetCtx).showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              AppTranslations.pick(
+                                                lang,
+                                                en: 'Please enter a subject',
+                                                mr: 'कृपया विषय प्रविष्ट करा',
+                                                hi: 'कृपया विषय दर्ज करें',
+                                              ),
+                                            ),
+                                            backgroundColor: const Color(0xFFDC2626),
+                                            behavior: SnackBarBehavior.floating,
+                                          ),
+                                        );
+                                        return;
+                                      }
 
-                                final newEntry = GbRegisterEntryModel(
-                                  id: 'gb-${DateTime.now().millisecondsSinceEpoch}',
-                                  meetingType: meetingType,
-                                  meetingDate: DateFormat('yyyy-MM-dd').format(selectedDate),
-                                  subject: subjectCtrl.text.trim(),
-                                  description: descCtrl.text.trim(),
-                                  department: deptCtrl.text.trim().isNotEmpty ? deptCtrl.text.trim() : 'General Administration',
-                                  area: areaCtrl.text.trim().isNotEmpty ? areaCtrl.text.trim() : 'Ward 12',
-                                  status: status,
-                                  beneficiaries: benCtrl.text.trim().isNotEmpty ? benCtrl.text.trim() : null,
-                                  response: respCtrl.text.trim().isNotEmpty ? respCtrl.text.trim() : null,
-                                  resolutionNo: null,
-                                  tags: const [],
-                                  createdAt: DateTime.now().toIso8601String(),
-                                );
+                                      setModalState(() => isSaving = true);
+                                      try {
+                                        final newEntry = GbRegisterEntryModel(
+                                          id: 'gb-${DateTime.now().millisecondsSinceEpoch}',
+                                          meetingType: meetingType,
+                                          meetingDate: DateFormat('yyyy-MM-dd').format(selectedDate),
+                                          subject: subjectCtrl.text.trim(),
+                                          description: descCtrl.text.trim(),
+                                          department: deptCtrl.text.trim(),
+                                          area: areaCtrl.text.trim(),
+                                          status: status,
+                                          beneficiaries: benCtrl.text.trim().isNotEmpty ? benCtrl.text.trim() : null,
+                                          response: respCtrl.text.trim().isNotEmpty ? respCtrl.text.trim() : null,
+                                          resolutionNo: null,
+                                          tags: const [],
+                                          createdAt: DateTime.now().toIso8601String(),
+                                        );
 
-                                final repo = ref.read(gbRegisterRepoProvider);
-                                await repo.addEntry(newEntry);
-                                await _loadData();
-
-                                if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                                if (mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        AppTranslations.pick(
-                                          lang,
-                                          en: 'Entry registered successfully!',
-                                          mr: 'नोंद यशस्वीरित्या जतन केली!',
-                                          hi: 'प्रविष्टि सफलतापूर्वक सहेजी गई!',
-                                        ),
-                                      ),
-                                      backgroundColor: const Color(0xFF16A34A),
-                                      behavior: SnackBarBehavior.floating,
-                                    ),
-                                  );
-                                }
-                              },
+                                        final repo = ref.read(gbRegisterRepoProvider);
+                                        await repo.addEntry(newEntry);
+                                        if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                                        await _loadData();
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                AppTranslations.pick(
+                                                  lang,
+                                                  en: 'Entry added successfully!',
+                                                  mr: 'नोंद यशस्वीरित्या जतन केली!',
+                                                  hi: 'प्रविष्टि सफलतापूर्वक सहेजी गई!',
+                                                ),
+                                              ),
+                                              backgroundColor: const Color(0xFF16A34A),
+                                              behavior: SnackBarBehavior.floating,
+                                            ),
+                                          );
+                                        }
+                                      } catch (e) {
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text('Error: $e'),
+                                              backgroundColor: const Color(0xFFDC2626),
+                                              behavior: SnackBarBehavior.floating,
+                                            ),
+                                          );
+                                        }
+                                      } finally {
+                                        if (stCtx.mounted) setModalState(() => isSaving = false);
+                                      }
+                                    },
                               label: Text(
-                                AppTranslations.pick(
-                                  lang,
-                                  en: 'Save Entry',
-                                  mr: 'नोंद जतन करा',
-                                  hi: 'प्रविष्टि सहेजें',
-                                ),
+                                AppTranslations.t('diary.save_entry', lang: lang),
                                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                               ),
                             ),

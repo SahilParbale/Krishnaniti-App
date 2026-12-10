@@ -7,9 +7,12 @@ import '../../../../core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
 import 'package:nagarsevak_mobile/core/theme/app_colors.dart';
 import 'package:nagarsevak_mobile/data/models/diary_task_model.dart';
+import 'package:nagarsevak_mobile/data/models/staff_model.dart';
+import 'package:nagarsevak_mobile/data/repositories/complaints_repository.dart';
 import 'package:nagarsevak_mobile/data/repositories/diary_tasks_repository.dart';
 import 'package:nagarsevak_mobile/presentation/desktop/common/desktop_modal_dialog.dart';
 import 'package:nagarsevak_mobile/presentation/screens/diary/diary_report_generator.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/app_date_picker.dart';
 import 'package:nagarsevak_mobile/presentation/widgets/app_dropdown.dart';
 import 'package:nagarsevak_mobile/presentation/widgets/app_load_more_footer.dart';
 
@@ -37,6 +40,8 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView> {
 
   bool _loading = true;
   List<DiaryTaskModel> _tasks = [];
+  List<StaffModel>? _staffListData = [];
+  List<StaffModel> get _staffList => _staffListData ?? const [];
 
   List<DiaryTaskModel> get _visibleTasks =>
       _filteredTasks.take(_displayedLimit).toList();
@@ -45,6 +50,16 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView> {
   void initState() {
     super.initState();
     _loadTasks();
+    _loadStaff();
+  }
+
+  Future<void> _loadStaff() async {
+    try {
+      final list = await ref.read(complaintsRepoProvider).getStaffList();
+      if (mounted) {
+        setState(() => _staffListData = list);
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadTasks() async {
@@ -132,13 +147,35 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView> {
     });
   }
 
-  void _openNewTaskDialog() {
-    final titleCtrl = TextEditingController();
-    final descCtrl = TextEditingController();
-    final addressCtrl = TextEditingController();
-    String priority = 'Medium';
-    final DateTime dueDate = DateTime.now();
-    final TimeOfDay dueTime = TimeOfDay.now();
+  TimeOfDay? _parseDueTime(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    final parts = raw.trim().split(':');
+    if (parts.length < 2) return null;
+    final h = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1].replaceAll(RegExp(r'[^0-9]'), ''));
+    if (h == null || m == null || h < 0 || h > 23 || m < 0 || m > 59) {
+      return null;
+    }
+    return TimeOfDay(hour: h, minute: m);
+  }
+
+  void _openNewTaskDialog({DiaryTaskModel? existingTask}) {
+    if (_staffListData == null) {
+      _loadStaff();
+    }
+    final titleCtrl = TextEditingController(text: existingTask?.title ?? '');
+    final descCtrl = TextEditingController(text: existingTask?.description ?? '');
+    final addressCtrl = TextEditingController(text: existingTask?.address ?? '');
+    final officeCtrl = TextEditingController(text: existingTask?.officeName ?? '');
+    final meetPersonCtrl = TextEditingController(text: existingTask?.meetPersonName ?? '');
+    String priority = existingTask?.priority ?? 'Medium';
+    if (priority != 'Low' && priority != 'Medium' && priority != 'High') {
+      priority = 'Medium';
+    }
+    DateTime? dueDate = existingTask?.dueDate;
+    TimeOfDay? dueTime = _parseDueTime(existingTask?.dueTime);
+    String? selectedStaffId = existingTask?.assignedStaffId;
+    bool isSaving = false;
 
     showDialog(
       context: context,
@@ -147,36 +184,89 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView> {
         valueListenable: appLanguageValueNotifier,
         builder: (ctx, dlgLang, _) => StatefulBuilder(
           builder: (ctx, setDlgState) => DesktopModalDialog(
-            title: AppTranslations.pick(dlgLang, en: 'New Task', mr: 'नवीन कार्य', hi: 'नया कार्य'),
-            subtitle: AppTranslations.pick(
-              dlgLang,
-              en: 'Create and assign follow-up tasks, reminders and deadlines',
-              mr: 'पाठपुरावा कामे, स्मरणपत्रे आणि अंतिम मुदती तयार करा',
-              hi: 'फ़ॉलो-अप कार्य, रिमाइंडर और समय-सीमा बनाएं और सौंपें',
-            ),
+            title: existingTask != null
+                ? AppTranslations.t('tasks.edit_task', lang: dlgLang)
+                : AppTranslations.t('tasks.create_new_task', lang: dlgLang),
+            subtitle: AppTranslations.getNavTitle('diary', dlgLang),
             icon: Icons.assignment_rounded,
-            width: 540,
+            width: 580,
             onClose: () => Navigator.pop(ctx),
             actions: [
               DesktopModalDialog.cancelButton(ctx),
               const SizedBox(width: 12),
               DesktopModalDialog.primaryButton(
-                text: AppTranslations.pick(dlgLang, en: 'Save Task', mr: 'कार्य जतन करा', hi: 'कार्य सहेजें'),
+                text: existingTask != null
+                    ? AppTranslations.t('common.save_changes', lang: dlgLang)
+                    : AppTranslations.t('tasks.save_task', lang: dlgLang),
+                isLoading: isSaving,
                 onPressed: () async {
-                  if (titleCtrl.text.trim().isEmpty) return;
-                  final newTask = DiaryTaskModel(
-                    id: '',
-                    title: titleCtrl.text.trim(),
-                    description: descCtrl.text.trim(),
-                    priority: priority,
-                    status: 'Pending',
-                    dueDate: dueDate,
-                    dueTime: '${dueTime.hour.toString().padLeft(2, '0')}:${dueTime.minute.toString().padLeft(2, '0')}',
-                    address: addressCtrl.text.trim(),
-                  );
-                  await ref.read(diaryTasksRepoProvider).addTask(newTask);
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  _loadTasks();
+                  final title = titleCtrl.text.trim();
+                  final desc = descCtrl.text.trim();
+                  if (title.isEmpty || desc.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          title.isEmpty
+                              ? AppTranslations.pick(dlgLang, en: 'Please enter task title', mr: 'कृपया कार्याचे शीर्षक लिहा', hi: 'कृपया कार्य शीर्षक दर्ज करें')
+                              : AppTranslations.pick(dlgLang, en: 'Please enter description', mr: 'कृपया वर्णन लिहा', hi: 'कृपया विवरण दर्ज करें'),
+                        ),
+                        backgroundColor: const Color(0xFFDC2626),
+                      ),
+                    );
+                    return;
+                  }
+
+                  setDlgState(() => isSaving = true);
+                  try {
+                    StaffModel? matchedStaff;
+                    if (selectedStaffId != null && selectedStaffId!.isNotEmpty) {
+                      for (final s in _staffList) {
+                        if (s.id == selectedStaffId) {
+                          matchedStaff = s;
+                          break;
+                        }
+                      }
+                    }
+
+                    final formattedTime = dueTime != null
+                        ? '${dueTime!.hour.toString().padLeft(2, '0')}:${dueTime!.minute.toString().padLeft(2, '0')}'
+                        : null;
+
+                    final repo = ref.read(diaryTasksRepoProvider);
+                    final model = DiaryTaskModel(
+                      id: existingTask?.id ?? '',
+                      title: title,
+                      description: desc,
+                      priority: priority,
+                      status: existingTask?.status ?? 'Pending',
+                      dueDate: dueDate,
+                      dueTime: formattedTime,
+                      address: addressCtrl.text.trim(),
+                      officeName: officeCtrl.text.trim(),
+                      meetPersonName: meetPersonCtrl.text.trim(),
+                      assignedStaffId: selectedStaffId,
+                      assignedStaffName: matchedStaff?.name ?? existingTask?.assignedStaffName,
+                    );
+
+                    if (existingTask != null) {
+                      await repo.updateTask(existingTask.id, model.toJson());
+                    } else {
+                      await repo.addTask(model);
+                    }
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    _loadTasks();
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Failed to save diary entry: $e'),
+                          backgroundColor: const Color(0xFFDC2626),
+                        ),
+                      );
+                    }
+                  } finally {
+                    if (ctx.mounted) setDlgState(() => isSaving = false);
+                  }
                 },
               ),
             ],
@@ -184,8 +274,9 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // 1. Task Title *
                 Text(
-                  AppTranslations.pick(dlgLang, en: 'Task Title *', mr: 'कामाचे शीर्षक *', hi: 'कार्य शीर्षक *'),
+                  '${AppTranslations.t('tasks.task_title', lang: dlgLang)} *',
                   style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                 ),
                 const SizedBox(height: 6),
@@ -194,74 +285,268 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView> {
                   decoration: desktopInputDecoration(
                     hintText: AppTranslations.pick(
                       dlgLang,
-                      en: 'Enter task title...',
-                      mr: 'कामाचे शीर्षक लिहा...',
-                      hi: 'कार्य शीर्षक दर्ज करें...',
+                      en: 'Enter title...',
+                      mr: 'शीर्षक लिहा...',
+                      hi: 'शीर्षक दर्ज करें...',
                     ),
                   ),
                 ),
                 const SizedBox(height: 14),
+
+                // 2. Priority & Due Date
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            AppTranslations.t('tasks.priority', lang: dlgLang),
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                          ),
+                          const SizedBox(height: 6),
+                          AppDropdownFormField<String>(
+                            value: priority,
+                            items: ['Low', 'Medium', 'High'].map((p) {
+                              return DropdownMenuItem(
+                                value: p,
+                                child: Text(AppTranslations.getPriority(p, dlgLang)),
+                              );
+                            }).toList(),
+                            onChanged: (v) {
+                              if (v != null) setDlgState(() => priority = v);
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            AppTranslations.t('tasks.due_date', lang: dlgLang),
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                          ),
+                          const SizedBox(height: 6),
+                          InkWell(
+                            onTap: () async {
+                              final picked = await showThemedDatePicker(
+                                context: ctx,
+                                initialDate: dueDate ?? DateTime.now(),
+                                firstDate: DateTime(2020),
+                                lastDate: DateTime(2035),
+                              );
+                              if (picked != null) {
+                                setDlgState(() => dueDate = picked);
+                              }
+                            },
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: const Color(0xFFCBD5E1)),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.calendar_today_rounded, size: 15, color: Color(0xFF64748B)),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      dueDate != null
+                                          ? AppTranslations.formatDate(dueDate!, dlgLang, pattern: 'dd/MM/yyyy')
+                                          : AppTranslations.pick(dlgLang, en: 'Select date', mr: 'तारीख निवडा', hi: 'तिथि चुनें'),
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: dueDate != null ? const Color(0xFF0F172A) : const Color(0xFF94A3B8),
+                                      ),
+                                    ),
+                                  ),
+                                  if (dueDate != null)
+                                    GestureDetector(
+                                      onTap: () => setDlgState(() => dueDate = null),
+                                      child: const Icon(Icons.close_rounded, size: 16, color: Color(0xFF94A3B8)),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+
+                // 3. Due Time & Address
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            AppTranslations.t('tasks.due_time', lang: dlgLang),
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                          ),
+                          const SizedBox(height: 6),
+                          InkWell(
+                            onTap: () async {
+                              final picked = await showTimePicker(
+                                context: ctx,
+                                initialTime: dueTime ?? TimeOfDay.now(),
+                              );
+                              if (picked != null) {
+                                setDlgState(() => dueTime = picked);
+                              }
+                            },
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: const Color(0xFFCBD5E1)),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.access_time_rounded, size: 15, color: Color(0xFF64748B)),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      dueTime != null
+                                          ? AppTranslations.formatTime(DateTime(2026, 1, 1, dueTime!.hour, dueTime!.minute), dlgLang)
+                                          : AppTranslations.pick(dlgLang, en: 'Select time', mr: 'वेळ निवडा', hi: 'समय चुनें'),
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: dueTime != null ? const Color(0xFF0F172A) : const Color(0xFF94A3B8),
+                                      ),
+                                    ),
+                                  ),
+                                  if (dueTime != null)
+                                    GestureDetector(
+                                      onTap: () => setDlgState(() => dueTime = null),
+                                      child: const Icon(Icons.close_rounded, size: 16, color: Color(0xFF94A3B8)),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            AppTranslations.t('tasks.address', lang: dlgLang),
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                          ),
+                          const SizedBox(height: 6),
+                          TextField(
+                            controller: addressCtrl,
+                            decoration: desktopInputDecoration(
+                              hintText: AppTranslations.t('tasks.address_placeholder', lang: dlgLang),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+
+                // 4. Office Name & Person to Meet
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            AppTranslations.t('tasks.office_name', lang: dlgLang),
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                          ),
+                          const SizedBox(height: 6),
+                          TextField(
+                            controller: officeCtrl,
+                            decoration: desktopInputDecoration(
+                              hintText: AppTranslations.t('tasks.office_placeholder', lang: dlgLang),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            AppTranslations.t('tasks.meet_person', lang: dlgLang),
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                          ),
+                          const SizedBox(height: 6),
+                          TextField(
+                            controller: meetPersonCtrl,
+                            decoration: desktopInputDecoration(
+                              hintText: AppTranslations.t('tasks.person_placeholder', lang: dlgLang),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+
+                // 5. Assign to Staff Dropdown (matching Tasks.tsx lines 613-625)
                 Text(
-                  AppTranslations.pick(dlgLang, en: 'Description', mr: 'वर्णन', hi: 'विवरण'),
+                  AppTranslations.t('tasks.assign_staff', lang: dlgLang),
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                ),
+                const SizedBox(height: 6),
+                AppDropdownFormField<String>(
+                  value: selectedStaffId ?? '',
+                  items: [
+                    DropdownMenuItem(
+                      value: '',
+                      child: Text(AppTranslations.t('tasks.select_staff', lang: dlgLang)),
+                    ),
+                    ..._staffList.map((s) {
+                      final roleLabel = AppTranslations.getRoleName(s.role ?? 'Staff', dlgLang);
+                      return DropdownMenuItem(
+                        value: s.id,
+                        child: Text('${s.name} ($roleLabel)', overflow: TextOverflow.ellipsis),
+                      );
+                    }),
+                  ],
+                  onChanged: (v) => setDlgState(() => selectedStaffId = (v == null || v.isEmpty) ? null : v),
+                ),
+                const SizedBox(height: 14),
+
+                // 6. Description * (matching Tasks.tsx line 631)
+                Text(
+                  '${AppTranslations.t('tasks.description', lang: dlgLang)} *',
                   style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                 ),
                 const SizedBox(height: 6),
                 TextField(
                   controller: descCtrl,
-                  maxLines: 2,
+                  maxLines: 3,
                   decoration: desktopInputDecoration(
                     hintText: AppTranslations.pick(
                       dlgLang,
-                      en: 'Optional details or instructions...',
-                      mr: 'ऐच्छिक तपशील किंवा सूचना...',
-                      hi: 'वैकल्पिक विवरण या निर्देश...',
+                      en: 'Enter description...',
+                      mr: 'तपशील लिहा...',
+                      hi: 'विवरण दर्ज करें...',
                     ),
                   ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  AppTranslations.pick(
-                    dlgLang,
-                    en: 'Location / Office Name',
-                    mr: 'ठिकाण / कार्यालयाचे नाव',
-                    hi: 'स्थान / कार्यालय का नाम',
-                  ),
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                ),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: addressCtrl,
-                  decoration: desktopInputDecoration(
-                    hintText: AppTranslations.pick(
-                      dlgLang,
-                      en: 'e.g. Ward Office, Civic Center...',
-                      mr: 'उदा. प्रभाग कार्यालय, नागरी केंद्र...',
-                      hi: 'जैसे वार्ड कार्यालय, नागरिक केंद्र...',
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    Text(
-                      AppTranslations.pick(dlgLang, en: 'Priority:', mr: 'प्राधान्य:', hi: 'प्राथमिकता:'),
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                    ),
-                    ...['Low', 'Medium', 'High'].map(
-                      (p) => ChoiceChip(
-                        label: Text(
-                          AppTranslations.getPriority(p, dlgLang),
-                          style: TextStyle(fontSize: 12, fontWeight: priority == p ? FontWeight.bold : FontWeight.normal),
-                        ),
-                        selected: priority == p,
-                        selectedColor: AppColors.brand100,
-                        onSelected: (_) => setDlgState(() => priority = p),
-                      ),
-                    ),
-                  ],
                 ),
               ],
             ),
@@ -269,6 +554,31 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView> {
         ),
       ),
     );
+  }
+
+  Future<void> _confirmDeleteTask(DiaryTaskModel task, String lang) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(AppTranslations.t('common.delete_confirm', lang: lang)),
+        content: Text(task.title),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(AppTranslations.t('common.cancel', lang: lang)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(AppTranslations.t('common.delete', lang: lang)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await ref.read(diaryTasksRepoProvider).deleteTask(task.id);
+      _loadTasks();
+    }
   }
 
   @override
@@ -292,9 +602,9 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView> {
             DesktopOverviewCard(
               title: AppTranslations.pick(
                 lang,
-                en: 'Tasks Overview',
-                mr: 'कामे आढावा',
-                hi: 'कार्य अवलोकन',
+                en: 'Diary Overview',
+                mr: 'दैनंदिनी आढावा',
+                hi: 'डायरी अवलोकन',
               ),
               count: items.length,
               lang: lang,
@@ -346,7 +656,7 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView> {
 
   // --- Header Row ---
   Widget _buildHeader(String lang, int foundCount) {
-    final title = AppTranslations.t('tasks.title', lang: lang);
+    final title = AppTranslations.getNavTitle('diary', lang);
     final subtitle = AppTranslations.t('tasks.subtitle', lang: lang);
 
     return Row(
@@ -900,24 +1210,49 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView> {
             const SizedBox(height: 4),
           ],
 
-          // Location / Office info
-          if ((task.address != null && task.address!.trim().isNotEmpty) ||
-              (task.officeName != null && task.officeName!.trim().isNotEmpty)) ...[
-            Row(
-              children: [
-                const Icon(Icons.location_on_outlined, size: 13, color: Color(0xFF94A3B8)),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: _buildLocalizedLocationText(
-                    task.address ?? task.officeName ?? '',
-                    lang,
-                    style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                    overflow: TextOverflow.ellipsis,
-                  ),
+          // Location / Office info & Edit/Delete actions
+          Row(
+            children: [
+              Expanded(
+                child: ((task.address != null && task.address!.trim().isNotEmpty) ||
+                        (task.officeName != null && task.officeName!.trim().isNotEmpty))
+                    ? Row(
+                        children: [
+                          const Icon(Icons.location_on_outlined, size: 13, color: Color(0xFF94A3B8)),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: _buildLocalizedLocationText(
+                              task.officeName?.trim().isNotEmpty == true
+                                  ? task.officeName!
+                                  : (task.address ?? ''),
+                              lang,
+                              style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      )
+                    : const SizedBox.shrink(),
+              ),
+              InkWell(
+                onTap: () => _openNewTaskDialog(existingTask: task),
+                borderRadius: BorderRadius.circular(6),
+                child: const Padding(
+                  padding: EdgeInsets.all(4),
+                  child: Icon(Icons.edit_outlined, size: 16, color: Color(0xFF64748B)),
                 ),
-              ],
-            ),
-          ],
+              ),
+              const SizedBox(width: 4),
+              InkWell(
+                onTap: () => _confirmDeleteTask(task, lang),
+                borderRadius: BorderRadius.circular(6),
+                child: const Padding(
+                  padding: EdgeInsets.all(4),
+                  child: Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFDC2626)),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );

@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/constants/app_config.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/delta_sync_cache.dart';
 import '../models/diary_entry_model.dart';
@@ -8,6 +10,19 @@ class DiaryRepository {
   final SupabaseClient _client = SupabaseService.instance.client;
 
   String? get _tenantId => SupabaseService.instance.activeTenantId;
+  String get _resolvedTenantId =>
+      (_tenantId != null && _tenantId!.trim().isNotEmpty)
+          ? _tenantId!.trim()
+          : AppConfig.defaultTenantId;
+  String get _cacheKey => 'diary_$_resolvedTenantId';
+
+  @visibleForTesting
+  static Map<String, dynamic> buildDiaryInsertPayload(
+    DiaryEntryModel entry, {
+    required String tenantId,
+  }) {
+    return entry.toJson(tenantId: tenantId.trim());
+  }
 
   Future<List<DiaryEntryModel>> getEntries({
     String? meetingType,
@@ -40,8 +55,7 @@ class DiaryRepository {
         query = query.or('subject.ilike.%$term%,description.ilike.%$term%');
       }
 
-      final cacheKey = 'diary_${_tenantId ?? 'default'}';
-      final response = await DeltaSyncCache.sync(cacheKey, (lastSyncedAt) async {
+      final response = await DeltaSyncCache.sync(_cacheKey, (lastSyncedAt) async {
         var q = query;
         if (lastSyncedAt != null) {
           q = q.gt('updated_at', lastSyncedAt);
@@ -78,8 +92,9 @@ class DiaryRepository {
 
   Future<DiaryEntryModel?> addEntry(DiaryEntryModel entry) async {
     try {
-      final payload = entry.toJson(tenantId: _tenantId);
+      final payload = buildDiaryInsertPayload(entry, tenantId: _resolvedTenantId);
       final response = await _client.from('gb_diary').insert(payload).select().single();
+      await DeltaSyncCache.clear(_cacheKey);
       return DiaryEntryModel.fromJson(response);
     } catch (e) {
       rethrow;
@@ -98,6 +113,7 @@ class DiaryRepository {
       }
 
       await query;
+      await DeltaSyncCache.clear(_cacheKey);
     } catch (e) {
       rethrow;
     }
@@ -112,6 +128,7 @@ class DiaryRepository {
       }
 
       await query;
+      await DeltaSyncCache.clear(_cacheKey);
     } catch (e) {
       rethrow;
     }

@@ -127,7 +127,9 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
     final votersCtrl = TextEditingController(text: (societyToEdit != null && societyToEdit.voterCount > 0) ? societyToEdit.voterCount.toString() : '');
     final favVotersCtrl = TextEditingController(text: (societyToEdit != null && societyToEdit.favourableVoterCount > 0) ? societyToEdit.favourableVoterCount.toString() : '');
     final notesCtrl = TextEditingController(text: societyToEdit?.notes ?? '');
-    String status = societyToEdit?.status ?? 'Active';
+    String status = (societyToEdit?.status == 'Inactive') ? 'Inactive' : 'Active';
+    bool isSaving = false;
+    String? formError;
 
     InputDecoration inputDec({String? hint, String? prefixText}) {
       return InputDecoration(
@@ -602,6 +604,34 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
                           ),
                         ],
                       ),
+                      if (formError != null) ...[
+                        const SizedBox(height: 16),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFFECACA)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.error_outline, size: 18, color: Color(0xFFDC2626)),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  formError!,
+                                  style: const TextStyle(
+                                    color: Color(0xFFB91C1C),
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 24),
 
                       // Action Buttons: Cancel & Save Details
@@ -613,7 +643,7 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
                                 padding: const EdgeInsets.symmetric(vertical: 13),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                               ),
-                              onPressed: () => Navigator.pop(ctx),
+                              onPressed: isSaving ? null : () => Navigator.pop(ctx),
                               child: Text(
                                 AppTranslations.pick(
                                   lang,
@@ -629,96 +659,111 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
                           Expanded(
                             flex: 2,
                             child: ElevatedButton(
-                              onPressed: () async {
-                                final name = nameMrCtrl.text.trim().isNotEmpty ? nameMrCtrl.text.trim() : nameEnCtrl.text.trim();
-                                if (name.isEmpty) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        AppTranslations.pick(
-                                          lang,
-                                          en: 'Please enter society name.',
-                                          mr: 'कृपया सोसायटीचे नाव प्रविष्ट करा.',
-                                          hi: 'कृपया सोसायटी का नाम दर्ज करें।',
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                  return;
-                                }
+                              onPressed: isSaving
+                                  ? null
+                                  : () async {
+                                      final name = nameMrCtrl.text.trim().isNotEmpty ? nameMrCtrl.text.trim() : nameEnCtrl.text.trim();
+                                      if (name.isEmpty) {
+                                        setModalState(() {
+                                          formError = AppTranslations.pick(
+                                            lang,
+                                            en: 'Please enter society name.',
+                                            mr: 'कृपया सोसायटीचे नाव प्रविष्ट करा.',
+                                            hi: 'कृपया सोसायटी का नाम दर्ज करें।',
+                                          );
+                                        });
+                                        return;
+                                      }
 
-                                final vCount = int.tryParse(AppTranslations.normalizeAsciiDigits(votersCtrl.text.trim())) ?? 0;
-                                final favCount = int.tryParse(AppTranslations.normalizeAsciiDigits(favVotersCtrl.text.trim())) ?? 0;
+                                      final vCount = int.tryParse(AppTranslations.normalizeAsciiDigits(votersCtrl.text.trim())) ?? 0;
+                                      final favCount = int.tryParse(AppTranslations.normalizeAsciiDigits(favVotersCtrl.text.trim())) ?? 0;
 
-                                if (favCount > vCount && vCount > 0) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        AppTranslations.pick(
-                                          lang,
-                                          en: 'Favourable voters cannot exceed total voters!',
-                                          mr: 'अनुकूल मतदार एकूण मतदारांपेक्षा जास्त असू शकत नाहीत!',
-                                          hi: 'अनुकूल मतदाता कुल मतदाताओं से अधिक नहीं हो सकते!',
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                  return;
-                                }
+                                      if (favCount > vCount) {
+                                        setModalState(() {
+                                          formError = AppTranslations.pick(
+                                            lang,
+                                            en: 'Favourable voters cannot exceed total voters!',
+                                            mr: 'अनुकूल मतदार एकूण मतदारांपेक्षा जास्त असू शकत नाहीत!',
+                                            hi: 'अनुकूल मतदाता कुल मतदाताओं से अधिक नहीं हो सकते!',
+                                          );
+                                        });
+                                        return;
+                                      }
 
-                                final model = HousingSocietyModel(
-                                  id: societyToEdit?.id ?? 'soc-${DateTime.now().millisecondsSinceEpoch}',
-                                  name: name,
-                                  nameMarathi: nameMrCtrl.text.trim().isNotEmpty ? nameMrCtrl.text.trim() : name,
-                                  nameEnglish: nameEnCtrl.text.trim().isNotEmpty ? nameEnCtrl.text.trim() : name,
-                                  chairmanName: chairmanNameCtrl.text.trim(),
-                                  chairmanMobile: AppTranslations.normalizeAsciiDigits(chairmanPhoneCtrl.text.trim()),
-                                  secretaryName: secretaryNameCtrl.text.trim(),
-                                  secretaryMobile: AppTranslations.normalizeAsciiDigits(secretaryPhoneCtrl.text.trim()),
-                                  voterCount: vCount,
-                                  favourableVoterCount: favCount,
-                                  area: areaCtrl.text.trim(),
-                                  address: addressCtrl.text.trim(),
-                                  notes: notesCtrl.text.trim(),
-                                  status: status,
-                                  createdAt: societyToEdit?.createdAt ?? DateTime.now(),
-                                );
+                                      final chairmanMobile = AppTranslations.normalizeAsciiDigits(
+                                        chairmanPhoneCtrl.text.trim(),
+                                      ).replaceAll(RegExp(r'\D'), '');
+                                      final secretaryMobile = AppTranslations.normalizeAsciiDigits(
+                                        secretaryPhoneCtrl.text.trim(),
+                                      ).replaceAll(RegExp(r'\D'), '');
 
-                                final messenger = ScaffoldMessenger.of(context);
-                                final repo = ref.read(housingSocietyRepoProvider);
-                                if (societyToEdit == null) {
-                                  await repo.addSociety(model);
-                                } else {
-                                  await repo.updateSociety(model);
-                                }
+                                      final model = HousingSocietyModel(
+                                        id: societyToEdit?.id ?? '',
+                                        name: name,
+                                        nameMarathi: nameMrCtrl.text.trim().isNotEmpty ? nameMrCtrl.text.trim() : name,
+                                        nameEnglish: nameEnCtrl.text.trim().isNotEmpty ? nameEnCtrl.text.trim() : name,
+                                        chairmanName: chairmanNameCtrl.text.trim(),
+                                        chairmanMobile: chairmanMobile,
+                                        secretaryName: secretaryNameCtrl.text.trim(),
+                                        secretaryMobile: secretaryMobile,
+                                        voterCount: vCount,
+                                        favourableVoterCount: favCount,
+                                        area: areaCtrl.text.trim(),
+                                        address: addressCtrl.text.trim(),
+                                        notes: notesCtrl.text.trim(),
+                                        status: status,
+                                        createdAt: societyToEdit?.createdAt ?? DateTime.now(),
+                                      );
 
-                                if (ctx.mounted) {
-                                  Navigator.pop(ctx);
-                                }
-                                if (!mounted) return;
-                                _loadData();
+                                      setModalState(() {
+                                        formError = null;
+                                        isSaving = true;
+                                      });
 
-                                messenger.showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      societyToEdit == null
-                                          ? AppTranslations.pick(
-                                              lang,
-                                              en: 'Society registered successfully!',
-                                              mr: 'नवीन सोसायटी नोंदणी यशस्वी झाली!',
-                                              hi: 'सोसायटी सफलतापूर्वक पंजीकृत हो गई!',
-                                            )
-                                          : AppTranslations.pick(
-                                              lang,
-                                              en: 'Details updated successfully!',
-                                              mr: 'माहिती जतन केली!',
-                                              hi: 'विवरण सफलतापूर्वक अपडेट किया गया!',
+                                      final messenger = ScaffoldMessenger.of(this.context);
+                                      final repo = ref.read(housingSocietyRepoProvider);
+                                      try {
+                                        if (societyToEdit == null) {
+                                          await repo.addSociety(model);
+                                        } else {
+                                          await repo.updateSociety(model);
+                                        }
+
+                                        if (ctx.mounted) {
+                                          Navigator.pop(ctx);
+                                        }
+                                        if (!mounted) return;
+                                        _loadData();
+
+                                        messenger.showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              societyToEdit == null
+                                                  ? AppTranslations.pick(
+                                                      lang,
+                                                      en: 'Society registered successfully!',
+                                                      mr: 'नवीन सोसायटी नोंदणी यशस्वी झाली!',
+                                                      hi: 'सोसायटी सफलतापूर्वक पंजीकृत हो गई!',
+                                                    )
+                                                  : AppTranslations.pick(
+                                                      lang,
+                                                      en: 'Details updated successfully!',
+                                                      mr: 'माहिती जतन केली!',
+                                                      hi: 'विवरण सफलतापूर्वक अपडेट किया गया!',
+                                                    ),
                                             ),
-                                    ),
-                                    backgroundColor: const Color(0xFF16A34A),
-                                  ),
-                                );
-                              },
+                                            backgroundColor: const Color(0xFF16A34A),
+                                          ),
+                                        );
+                                      } catch (e) {
+                                        if (ctx.mounted) {
+                                          setModalState(() {
+                                            isSaving = false;
+                                            formError = e.toString().replaceFirst('Exception: ', '');
+                                          });
+                                        }
+                                      }
+                                    },
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xFF0284C7),
                                 foregroundColor: Colors.white,
@@ -726,22 +771,31 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
                                 padding: const EdgeInsets.symmetric(vertical: 13),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                               ),
-                              child: Text(
-                                societyToEdit == null
-                                    ? AppTranslations.pick(
-                                        lang,
-                                        en: 'Save Details',
-                                        mr: 'माहिती जतन करा',
-                                        hi: 'विवरण सहेजें',
-                                      )
-                                    : AppTranslations.pick(
-                                        lang,
-                                        en: 'Save Changes',
-                                        mr: 'बदल जतन करा',
-                                        hi: 'बदलाव सहेजें',
+                              child: isSaving
+                                  ? const SizedBox(
+                                      height: 18,
+                                      width: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
                                       ),
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                              ),
+                                    )
+                                  : Text(
+                                      societyToEdit == null
+                                          ? AppTranslations.pick(
+                                              lang,
+                                              en: 'Save Details',
+                                              mr: 'माहिती जतन करा',
+                                              hi: 'विवरण सहेजें',
+                                            )
+                                          : AppTranslations.pick(
+                                              lang,
+                                              en: 'Save Changes',
+                                              mr: 'बदल जतन करा',
+                                              hi: 'बदलाव सहेजें',
+                                            ),
+                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                    ),
                             ),
                           ),
                         ],

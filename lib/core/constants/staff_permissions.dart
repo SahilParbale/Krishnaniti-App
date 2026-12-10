@@ -24,7 +24,7 @@ List<StaffPermissionOption> getAllStaffPermissions(String lang) {
     ),
     StaffPermissionOption(
       id: 'tasks',
-      label: AppTranslations.pick(lang, en: 'Task Management', mr: 'कामे व कार्ये', hi: 'कार्य प्रबंधन'),
+      label: AppTranslations.pick(lang, en: 'Diary', mr: 'दैनंदिनी', hi: 'डायरी'),
     ),
     StaffPermissionOption(
       id: 'visitors',

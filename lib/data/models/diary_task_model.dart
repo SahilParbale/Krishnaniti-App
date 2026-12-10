@@ -89,20 +89,35 @@ class DiaryTaskModel {
     );
   }
 
+  static final RegExp _uuidRegex = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
   Map<String, dynamic> toJson({String? tenantId}) {
+    final cleanTime = dueTime?.trim();
+    final cleanStaffId = assignedStaffId?.trim();
+    final validStaffId =
+        (cleanStaffId != null && _uuidRegex.hasMatch(cleanStaffId)) ? cleanStaffId : null;
+    final cleanStaffName = assignedStaffName?.trim();
+    final cleanAddress = address?.trim();
+    final cleanOffice = officeName?.trim();
+    final cleanMeetPerson = meetPersonName?.trim();
+
     return {
-      'title': title,
-      'description': description,
+      'title': title.trim(),
+      'description': description?.trim() ?? '',
       'priority': priority,
       'status': status,
       'due_date': dueDate != null ? DateFormat('yyyy-MM-dd').format(dueDate!) : null,
-      'due_time': dueTime,
-      'address': address,
-      'office_name': officeName,
-      'meet_person_name': meetPersonName,
-      'assigned_staff_id': assignedStaffId,
-      'assigned_to': assignedStaffName,
-      if (tenantId != null) 'tenant_id': tenantId,
+      'due_time': (cleanTime != null && cleanTime.isNotEmpty) ? cleanTime : null,
+      'address': (cleanAddress != null && cleanAddress.isNotEmpty) ? cleanAddress : '',
+      'office_name': (cleanOffice != null && cleanOffice.isNotEmpty) ? cleanOffice : '',
+      'meet_person_name':
+          (cleanMeetPerson != null && cleanMeetPerson.isNotEmpty) ? cleanMeetPerson : '',
+      'assigned_staff_id': validStaffId,
+      'assigned_to':
+          (cleanStaffName != null && cleanStaffName.isNotEmpty) ? cleanStaffName : '',
+      if (tenantId != null && tenantId.trim().isNotEmpty) 'tenant_id': tenantId.trim(),
     };
   }
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/translation_service.dart';
@@ -7,7 +8,9 @@ import '../../common/desktop_overview_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../data/models/sadasya_model.dart';
+import '../../../../data/models/voter_model.dart';
 import '../../../../data/repositories/sadasya_repository.dart';
+import '../../../../data/repositories/voters_repository.dart';
 import '../../../screens/sadasya/sadasya_report_generator.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
@@ -89,295 +92,814 @@ class _DesktopSadasyaViewState extends ConsumerState<DesktopSadasyaView> {
   }
 
   void _showAddEditModal({SadasyaModel? item}) {
-    final nameController = TextEditingController(text: item?.name ?? '');
-    final mobileController = TextEditingController(text: item?.mobile ?? '');
-    final ageController = TextEditingController(text: item != null && item.age > 0 ? item.age.toString() : '');
-    final areaController = TextEditingController(text: item?.area ?? 'Ward 12');
-    final addressController = TextEditingController(text: item?.address ?? '');
-    final roleController = TextEditingController(text: item?.role ?? 'Active Worker');
-    bool isVoter = item?.isVoter ?? true;
-    final voterIdController = TextEditingController(text: item?.voterId ?? '');
+    final existingName = item != null ? item.displayName.trim() : '';
+    final parts = existingName.isNotEmpty ? existingName.split(RegExp(r'\s+')) : <String>[];
+    final initFirst = parts.isNotEmpty ? parts[0] : '';
+    final initMiddle = parts.length >= 3 ? parts[1] : '';
+    final initLast = parts.length == 2
+        ? parts[1]
+        : (parts.length >= 3 ? parts.sublist(2).join(' ') : '');
+
+    final firstNameController = TextEditingController(text: initFirst);
+    final middleNameController = TextEditingController(text: initMiddle);
+    final lastNameController = TextEditingController(text: initLast);
+    final mobileController = TextEditingController(
+      text: item != null ? SadasyaRepository.extractLocalMobileDigits(item.mobile) : '',
+    );
+    final ageController = TextEditingController(
+      text: item != null && item.age > 0 ? item.age.toString() : '',
+    );
+    String manualGender =
+        (item != null && const ['M', 'F', 'O'].contains(item.gender.toUpperCase()))
+            ? item.gender.toUpperCase()
+            : '';
+    final wardController = TextEditingController(text: item?.ward ?? '');
+    final areaController = TextEditingController(text: item?.area ?? '');
+    final addressController = TextEditingController(text: item?.displayAddress ?? '');
+
+    String activeTab = item != null ? 'manual' : 'search'; // 'search' | 'manual'
+    bool isSaving = false;
+
+    // Voter Search Tab state
+    final voterNameCtrl = TextEditingController();
+    final voterAgeCtrl = TextEditingController();
+    String voterGenderFilter = '';
+    List<VoterModel> voterResults = [];
+    bool searchingVoters = false;
+    VoterModel? selectedVoter;
+    final confirmMobileCtrl = TextEditingController();
+    final confirmAreaCtrl = TextEditingController();
+    Timer? debounce;
 
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
+          Future<void> runVoterSearch() async {
+            final q = AppTranslations.normalizeAsciiDigits(voterNameCtrl.text.trim());
+            final ageStr = AppTranslations.normalizeAsciiDigits(voterAgeCtrl.text.trim());
+            if (q.isEmpty && ageStr.isEmpty && voterGenderFilter.isEmpty) {
+              setModalState(() => voterResults = []);
+              return;
+            }
+            setModalState(() => searchingVoters = true);
+            try {
+              final results = await ref.read(votersRepoProvider).searchVoters(
+                    query: q.isNotEmpty ? q : null,
+                    genderFilter: voterGenderFilter.isNotEmpty ? voterGenderFilter : null,
+                    ageRangeFilter: ageStr.isNotEmpty ? ageStr : null,
+                    pageSize: 30,
+                  );
+              if (ctx.mounted) {
+                setModalState(() {
+                  voterResults = results;
+                  searchingVoters = false;
+                });
+              }
+            } catch (_) {
+              if (ctx.mounted) setModalState(() => searchingVoters = false);
+            }
+          }
+
+          void scheduleVoterSearch() {
+            debounce?.cancel();
+            debounce = Timer(const Duration(milliseconds: 400), runVoterSearch);
+          }
+
           return ValueListenableBuilder<String>(
             valueListenable: appLanguageValueNotifier,
             builder: (ctx, lang, _) {
+              final showPrimaryAction = item != null || activeTab == 'manual' || selectedVoter != null;
               return DesktopModalDialog(
                 title: item == null
                     ? AppTranslations.pick(lang, en: 'Add Member', mr: 'सदस्य जोडा', hi: 'सदस्य जोड़ें')
-                    : AppTranslations.pick(lang, en: 'Edit Member Details', mr: 'सदस्य माहिती संपादित करा', hi: 'सदस्य विवरण संपादित करें'),
+                    : AppTranslations.pick(lang, en: 'Edit Member', mr: 'सदस्य संपादित करा', hi: 'सदस्य संपादित करें'),
                 subtitle: AppTranslations.pick(
                   lang,
-                  en: 'Manage party members, active karyakartas and volunteers',
-                  mr: 'पक्षाचे सदस्य, सक्रिय कार्यकर्ते आणि स्वयंसेवक व्यवस्थापित करा',
-                  hi: 'पार्टी सदस्यों, सक्रिय कार्यकर्ताओं और स्वयंसेवकों को प्रबंधित करें',
+                  en: 'Search registered voters or register a new Sadasya manually',
+                  mr: 'नोंदणीकृत मतदार शोधा किंवा स्वतः नवीन सदस्य नोंदवा',
+                  hi: 'पंजीकृत मतदाता खोजें या मैन्युअल रूप से नया सदस्य दर्ज करें',
                 ),
                 icon: Icons.people_alt_rounded,
-                width: 600,
-                onClose: () => Navigator.pop(ctx),
+                width: 620,
+                onClose: () {
+                  debounce?.cancel();
+                  Navigator.pop(ctx);
+                },
                 actions: [
                   DesktopModalDialog.cancelButton(ctx),
-                  const SizedBox(width: 12),
-                  DesktopModalDialog.primaryButton(
-                    text: item == null
-                        ? AppTranslations.pick(lang, en: 'Add Member', mr: 'सदस्य जोडा', hi: 'सदस्य जोड़ें')
-                        : AppTranslations.pick(lang, en: 'Save Changes', mr: 'बदल जतन करा', hi: 'परिवर्तन सहेजें'),
-                    onPressed: () async {
-                      if (nameController.text.trim().isEmpty) return;
-                      final cleanAge = AppTranslations.normalizeAsciiDigits(ageController.text.trim());
-                      final cleanMobile = AppTranslations.normalizeAsciiDigits(mobileController.text.trim());
-                      final newSadasya = SadasyaModel(
-                        id: item?.id ?? 'sad-${DateTime.now().millisecondsSinceEpoch}',
-                        name: nameController.text.trim(),
-                        nameMarathi: item?.nameMarathi ?? nameController.text.trim(),
-                        mobile: cleanMobile,
-                        age: int.tryParse(cleanAge) ?? 0,
-                        area: areaController.text.trim(),
-                        address: addressController.text.trim(),
-                        role: roleController.text.trim(),
-                        isVoter: isVoter,
-                        voterId: isVoter ? voterIdController.text.trim() : null,
-                        registeredAt: item?.registeredAt ?? DateTime.now(),
-                      );
+                  if (showPrimaryAction) ...[
+                    const SizedBox(width: 12),
+                    DesktopModalDialog.primaryButton(
+                      text: isSaving
+                          ? AppTranslations.pick(lang, en: 'Saving...', mr: 'जतन होत आहे...', hi: 'सहेजा जा रहा है...')
+                          : item != null
+                              ? AppTranslations.pick(lang, en: 'Update Member', mr: 'सदस्य अपडेट करा', hi: 'सदस्य अपडेट करें')
+                              : (activeTab == 'search'
+                                  ? AppTranslations.pick(lang, en: 'Confirm & Add', mr: 'निश्चित करून जोडा', hi: 'पुष्टि करें और जोड़ें')
+                                  : AppTranslations.pick(lang, en: 'Add Member', mr: 'सदस्य जोडा', hi: 'सदस्य जोड़ें')),
+                      onPressed: isSaving
+                          ? () {}
+                          : () async {
+                              final repo = ref.read(sadasyaRepoProvider);
+                              if (item == null && activeTab == 'search' && selectedVoter != null) {
+                                final digits = SadasyaRepository.extractLocalMobileDigits(
+                                  confirmMobileCtrl.text,
+                                );
+                                if (digits.length != 10) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        AppTranslations.pick(
+                                          lang,
+                                          en: 'Please enter valid 10-digit mobile number',
+                                          mr: 'कृपया वैध १० अंकी मोबाईल नंबर भरा',
+                                          hi: 'कृपया मान्य १० अंकों का मोबाइल नंबर दर्ज करें',
+                                        ),
+                                      ),
+                                      backgroundColor: const Color(0xFFDC2626),
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                  return;
+                                }
+                                setModalState(() => isSaving = true);
+                                try {
+                                  final v = selectedVoter!;
+                                  final newMember = SadasyaModel(
+                                    id: '',
+                                    name: v.displayName,
+                                    nameMarathi: v.nameMarathi,
+                                    nameEnglish: v.nameEnglish,
+                                    mobile: SadasyaRepository.formatMobileForDb(digits),
+                                    age: v.age,
+                                    gender: v.gender,
+                                    area: confirmAreaCtrl.text.trim(),
+                                    address: v.address,
+                                    addressMarathi: v.address,
+                                    addressEnglish: v.address,
+                                    isVoter: true,
+                                    voterId: v.epicNo,
+                                    linkedVoterId: v.id,
+                                    status: 'Active',
+                                    registeredAt: DateTime.now(),
+                                  );
+                                  await repo.addSadasya(newMember);
+                                  debounce?.cancel();
+                                  if (ctx.mounted) Navigator.pop(ctx);
+                                  await _fetchSadasyas();
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          AppTranslations.pick(
+                                            lang,
+                                            en: 'Member added successfully!',
+                                            mr: 'सदस्य यशस्वीरित्या जोडला गेला!',
+                                            hi: 'सदस्य सफलतापूर्वक जोड़ा गया!',
+                                          ),
+                                        ),
+                                        backgroundColor: const Color(0xFF16A34A),
+                                        behavior: SnackBarBehavior.floating,
+                                      ),
+                                    );
+                                  }
+                                } catch (e) {
+                                  if (ctx.mounted) setModalState(() => isSaving = false);
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text('Failed to add member: $e'),
+                                        backgroundColor: const Color(0xFFDC2626),
+                                        behavior: SnackBarBehavior.floating,
+                                      ),
+                                    );
+                                  }
+                                }
+                                return;
+                              }
 
-                      final repo = ref.read(sadasyaRepoProvider);
-                      if (item == null) {
-                        await repo.addSadasya(newSadasya);
-                      } else {
-                        await repo.updateSadasya(newSadasya);
-                      }
-                      if (ctx.mounted) Navigator.pop(ctx);
-                      _fetchSadasyas();
-                    },
-                  ),
+                              // Manual Entry / Edit
+                              final fName = firstNameController.text.trim();
+                              final mName = middleNameController.text.trim();
+                              final lName = lastNameController.text.trim();
+                              final fullName = [fName, mName, lName].where((p) => p.isNotEmpty).join(' ');
+                              final ageInt = int.tryParse(
+                                AppTranslations.normalizeAsciiDigits(ageController.text.trim()),
+                              );
+                              final address = addressController.text.trim();
+
+                              if (fName.isEmpty || lName.isEmpty || ageInt == null || ageInt < 18 || address.isEmpty) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      AppTranslations.pick(
+                                        lang,
+                                        en: 'Please fill First Name, Last Name, Age (18+), and Address',
+                                        mr: 'कृपया पहिले नाव, आडनाव, वय (१८+) आणि पत्ता भरा',
+                                        hi: 'कृपया पहला नाम, उपनाम, आयु (१८+) और पता भरें',
+                                      ),
+                                    ),
+                                    backgroundColor: const Color(0xFFDC2626),
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
+                                return;
+                              }
+
+                              final mobileDigits = SadasyaRepository.extractLocalMobileDigits(
+                                mobileController.text,
+                              );
+                              if (mobileController.text.trim().isNotEmpty && mobileDigits.length != 10) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      AppTranslations.pick(
+                                        lang,
+                                        en: 'Please enter valid 10-digit mobile number',
+                                        mr: 'कृपया वैध १० अंकी मोबाईल नंबर भरा',
+                                        hi: 'कृपया मान्य १० अंकों का मोबाइल नंबर दर्ज करें',
+                                      ),
+                                    ),
+                                    backgroundColor: const Color(0xFFDC2626),
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
+                                return;
+                              }
+
+                              setModalState(() => isSaving = true);
+                              try {
+                                final newSadasya = SadasyaModel(
+                                  id: item?.id ?? '',
+                                  name: fullName,
+                                  nameMarathi: fullName,
+                                  nameEnglish: fullName,
+                                  mobile: mobileDigits.isNotEmpty
+                                      ? SadasyaRepository.formatMobileForDb(mobileDigits)
+                                      : '',
+                                  age: ageInt,
+                                  gender: manualGender,
+                                  ward: AppTranslations.normalizeAsciiDigits(wardController.text.trim()),
+                                  area: areaController.text.trim(),
+                                  address: address,
+                                  addressMarathi: address,
+                                  addressEnglish: address,
+                                  isVoter: item?.isVoter ?? false,
+                                  voterId: item?.voterId,
+                                  linkedVoterId: item?.linkedVoterId,
+                                  status: item?.status ?? 'Active',
+                                  registeredAt: item?.registeredAt ?? DateTime.now(),
+                                );
+
+                                if (item == null) {
+                                  await repo.addSadasya(newSadasya);
+                                } else {
+                                  await repo.updateSadasya(newSadasya);
+                                }
+                                debounce?.cancel();
+                                if (ctx.mounted) Navigator.pop(ctx);
+                                await _fetchSadasyas();
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        item == null
+                                            ? AppTranslations.pick(
+                                                lang,
+                                                en: 'Member added successfully!',
+                                                mr: 'सदस्य यशस्वीरित्या जोडला गेला!',
+                                                hi: 'सदस्य सफलतापूर्वक जोड़ा गया!',
+                                              )
+                                            : AppTranslations.pick(
+                                                lang,
+                                                en: 'Member updated successfully!',
+                                                mr: 'सदस्य माहिती अद्यतनित केली!',
+                                                hi: 'सदस्य विवरण सफलतापूर्वक अपडेट किया गया!',
+                                              ),
+                                      ),
+                                      backgroundColor: const Color(0xFF16A34A),
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                }
+                              } catch (e) {
+                                if (ctx.mounted) setModalState(() => isSaving = false);
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Failed to save member: $e'),
+                                      backgroundColor: const Color(0xFFDC2626),
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                }
+                              }
+                            },
+                    ),
+                  ],
                 ],
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Name
-                    Text(
-                      AppTranslations.pick(lang, en: 'Full Name *', mr: 'पूर्ण नाव *', hi: 'पूरा नाम *'),
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                    ),
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: nameController,
-                      decoration: InputDecoration(
-                        hintText: AppTranslations.pick(
-                          lang,
-                          en: 'e.g. Rahul S. Patil...',
-                          mr: 'उदा. राहुल सं. पाटील...',
-                          hi: 'जैसे राहुल एस. पाटिल...',
+                    if (item == null) ...[
+                      // Tabs matching Web SadasyaList.tsx (Search Voter | Manual Entry)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 16),
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                        hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                        focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                        fillColor: const Color(0xFFF8FAFC),
-                        filled: true,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Mobile & Age
-                    Row(
-                      children: [
-                        Expanded(
-                          flex: 2,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                AppTranslations.pick(lang, en: 'Mobile *', mr: 'मोबाईल *', hi: 'मोबाइल *'),
-                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                              ),
-                              const SizedBox(height: 6),
-                              TextField(
-                                controller: mobileController,
-                                keyboardType: TextInputType.phone,
-                                decoration: InputDecoration(
-                                  hintText: AppTranslations.formatDigits('98XXXXXXXX', lang),
-                                  hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                  focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                                  fillColor: const Color(0xFFF8FAFC),
-                                  filled: true,
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                AppTranslations.pick(lang, en: 'Age', mr: 'वय', hi: 'आयु'),
-                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                              ),
-                              const SizedBox(height: 6),
-                              TextField(
-                                controller: ageController,
-                                keyboardType: TextInputType.number,
-                                decoration: InputDecoration(
-                                  hintText: AppTranslations.formatDigits('32', lang),
-                                  hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                  focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                                  fillColor: const Color(0xFFF8FAFC),
-                                  filled: true,
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Area & Role
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                AppTranslations.pick(lang, en: 'Ward / Area', mr: 'प्रभाग / परिसर', hi: 'वार्ड / क्षेत्र'),
-                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                              ),
-                              const SizedBox(height: 6),
-                              TextField(
-                                controller: areaController,
-                                decoration: InputDecoration(
-                                  hintText: AppTranslations.pick(
-                                    lang,
-                                    en: 'e.g. Shastri Nagar',
-                                    mr: 'उदा. शास्त्री नगर',
-                                    hi: 'जैसे शास्त्री नगर',
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: InkWell(
+                                onTap: () => setModalState(() => activeTab = 'search'),
+                                borderRadius: BorderRadius.circular(8),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: activeTab == 'search' ? Colors.white : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(8),
                                   ),
-                                  hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                  focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                                  fillColor: const Color(0xFFF8FAFC),
-                                  filled: true,
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                AppTranslations.pick(lang, en: 'Role / Responsibility', mr: 'पद / जबाबदारी', hi: 'पद / जिम्मेदारी'),
-                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                              ),
-                              const SizedBox(height: 6),
-                              TextField(
-                                controller: roleController,
-                                decoration: InputDecoration(
-                                  hintText: AppTranslations.pick(
-                                    lang,
-                                    en: 'e.g. Booth In-charge',
-                                    mr: 'उदा. बूथ प्रमुख',
-                                    hi: 'जैसे बूथ प्रमुख',
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    AppTranslations.pick(lang, en: 'Search Voter', mr: 'मतदार शोधा', hi: 'मतदाता खोजें'),
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold,
+                                      color: activeTab == 'search' ? const Color(0xFF0284C7) : const Color(0xFF64748B),
+                                    ),
                                   ),
-                                  hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                  focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                                  fillColor: const Color(0xFFF8FAFC),
-                                  filled: true,
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                                 ),
+                              ),
+                            ),
+                            Expanded(
+                              child: InkWell(
+                                onTap: () => setModalState(() => activeTab = 'manual'),
+                                borderRadius: BorderRadius.circular(8),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: activeTab == 'manual' ? Colors.white : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    AppTranslations.pick(lang, en: 'Manual Entry', mr: 'स्वतः नोंदणी', hi: 'मैन्युअल प्रविष्टि'),
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold,
+                                      color: activeTab == 'manual' ? const Color(0xFF0284C7) : const Color(0xFF64748B),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+
+                    if (item == null && activeTab == 'search') ...[
+                      if (selectedVoter != null) ...[
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF0F9FF),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFBAE6FD)),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      selectedVoter!.displayName,
+                                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'EPIC: ${selectedVoter!.epicNo} • ${selectedVoter!.address}',
+                                      style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: () => setModalState(() => selectedVoter = null),
+                                child: Text(AppTranslations.pick(lang, en: 'Change', mr: 'बदला', hi: 'बदलें')),
                               ),
                             ],
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Address
-                    Text(
-                      AppTranslations.pick(lang, en: 'Address', mr: 'पत्ता', hi: 'पता'),
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                    ),
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: addressController,
-                      maxLines: 2,
-                      decoration: InputDecoration(
-                        hintText: AppTranslations.pick(
-                          lang,
-                          en: 'Residential address and landmark...',
-                          mr: 'निवासी पत्ता आणि जवळची खूण...',
-                          hi: 'निवासी पता और नजदीकी पहचान...',
-                        ),
-                        hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                        focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                        fillColor: const Color(0xFFF8FAFC),
-                        filled: true,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Voter Checkbox & EPIC
-                    Row(
-                      children: [
-                        Checkbox(
-                          value: isVoter,
-                          onChanged: (val) => setModalState(() => isVoter = val ?? true),
-                          activeColor: const Color(0xFF0284C7),
-                        ),
+                        const SizedBox(height: 16),
                         Text(
-                          AppTranslations.pick(
-                            lang,
-                            en: 'Is Registered Voter in Ward',
-                            mr: 'प्रभागात नोंदणीकृत मतदार आहे का?',
-                            hi: 'क्या वार्ड में पंजीकृत मतदाता हैं?',
-                          ),
+                          AppTranslations.pick(lang, en: 'Mobile Number *', mr: 'मोबाईल क्रमांक *', hi: 'मोबाइल नंबर *'),
                           style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                         ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            Container(
+                              height: 48,
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF1F5F9),
+                                border: Border.all(color: AppColors.slate200),
+                                borderRadius: const BorderRadius.horizontal(left: Radius.circular(10)),
+                              ),
+                              child: Text(
+                                '+${AppTranslations.formatDigits("91", lang)}',
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                              ),
+                            ),
+                            Expanded(
+                              child: TextField(
+                                controller: confirmMobileCtrl,
+                                keyboardType: TextInputType.phone,
+                                maxLength: 10,
+                                decoration: InputDecoration(
+                                  counterText: '',
+                                  hintText: AppTranslations.formatDigits('9876543210', lang),
+                                  fillColor: const Color(0xFFF8FAFC),
+                                  filled: true,
+                                  border: const OutlineInputBorder(
+                                    borderRadius: BorderRadius.horizontal(right: Radius.circular(10)),
+                                    borderSide: BorderSide(color: AppColors.slate200),
+                                  ),
+                                  enabledBorder: const OutlineInputBorder(
+                                    borderRadius: BorderRadius.horizontal(right: Radius.circular(10)),
+                                    borderSide: BorderSide(color: AppColors.slate200),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          AppTranslations.pick(lang, en: 'Area / Colony', mr: 'परिसर / कॉलनी', hi: 'क्षेत्र / कॉलोनी'),
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                        ),
+                        const SizedBox(height: 6),
+                        TextField(
+                          controller: confirmAreaCtrl,
+                          decoration: InputDecoration(
+                            hintText: AppTranslations.pick(lang, en: 'Enter Area / Colony Name', mr: 'परिसर / कॉलनीचे नाव प्रविष्ट करा', hi: 'क्षेत्र / कॉलोनी का नाम दर्ज करें'),
+                            fillColor: const Color(0xFFF8FAFC),
+                            filled: true,
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                          ),
+                        ),
+                      ] else ...[
+                        TextField(
+                          controller: voterNameCtrl,
+                          onChanged: (_) => scheduleVoterSearch(),
+                          decoration: InputDecoration(
+                            hintText: AppTranslations.pick(lang, en: 'Search by voter name, EPIC No. or mobile...', mr: 'नाव, EPIC नंबर किंवा मोबाईलने शोधा...', hi: 'नाम, EPIC नंबर या मोबाइल से खोजें...'),
+                            prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF64748B)),
+                            fillColor: const Color(0xFFF8FAFC),
+                            filled: true,
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: voterAgeCtrl,
+                                onChanged: (_) => scheduleVoterSearch(),
+                                decoration: InputDecoration(
+                                  hintText: AppTranslations.pick(lang, en: 'Age or Range (e.g. 25-40)', mr: 'वय (उदा. २५-४०)', hi: 'आयु (जैसे २५-४०)'),
+                                  fillColor: const Color(0xFFF8FAFC),
+                                  filled: true,
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: AppDropdown<String>(
+                                value: voterGenderFilter,
+                                height: 44,
+                                backgroundColor: const Color(0xFFF8FAFC),
+                                borderColor: const Color(0xFFE2E8F0),
+                                items: [
+                                  DropdownMenuItem(value: '', child: Text(AppTranslations.pick(lang, en: 'All Genders', mr: 'सर्व लिंग', hi: 'सभी लिंग'))),
+                                  DropdownMenuItem(value: 'M', child: Text(AppTranslations.getGender('M', lang))),
+                                  DropdownMenuItem(value: 'F', child: Text(AppTranslations.getGender('F', lang))),
+                                  DropdownMenuItem(value: 'O', child: Text(AppTranslations.getGender('O', lang))),
+                                ],
+                                onChanged: (val) {
+                                  setModalState(() => voterGenderFilter = val ?? '');
+                                  runVoterSearch();
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Container(
+                          height: 220,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: searchingVoters
+                              ? const Center(child: CircularProgressIndicator())
+                              : voterResults.isEmpty
+                                  ? Center(
+                                      child: Text(
+                                        AppTranslations.pick(lang, en: 'Search voters by name, EPIC, age or gender', mr: 'मतदार शोधण्यासाठी वरील चौकटीत माहिती टाका', hi: 'मतदाता खोजने के लिए ऊपर जानकारी दर्ज करें'),
+                                        style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                                      ),
+                                    )
+                                  : ListView.separated(
+                                      itemCount: voterResults.length,
+                                      separatorBuilder: (_, _) => const Divider(height: 1),
+                                      itemBuilder: (context, idx) {
+                                        final v = voterResults[idx];
+                                        return ListTile(
+                                          title: Text(v.displayName, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                                          subtitle: Text('EPIC: ${v.epicNo} • Age: ${v.age} • ${v.address}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                                          trailing: const Icon(Icons.add_circle_outline_rounded, color: Color(0xFF0284C7)),
+                                          onTap: () {
+                                            setModalState(() {
+                                              selectedVoter = v;
+                                              confirmMobileCtrl.text = SadasyaRepository.extractLocalMobileDigits(v.mobile ?? '');
+                                              confirmAreaCtrl.clear();
+                                            });
+                                          },
+                                        );
+                                      },
+                                    ),
+                        ),
                       ],
-                    ),
-                    if (isVoter) ...[
+                    ] else ...[
+                      // Manual Entry / Edit Form matching Web SadasyaList.tsx (L1222-1321)
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  AppTranslations.pick(lang, en: 'First Name *', mr: 'पहिले नाव *', hi: 'पहला नाम *'),
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                                ),
+                                const SizedBox(height: 6),
+                                TextField(
+                                  controller: firstNameController,
+                                  decoration: InputDecoration(
+                                    hintText: AppTranslations.pick(lang, en: 'e.g. Rahul', mr: 'उदा. राहुल', hi: 'जैसे राहुल'),
+                                    fillColor: const Color(0xFFF8FAFC),
+                                    filled: true,
+                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  AppTranslations.pick(lang, en: 'Middle Name', mr: 'मधले नाव', hi: 'मध्य नाम'),
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                                ),
+                                const SizedBox(height: 6),
+                                TextField(
+                                  controller: middleNameController,
+                                  decoration: InputDecoration(
+                                    fillColor: const Color(0xFFF8FAFC),
+                                    filled: true,
+                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  AppTranslations.pick(lang, en: 'Last Name *', mr: 'आडनाव *', hi: 'उपनाम *'),
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                                ),
+                                const SizedBox(height: 6),
+                                TextField(
+                                  controller: lastNameController,
+                                  decoration: InputDecoration(
+                                    hintText: AppTranslations.pick(lang, en: 'e.g. Patil', mr: 'उदा. पाटील', hi: 'जैसे पाटिल'),
+                                    fillColor: const Color(0xFFF8FAFC),
+                                    filled: true,
+                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+
+                      // Mobile & Age & Gender
+                      Row(
+                        children: [
+                          Expanded(
+                            flex: 2,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  AppTranslations.pick(lang, en: 'Mobile', mr: 'मोबाईल', hi: 'मोबाइल'),
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                                ),
+                                const SizedBox(height: 6),
+                                Row(
+                                  children: [
+                                    Container(
+                                      height: 48,
+                                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF1F5F9),
+                                        border: Border.all(color: AppColors.slate200),
+                                        borderRadius: const BorderRadius.horizontal(left: Radius.circular(10)),
+                                      ),
+                                      child: Text(
+                                        '+${AppTranslations.formatDigits("91", lang)}',
+                                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: TextField(
+                                        controller: mobileController,
+                                        keyboardType: TextInputType.phone,
+                                        maxLength: 10,
+                                        decoration: InputDecoration(
+                                          counterText: '',
+                                          hintText: AppTranslations.formatDigits('9876543210', lang),
+                                          fillColor: const Color(0xFFF8FAFC),
+                                          filled: true,
+                                          border: const OutlineInputBorder(
+                                            borderRadius: BorderRadius.horizontal(right: Radius.circular(10)),
+                                            borderSide: BorderSide(color: AppColors.slate200),
+                                          ),
+                                          enabledBorder: const OutlineInputBorder(
+                                            borderRadius: BorderRadius.horizontal(right: Radius.circular(10)),
+                                            borderSide: BorderSide(color: AppColors.slate200),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  AppTranslations.pick(lang, en: 'Age (18+) *', mr: 'वय (१८+) *', hi: 'आयु (१८+) *'),
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                                ),
+                                const SizedBox(height: 6),
+                                TextField(
+                                  controller: ageController,
+                                  keyboardType: TextInputType.number,
+                                  decoration: InputDecoration(
+                                    hintText: AppTranslations.formatDigits('32', lang),
+                                    fillColor: const Color(0xFFF8FAFC),
+                                    filled: true,
+                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  AppTranslations.pick(lang, en: 'Gender', mr: 'लिंग', hi: 'लिंग'),
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                                ),
+                                const SizedBox(height: 6),
+                                AppDropdown<String>(
+                                  value: manualGender,
+                                  height: 48,
+                                  backgroundColor: const Color(0xFFF8FAFC),
+                                  borderColor: const Color(0xFFE2E8F0),
+                                  items: [
+                                    DropdownMenuItem(value: '', child: Text(AppTranslations.pick(lang, en: 'Select', mr: 'निवडा', hi: 'चुनें'))),
+                                    DropdownMenuItem(value: 'M', child: Text(AppTranslations.getGender('M', lang))),
+                                    DropdownMenuItem(value: 'F', child: Text(AppTranslations.getGender('F', lang))),
+                                    DropdownMenuItem(value: 'O', child: Text(AppTranslations.getGender('O', lang))),
+                                  ],
+                                  onChanged: (val) => setModalState(() => manualGender = val ?? ''),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+
+                      // Ward & Area
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  AppTranslations.pick(lang, en: 'Ward', mr: 'प्रभाग', hi: 'वार्ड'),
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                                ),
+                                const SizedBox(height: 6),
+                                TextField(
+                                  controller: wardController,
+                                  decoration: InputDecoration(
+                                    hintText: AppTranslations.pick(lang, en: 'Enter Ward No.', mr: 'प्रभाग क्रमांक', hi: 'वार्ड संख्या'),
+                                    fillColor: const Color(0xFFF8FAFC),
+                                    filled: true,
+                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  AppTranslations.pick(lang, en: 'Area / Colony', mr: 'परिसर / कॉलनी', hi: 'क्षेत्र / कॉलोनी'),
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                                ),
+                                const SizedBox(height: 6),
+                                TextField(
+                                  controller: areaController,
+                                  decoration: InputDecoration(
+                                    hintText: AppTranslations.pick(lang, en: 'Enter Area / Colony', mr: 'परिसर / कॉलनी', hi: 'क्षेत्र / कॉलोनी'),
+                                    fillColor: const Color(0xFFF8FAFC),
+                                    filled: true,
+                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+
+                      // Address
+                      Text(
+                        AppTranslations.pick(lang, en: 'Address *', mr: 'पत्ता *', hi: 'पता *'),
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                      ),
                       const SizedBox(height: 6),
                       TextField(
-                        controller: voterIdController,
+                        controller: addressController,
+                        maxLines: 2,
                         decoration: InputDecoration(
-                          hintText: AppTranslations.pick(
-                            lang,
-                            en: 'EPIC No. (e.g. MH/12/345/678901)',
-                            mr: 'मतदार ओळखपत्र क्र. (उदा. MH/12/345/678901)',
-                            hi: 'ईपीआईसी नंबर (जैसे MH/12/345/678901)',
-                          ),
-                          hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                          focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
+                          hintText: AppTranslations.pick(lang, en: 'Residential address...', mr: 'निवासी पत्ता...', hi: 'निवासी पता...'),
                           fillColor: const Color(0xFFF8FAFC),
                           filled: true,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
                         ),
                       ),
                     ],
@@ -424,10 +946,22 @@ class _DesktopSadasyaViewState extends ConsumerState<DesktopSadasyaView> {
             ),
             ElevatedButton(
               onPressed: () async {
-                final repo = ref.read(sadasyaRepoProvider);
-                await repo.deleteSadasya(item.id);
-                if (ctx.mounted) Navigator.pop(ctx);
-                _fetchSadasyas();
+                try {
+                  final repo = ref.read(sadasyaRepoProvider);
+                  await repo.deleteSadasya(item.id);
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  await _fetchSadasyas();
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Failed to delete member: $e'),
+                        backgroundColor: const Color(0xFFDC2626),
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  }
+                }
               },
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
               child: Text(

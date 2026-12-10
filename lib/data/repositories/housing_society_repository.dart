@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../core/services/supabase_service.dart';
+import '../../core/constants/app_config.dart';
 import '../../core/services/delta_sync_cache.dart';
+import '../../core/services/supabase_service.dart';
 import '../models/housing_society_model.dart';
 
 final housingSocietyRepoProvider = Provider<HousingSocietyRepository>((ref) {
@@ -11,6 +13,50 @@ final housingSocietyRepoProvider = Provider<HousingSocietyRepository>((ref) {
 class HousingSocietyRepository {
   final SupabaseClient _client = SupabaseService.instance.client;
   String? get _tenantId => SupabaseService.instance.activeTenantId;
+  String get _resolvedTenantId =>
+      (_tenantId != null && _tenantId!.trim().isNotEmpty)
+          ? _tenantId!.trim()
+          : AppConfig.defaultTenantId;
+  String get _cacheKey => 'housing_society_${_resolvedTenantId}';
+
+  /// Builds the `public.housing_societies` insert/update payload matching Web `HousingSocieties.tsx`.
+  @visibleForTesting
+  static Map<String, dynamic> buildSocietyPayload(
+    HousingSocietyModel society, {
+    String? tenantId,
+    bool forUpdate = false,
+  }) {
+    final mainName = society.name.trim().isNotEmpty
+        ? society.name.trim()
+        : ((society.nameMarathi ?? '').trim().isNotEmpty
+            ? society.nameMarathi!.trim()
+            : (society.nameEnglish ?? '').trim());
+    final nameMarathi = (society.nameMarathi ?? '').trim().isNotEmpty
+        ? society.nameMarathi!.trim()
+        : mainName;
+    final nameEnglish = (society.nameEnglish ?? '').trim().isNotEmpty
+        ? society.nameEnglish!.trim()
+        : mainName;
+    final effectiveStatus = society.status.trim().isNotEmpty ? society.status.trim() : 'Active';
+
+    return {
+      'name': mainName,
+      'name_marathi': nameMarathi,
+      'name_english': nameEnglish,
+      'chairman_name': society.chairmanName.trim(),
+      'chairman_mobile': society.chairmanMobile.trim(),
+      'secretary_name': society.secretaryName.trim(),
+      'secretary_mobile': society.secretaryMobile.trim(),
+      'voter_count': society.voterCount,
+      'favourable_voter_count': society.favourableVoterCount,
+      'area': society.area.trim(),
+      'address': society.address.trim(),
+      'notes': society.notes.trim(),
+      'status': effectiveStatus,
+      if (!forUpdate && tenantId != null && tenantId.trim().isNotEmpty)
+        'tenant_id': tenantId.trim(),
+    };
+  }
 
   Future<List<HousingSocietyModel>> getSocieties({
     String? searchQuery,
@@ -26,19 +72,7 @@ class HousingSocietyRepository {
         dbQuery = dbQuery.eq('tenant_id', _tenantId!);
       }
 
-      if (effectiveArea != null && effectiveArea.isNotEmpty && effectiveArea != 'All') {
-        dbQuery = dbQuery.eq('area', effectiveArea);
-      }
-
-      if (searchQuery != null && searchQuery.trim().isNotEmpty) {
-        final q = searchQuery.trim();
-        dbQuery = dbQuery.or(
-          'name.ilike.%$q%,chairman_name.ilike.%$q%,secretary_name.ilike.%$q%,area.ilike.%$q%,chairman_mobile.ilike.%$q%',
-        );
-      }
-
-      final cacheKey = 'housing_society_${_tenantId ?? 'default'}';
-      final response = await DeltaSyncCache.sync(cacheKey, (lastSyncedAt) async {
+      final response = await DeltaSyncCache.sync(_cacheKey, (lastSyncedAt) async {
         var q = dbQuery;
         if (lastSyncedAt != null) {
           q = q.gt('updated_at', lastSyncedAt);
@@ -46,9 +80,40 @@ class HousingSocietyRepository {
         final res = await q.order('created_at', ascending: false);
         return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
       });
-      return (response as List<dynamic>)
+
+      var list = (response as List<dynamic>)
           .map((item) => HousingSocietyModel.fromJson(item as Map<String, dynamic>))
           .toList();
+
+      if (effectiveArea != null &&
+          effectiveArea.trim().isNotEmpty &&
+          effectiveArea.trim().toLowerCase() != 'all') {
+        final targetArea = effectiveArea.trim().toLowerCase();
+        list = list.where((s) => s.area.trim().toLowerCase().contains(targetArea)).toList();
+      }
+
+      if (status != null &&
+          status.trim().isNotEmpty &&
+          status.trim().toLowerCase() != 'all') {
+        final targetStatus = status.trim().toLowerCase();
+        list = list.where((s) => s.status.trim().toLowerCase() == targetStatus).toList();
+      }
+
+      if (searchQuery != null && searchQuery.trim().isNotEmpty) {
+        final q = searchQuery.trim().toLowerCase();
+        list = list.where((s) {
+          return s.name.toLowerCase().contains(q) ||
+              (s.nameMarathi?.toLowerCase().contains(q) ?? false) ||
+              (s.nameEnglish?.toLowerCase().contains(q) ?? false) ||
+              s.chairmanName.toLowerCase().contains(q) ||
+              s.secretaryName.toLowerCase().contains(q) ||
+              s.chairmanMobile.toLowerCase().contains(q) ||
+              s.secretaryMobile.toLowerCase().contains(q) ||
+              s.area.toLowerCase().contains(q);
+        }).toList();
+      }
+
+      return list;
     } catch (_) {
       return [];
     }
@@ -80,11 +145,11 @@ class HousingSocietyRepository {
   }
 
   Future<HousingSocietyModel> addSociety(HousingSocietyModel society) async {
-    final data = society.toJson();
-    if (_tenantId != null && _tenantId!.isNotEmpty) {
-      data['tenant_id'] = _tenantId;
-    }
-    data.remove('id');
+    final data = buildSocietyPayload(
+      society,
+      tenantId: _resolvedTenantId,
+      forUpdate: false,
+    );
 
     final res = await _client
         .from('housing_societies')
@@ -92,17 +157,22 @@ class HousingSocietyRepository {
         .select()
         .single();
 
+    await DeltaSyncCache.clear(_cacheKey);
     return HousingSocietyModel.fromJson(res);
   }
 
   Future<void> updateSociety(HousingSocietyModel society) async {
-    final data = society.toJson();
-    data.remove('id');
+    final data = buildSocietyPayload(
+      society,
+      tenantId: _resolvedTenantId,
+      forUpdate: true,
+    );
     var query = _client.from('housing_societies').update(data).eq('id', society.id);
     if (_tenantId != null && _tenantId!.isNotEmpty) {
       query = query.eq('tenant_id', _tenantId!);
     }
     await query;
+    await DeltaSyncCache.clear(_cacheKey);
   }
 
   Future<void> deleteSociety(String id) async {
@@ -111,6 +181,7 @@ class HousingSocietyRepository {
       query = query.eq('tenant_id', _tenantId!);
     }
     await query;
+    await DeltaSyncCache.clear(_cacheKey);
   }
 
   Future<Map<String, dynamic>> getStatistics() async {

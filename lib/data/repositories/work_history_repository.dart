@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/constants/app_config.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/delta_sync_cache.dart';
 import '../models/work_history_model.dart';
@@ -12,18 +14,41 @@ class WorkHistoryRepository {
   final SupabaseClient _client = SupabaseService.instance.client;
 
   String? get _tenantId => SupabaseService.instance.activeTenantId;
+  String get _resolvedTenantId =>
+      (_tenantId != null && _tenantId!.trim().isNotEmpty)
+          ? _tenantId!.trim()
+          : AppConfig.defaultTenantId;
+  String get _cacheKey => 'works_$_resolvedTenantId';
   final Map<String, List<WorkFeedbackModel>> _inMemoryFeedback = {};
+
+  @visibleForTesting
+  static Map<String, dynamic> buildWorkInsertPayload(
+    WorkHistoryModel work, {
+    required String tenantId,
+  }) {
+    final cleanDate = work.date.trim();
+    return {
+      'title': work.title.trim(),
+      'description': work.description.trim(),
+      'location': work.location.trim(),
+      'area': work.area.trim(),
+      'status': work.status,
+      'amount': work.amount ?? 0,
+      'completion_date': cleanDate.isNotEmpty ? cleanDate : null,
+      'metadata': {
+        'people_benefited': work.peopleBenefited?.toString() ?? '',
+      },
+      'tenant_id': tenantId.trim(),
+      'created_at': DateTime.now().toIso8601String(),
+    };
+  }
 
   Future<List<WorkHistoryModel>> getWorks() async {
     try {
-      final cacheKey = 'works_${_tenantId ?? 'default'}';
-      final rawList = await DeltaSyncCache.sync(cacheKey, (lastSyncedAt) async {
+      final rawList = await DeltaSyncCache.sync(_cacheKey, (_) async {
         var query = _client.from('works').select('*');
-        if (_tenantId != null) {
+        if (_tenantId != null && _tenantId!.isNotEmpty) {
           query = query.eq('tenant_id', _tenantId!);
-        }
-        if (lastSyncedAt != null) {
-          query = query.gt('updated_at', lastSyncedAt);
         }
         final response = await query.order('created_at', ascending: false);
         return (response as List<dynamic>)
@@ -104,54 +129,45 @@ class WorkHistoryRepository {
   }
 
   Future<WorkHistoryModel> addWork(WorkHistoryModel work) async {
-    final payload = {
-      'title': work.title,
-      'description': work.description,
-      'location': work.location,
-      'area': work.area,
-      'status': work.status,
-      'amount': work.amount ?? 0,
-      'completion_date': work.date.isNotEmpty ? work.date : null,
-      'metadata': {
-        if (work.peopleBenefited != null) 'people_benefited': work.peopleBenefited,
-      },
-      'tenant_id': _tenantId,
-      'created_at': DateTime.now().toIso8601String(),
-    };
+    final payload = buildWorkInsertPayload(work, tenantId: _resolvedTenantId);
 
     final res = await _client.from('works').insert(payload).select().single();
+    await DeltaSyncCache.clear(_cacheKey);
     return WorkHistoryModel.fromJson(Map<String, dynamic>.from(res));
   }
 
   Future<WorkHistoryModel> updateWork(WorkHistoryModel updatedWork) async {
+    final cleanDate = updatedWork.date.trim();
     final payload = {
-      'title': updatedWork.title,
-      'description': updatedWork.description,
-      'location': updatedWork.location,
-      'area': updatedWork.area,
+      'title': updatedWork.title.trim(),
+      'description': updatedWork.description.trim(),
+      'location': updatedWork.location.trim(),
+      'area': updatedWork.area.trim(),
       'status': updatedWork.status,
       'amount': updatedWork.amount ?? 0,
-      'completion_date': updatedWork.date.isNotEmpty ? updatedWork.date : null,
+      'completion_date': cleanDate.isNotEmpty ? cleanDate : null,
       'metadata': {
-        if (updatedWork.peopleBenefited != null) 'people_benefited': updatedWork.peopleBenefited,
+        'people_benefited': updatedWork.peopleBenefited?.toString() ?? '',
       },
     };
 
     var query = _client.from('works').update(payload).eq('id', updatedWork.id);
-    if (_tenantId != null) {
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
       query = query.eq('tenant_id', _tenantId!);
     }
     await query;
+    await DeltaSyncCache.clear(_cacheKey);
     return updatedWork;
   }
 
   Future<bool> deleteWork(String id) async {
     try {
       var query = _client.from('works').delete().eq('id', id);
-      if (_tenantId != null) {
+      if (_tenantId != null && _tenantId!.isNotEmpty) {
         query = query.eq('tenant_id', _tenantId!);
       }
       await query;
+      await DeltaSyncCache.clear(_cacheKey);
       return true;
     } catch (_) {
       return false;

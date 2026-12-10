@@ -1260,13 +1260,27 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen> {
           isName: true,
         ) ??
         member.displayNameFor(lang);
-    final nameCtrl = TextEditingController(text: member.name);
-    final mobileCtrl = TextEditingController(text: member.mobile);
+    final parts = member.name.trim().isNotEmpty
+        ? member.name.trim().split(RegExp(r'\s+'))
+        : <String>[];
+    final firstNameCtrl = TextEditingController(text: parts.isNotEmpty ? parts[0] : '');
+    final middleNameCtrl = TextEditingController(text: parts.length >= 3 ? parts[1] : '');
+    final lastNameCtrl = TextEditingController(
+      text: parts.length == 2
+          ? parts[1]
+          : (parts.length >= 3 ? parts.sublist(2).join(' ') : ''),
+    );
+    final mobileCtrl = TextEditingController(
+      text: SadasyaRepository.extractLocalMobileDigits(member.mobile),
+    );
     final ageCtrl = TextEditingController(text: member.age > 0 ? member.age.toString() : '');
-    final areaCtrl = TextEditingController(text: member.area ?? 'Shaniwar Peth');
+    final areaCtrl = TextEditingController(text: member.area ?? '');
     final addressCtrl = TextEditingController(text: member.displayAddress);
-    final wardCtrl = TextEditingController(text: member.ward ?? '12');
-    String gender = member.gender;
+    final wardCtrl = TextEditingController(text: member.ward ?? '');
+    String gender = const ['M', 'F', 'O'].contains(member.gender.toUpperCase())
+        ? member.gender.toUpperCase()
+        : '';
+    bool isSaving = false;
 
     InputDecoration inputDec({String? hint, String? prefixText}) {
       return InputDecoration(
@@ -1336,7 +1350,7 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen> {
                     MediaQuery.of(ctx).viewInsets.bottom + 24,
                   ),
                   children: [
-                    // Full Name & Mobile Number side-by-side
+                    // First / Middle / Last Name (matching Web SadasyaList.tsx)
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -1345,46 +1359,68 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               fieldLabel(
-                                AppTranslations.pick(lang, en: 'Full Name', mr: 'पूर्ण नाव', hi: 'पूरा नाम'),
+                                AppTranslations.pick(lang, en: 'First Name', mr: 'पहिले नाव', hi: 'पहला नाम'),
                                 isRequired: true,
                               ),
                               TextField(
-                                controller: nameCtrl,
+                                controller: firstNameCtrl,
                                 decoration: inputDec(
-                                  hint: AppTranslations.pick(
-                                    lang,
-                                    en: 'e.g. Rahul Shinde',
-                                    mr: 'उदा. राहुल शिंदे',
-                                    hi: 'उदा. राहुल शिंदे',
-                                  ),
+                                  hint: AppTranslations.pick(lang, en: 'e.g. Rahul', mr: 'उदा. राहुल', hi: 'उदा. राहुल'),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               fieldLabel(
-                                AppTranslations.pick(lang, en: 'Mobile Number', mr: 'मोबाईल नंबर', hi: 'मोबाइल नंबर'),
+                                AppTranslations.pick(lang, en: 'Middle Name', mr: 'मधले नाव', hi: 'मध्य नाम'),
+                              ),
+                              TextField(
+                                controller: middleNameCtrl,
+                                decoration: inputDec(),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              fieldLabel(
+                                AppTranslations.pick(lang, en: 'Last Name', mr: 'आडनाव', hi: 'उपनाम'),
                                 isRequired: true,
                               ),
                               TextField(
-                                controller: mobileCtrl,
-                                keyboardType: TextInputType.phone,
-                                maxLength: 10,
-                                buildCounter: (context, {required currentLength, required isFocused, maxLength}) => null,
+                                controller: lastNameCtrl,
                                 decoration: inputDec(
-                                  prefixText: AppTranslations.formatDigits('+91 ', lang),
-                                  hint: AppTranslations.formatDigits('98xxxxxxxx', lang),
+                                  hint: AppTranslations.pick(lang, en: 'e.g. Shinde', mr: 'उदा. शिंदे', hi: 'उदा. शिंदे'),
                                 ),
                               ),
                             ],
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Mobile Number
+                    fieldLabel(
+                      AppTranslations.pick(lang, en: 'Mobile Number', mr: 'मोबाईल नंबर', hi: 'मोबाइल नंबर'),
+                    ),
+                    TextField(
+                      controller: mobileCtrl,
+                      keyboardType: TextInputType.phone,
+                      maxLength: 10,
+                      buildCounter: (context, {required currentLength, required isFocused, maxLength}) => null,
+                      decoration: inputDec(
+                        prefixText: AppTranslations.formatDigits('+91 ', lang),
+                        hint: AppTranslations.formatDigits('98xxxxxxxx', lang),
+                      ),
                     ),
                     const SizedBox(height: 12),
 
@@ -1416,6 +1452,10 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen> {
                                 label: AppTranslations.pick(lang, en: 'Gender', mr: 'लिंग', hi: 'लिंग'),
                                 value: gender,
                                 items: [
+                                  DropdownMenuItem(
+                                    value: '',
+                                    child: Text(AppTranslations.pick(lang, en: 'Select', mr: 'निवडा', hi: 'चुनें')),
+                                  ),
                                   DropdownMenuItem(value: 'M', child: Text(AppTranslations.getGender('M', lang))),
                                   DropdownMenuItem(value: 'F', child: Text(AppTranslations.getGender('F', lang))),
                                   DropdownMenuItem(value: 'O', child: Text(AppTranslations.getGender('O', lang))),
@@ -1474,7 +1514,10 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen> {
                     const SizedBox(height: 12),
 
                     // Address
-                    fieldLabel(AppTranslations.pick(lang, en: 'Residential Address', mr: 'पत्ता', hi: 'निवासी पता')),
+                    fieldLabel(
+                      AppTranslations.pick(lang, en: 'Residential Address', mr: 'पत्ता', hi: 'निवासी पता'),
+                      isRequired: true,
+                    ),
                     TextField(
                       controller: addressCtrl,
                       maxLines: 2,
@@ -1493,61 +1536,102 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen> {
                       width: double.infinity,
                       height: 48,
                       child: ElevatedButton(
-                        onPressed: () async {
-                          final name = nameCtrl.text.trim();
-                          final mobile = AppTranslations.normalizeAsciiDigits(mobileCtrl.text.trim());
-                          if (name.isEmpty || mobile.isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  AppTranslations.pick(
-                                    lang,
-                                    en: 'Please enter name and mobile',
-                                    mr: 'कृपया नाव आणि मोबाईल नंबर भरा',
-                                    hi: 'कृपया नाम और मोबाइल नंबर दर्ज करें',
-                                  ),
-                                ),
-                              ),
-                            );
-                            return;
-                          }
+                        onPressed: isSaving
+                            ? null
+                            : () async {
+                                final fName = firstNameCtrl.text.trim();
+                                final mName = middleNameCtrl.text.trim();
+                                final lName = lastNameCtrl.text.trim();
+                                final name = [fName, mName, lName].where((p) => p.isNotEmpty).join(' ');
+                                final mobileDigits = SadasyaRepository.extractLocalMobileDigits(mobileCtrl.text);
+                                final ageInt = int.tryParse(
+                                  AppTranslations.normalizeAsciiDigits(ageCtrl.text.trim()),
+                                );
+                                final addr = addressCtrl.text.trim();
+                                if (fName.isEmpty || lName.isEmpty || ageInt == null || ageInt < 18 || addr.isEmpty) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        AppTranslations.pick(
+                                          lang,
+                                          en: 'Please enter First Name, Last Name, Age (18+), and Address',
+                                          mr: 'कृपया पहिले नाव, आडनाव, वय (१८+) आणि पत्ता भरा',
+                                          hi: 'कृपया पहला नाम, उपनाम, आयु (१८+) और पता दर्ज करें',
+                                        ),
+                                      ),
+                                      backgroundColor: const Color(0xFFDC2626),
+                                    ),
+                                  );
+                                  return;
+                                }
+                                if (mobileCtrl.text.trim().isNotEmpty && mobileDigits.length != 10) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        AppTranslations.pick(
+                                          lang,
+                                          en: 'Please enter valid 10-digit mobile number',
+                                          mr: 'कृपया वैध १० अंकी मोबाईल नंबर भरा',
+                                          hi: 'कृपया मान्य १० अंकों का मोबाइल नंबर दर्ज करें',
+                                        ),
+                                      ),
+                                      backgroundColor: const Color(0xFFDC2626),
+                                    ),
+                                  );
+                                  return;
+                                }
 
-                          final normalizedAge = AppTranslations.normalizeAsciiDigits(ageCtrl.text.trim());
-                          final normalizedWard = AppTranslations.normalizeAsciiDigits(wardCtrl.text.trim());
-                          final updated = member.copyWith(
-                            name: name,
-                            nameMarathi: name,
-                            mobile: mobile,
-                            age: int.tryParse(normalizedAge) ?? member.age,
-                            gender: gender,
-                            area: areaCtrl.text.trim(),
-                            ward: normalizedWard,
-                            address: addressCtrl.text.trim(),
-                            addressMarathi: addressCtrl.text.trim(),
-                            role: member.role,
-                          );
+                                setDialogState(() => isSaving = true);
+                                try {
+                                  final normalizedWard = AppTranslations.normalizeAsciiDigits(wardCtrl.text.trim());
+                                  final updated = member.copyWith(
+                                    name: name,
+                                    nameMarathi: name,
+                                    nameEnglish: name,
+                                    mobile: mobileDigits.isNotEmpty
+                                        ? SadasyaRepository.formatMobileForDb(mobileDigits)
+                                        : '',
+                                    age: ageInt,
+                                    gender: gender,
+                                    area: areaCtrl.text.trim(),
+                                    ward: normalizedWard,
+                                    address: addr,
+                                    addressMarathi: addr,
+                                    addressEnglish: addr,
+                                  );
 
-                          final messenger = ScaffoldMessenger.of(context);
-                          Navigator.pop(ctx);
-                          final repo = ref.read(sadasyaRepoProvider);
-                          await repo.updateSadasya(updated);
-                          await _loadMembers();
+                                  final messenger = ScaffoldMessenger.of(context);
+                                  final repo = ref.read(sadasyaRepoProvider);
+                                  await repo.updateSadasya(updated);
+                                  if (ctx.mounted) Navigator.pop(ctx);
+                                  await _loadMembers();
 
-                          if (!mounted) return;
-                          messenger.showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                AppTranslations.pick(
-                                  lang,
-                                  en: 'Member details updated successfully!',
-                                  mr: 'सदस्य माहिती अद्यतनित केली!',
-                                  hi: 'सदस्य विवरण सफलतापूर्वक अपडेट किया गया!',
-                                ),
-                              ),
-                              backgroundColor: const Color(0xFF16A34A),
-                            ),
-                          );
-                        },
+                                  if (!mounted) return;
+                                  messenger.showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        AppTranslations.pick(
+                                          lang,
+                                          en: 'Member details updated successfully!',
+                                          mr: 'सदस्य माहिती अद्यतनित केली!',
+                                          hi: 'सदस्य विवरण सफलतापूर्वक अपडेट किया गया!',
+                                        ),
+                                      ),
+                                      backgroundColor: const Color(0xFF16A34A),
+                                    ),
+                                  );
+                                } catch (e) {
+                                  if (ctx.mounted) setDialogState(() => isSaving = false);
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text('Failed to update member: $e'),
+                                        backgroundColor: const Color(0xFFDC2626),
+                                      ),
+                                    );
+                                  }
+                                }
+                              },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF0284C7),
                           foregroundColor: Colors.white,
@@ -1555,7 +1639,9 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen> {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
                         child: Text(
-                          AppTranslations.pick(lang, en: 'Save Changes', mr: 'बदल जतन करा', hi: 'बदलाव सहेजें'),
+                          isSaving
+                              ? AppTranslations.pick(lang, en: 'Saving...', mr: 'जतन होत आहे...', hi: 'सहेजा जा रहा है...')
+                              : AppTranslations.pick(lang, en: 'Save Changes', mr: 'बदल जतन करा', hi: 'बदलाव सहेजें'),
                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                         ),
                       ),
@@ -1666,19 +1752,21 @@ class _AddSadasyaModalState extends ConsumerState<_AddSadasyaModal> with SingleT
   final TextEditingController _voterSearchCtrl = TextEditingController();
   List<VoterModel> _voterResults = [];
   bool _isSearchingVoters = false;
+  bool _isSaving = false;
   VoterModel? _selectedVoter;
-  final TextEditingController _confirmMobileCtrl = TextEditingController(text: '+91 ');
-  final TextEditingController _confirmAreaCtrl = TextEditingController(text: 'Shaniwar Peth');
-  final TextEditingController _confirmWardCtrl = TextEditingController(text: '12');
+  final TextEditingController _confirmMobileCtrl = TextEditingController();
+  final TextEditingController _confirmAreaCtrl = TextEditingController();
 
   // Manual Tab State
-  final TextEditingController _manualNameCtrl = TextEditingController();
-  final TextEditingController _manualMobileCtrl = TextEditingController(text: '+91 ');
+  final TextEditingController _manualFirstNameCtrl = TextEditingController();
+  final TextEditingController _manualMiddleNameCtrl = TextEditingController();
+  final TextEditingController _manualLastNameCtrl = TextEditingController();
+  final TextEditingController _manualMobileCtrl = TextEditingController();
   final TextEditingController _manualAgeCtrl = TextEditingController();
-  final TextEditingController _manualAreaCtrl = TextEditingController(text: 'Shaniwar Peth');
+  final TextEditingController _manualAreaCtrl = TextEditingController();
   final TextEditingController _manualAddressCtrl = TextEditingController();
-  final TextEditingController _manualWardCtrl = TextEditingController(text: '12');
-  String _manualGender = 'M';
+  final TextEditingController _manualWardCtrl = TextEditingController();
+  String _manualGender = '';
 
   @override
   void initState() {
@@ -1692,8 +1780,9 @@ class _AddSadasyaModalState extends ConsumerState<_AddSadasyaModal> with SingleT
     _voterSearchCtrl.dispose();
     _confirmMobileCtrl.dispose();
     _confirmAreaCtrl.dispose();
-    _confirmWardCtrl.dispose();
-    _manualNameCtrl.dispose();
+    _manualFirstNameCtrl.dispose();
+    _manualMiddleNameCtrl.dispose();
+    _manualLastNameCtrl.dispose();
     _manualMobileCtrl.dispose();
     _manualAgeCtrl.dispose();
     _manualAreaCtrl.dispose();
@@ -1933,17 +2022,17 @@ class _AddSadasyaModalState extends ConsumerState<_AddSadasyaModal> with SingleT
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _fieldLabel(
-                        AppTranslations.pick(lang, en: 'Area / Region', mr: 'परिसर / भाग', hi: 'क्षेत्र / इलाका'),
-                        isRequired: true,
+                        AppTranslations.pick(lang, en: 'Area / Colony', mr: 'परिसर / कॉलनी', hi: 'क्षेत्र / कॉलोनी'),
+                        isRequired: false,
                       ),
                       TextField(
                         controller: _confirmAreaCtrl,
                         decoration: _inputDec(
                           hint: AppTranslations.pick(
                             lang,
-                            en: 'e.g. Shaniwar Peth',
-                            mr: 'उदा. शनिवार पेठ',
-                            hi: 'उदा. शनिवार पेठ',
+                            en: 'Enter Area / Colony Name',
+                            mr: 'परिसर / कॉलनीचे नाव प्रविष्ट करा',
+                            hi: 'क्षेत्र / कॉलोनी का नाम दर्ज करें',
                           ),
                         ),
                       ),
@@ -1952,26 +2041,13 @@ class _AddSadasyaModalState extends ConsumerState<_AddSadasyaModal> with SingleT
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-
-            // Ward No
-            _fieldLabel(
-              AppTranslations.pick(lang, en: 'Ward Number', mr: 'प्रभाग क्र.', hi: 'वार्ड नंबर'),
-              isRequired: true,
-            ),
-            TextField(
-              controller: _confirmWardCtrl,
-              decoration: _inputDec(
-                hint: AppTranslations.pick(lang, en: 'e.g. 12', mr: 'उदा. १२', hi: 'उदा. १२'),
-              ),
-            ),
             const SizedBox(height: 20),
 
             SizedBox(
               width: double.infinity,
               height: 48,
               child: ElevatedButton(
-                onPressed: _saveSelectedVoterAsMember,
+                onPressed: _isSaving ? null : _saveSelectedVoterAsMember,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF0284C7),
                   foregroundColor: Colors.white,
@@ -1979,12 +2055,14 @@ class _AddSadasyaModalState extends ConsumerState<_AddSadasyaModal> with SingleT
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
                 child: Text(
-                  AppTranslations.pick(
-                    lang,
-                    en: 'Add as Member',
-                    mr: 'सदस्य म्हणून जोडा',
-                    hi: 'सदस्य के रूप में जोड़ें',
-                  ),
+                  _isSaving
+                      ? AppTranslations.pick(lang, en: 'Adding...', mr: 'जोडत आहे...', hi: 'जोड़ा जा रहा है...')
+                      : AppTranslations.pick(
+                          lang,
+                          en: 'Confirm & Add Member',
+                          mr: 'निश्चित करून सदस्य जोडा',
+                          hi: 'पुष्टि करें और जोड़ें',
+                        ),
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                 ),
               ),
@@ -2066,9 +2144,8 @@ class _AddSadasyaModalState extends ConsumerState<_AddSadasyaModal> with SingleT
                     onTap: () {
                       setState(() {
                         _selectedVoter = v;
-                        if (v.mobile != null && v.mobile!.isNotEmpty) {
-                          _confirmMobileCtrl.text = v.mobile!;
-                        }
+                        _confirmMobileCtrl.text = SadasyaRepository.extractLocalMobileDigits(v.mobile ?? '');
+                        _confirmAreaCtrl.clear();
                       });
                     },
                   );
@@ -2086,7 +2163,7 @@ class _AddSadasyaModalState extends ConsumerState<_AddSadasyaModal> with SingleT
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Full Name & Mobile side-by-side
+          // First, Middle, Last Name (matching Web SadasyaList.tsx)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -2095,46 +2172,68 @@ class _AddSadasyaModalState extends ConsumerState<_AddSadasyaModal> with SingleT
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _fieldLabel(
-                      AppTranslations.pick(lang, en: 'Full Name', mr: 'पूर्ण नाव', hi: 'पूरा नाम'),
+                      AppTranslations.pick(lang, en: 'First Name', mr: 'पहिले नाव', hi: 'पहला नाम'),
                       isRequired: true,
                     ),
                     TextField(
-                      controller: _manualNameCtrl,
+                      controller: _manualFirstNameCtrl,
                       decoration: _inputDec(
-                        hint: AppTranslations.pick(
-                          lang,
-                          en: 'e.g. Rahul Shinde',
-                          mr: 'उदा. राहुल शिंदे',
-                          hi: 'उदा. राहुल शिंदे',
-                        ),
+                        hint: AppTranslations.pick(lang, en: 'e.g. Rahul', mr: 'उदा. राहुल', hi: 'उदा. राहुल'),
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _fieldLabel(
-                      AppTranslations.pick(lang, en: 'Mobile Number', mr: 'मोबाईल नंबर', hi: 'मोबाइल नंबर'),
+                      AppTranslations.pick(lang, en: 'Middle Name', mr: 'मधले नाव', hi: 'मध्य नाम'),
+                    ),
+                    TextField(
+                      controller: _manualMiddleNameCtrl,
+                      decoration: _inputDec(),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _fieldLabel(
+                      AppTranslations.pick(lang, en: 'Last Name', mr: 'आडनाव', hi: 'उपनाम'),
                       isRequired: true,
                     ),
                     TextField(
-                      controller: _manualMobileCtrl,
-                      keyboardType: TextInputType.phone,
-                      maxLength: 10,
-                      buildCounter: (context, {required currentLength, required isFocused, maxLength}) => null,
+                      controller: _manualLastNameCtrl,
                       decoration: _inputDec(
-                        prefixText: AppTranslations.formatDigits('+91 ', lang),
-                        hint: AppTranslations.formatDigits('98xxxxxxxx', lang),
+                        hint: AppTranslations.pick(lang, en: 'e.g. Shinde', mr: 'उदा. शिंदे', hi: 'उदा. शिंदे'),
                       ),
                     ),
                   ],
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+
+          // Mobile Number
+          _fieldLabel(
+            AppTranslations.pick(lang, en: 'Mobile Number', mr: 'मोबाईल नंबर', hi: 'मोबाइल नंबर'),
+          ),
+          TextField(
+            controller: _manualMobileCtrl,
+            keyboardType: TextInputType.phone,
+            maxLength: 10,
+            buildCounter: (context, {required currentLength, required isFocused, maxLength}) => null,
+            decoration: _inputDec(
+              prefixText: AppTranslations.formatDigits('+91 ', lang),
+              hint: AppTranslations.formatDigits('98xxxxxxxx', lang),
+            ),
           ),
           const SizedBox(height: 12),
 
@@ -2146,7 +2245,10 @@ class _AddSadasyaModalState extends ConsumerState<_AddSadasyaModal> with SingleT
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _fieldLabel(AppTranslations.pick(lang, en: 'Age', mr: 'वय', hi: 'उम्र')),
+                    _fieldLabel(
+                      AppTranslations.pick(lang, en: 'Age (18+)', mr: 'वय (१८+)', hi: 'उम्र (१८+)'),
+                      isRequired: true,
+                    ),
                     TextField(
                       controller: _manualAgeCtrl,
                       keyboardType: TextInputType.number,
@@ -2166,6 +2268,10 @@ class _AddSadasyaModalState extends ConsumerState<_AddSadasyaModal> with SingleT
                       label: AppTranslations.pick(lang, en: 'Gender', mr: 'लिंग', hi: 'लिंग'),
                       value: _manualGender,
                       items: [
+                        DropdownMenuItem(
+                          value: '',
+                          child: Text(AppTranslations.pick(lang, en: 'Select', mr: 'निवडा', hi: 'चुनें')),
+                        ),
                         DropdownMenuItem(value: 'M', child: Text(AppTranslations.getGender('M', lang))),
                         DropdownMenuItem(value: 'F', child: Text(AppTranslations.getGender('F', lang))),
                         DropdownMenuItem(value: 'O', child: Text(AppTranslations.getGender('O', lang))),
@@ -2190,17 +2296,16 @@ class _AddSadasyaModalState extends ConsumerState<_AddSadasyaModal> with SingleT
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _fieldLabel(
-                      AppTranslations.pick(lang, en: 'Area / Locality', mr: 'परिसर', hi: 'क्षेत्र / इलाका'),
-                      isRequired: true,
+                      AppTranslations.pick(lang, en: 'Area / Colony', mr: 'परिसर / कॉलनी', hi: 'क्षेत्र / कॉलोनी'),
                     ),
                     TextField(
                       controller: _manualAreaCtrl,
                       decoration: _inputDec(
                         hint: AppTranslations.pick(
                           lang,
-                          en: 'e.g. Shaniwar Peth',
-                          mr: 'उदा. शनिवार पेठ',
-                          hi: 'उदा. शनिवार पेठ',
+                          en: 'Enter Area / Colony',
+                          mr: 'परिसर / कॉलनी',
+                          hi: 'क्षेत्र / कॉलोनी',
                         ),
                       ),
                     ),
@@ -2214,12 +2319,11 @@ class _AddSadasyaModalState extends ConsumerState<_AddSadasyaModal> with SingleT
                   children: [
                     _fieldLabel(
                       AppTranslations.pick(lang, en: 'Ward Number', mr: 'प्रभाग क्र.', hi: 'वार्ड नंबर'),
-                      isRequired: true,
                     ),
                     TextField(
                       controller: _manualWardCtrl,
                       decoration: _inputDec(
-                        hint: AppTranslations.pick(lang, en: 'e.g. 12', mr: 'उदा. १२', hi: 'उदा. १२'),
+                        hint: AppTranslations.pick(lang, en: 'Enter Ward No.', mr: 'प्रभाग क्रमांक', hi: 'वार्ड संख्या'),
                       ),
                     ),
                   ],
@@ -2252,7 +2356,7 @@ class _AddSadasyaModalState extends ConsumerState<_AddSadasyaModal> with SingleT
             width: double.infinity,
             height: 48,
             child: ElevatedButton(
-              onPressed: _saveManualMember,
+              onPressed: _isSaving ? null : _saveManualMember,
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF0284C7),
                 foregroundColor: Colors.white,
@@ -2260,7 +2364,9 @@ class _AddSadasyaModalState extends ConsumerState<_AddSadasyaModal> with SingleT
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
               child: Text(
-                AppTranslations.pick(lang, en: 'Register Member', mr: 'सदस्य नोंदणी करा', hi: 'सदस्य पंजीकृत करें'),
+                _isSaving
+                    ? AppTranslations.pick(lang, en: 'Saving...', mr: 'जतन होत आहे...', hi: 'सहेजा जा रहा है...')
+                    : AppTranslations.pick(lang, en: 'Register Member', mr: 'सदस्य नोंदणी करा', hi: 'सदस्य पंजीकृत करें'),
                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
               ),
             ),
@@ -2274,140 +2380,192 @@ class _AddSadasyaModalState extends ConsumerState<_AddSadasyaModal> with SingleT
   Future<void> _saveSelectedVoterAsMember() async {
     final lang = ref.read(appLanguageProvider);
     final voter = _selectedVoter;
-    if (voter == null) return;
+    if (voter == null || _isSaving) return;
 
-    final mobile = AppTranslations.normalizeAsciiDigits(_confirmMobileCtrl.text.trim());
-    if (mobile.isEmpty) {
+    final mobileDigits = SadasyaRepository.extractLocalMobileDigits(_confirmMobileCtrl.text);
+    if (mobileDigits.length != 10) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             AppTranslations.pick(
               lang,
-              en: 'Please enter mobile number',
-              mr: 'कृपया मोबाईल नंबर भरा',
-              hi: 'कृपया मोबाइल नंबर दर्ज करें',
+              en: 'Please enter valid 10-digit mobile number',
+              mr: 'कृपया वैध १० अंकी मोबाईल नंबर भरा',
+              hi: 'कृपया मान्य १० अंकों का मोबाइल नंबर दर्ज करें',
             ),
           ),
+          backgroundColor: const Color(0xFFDC2626),
         ),
       );
       return;
     }
 
-    final normalizedWard = AppTranslations.normalizeAsciiDigits(_confirmWardCtrl.text.trim());
-    final newMember = SadasyaModel(
-      id: 'sad-${DateTime.now().millisecondsSinceEpoch}',
-      name: voter.displayName,
-      nameMarathi: voter.nameMarathi,
-      nameEnglish: voter.nameEnglish,
-      mobile: mobile,
-      age: voter.age,
-      gender: voter.gender,
-      ward: normalizedWard.isNotEmpty ? normalizedWard : 'Ward 12',
-      area: _confirmAreaCtrl.text.trim().isNotEmpty ? _confirmAreaCtrl.text.trim() : 'Shaniwar Peth',
-      address: voter.address,
-      addressMarathi: voter.address,
-      addressEnglish: voter.address,
-      isVoter: true,
-      voterId: voter.epicNo,
-      linkedVoterId: voter.id,
-      status: 'Active',
-      role: 'Active Member',
-      registeredAt: DateTime.now(),
-    );
-
-    final repo = ref.read(sadasyaRepoProvider);
-    await repo.addSadasya(newMember);
-
-    if (mounted) {
-      final messenger = ScaffoldMessenger.of(context);
-      Navigator.pop(context);
-      await widget.onMemberAdded();
-      final tName = await DynamicTranslationService.translateOrRaw(
-        voter.displayName,
-        lang,
-        isName: true,
+    setState(() => _isSaving = true);
+    try {
+      final newMember = SadasyaModel(
+        id: '',
+        name: voter.displayName,
+        nameMarathi: voter.nameMarathi,
+        nameEnglish: voter.nameEnglish,
+        mobile: SadasyaRepository.formatMobileForDb(mobileDigits),
+        age: voter.age,
+        gender: voter.gender,
+        area: _confirmAreaCtrl.text.trim(),
+        address: voter.address,
+        addressMarathi: voter.address,
+        addressEnglish: voter.address,
+        isVoter: true,
+        voterId: voter.epicNo,
+        linkedVoterId: voter.id,
+        status: 'Active',
+        registeredAt: DateTime.now(),
       );
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: '$tName registered as party member!',
-              mr: '$tName यांची पक्ष सदस्य म्हणून नोंदणी झाली!',
-              hi: '$tName पार्टी सदस्य के रूप में पंजीकृत हो गए!',
+
+      final repo = ref.read(sadasyaRepoProvider);
+      await repo.addSadasya(newMember);
+
+      if (mounted) {
+        final messenger = ScaffoldMessenger.of(context);
+        Navigator.pop(context);
+        await widget.onMemberAdded();
+        final tName = await DynamicTranslationService.translateOrRaw(
+          voter.displayName,
+          lang,
+          isName: true,
+        );
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              AppTranslations.pick(
+                lang,
+                en: '$tName registered as party member!',
+                mr: '$tName यांची पक्ष सदस्य म्हणून नोंदणी झाली!',
+                hi: '$tName पार्टी सदस्य के रूप में पंजीकृत हो गए!',
+              ),
             ),
+            backgroundColor: const Color(0xFF16A34A),
           ),
-        ),
-      );
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isSaving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to register member: $e'),
+            backgroundColor: const Color(0xFFDC2626),
+          ),
+        );
+      }
     }
   }
 
   Future<void> _saveManualMember() async {
     final lang = ref.read(appLanguageProvider);
-    final name = _manualNameCtrl.text.trim();
-    final mobile = AppTranslations.normalizeAsciiDigits(_manualMobileCtrl.text.trim());
+    if (_isSaving) return;
+    final fName = _manualFirstNameCtrl.text.trim();
+    final mName = _manualMiddleNameCtrl.text.trim();
+    final lName = _manualLastNameCtrl.text.trim();
+    final name = [fName, mName, lName].where((p) => p.isNotEmpty).join(' ');
+    final mobileDigits = SadasyaRepository.extractLocalMobileDigits(_manualMobileCtrl.text);
+    final ageInt = int.tryParse(
+      AppTranslations.normalizeAsciiDigits(_manualAgeCtrl.text.trim()),
+    );
     final address = _manualAddressCtrl.text.trim();
-    final area = _manualAreaCtrl.text.trim();
 
-    if (name.isEmpty || mobile.isEmpty || address.isEmpty) {
+    if (fName.isEmpty || lName.isEmpty || ageInt == null || ageInt < 18 || address.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             AppTranslations.pick(
               lang,
-              en: 'Please enter name, mobile and address',
-              mr: 'कृपया नाव, मोबाईल आणि पत्ता भरा',
-              hi: 'कृपया नाम, मोबाइल और पता दर्ज करें',
+              en: 'Please enter First Name, Last Name, Age (18+), and Address',
+              mr: 'कृपया पहिले नाव, आडनाव, वय (१८+) आणि पत्ता भरा',
+              hi: 'कृपया पहला नाम, उपनाम, आयु (१८+) और पता दर्ज करें',
             ),
           ),
+          backgroundColor: const Color(0xFFDC2626),
         ),
       );
       return;
     }
 
-    final normalizedAge = AppTranslations.normalizeAsciiDigits(_manualAgeCtrl.text.trim());
-    final normalizedWard = AppTranslations.normalizeAsciiDigits(_manualWardCtrl.text.trim());
-    final newMember = SadasyaModel(
-      id: 'sad-${DateTime.now().millisecondsSinceEpoch}',
-      name: name,
-      nameMarathi: name,
-      mobile: mobile,
-      age: int.tryParse(normalizedAge) ?? 0,
-      gender: _manualGender,
-      ward: normalizedWard.isNotEmpty ? normalizedWard : 'Ward 12',
-      area: area.isNotEmpty ? area : 'Shaniwar Peth',
-      address: address,
-      addressMarathi: address,
-      isVoter: false,
-      status: 'Active',
-      role: 'Active Member',
-      registeredAt: DateTime.now(),
-    );
-
-    final repo = ref.read(sadasyaRepoProvider);
-    await repo.addSadasya(newMember);
-
-    if (mounted) {
-      final messenger = ScaffoldMessenger.of(context);
-      Navigator.pop(context);
-      await widget.onMemberAdded();
-      final tName = await DynamicTranslationService.translateOrRaw(
-        name,
-        lang,
-        isName: true,
-      );
-      messenger.showSnackBar(
+    if (_manualMobileCtrl.text.trim().isNotEmpty && mobileDigits.length != 10) {
+      ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             AppTranslations.pick(
               lang,
-              en: '$tName registered as new party member!',
-              mr: '$tName यांची नवीन पक्ष सदस्य म्हणून नोंदणी झाली!',
-              hi: '$tName नए पार्टी सदस्य के रूप में पंजीकृत हो गए!',
+              en: 'Please enter valid 10-digit mobile number',
+              mr: 'कृपया वैध १० अंकी मोबाईल नंबर भरा',
+              hi: 'कृपया मान्य १० अंकों का मोबाइल नंबर दर्ज करें',
             ),
           ),
+          backgroundColor: const Color(0xFFDC2626),
         ),
       );
+      return;
+    }
+
+    setState(() => _isSaving = true);
+    try {
+      final normalizedWard = AppTranslations.normalizeAsciiDigits(_manualWardCtrl.text.trim());
+      final newMember = SadasyaModel(
+        id: '',
+        name: name,
+        nameMarathi: name,
+        nameEnglish: name,
+        mobile: mobileDigits.isNotEmpty
+            ? SadasyaRepository.formatMobileForDb(mobileDigits)
+            : '',
+        age: ageInt,
+        gender: _manualGender,
+        ward: normalizedWard,
+        area: _manualAreaCtrl.text.trim(),
+        address: address,
+        addressMarathi: address,
+        addressEnglish: address,
+        isVoter: false,
+        status: 'Active',
+        registeredAt: DateTime.now(),
+      );
+
+      final repo = ref.read(sadasyaRepoProvider);
+      await repo.addSadasya(newMember);
+
+      if (mounted) {
+        final messenger = ScaffoldMessenger.of(context);
+        Navigator.pop(context);
+        await widget.onMemberAdded();
+        final tName = await DynamicTranslationService.translateOrRaw(
+          name,
+          lang,
+          isName: true,
+        );
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              AppTranslations.pick(
+                lang,
+                en: '$tName registered as new party member!',
+                mr: '$tName यांची नवीन पक्ष सदस्य म्हणून नोंदणी झाली!',
+                hi: '$tName नए पार्टी सदस्य के रूप में पंजीकृत हो गए!',
+              ),
+            ),
+            backgroundColor: const Color(0xFF16A34A),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isSaving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to register member: $e'),
+            backgroundColor: const Color(0xFFDC2626),
+          ),
+        );
+      }
     }
   }
 }

@@ -1,5 +1,8 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/constants/app_config.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/delta_sync_cache.dart';
 import '../models/newspaper_clipping_model.dart';
@@ -12,6 +15,54 @@ final newspaperClippingsRepoProvider =
 class NewspaperClippingsRepository {
   final SupabaseClient _client = SupabaseService.instance.client;
   String? get _tenantId => SupabaseService.instance.activeTenantId;
+  String get _resolvedTenantId =>
+      (_tenantId != null && _tenantId!.trim().isNotEmpty)
+          ? _tenantId!.trim()
+          : AppConfig.defaultTenantId;
+  String get _cacheKey => 'newspaper_clippings_$_resolvedTenantId';
+
+  /// Builds the `public.gallery` insert/update payload matching Web `GalleryService`.
+  @visibleForTesting
+  static Map<String, dynamic> buildClippingPayload(
+    NewspaperClippingModel clipping, {
+    String? tenantId,
+    bool includeTenantId = true,
+  }) {
+    final effectiveTitle = clipping.title.trim().isNotEmpty
+        ? clipping.title.trim()
+        : clipping.titleMarathi.trim();
+    final effectiveDesc = clipping.description.trim().isNotEmpty
+        ? clipping.description.trim()
+        : clipping.descriptionMarathi.trim();
+    final effectiveSentiment = clipping.sentiment.trim().isNotEmpty
+        ? clipping.sentiment.trim().toLowerCase()
+        : 'positive';
+
+    return {
+      'title': effectiveTitle,
+      'category': 'Newspaper',
+      'image_url': clipping.imageUrl.trim(),
+      'description': effectiveDesc,
+      'date': clipping.date.trim(),
+      'sentiment': effectiveSentiment,
+      if (includeTenantId && tenantId != null && tenantId.trim().isNotEmpty)
+        'tenant_id': tenantId.trim(),
+    };
+  }
+
+  /// Uploads a clipping image to `app-assets/files/gallery/...` matching Web `GalleryService.uploadImage`.
+  Future<String> uploadClippingImage(XFile file) async {
+    final bytes = await file.readAsBytes();
+    final fileName = file.name.trim().isNotEmpty
+        ? file.name.trim()
+        : 'clipping_${DateTime.now().millisecondsSinceEpoch}.jpg';
+    return SupabaseService.instance.uploadBytes(
+      bucket: 'app-assets',
+      module: 'gallery',
+      bytes: bytes,
+      fileName: fileName,
+    );
+  }
 
   Future<List<NewspaperClippingModel>> getClippings({
     String? sentiment,
@@ -19,23 +70,12 @@ class NewspaperClippingsRepository {
     String? query,
   }) async {
     try {
-      var dbQuery = _client.from('gallery').select('*').eq('category', 'Newspaper');
-
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        dbQuery = dbQuery.eq('tenant_id', _tenantId!);
-      }
-
-      if (sentiment != null && sentiment.isNotEmpty && sentiment != 'all') {
-        dbQuery = dbQuery.eq('sentiment', sentiment);
-      }
-
-      final cacheKey = 'newspaper_clippings_${_tenantId ?? 'default'}';
-      final response = await DeltaSyncCache.sync(cacheKey, (lastSyncedAt) async {
-        var q = dbQuery;
-        if (lastSyncedAt != null) {
-          q = q.gt('updated_at', lastSyncedAt);
+      final response = await DeltaSyncCache.sync(_cacheKey, (_) async {
+        var dbQuery = _client.from('gallery').select('*').eq('category', 'Newspaper');
+        if (_tenantId != null && _tenantId!.isNotEmpty) {
+          dbQuery = dbQuery.eq('tenant_id', _tenantId!);
         }
-        final res = await q.order('date', ascending: false);
+        final res = await dbQuery.order('date', ascending: false);
         return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
       });
       final rawList = response as List<dynamic>;
@@ -51,6 +91,11 @@ class NewspaperClippingsRepository {
       }
 
       var filtered = list;
+      if (sentiment != null && sentiment.isNotEmpty && sentiment != 'all') {
+        filtered = filtered
+            .where((c) => c.sentiment.toLowerCase() == sentiment.toLowerCase())
+            .toList();
+      }
       if (newspaper != null && newspaper.isNotEmpty && newspaper != 'all') {
         filtered = filtered
             .where((c) => c.newspaper.toLowerCase() == newspaper.toLowerCase())
@@ -95,46 +140,35 @@ class NewspaperClippingsRepository {
   }
 
   Future<NewspaperClippingModel> addClipping(NewspaperClippingModel clipping) async {
-    final effectiveTitle = clipping.title.isNotEmpty ? clipping.title : clipping.titleMarathi;
-    final effectiveDesc = clipping.newspaper.isNotEmpty
-        ? '[${clipping.newspaper}] ${clipping.description.isNotEmpty ? clipping.description : clipping.descriptionMarathi}'
-        : (clipping.description.isNotEmpty ? clipping.description : clipping.descriptionMarathi);
-
-    final payload = {
-      'title': effectiveTitle,
-      'category': 'Newspaper',
-      'date': clipping.date,
-      'sentiment': clipping.sentiment,
-      'image_url': clipping.imageUrl,
-      'description': effectiveDesc,
-      'tenant_id': _tenantId,
-      'created_at': DateTime.now().toIso8601String(),
-    };
+    final payload = buildClippingPayload(
+      clipping,
+      tenantId: _resolvedTenantId,
+      includeTenantId: true,
+    );
 
     final res = await _client.from('gallery').insert(payload).select().single();
-    return NewspaperClippingModel.fromJson(Map<String, dynamic>.from(res));
+    await DeltaSyncCache.clear(_cacheKey);
+    final map = Map<String, dynamic>.from(res);
+    final rawImg = map['image_url']?.toString() ?? '';
+    if (rawImg.isNotEmpty) {
+      map['image_url'] = SupabaseService.instance.resolveStorageUrl(rawImg);
+    }
+    return NewspaperClippingModel.fromJson(map);
   }
 
   Future<NewspaperClippingModel> updateClipping(NewspaperClippingModel clipping) async {
-    final effectiveTitle = clipping.title.isNotEmpty ? clipping.title : clipping.titleMarathi;
-    final effectiveDesc = clipping.newspaper.isNotEmpty
-        ? '[${clipping.newspaper}] ${clipping.description.isNotEmpty ? clipping.description : clipping.descriptionMarathi}'
-        : (clipping.description.isNotEmpty ? clipping.description : clipping.descriptionMarathi);
-
-    final payload = {
-      'title': effectiveTitle,
-      'date': clipping.date,
-      'sentiment': clipping.sentiment,
-      'image_url': clipping.imageUrl,
-      'description': effectiveDesc,
-      'updated_at': DateTime.now().toIso8601String(),
-    };
+    final payload = buildClippingPayload(
+      clipping,
+      tenantId: _resolvedTenantId,
+      includeTenantId: false,
+    );
 
     var query = _client.from('gallery').update(payload).eq('id', clipping.id);
     if (_tenantId != null && _tenantId!.isNotEmpty) {
       query = query.eq('tenant_id', _tenantId!);
     }
     await query;
+    await DeltaSyncCache.clear(_cacheKey);
     return clipping;
   }
 
@@ -145,6 +179,7 @@ class NewspaperClippingsRepository {
         query = query.eq('tenant_id', _tenantId!);
       }
       await query;
+      await DeltaSyncCache.clear(_cacheKey);
       return true;
     } catch (_) {
       return false;

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../common/desktop_overview_card.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/translation_service.dart';
@@ -9,6 +10,7 @@ import '../../../../data/repositories/newspaper_clippings_repository.dart';
 import '../../../providers/language_provider.dart';
 import '../../../screens/newspaper/newspaper_report_generator.dart';
 import '../../../widgets/app_date_picker.dart';
+import '../../../widgets/app_image_picker.dart';
 import '../../../widgets/app_load_more_footer.dart';
 import '../../common/desktop_modal_dialog.dart';
 
@@ -97,21 +99,15 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView> {
     final initialDesc = item != null ? item.descriptionFor(initialLang) : '';
     final titleController = TextEditingController(text: initialTitle);
     final descController = TextEditingController(text: initialDesc);
-    final paperController = TextEditingController(
-      text: item?.newspaper ??
-          AppTranslations.pick(
-            initialLang,
-            en: 'Daily Herald',
-            mr: 'सकाळ',
-            hi: 'दैनिक जागरण',
-          ),
-    );
-    final imageController = TextEditingController(
-      text: item?.imageUrl ??
-          'https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&q=80&w=800',
-    );
-    String selectedSentiment = item?.sentiment ?? _activeSection;
-    String dateStr = item?.date ?? DateTime.now().toIso8601String().split('T')[0];
+    final imageController = TextEditingController(text: item?.imageUrl ?? '');
+    String? existingImageUrl =
+        (item != null && item.imageUrl.trim().isNotEmpty) ? item.imageUrl.trim() : null;
+    XFile? pickedImage;
+    String selectedSentiment = item?.sentiment.toLowerCase() == 'negative' ? 'negative' : 'positive';
+    String dateStr = (item != null && item.date.trim().isNotEmpty)
+        ? item.date.trim()
+        : DateTime.now().toIso8601String().split('T')[0];
+    bool isSaving = false;
 
     showDialog(
       context: context,
@@ -152,101 +148,134 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView> {
                 DesktopModalDialog.cancelButton(ctx),
                 const SizedBox(width: 12),
                 DesktopModalDialog.primaryButton(
-                  text: item == null
-                      ? AppTranslations.pick(
-                          lang,
-                          en: 'Add Clipping',
-                          mr: 'कात्रण जोडा',
-                          hi: 'कतरन जोड़ें',
-                        )
-                      : AppTranslations.pick(
-                          lang,
-                          en: 'Save Changes',
-                          mr: 'बदल जतन करा',
-                          hi: 'बदलाव सहेजें',
-                        ),
-                  onPressed: () async {
-                    final rawTitle = titleController.text.trim();
-                    if (rawTitle.isEmpty) return;
-                    final rawDesc = descController.text.trim();
+                  text: isSaving
+                      ? AppTranslations.pick(lang, en: 'Saving...', mr: 'जतन होत आहे...', hi: 'सहेजा जा रहा है...')
+                      : item == null
+                          ? AppTranslations.pick(
+                              lang,
+                              en: 'Add Clipping',
+                              mr: 'कात्रण जोडा',
+                              hi: 'कतरन जोड़ें',
+                            )
+                          : AppTranslations.pick(
+                              lang,
+                              en: 'Save Changes',
+                              mr: 'बदल जतन करा',
+                              hi: 'बदलाव सहेजें',
+                            ),
+                  onPressed: isSaving
+                      ? () {}
+                      : () async {
+                          final rawTitle = titleController.text.trim();
+                          final typedUrl = imageController.text.trim();
+                          final hasImage = pickedImage != null ||
+                              typedUrl.isNotEmpty ||
+                              (existingImageUrl != null && existingImageUrl!.isNotEmpty);
 
-                    final savedTitle = item != null && rawTitle == initialTitle
-                        ? item.title
-                        : rawTitle;
-                    final savedTitleMr = item != null && rawTitle == initialTitle
-                        ? item.titleMarathi
-                        : rawTitle;
-                    final savedDesc = item != null && rawDesc == initialDesc
-                        ? item.description
-                        : rawDesc;
-                    final savedDescMr = item != null && rawDesc == initialDesc
-                        ? item.descriptionMarathi
-                        : rawDesc;
+                          if (rawTitle.isEmpty || dateStr.trim().isEmpty || !hasImage) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  AppTranslations.pick(
+                                    lang,
+                                    en: 'Please fill title, date, and upload an image or provide a URL',
+                                    mr: 'कृपया शीर्षक, तारीख आणि कात्रण फोटो किंवा URL प्रविष्ट करा',
+                                    hi: 'कृपया शीर्षक, दिनांक और छवि अपलोड या URL दर्ज करें',
+                                  ),
+                                ),
+                                backgroundColor: const Color(0xFFDC2626),
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                            return;
+                          }
 
-                    final newClip = NewspaperClippingModel(
-                      id: item?.id ?? 'clip-${DateTime.now().millisecondsSinceEpoch}',
-                      title: savedTitle,
-                      titleMarathi: savedTitleMr,
-                      newspaper: paperController.text.trim(),
-                      date: dateStr,
-                      sentiment: selectedSentiment,
-                      imageUrl: imageController.text.trim(),
-                      pageNumber: item?.pageNumber ?? 'Page 3',
-                      edition: item?.edition ?? 'Pune City Edition',
-                      description: savedDesc,
-                      descriptionMarathi: savedDescMr,
-                      actionTaken: item?.actionTaken,
-                      journalistName: item?.journalistName,
-                    );
+                          setModalState(() => isSaving = true);
+                          try {
+                            final repo = ref.read(newspaperClippingsRepoProvider);
+                            String finalImageUrl;
+                            if (pickedImage != null) {
+                              finalImageUrl = await repo.uploadClippingImage(pickedImage!);
+                            } else if (typedUrl.isNotEmpty) {
+                              finalImageUrl = typedUrl;
+                            } else {
+                              finalImageUrl = existingImageUrl ?? '';
+                            }
 
-                    final repo = ref.read(newspaperClippingsRepoProvider);
-                    if (item == null) {
-                      await repo.addClipping(newClip);
-                    } else {
-                      await repo.updateClipping(newClip);
-                    }
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    _fetchClippings();
-                  },
+                            final rawDesc = descController.text.trim();
+                            final savedTitle =
+                                item != null && rawTitle == initialTitle ? item.title : rawTitle;
+                            final savedTitleMr =
+                                item != null && rawTitle == initialTitle ? item.titleMarathi : rawTitle;
+                            final savedDesc =
+                                item != null && rawDesc == initialDesc ? item.description : rawDesc;
+                            final savedDescMr =
+                                item != null && rawDesc == initialDesc ? item.descriptionMarathi : rawDesc;
+
+                            final newClip = NewspaperClippingModel(
+                              id: item?.id ?? '',
+                              title: savedTitle,
+                              titleMarathi: savedTitleMr,
+                              newspaper: '',
+                              date: dateStr.trim(),
+                              sentiment: selectedSentiment,
+                              imageUrl: finalImageUrl,
+                              description: savedDesc,
+                              descriptionMarathi: savedDescMr,
+                            );
+
+                            if (item == null) {
+                              await repo.addClipping(newClip);
+                            } else {
+                              await repo.updateClipping(newClip);
+                            }
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            await _fetchClippings();
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    item == null
+                                        ? AppTranslations.pick(
+                                            lang,
+                                            en: 'Newspaper clipping added successfully!',
+                                            mr: 'कात्रण यशस्वीरित्या जोडले!',
+                                            hi: 'समाचार कतरन सफलतापूर्वक जोड़ी गई!',
+                                          )
+                                        : AppTranslations.pick(
+                                            lang,
+                                            en: 'Newspaper clipping updated successfully!',
+                                            mr: 'कात्रण माहिती अद्यतनित केली!',
+                                            hi: 'समाचार कतरन अपडेट की गई!',
+                                          ),
+                                  ),
+                                  backgroundColor: const Color(0xFF16A34A),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            if (ctx.mounted) setModalState(() => isSaving = false);
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Failed to save clipping: $e'),
+                                  backgroundColor: const Color(0xFFDC2626),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            }
+                          }
+                        },
                 ),
               ],
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Headline
-                  Text(
-                    AppTranslations.pick(
-                      lang,
-                      en: 'Headline *',
-                      mr: 'बातमीचे शीर्षक *',
-                      hi: 'समाचार शीर्षक *',
-                    ),
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                  ),
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: titleController,
-                    decoration: InputDecoration(
-                      hintText: AppTranslations.pick(
-                        lang,
-                        en: 'e.g. Residents satisfied with completion of road works in Ward 12...',
-                        mr: 'उदा. प्रभाग १२ मधील रस्ते कामांमुळे नागरिक समाधानी...',
-                        hi: 'उदा. वार्ड १२ में सड़क कार्य पूरा होने से नागरिक संतुष्ट...',
-                      ),
-                      hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                      focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                      fillColor: const Color(0xFFF8FAFC),
-                      filled: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Newspaper & Date
+                  // 1. Sentiment & Date (matching Web NewspaperClipping.tsx grid-cols-2)
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
                         child: Column(
@@ -255,23 +284,61 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView> {
                             Text(
                               AppTranslations.pick(
                                 lang,
-                                en: 'Newspaper *',
-                                mr: 'वृत्तपत्र *',
-                                hi: 'समाचार पत्र *',
+                                en: 'News Type *',
+                                mr: 'बातमीचा प्रकार *',
+                                hi: 'समाचार का प्रकार *',
                               ),
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                             ),
                             const SizedBox(height: 6),
-                            TextField(
-                              controller: paperController,
-                              decoration: InputDecoration(
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                                fillColor: const Color(0xFFF8FAFC),
-                                filled: true,
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                              ),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: () => setModalState(() => selectedSentiment = 'positive'),
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(vertical: 11),
+                                      decoration: BoxDecoration(
+                                        color: selectedSentiment == 'positive' ? const Color(0xFFF0FDF4) : Colors.white,
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: selectedSentiment == 'positive' ? const Color(0xFF16A34A) : const Color(0xFFCBD5E1),
+                                          width: selectedSentiment == 'positive' ? 2 : 1,
+                                        ),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: Text(
+                                        AppTranslations.pick(lang, en: 'Positive News', mr: 'सकारात्मक', hi: 'सकारात्मक'),
+                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF16A34A)),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: () => setModalState(() => selectedSentiment = 'negative'),
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(vertical: 11),
+                                      decoration: BoxDecoration(
+                                        color: selectedSentiment == 'negative' ? const Color(0xFFFEF2F2) : Colors.white,
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: selectedSentiment == 'negative' ? const Color(0xFFDC2626) : const Color(0xFFCBD5E1),
+                                          width: selectedSentiment == 'negative' ? 2 : 1,
+                                        ),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: Text(
+                                        AppTranslations.pick(lang, en: 'Negative News', mr: 'नकारात्मक', hi: 'नकारात्मक'),
+                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFFDC2626)),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
@@ -284,9 +351,9 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView> {
                             Text(
                               AppTranslations.pick(
                                 lang,
-                                en: 'Publication Date',
-                                mr: 'प्रकाशन तारीख',
-                                hi: 'प्रकाशन तिथि',
+                                en: 'Date *',
+                                mr: 'तारीख *',
+                                hi: 'दिनांक *',
                               ),
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                             ),
@@ -307,7 +374,7 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView> {
                               },
                               borderRadius: BorderRadius.circular(8),
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                                 decoration: BoxDecoration(
                                   color: const Color(0xFFF8FAFC),
                                   border: Border.all(color: AppColors.slate200),
@@ -332,112 +399,25 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Sentiment Selection
+                  // 2. Title
                   Text(
                     AppTranslations.pick(
                       lang,
-                      en: 'Category / Sentiment *',
-                      mr: 'श्रेणी / बातमीचा प्रकार *',
-                      hi: 'श्रेणी / समाचार प्रकार *',
-                    ),
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: InkWell(
-                          onTap: () => setModalState(() => selectedSentiment = 'positive'),
-                          borderRadius: BorderRadius.circular(8),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            decoration: BoxDecoration(
-                              color: selectedSentiment == 'positive' ? const Color(0xFFF0FDF4) : Colors.white,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: selectedSentiment == 'positive' ? const Color(0xFF16A34A) : const Color(0xFFCBD5E1),
-                                width: selectedSentiment == 'positive' ? 2 : 1,
-                              ),
-                            ),
-                            alignment: Alignment.center,
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(Icons.check_circle_outline, size: 16, color: Color(0xFF16A34A)),
-                                const SizedBox(width: 6),
-                                Text(
-                                  AppTranslations.pick(
-                                    lang,
-                                    en: 'Positive',
-                                    mr: 'सकारात्मक',
-                                    hi: 'सकारात्मक',
-                                  ),
-                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF16A34A)),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: InkWell(
-                          onTap: () => setModalState(() => selectedSentiment = 'negative'),
-                          borderRadius: BorderRadius.circular(8),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            decoration: BoxDecoration(
-                              color: selectedSentiment == 'negative' ? const Color(0xFFFEF2F2) : Colors.white,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: selectedSentiment == 'negative' ? const Color(0xFFDC2626) : const Color(0xFFCBD5E1),
-                                width: selectedSentiment == 'negative' ? 2 : 1,
-                              ),
-                            ),
-                            alignment: Alignment.center,
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(Icons.warning_amber_rounded, size: 16, color: Color(0xFFDC2626)),
-                                const SizedBox(width: 6),
-                                Text(
-                                  AppTranslations.pick(
-                                    lang,
-                                    en: 'Issue / Critical',
-                                    mr: 'समस्या / टीका',
-                                    hi: 'समस्या / आलोचनात्मक',
-                                  ),
-                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFFDC2626)),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Description
-                  Text(
-                    AppTranslations.pick(
-                      lang,
-                      en: 'Description / Summary *',
-                      mr: 'वर्णन / सारांश *',
-                      hi: 'विवरण / सारांश *',
+                      en: 'Title *',
+                      mr: 'शीर्षक *',
+                      hi: 'शीर्षक *',
                     ),
                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                   ),
                   const SizedBox(height: 6),
                   TextField(
-                    controller: descController,
-                    maxLines: 3,
+                    controller: titleController,
                     decoration: InputDecoration(
                       hintText: AppTranslations.pick(
                         lang,
-                        en: 'Key highlights from the article...',
-                        mr: 'बातमीतील मुख्य मुद्दे...',
-                        hi: 'लेख के मुख्य बिंदु...',
+                        en: 'e.g. News Headline / Paper Name',
+                        mr: 'उदा. बातमीचे शीर्षक / वृत्तपत्राचे नाव',
+                        hi: 'उदा. समाचार शीर्षक / अखबार का नाम',
                       ),
                       hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
@@ -450,20 +430,85 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Image URL
+                  // 3. Clipping Image (Upload OR URL)
+                  AppImagePickerField(
+                    label: AppTranslations.pick(
+                      lang,
+                      en: 'Clipping Image *',
+                      mr: 'कात्रण फोटो *',
+                      hi: 'कतरन छवि *',
+                    ),
+                    isRequired: true,
+                    isMarathi: lang == 'mr',
+                    enableCamera: false,
+                    initialFiles: pickedImage != null ? [pickedImage!] : const [],
+                    initialUrl: pickedImage == null ? existingImageUrl : null,
+                    onFilesChanged: (files) {
+                      setModalState(() {
+                        pickedImage = files.isNotEmpty ? files.first : null;
+                        if (pickedImage != null) {
+                          imageController.clear();
+                        }
+                      });
+                    },
+                    onInitialUrlRemoved: () {
+                      setModalState(() {
+                        existingImageUrl = null;
+                        imageController.clear();
+                      });
+                    },
+                  ),
+                  if (pickedImage == null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      AppTranslations.pick(
+                        lang,
+                        en: 'OR Image URL',
+                        mr: 'किंवा इमेज लिंक (URL)',
+                        hi: 'या छवि URL',
+                      ),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: imageController,
+                      onChanged: (_) => setModalState(() {}),
+                      decoration: InputDecoration(
+                        hintText: 'https://...',
+                        hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                        focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
+                        fillColor: const Color(0xFFF8FAFC),
+                        filled: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+
+                  // 4. Description (Optional)
                   Text(
                     AppTranslations.pick(
                       lang,
-                      en: 'Clipping Image URL',
-                      mr: 'कात्रणाची इमेज लिंक (URL)',
-                      hi: 'कतरन छवि URL',
+                      en: 'Description (Optional)',
+                      mr: 'वर्णन / सारांश (ऐच्छिक)',
+                      hi: 'विवरण / सारांश (वैकल्पिक)',
                     ),
                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                   ),
                   const SizedBox(height: 6),
                   TextField(
-                    controller: imageController,
+                    controller: descController,
+                    maxLines: 3,
                     decoration: InputDecoration(
+                      hintText: AppTranslations.pick(
+                        lang,
+                        en: 'Details about the news clipping...',
+                        mr: 'बातमीतील मुख्य मुद्दे...',
+                        hi: 'समाचार कतरन का विवरण...',
+                      ),
+                      hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
                       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
                       focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),

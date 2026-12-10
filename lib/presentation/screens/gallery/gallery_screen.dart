@@ -90,6 +90,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     DateTime selectedDate = DateTime.now();
     GalleryCategory selectedCat = GalleryCategory.event;
     XFile? pickedImage;
+    bool isSaving = false;
 
     InputDecoration inputDec({String? hintText, Widget? prefixIcon, Widget? suffixIcon}) {
       return InputDecoration(
@@ -211,7 +212,11 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                                   ),
                                   value: selectedCat,
                                   isExpanded: true,
-                                  items: GalleryCategory.values.map((c) {
+                                  items: const [
+                                    GalleryCategory.event,
+                                    GalleryCategory.work,
+                                    GalleryCategory.award,
+                                  ].map((c) {
                                     return DropdownMenuItem(
                                       value: c,
                                       child: Row(
@@ -254,35 +259,41 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                         onFilesChanged: (files) {
                           setModalState(() {
                             pickedImage = files.isNotEmpty ? files.first : null;
+                            if (pickedImage != null) {
+                              urlCtrl.clear();
+                            }
                           });
                         },
                       ),
                       const SizedBox(height: 14),
 
-                      // Optional Image URL
-                      AppFieldLabel(
-                        label: AppTranslations.pick(
-                          lang,
-                          en: 'Or Image Web URL',
-                          mr: 'किंवा फोटो वेब लिंक / URL',
-                          hi: 'या फ़ोटो वेब लिंक / URL',
+                      if (pickedImage == null) ...[
+                        // Optional Image URL
+                        AppFieldLabel(
+                          label: AppTranslations.pick(
+                            lang,
+                            en: 'Or Image Web URL',
+                            mr: 'किंवा फोटो वेब लिंक / URL',
+                            hi: 'या फ़ोटो वेब लिंक / URL',
+                          ),
+                          isRequired: false,
+                          optionalHint: AppTranslations.pick(
+                            lang,
+                            en: 'Optional',
+                            mr: 'ऐच्छिक',
+                            hi: 'वैकल्पिक',
+                          ),
                         ),
-                        isRequired: false,
-                        optionalHint: AppTranslations.pick(
-                          lang,
-                          en: 'Optional',
-                          mr: 'ऐच्छिक',
-                          hi: 'वैकल्पिक',
+                        TextField(
+                          controller: urlCtrl,
+                          keyboardType: TextInputType.url,
+                          decoration: inputDec(
+                            hintText: 'https://...',
+                            prefixIcon: const Icon(Icons.link_rounded, size: 18, color: Color(0xFF64748B)),
+                          ),
                         ),
-                      ),
-                      TextField(
-                        controller: urlCtrl,
-                        decoration: inputDec(
-                          hintText: 'https://images.unsplash.com/...',
-                          prefixIcon: const Icon(Icons.link_rounded, size: 18, color: Color(0xFF64748B)),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
+                        const SizedBox(height: 14),
+                      ],
 
                       // Date Picker
                       AppFieldLabel(
@@ -300,7 +311,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                             context: ctx,
                             initialDate: selectedDate,
                             firstDate: DateTime(2020),
-                            lastDate: DateTime.now(),
+                            lastDate: DateTime(2035),
                           );
                           if (picked != null) {
                             setModalState(() => selectedDate = picked);
@@ -387,72 +398,98 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                           Expanded(
                             flex: 2,
                             child: ElevatedButton.icon(
-                              onPressed: () async {
-                                final title = titleCtrl.text.trim();
-                                if (title.isEmpty) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        AppTranslations.pick(
-                                          lang,
-                                          en: 'Please enter photo title.',
-                                          mr: 'कृपया फोटोचे शीर्षक प्रविष्ट करा',
-                                          hi: 'कृपया फ़ोटो का शीर्षक दर्ज करें।',
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                  return;
-                                }
+                              onPressed: isSaving
+                                  ? null
+                                  : () async {
+                                      final title = titleCtrl.text.trim();
+                                      final typedUrl = urlCtrl.text.trim();
+                                      if (title.isEmpty) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              AppTranslations.pick(
+                                                lang,
+                                                en: 'Please enter photo title.',
+                                                mr: 'कृपया फोटोचे शीर्षक प्रविष्ट करा',
+                                                hi: 'कृपया फ़ोटो का शीर्षक दर्ज करें।',
+                                              ),
+                                            ),
+                                            backgroundColor: const Color(0xFFDC2626),
+                                          ),
+                                        );
+                                        return;
+                                      }
+                                      if (pickedImage == null && typedUrl.isEmpty) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              AppTranslations.pick(
+                                                lang,
+                                                en: 'Please select a photo or enter an image URL.',
+                                                mr: 'कृपया फोटो निवडा किंवा इमेज URL प्रविष्ट करा.',
+                                                hi: 'कृपया फ़ोटो चुनें या छवि URL दर्ज करें।',
+                                              ),
+                                            ),
+                                            backgroundColor: const Color(0xFFDC2626),
+                                          ),
+                                        );
+                                        return;
+                                      }
 
-                                final finalImageUrl = pickedImage != null
-                                    ? pickedImage!.path
-                                    : (urlCtrl.text.trim().isNotEmpty
-                                        ? urlCtrl.text.trim()
-                                        : 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=800&q=80');
+                                      setModalState(() => isSaving = true);
+                                      try {
+                                        final repo = ref.read(galleryRepoProvider);
+                                        final finalImageUrl = pickedImage != null
+                                            ? await repo.uploadGalleryImage(pickedImage!)
+                                            : typedUrl;
 
-                                final desc = descCtrl.text.trim().isNotEmpty
-                                    ? descCtrl.text.trim()
-                                    : 'Ward 12 public development program.';
+                                        final desc = descCtrl.text.trim();
+                                        final newItem = GalleryItemModel(
+                                          id: '',
+                                          title: title,
+                                          titleMr: title,
+                                          category: selectedCat,
+                                          imageUrl: finalImageUrl,
+                                          description: desc,
+                                          descriptionMr: desc,
+                                          date: selectedDate,
+                                          location: '',
+                                          createdAt: DateTime.now(),
+                                        );
 
-                                final newItem = GalleryItemModel(
-                                  id: 'gal-${DateTime.now().millisecondsSinceEpoch}',
-                                  title: title,
-                                  titleMr: title,
-                                  category: selectedCat,
-                                  imageUrl: finalImageUrl,
-                                  description: desc,
-                                  descriptionMr: desc,
-                                  date: selectedDate,
-                                  location: 'Ward 12, Pune',
-                                  tags: ['Ward Development', selectedCat.titleEn],
-                                  isFavorite: false,
-                                  viewsCount: 1,
-                                  createdAt: DateTime.now(),
-                                );
-
-                                final repo = ref.read(galleryRepoProvider);
-                                await repo.addGalleryItem(newItem);
-                                if (ctx.mounted) {
-                                  Navigator.pop(ctx);
-                                }
-                                if (mounted) {
-                                  _loadGallery();
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        AppTranslations.pick(
-                                          lang,
-                                          en: 'Photo added to gallery successfully!',
-                                          mr: 'फोटो गॅलरीमध्ये यशस्वीरित्या जोडला गेला!',
-                                          hi: 'फ़ोटो गैलरी में सफलतापूर्वक जोड़ी गई!',
-                                        ),
-                                      ),
-                                      backgroundColor: const Color(0xFF16A34A),
-                                    ),
-                                  );
-                                }
-                              },
+                                        await repo.addGalleryItem(newItem);
+                                        if (ctx.mounted) {
+                                          Navigator.pop(ctx);
+                                        }
+                                        if (mounted) {
+                                          await _loadGallery();
+                                          if (!mounted) return;
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                AppTranslations.pick(
+                                                  lang,
+                                                  en: 'Photo added to gallery successfully!',
+                                                  mr: 'फोटो गॅलरीमध्ये यशस्वीरित्या जोडला गेला!',
+                                                  hi: 'फ़ोटो गैलरी में सफलतापूर्वक जोड़ी गई!',
+                                                ),
+                                              ),
+                                              backgroundColor: const Color(0xFF16A34A),
+                                            ),
+                                          );
+                                        }
+                                      } catch (e) {
+                                        if (ctx.mounted) setModalState(() => isSaving = false);
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text('Failed to add photo: $e'),
+                                              backgroundColor: const Color(0xFFDC2626),
+                                            ),
+                                          );
+                                        }
+                                      }
+                                    },
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xFF0284C7),
                                 foregroundColor: Colors.white,
@@ -462,12 +499,19 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                               ),
                               icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
                               label: Text(
-                                AppTranslations.pick(
-                                  lang,
-                                  en: 'Add to Gallery',
-                                  mr: 'गॅलरीत जोडा',
-                                  hi: 'गैलरी में जोड़ें',
-                                ),
+                                isSaving
+                                    ? AppTranslations.pick(
+                                        lang,
+                                        en: 'Uploading...',
+                                        mr: 'अपलोड होत आहे...',
+                                        hi: 'अपलोड हो रहा है...',
+                                      )
+                                    : AppTranslations.pick(
+                                        lang,
+                                        en: 'Add to Gallery',
+                                        mr: 'गॅलरीत जोडा',
+                                        hi: 'गैलरी में जोड़ें',
+                                      ),
                                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                               ),
                             ),

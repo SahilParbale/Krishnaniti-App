@@ -63,7 +63,7 @@ class _DesktopCommandPaletteState extends ConsumerState<DesktopCommandPalette> {
     _CommandItem(key: 'dashboard', title: 'Dashboard', categoryEn: 'General', categoryMr: 'सामान्य', categoryHi: 'सामान्य', icon: Icons.dashboard_outlined),
     _CommandItem(key: 'complaints', title: 'Complaints', categoryEn: 'Daily Work', categoryMr: 'दैनिक कामकाज', categoryHi: 'दैनिक कार्य', icon: Icons.report_problem_outlined),
     _CommandItem(key: 'letters', title: 'Letters & Inward/Outward', categoryEn: 'Daily Work', categoryMr: 'दैनिक कामकाज', categoryHi: 'दैनिक कार्य', icon: Icons.description_outlined),
-    _CommandItem(key: 'diary', title: 'Tasks & Diary', categoryEn: 'Daily Work', categoryMr: 'दैनिक कामकाज', categoryHi: 'दैनिक कार्य', icon: Icons.check_box_outlined),
+    _CommandItem(key: 'diary', title: 'Diary', categoryEn: 'Daily Work', categoryMr: 'दैनिक कामकाज', categoryHi: 'दैनिक कार्य', icon: Icons.check_box_outlined),
     _CommandItem(key: 'visitors', title: 'Visitor Log', categoryEn: 'Daily Work', categoryMr: 'दैनिक कामकाज', categoryHi: 'दैनिक कार्य', icon: Icons.people_outline),
     _CommandItem(key: 'schemes', title: 'Government Schemes', categoryEn: 'Daily Work', categoryMr: 'दैनिक कामकाज', categoryHi: 'दैनिक कार्य', icon: Icons.menu_book_outlined),
 

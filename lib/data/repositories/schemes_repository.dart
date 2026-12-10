@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/constants/app_config.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/delta_sync_cache.dart';
 import '../models/scheme_model.dart';
@@ -10,6 +12,18 @@ class SchemesRepository {
   final SupabaseClient _client = SupabaseService.instance.client;
 
   String? get _tenantId => SupabaseService.instance.activeTenantId;
+  String get _resolvedTenantId =>
+      (_tenantId != null && _tenantId!.trim().isNotEmpty)
+          ? _tenantId!.trim()
+          : AppConfig.defaultTenantId;
+
+  @visibleForTesting
+  static Map<String, dynamic> buildApplicationInsertPayload(
+    SchemeApplicationModel app, {
+    required String tenantId,
+  }) {
+    return app.toJson(tenantId: tenantId);
+  }
 
   // -------------------------------------------------------------
   // SCHEMES CRUD
@@ -94,16 +108,9 @@ class SchemesRepository {
   }
 
   Future<SchemeApplicationModel> createApplication(SchemeApplicationModel app) async {
-    final payload = app.toJson();
-    if (_tenantId != null && _tenantId!.isNotEmpty) {
-      payload['tenant_id'] = _tenantId;
-    }
-    try {
-      final response = await _client.from('scheme_applications').insert(payload).select('*, schemes(name)').single();
-      return SchemeApplicationModel.fromJson(response);
-    } catch (_) {
-      return app;
-    }
+    final payload = buildApplicationInsertPayload(app, tenantId: _resolvedTenantId);
+    final response = await _client.from('scheme_applications').insert(payload).select('*, schemes(name)').single();
+    return SchemeApplicationModel.fromJson(response);
   }
 
   Future<void> updateApplicationStatus(

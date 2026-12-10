@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/constants/app_config.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/delta_sync_cache.dart';
 import '../models/survey_model.dart';
@@ -8,6 +10,50 @@ import '../models/survey_model.dart';
 class SurveysRepository {
   final SupabaseClient _client = SupabaseService.instance.client;
   String? get _tenantId => SupabaseService.instance.activeTenantId;
+  String get _resolvedTenantId =>
+      (_tenantId != null && _tenantId!.trim().isNotEmpty)
+          ? _tenantId!.trim()
+          : AppConfig.defaultTenantId;
+  String get _cacheKey => 'surveys_$_resolvedTenantId';
+
+  /// Builds the `public.surveys` insert/update payload matching Web `CreateSurvey.tsx`.
+  @visibleForTesting
+  static Map<String, dynamic> buildSurveyPayload(
+    SurveyModel survey, {
+    String? tenantId,
+    bool includeTenantId = true,
+  }) {
+    final payload = <String, dynamic>{
+      'title': survey.title.trim(),
+      'description': survey.description.trim(),
+      'area': (survey.area ?? '').trim(),
+      'questions': survey.questions.map((q) => q.toJson()).toList(),
+      'target_sample_size': survey.targetSampleSize,
+      'status': survey.status.trim().isNotEmpty ? survey.status.trim() : 'Active',
+      if (includeTenantId && tenantId != null && tenantId.trim().isNotEmpty)
+        'tenant_id': tenantId.trim(),
+      if (!includeTenantId) 'updated_at': DateTime.now().toIso8601String(),
+    };
+    return payload;
+  }
+
+  /// Builds the `public.survey_responses` insert payload matching Postgres schema.
+  @visibleForTesting
+  static Map<String, dynamic> buildResponsePayload(
+    SurveyResponseModel response, {
+    String? tenantId,
+  }) {
+    final parsedVoterId = response.voterId != null
+        ? int.tryParse(response.voterId!.trim())
+        : null;
+    return {
+      'survey_id': response.surveyId.trim(),
+      if (parsedVoterId != null) 'voter_id': parsedVoterId,
+      'answers': response.answers,
+      if (tenantId != null && tenantId.trim().isNotEmpty)
+        'tenant_id': tenantId.trim(),
+    };
+  }
 
   Future<List<SurveyModel>> getSurveys({
     String? searchQuery,
@@ -15,32 +61,29 @@ class SurveysRepository {
     String? statusFilter,
   }) async {
     try {
-      var dbQuery = _client.from('surveys').select('*');
-
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        dbQuery = dbQuery.eq('tenant_id', _tenantId!);
-      }
-
-      if (areaFilter != null && areaFilter.isNotEmpty && areaFilter != 'All') {
-        dbQuery = dbQuery.eq('area', areaFilter);
-      }
-
-      if (statusFilter != null && statusFilter.isNotEmpty && statusFilter != 'All') {
-        dbQuery = dbQuery.eq('status', statusFilter);
-      }
-
-      final cacheKey = 'surveys_${_tenantId ?? 'default'}';
-      final response = await DeltaSyncCache.sync(cacheKey, (lastSyncedAt) async {
-        var q = dbQuery;
-        if (lastSyncedAt != null) {
-          q = q.gt('updated_at', lastSyncedAt);
+      final response = await DeltaSyncCache.sync(_cacheKey, (_) async {
+        var dbQuery = _client.from('surveys').select('*');
+        if (_tenantId != null && _tenantId!.isNotEmpty) {
+          dbQuery = dbQuery.eq('tenant_id', _tenantId!);
         }
-        final res = await q.order('created_at', ascending: false);
+        final res = await dbQuery.order('created_at', ascending: false);
         return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
       });
       var list = (response as List<dynamic>)
-          .map((item) => SurveyModel.fromJson(item as Map<String, dynamic>))
+          .map((item) => SurveyModel.fromJson(Map<String, dynamic>.from(item as Map)))
           .toList();
+
+      if (areaFilter != null && areaFilter.isNotEmpty && areaFilter != 'All') {
+        list = list
+            .where((s) => (s.area ?? '').toLowerCase() == areaFilter.toLowerCase())
+            .toList();
+      }
+
+      if (statusFilter != null && statusFilter.isNotEmpty && statusFilter != 'All') {
+        list = list
+            .where((s) => s.status.toLowerCase() == statusFilter.toLowerCase())
+            .toList();
+      }
 
       if (searchQuery != null && searchQuery.trim().isNotEmpty) {
         final q = searchQuery.trim().toLowerCase();
@@ -90,11 +133,14 @@ class SurveysRepository {
   }
 
   Future<SurveyModel> addSurvey(SurveyModel survey) async {
-    final payload = survey.toJson();
-    if (_tenantId != null) payload['tenant_id'] = _tenantId;
-    payload.remove('id');
+    final payload = buildSurveyPayload(
+      survey,
+      tenantId: _resolvedTenantId,
+      includeTenantId: true,
+    );
 
     final response = await _client.from('surveys').insert(payload).select().single();
+    await DeltaSyncCache.clear(_cacheKey);
     return SurveyModel.fromJson(response);
   }
 
@@ -103,14 +149,18 @@ class SurveysRepository {
   Future<List<SurveyResponseModel>> getResponses(String surveyId) => getSurveyResponses(surveyId);
 
   Future<SurveyModel> updateSurvey(SurveyModel survey) async {
-    final payload = survey.toJson();
-    payload.remove('id');
+    final payload = buildSurveyPayload(
+      survey,
+      tenantId: _resolvedTenantId,
+      includeTenantId: false,
+    );
 
     var query = _client.from('surveys').update(payload).eq('id', survey.id);
     if (_tenantId != null && _tenantId!.isNotEmpty) {
       query = query.eq('tenant_id', _tenantId!);
     }
     final response = await query.select().single();
+    await DeltaSyncCache.clear(_cacheKey);
     return SurveyModel.fromJson(response);
   }
 
@@ -120,10 +170,12 @@ class SurveysRepository {
       query = query.eq('tenant_id', _tenantId!);
     }
     await query;
+    await DeltaSyncCache.clear(_cacheKey);
   }
 
   Future<void> submitResponse(SurveyResponseModel response) async {
-    await _client.from('survey_responses').insert(response.toJson());
+    final payload = buildResponsePayload(response, tenantId: _resolvedTenantId);
+    await _client.from('survey_responses').insert(payload);
   }
 
   Future<Map<String, int>> getAreasWithCount() async {

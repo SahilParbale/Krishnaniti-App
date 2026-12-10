@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/constants/app_config.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/delta_sync_cache.dart';
 import '../models/improvement_model.dart';
@@ -11,6 +13,34 @@ final improvementsRepoProvider = Provider<ImprovementsRepository>((ref) {
 class ImprovementsRepository {
   final SupabaseClient _client = SupabaseService.instance.client;
   String? get _tenantId => SupabaseService.instance.activeTenantId;
+  String get _resolvedTenantId =>
+      (_tenantId != null && _tenantId!.trim().isNotEmpty)
+          ? _tenantId!.trim()
+          : AppConfig.defaultTenantId;
+  String get _cacheKey => 'improvements_$_resolvedTenantId';
+
+  @visibleForTesting
+  static Map<String, dynamic> buildImprovementInsertPayload(
+    ImprovementModel improvement, {
+    required String tenantId,
+  }) {
+    final cleanDate = improvement.completionDate?.trim();
+    return {
+      'title': improvement.title.trim(),
+      'description': improvement.description.trim(),
+      'location': improvement.location.trim(),
+      'area': improvement.area.trim(),
+      'status': improvement.status,
+      'completion_date': (cleanDate != null && cleanDate.isNotEmpty) ? cleanDate : null,
+      'votes': improvement.votes,
+      'metadata': {
+        'people_benefited': improvement.peopleBenefited?.toString() ?? '',
+        if (improvement.estimatedBudget != null) 'estimated_budget': improvement.estimatedBudget,
+      },
+      'tenant_id': tenantId.trim(),
+      'created_at': DateTime.now().toIso8601String(),
+    };
+  }
 
   Future<List<ImprovementModel>> getImprovements({
     String? status,
@@ -18,27 +48,18 @@ class ImprovementsRepository {
     String? query,
   }) async {
     try {
-      var dbQuery = _client.from('improvements').select('*');
-
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        dbQuery = dbQuery.eq('tenant_id', _tenantId!);
-      }
-
-      if (status != null && status.isNotEmpty && status != 'All') {
-        dbQuery = dbQuery.eq('status', status);
-      }
-
-      if (area != null && area.isNotEmpty && area != 'All') {
-        dbQuery = dbQuery.eq('area', area);
-      }
-
-      final cacheKey = 'improvements_${_tenantId ?? 'default'}';
-      final response = await DeltaSyncCache.sync(cacheKey, (lastSyncedAt) async {
-        var q = dbQuery;
-        if (lastSyncedAt != null) {
-          q = q.gt('updated_at', lastSyncedAt);
+      final response = await DeltaSyncCache.sync(_cacheKey, (_) async {
+        var dbQuery = _client.from('improvements').select('*');
+        if (_tenantId != null && _tenantId!.isNotEmpty) {
+          dbQuery = dbQuery.eq('tenant_id', _tenantId!);
         }
-        final res = await q.order('votes', ascending: false);
+        if (status != null && status.isNotEmpty && status != 'All') {
+          dbQuery = dbQuery.eq('status', status);
+        }
+        if (area != null && area.isNotEmpty && area != 'All') {
+          dbQuery = dbQuery.eq('area', area);
+        }
+        final res = await dbQuery.order('votes', ascending: false);
         return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
       });
       var list = (response as List<dynamic>)
@@ -75,37 +96,25 @@ class ImprovementsRepository {
   }
 
   Future<ImprovementModel> addImprovement(ImprovementModel improvement) async {
-    final payload = {
-      'title': improvement.title,
-      'description': improvement.description,
-      'location': improvement.location,
-      'area': improvement.area,
-      'status': improvement.status,
-      'completion_date': improvement.completionDate,
-      'votes': improvement.votes,
-      'metadata': {
-        if (improvement.peopleBenefited != null) 'people_benefited': improvement.peopleBenefited,
-        if (improvement.estimatedBudget != null) 'estimated_budget': improvement.estimatedBudget,
-      },
-      'tenant_id': _tenantId,
-      'created_at': DateTime.now().toIso8601String(),
-    };
+    final payload = buildImprovementInsertPayload(improvement, tenantId: _resolvedTenantId);
 
     final res = await _client.from('improvements').insert(payload).select().single();
+    await DeltaSyncCache.clear(_cacheKey);
     return ImprovementModel.fromJson(res);
   }
 
   Future<ImprovementModel> updateImprovement(ImprovementModel updated) async {
+    final cleanDate = updated.completionDate?.trim();
     final payload = {
-      'title': updated.title,
-      'description': updated.description,
-      'location': updated.location,
-      'area': updated.area,
+      'title': updated.title.trim(),
+      'description': updated.description.trim(),
+      'location': updated.location.trim(),
+      'area': updated.area.trim(),
       'status': updated.status,
-      'completion_date': updated.completionDate,
+      'completion_date': (cleanDate != null && cleanDate.isNotEmpty) ? cleanDate : null,
       'votes': updated.votes,
       'metadata': {
-        if (updated.peopleBenefited != null) 'people_benefited': updated.peopleBenefited,
+        'people_benefited': updated.peopleBenefited?.toString() ?? '',
         if (updated.estimatedBudget != null) 'estimated_budget': updated.estimatedBudget,
       },
     };
@@ -115,6 +124,7 @@ class ImprovementsRepository {
       query = query.eq('tenant_id', _tenantId!);
     }
     await query;
+    await DeltaSyncCache.clear(_cacheKey);
     return updated;
   }
 
@@ -125,6 +135,7 @@ class ImprovementsRepository {
         query = query.eq('tenant_id', _tenantId!);
       }
       await query;
+      await DeltaSyncCache.clear(_cacheKey);
       return true;
     } catch (_) {
       return false;
@@ -141,6 +152,7 @@ class ImprovementsRepository {
           query = query.eq('tenant_id', _tenantId!);
         }
         await query;
+        await DeltaSyncCache.clear(_cacheKey);
         return newVotes;
       }
     } catch (_) {}

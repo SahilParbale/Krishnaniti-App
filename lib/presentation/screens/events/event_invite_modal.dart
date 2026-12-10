@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,11 +30,15 @@ class EventInviteModal extends ConsumerStatefulWidget {
 
 class _EventInviteModalState extends ConsumerState<EventInviteModal> {
   final TextEditingController _searchCtrl = TextEditingController();
+  final TextEditingController _addressCtrl = TextEditingController();
+  final TextEditingController _minAgeCtrl = TextEditingController();
+  final TextEditingController _maxAgeCtrl = TextEditingController();
   final Set<String> _selectedMobiles = {};
   String _selectedArea = 'all';
   int? _minAge;
   int? _maxAge;
   bool _isSending = false;
+  Timer? _debounce;
 
   List<ConstituentInviteContact> _allVoters = [];
 
@@ -43,9 +48,21 @@ class _EventInviteModalState extends ConsumerState<EventInviteModal> {
     _loadVoters();
   }
 
+  void _scheduleLoadVoters() {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), _loadVoters);
+  }
+
   Future<void> _loadVoters() async {
     final repo = ref.read(eventsRepoProvider);
-    final list = await repo.getVotersForInvites();
+    final nameQuery = AppTranslations.normalizeAsciiDigits(_searchCtrl.text.trim());
+    final addrQuery = AppTranslations.normalizeAsciiDigits(_addressCtrl.text.trim());
+    final list = await repo.getVotersForInvites(
+      nameSearch: nameQuery.length >= 2 ? nameQuery : null,
+      addressSearch: addrQuery.length >= 2 ? addrQuery : null,
+      ageMin: _minAge,
+      ageMax: _maxAge,
+    );
     if (mounted) {
       setState(() => _allVoters = list);
     }
@@ -53,12 +70,18 @@ class _EventInviteModalState extends ConsumerState<EventInviteModal> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _searchCtrl.dispose();
+    _addressCtrl.dispose();
+    _minAgeCtrl.dispose();
+    _maxAgeCtrl.dispose();
     super.dispose();
   }
 
   List<ConstituentInviteContact> get _filteredVoters {
     final q = AppTranslations.normalizeAsciiDigits(_searchCtrl.text.trim())
+        .toLowerCase();
+    final addrQ = AppTranslations.normalizeAsciiDigits(_addressCtrl.text.trim())
         .toLowerCase();
     return _allVoters.where((v) {
       final matchesSearch = q.isEmpty ||
@@ -67,14 +90,27 @@ class _EventInviteModalState extends ConsumerState<EventInviteModal> {
           v.mobile.contains(q) ||
           v.address.toLowerCase().contains(q);
 
+      final matchesAddress = addrQ.isEmpty ||
+          v.area.toLowerCase().contains(addrQ) ||
+          v.address.toLowerCase().contains(addrQ);
+
       final matchesArea =
           _selectedArea == 'all' || v.area.toLowerCase() == _selectedArea.toLowerCase();
 
       final matchesMinAge = _minAge == null || v.age >= _minAge!;
       final matchesMaxAge = _maxAge == null || v.age <= _maxAge!;
 
-      return matchesSearch && matchesArea && matchesMinAge && matchesMaxAge;
+      return matchesSearch && matchesAddress && matchesArea && matchesMinAge && matchesMaxAge;
     }).toList();
+  }
+
+  List<String> get _dynamicAreas {
+    final seen = <String>{};
+    for (final v in _allVoters) {
+      final a = v.area.trim();
+      if (a.isNotEmpty) seen.add(a);
+    }
+    return seen.take(8).toList();
   }
 
   void _toggleSelectAll() {
@@ -241,7 +277,11 @@ class _EventInviteModalState extends ConsumerState<EventInviteModal> {
                     suffixIcon: _searchCtrl.text.isNotEmpty
                         ? IconButton(
                             icon: const Icon(Icons.clear_rounded, size: 18),
-                            onPressed: () => setState(() => _searchCtrl.clear()),
+                            onPressed: () {
+                              _searchCtrl.clear();
+                              setState(() {});
+                              _scheduleLoadVoters();
+                            },
                           )
                         : null,
                     filled: true,
@@ -256,43 +296,141 @@ class _EventInviteModalState extends ConsumerState<EventInviteModal> {
                       borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
                     ),
                   ),
-                  onChanged: (_) => setState(() {}),
+                  onChanged: (_) {
+                    setState(() {});
+                    _scheduleLoadVoters();
+                  },
                 ),
 
                 const SizedBox(height: 8),
 
-                // Area Filter Chips
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _buildAreaChip(
-                        '${AppTranslations.getAllAreas(lang)} (${AppTranslations.formatDigits(_allVoters.length, lang)})',
-                        'all',
+                // Address + Age From / To filters (matching Web EventManagement.tsx InviteModal)
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: TextField(
+                        controller: _addressCtrl,
+                        decoration: InputDecoration(
+                          hintText: AppTranslations.pick(
+                            lang,
+                            en: 'Filter by area / address...',
+                            mr: 'परिसर / पत्त्यानुसार शोधा...',
+                            hi: 'क्षेत्र / पते से खोजें...',
+                          ),
+                          hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
+                          prefixIcon: const Icon(Icons.location_on_outlined, size: 18, color: Color(0xFF64748B)),
+                          suffixIcon: _addressCtrl.text.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(Icons.clear_rounded, size: 16),
+                                  onPressed: () {
+                                    _addressCtrl.clear();
+                                    setState(() {});
+                                    _scheduleLoadVoters();
+                                  },
+                                )
+                              : null,
+                          filled: true,
+                          fillColor: Colors.white,
+                          contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                          ),
+                        ),
+                        onChanged: (_) {
+                          setState(() {});
+                          _scheduleLoadVoters();
+                        },
                       ),
-                      const SizedBox(width: 6),
-                      _buildAreaChip(
-                        AppTranslations.getAreaName('Shaniwar Peth', lang),
-                        'Shaniwar Peth',
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: _minAgeCtrl,
+                        keyboardType: TextInputType.number,
+                        textAlign: TextAlign.center,
+                        decoration: InputDecoration(
+                          hintText: AppTranslations.pick(lang, en: 'Age from', mr: 'वय पासून', hi: 'आयु से'),
+                          hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                          filled: true,
+                          fillColor: Colors.white,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                          ),
+                        ),
+                        onChanged: (val) {
+                          final norm = AppTranslations.normalizeAsciiDigits(val.trim());
+                          setState(() => _minAge = int.tryParse(norm));
+                          _scheduleLoadVoters();
+                        },
                       ),
-                      const SizedBox(width: 6),
-                      _buildAreaChip(
-                        AppTranslations.getAreaName('Kasba Peth', lang),
-                        'Kasba Peth',
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 4),
+                      child: Text('–', style: TextStyle(color: Color(0xFF64748B))),
+                    ),
+                    Expanded(
+                      child: TextField(
+                        controller: _maxAgeCtrl,
+                        keyboardType: TextInputType.number,
+                        textAlign: TextAlign.center,
+                        decoration: InputDecoration(
+                          hintText: AppTranslations.pick(lang, en: 'To', mr: 'पर्यंत', hi: 'तक'),
+                          hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                          filled: true,
+                          fillColor: Colors.white,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                          ),
+                        ),
+                        onChanged: (val) {
+                          final norm = AppTranslations.normalizeAsciiDigits(val.trim());
+                          setState(() => _maxAge = int.tryParse(norm));
+                          _scheduleLoadVoters();
+                        },
                       ),
-                      const SizedBox(width: 6),
-                      _buildAreaChip(
-                        AppTranslations.getAreaName('Narayan Peth', lang),
-                        'Narayan Peth',
-                      ),
-                      const SizedBox(width: 6),
-                      _buildAreaChip(
-                        AppTranslations.getAreaName('Rasta Peth', lang),
-                        'Rasta Peth',
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
+
+                if (_dynamicAreas.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        _buildAreaChip(
+                          '${AppTranslations.getAllAreas(lang)} (${AppTranslations.formatDigits(_allVoters.length, lang)})',
+                          'all',
+                        ),
+                        for (final area in _dynamicAreas) ...[
+                          const SizedBox(width: 6),
+                          _buildAreaChip(
+                            AppTranslations.getAreaName(area, lang),
+                            area,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

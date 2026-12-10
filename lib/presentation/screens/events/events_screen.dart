@@ -97,11 +97,12 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
     final titleCtrl = TextEditingController();
     final descCtrl = TextEditingController();
     final locCtrl = TextEditingController();
-    final areaCtrl = TextEditingController(text: 'Shaniwar Peth');
-    DateTime selectedDate = DateTime.now().add(const Duration(days: 3));
+    final areaCtrl = TextEditingController();
+    DateTime selectedDate = DateTime.now();
     TimeOfDay selectedTime = const TimeOfDay(hour: 10, minute: 0);
     EventType selectedType = EventType.publicMeeting;
     String targetAudience = 'All';
+    bool isSaving = false;
 
     InputDecoration inputDec({String? hint, String? prefixText}) {
       return InputDecoration(
@@ -218,12 +219,13 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                           const SizedBox(width: 8),
                           InkWell(
                             onTap: () {
-                              if (titleCtrl.text.isNotEmpty) {
+                              if (titleCtrl.text.trim().isNotEmpty) {
+                                final eventName = titleCtrl.text.trim();
                                 descCtrl.text = AppTranslations.pick(
                                   lang,
-                                  en: 'You are cordially invited to attend the event organized for the citizens of Ward 12. Please join us on time.',
-                                  mr: 'प्रभाग १२ मधील नागरिकांसाठी आयोजित कार्यक्रमात सहभागी होण्यासाठी हे निमंत्रण. कृपया वेळेवर उपस्थित राहावे.',
-                                  hi: 'वार्ड १२ के नागरिकों के लिए आयोजित कार्यक्रम में शामिल होने के लिए आपका स्वागत है। कृपया समय पर पधारें।',
+                                  en: 'You are cordially invited to attend "$eventName". Please join us on time.',
+                                  mr: '"$eventName" कार्यक्रमात सहभागी होण्यासाठी आपणास सस्नेह निमंत्रण. कृपया वेळेवर उपस्थित राहावे.',
+                                  hi: '"$eventName" कार्यक्रम में शामिल होने के लिए आपका सादर आमंत्रण है। कृपया समय पर पधारें।',
                                 );
                                 setModalState(() {});
                               }
@@ -600,48 +602,84 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                         width: double.infinity,
                         height: 48,
                         child: ElevatedButton(
-                          onPressed: () async {
-                            if (titleCtrl.text.trim().isEmpty) return;
-                            final newEvent = EventModel(
-                              id: 'evt-${DateTime.now().millisecondsSinceEpoch}',
-                              title: titleCtrl.text.trim(),
-                              titleMr: titleCtrl.text.trim(),
-                              description: descCtrl.text.trim().isNotEmpty
-                                  ? descCtrl.text.trim()
-                                  : 'Event organized for Ward 12 citizens.',
-                              eventDate: selectedDate,
-                              eventTime: selectedTime.format(ctx),
-                              location: locCtrl.text.trim().isNotEmpty ? locCtrl.text.trim() : 'Ward 12 Office',
-                              locationMr: locCtrl.text.trim().isNotEmpty ? locCtrl.text.trim() : 'Ward 12 Office',
-                              type: selectedType,
-                              status: 'Planned',
-                              area: areaCtrl.text.trim().isNotEmpty ? areaCtrl.text.trim() : 'Shaniwar Peth',
-                              targetAudience: targetAudience,
-                              createdAt: DateTime.now(),
-                            );
+                          onPressed: isSaving
+                              ? null
+                              : () async {
+                                  final title = titleCtrl.text.trim();
+                                  final desc = descCtrl.text.trim();
+                                  final loc = locCtrl.text.trim();
+                                  if (title.isEmpty || desc.isEmpty || loc.isEmpty) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          AppTranslations.pick(
+                                            lang,
+                                            en: 'Please fill title, description, and location',
+                                            mr: 'कृपया शीर्षक, तपशील आणि ठिकाण भरा',
+                                            hi: 'कृपया शीर्षक, विवरण और स्थान भरें',
+                                          ),
+                                        ),
+                                        backgroundColor: const Color(0xFFDC2626),
+                                      ),
+                                    );
+                                    return;
+                                  }
 
-                            final repo = ref.read(eventsRepoProvider);
-                            await repo.createEvent(newEvent);
-                            if (ctx.mounted) {
-                              Navigator.pop(ctx);
-                            }
-                            if (mounted) {
-                              _loadEvents();
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    AppTranslations.pick(
-                                      lang,
-                                      en: 'New event created successfully!',
-                                      mr: 'नवीन कार्यक्रम यशस्वीरित्या तयार केला!',
-                                      hi: 'नया कार्यक्रम सफलतापूर्वक बनाया गया!',
-                                    ),
-                                  ),
-                                  backgroundColor: const Color(0xFF16A34A),
-                                ),
-                              );
-                            }
-                          },
+                                  setModalState(() => isSaving = true);
+                                  try {
+                                    final newEvent = EventModel(
+                                      id: '',
+                                      title: title,
+                                      titleMr: title,
+                                      description: desc,
+                                      eventDate: selectedDate,
+                                      eventTime: EventsRepository.formatTime24h(
+                                        selectedTime.hour,
+                                        selectedTime.minute,
+                                      ),
+                                      location: loc,
+                                      locationMr: loc,
+                                      type: selectedType,
+                                      status: 'Planned',
+                                      area: areaCtrl.text.trim(),
+                                      targetAudience: targetAudience,
+                                      createdAt: DateTime.now(),
+                                    );
+
+                                    final repo = ref.read(eventsRepoProvider);
+                                    await repo.createEvent(newEvent);
+                                    if (ctx.mounted) {
+                                      Navigator.pop(ctx);
+                                    }
+                                    if (mounted) {
+                                      await _loadEvents();
+                                      if (!mounted) return;
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            AppTranslations.pick(
+                                              lang,
+                                              en: 'New event created successfully!',
+                                              mr: 'नवीन कार्यक्रम यशस्वीरित्या तयार केला!',
+                                              hi: 'नया कार्यक्रम सफलतापूर्वक बनाया गया!',
+                                            ),
+                                          ),
+                                          backgroundColor: const Color(0xFF16A34A),
+                                        ),
+                                      );
+                                    }
+                                  } catch (e) {
+                                    if (ctx.mounted) setModalState(() => isSaving = false);
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text('Failed to create event: $e'),
+                                          backgroundColor: const Color(0xFFDC2626),
+                                        ),
+                                      );
+                                    }
+                                  }
+                                },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF0284C7),
                             foregroundColor: Colors.white,
@@ -654,12 +692,19 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                               const Icon(Icons.event_available_rounded, size: 18),
                               const SizedBox(width: 8),
                               Text(
-                                AppTranslations.pick(
-                                  lang,
-                                  en: 'Create Event',
-                                  mr: 'कार्यक्रम तयार करा',
-                                  hi: 'कार्यक्रम बनाएं',
-                                ),
+                                isSaving
+                                    ? AppTranslations.pick(
+                                        lang,
+                                        en: 'Creating...',
+                                        mr: 'तयार होत आहे...',
+                                        hi: 'बनाया जा रहा है...',
+                                      )
+                                    : AppTranslations.pick(
+                                        lang,
+                                        en: 'Create Event',
+                                        mr: 'कार्यक्रम तयार करा',
+                                        hi: 'कार्यक्रम बनाएं',
+                                      ),
                                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                               ),
                             ],

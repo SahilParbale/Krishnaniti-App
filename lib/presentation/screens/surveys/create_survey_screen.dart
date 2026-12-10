@@ -22,20 +22,10 @@ typedef CreateSurveyScreen = CreateSurveyBottomSheet;
 class _CreateSurveyBottomSheetState extends ConsumerState<CreateSurveyBottomSheet> {
   final TextEditingController _titleCtrl = TextEditingController();
   final TextEditingController _descCtrl = TextEditingController();
-  String _selectedArea = 'Shaniwar Peth';
+  final TextEditingController _areaCtrl = TextEditingController();
+  bool _isSaving = false;
 
   final List<_TempQuestion> _questions = [];
-
-  final List<String> _prabhagAreas = [
-    'Shaniwar Peth',
-    'Kasba Peth',
-    'Narayan Peth',
-    'Rasta Peth',
-    'Sadashiv Peth',
-    'Nana Peth',
-    'Navi Peth',
-    'Entire Ward 12',
-  ];
 
   @override
   void initState() {
@@ -44,7 +34,7 @@ class _CreateSurveyBottomSheetState extends ConsumerState<CreateSurveyBottomShee
       final s = widget.surveyToEdit!;
       _titleCtrl.text = s.title;
       _descCtrl.text = s.description;
-      _selectedArea = s.area ?? 'Shaniwar Peth';
+      _areaCtrl.text = s.area ?? '';
 
       for (final q in s.questions) {
         _questions.add(_TempQuestion(
@@ -55,18 +45,9 @@ class _CreateSurveyBottomSheetState extends ConsumerState<CreateSurveyBottomShee
         ));
       }
     } else {
-      // Default initial question
-      final lang = ref.read(appLanguageProvider);
       _questions.add(_TempQuestion(
         id: 'q1',
-        textController: TextEditingController(
-          text: AppTranslations.pick(
-            lang,
-            en: 'Did this scheme directly benefit your family?',
-            mr: 'या योजनेचा तुमच्या कुटुंबाला थेट लाभ मिळाला का?',
-            hi: 'क्या इस योजना का आपके परिवार को सीधा लाभ मिला?',
-          ),
-        ),
+        textController: TextEditingController(),
         type: SurveyQuestionType.yesNo,
         options: [],
       ));
@@ -77,6 +58,7 @@ class _CreateSurveyBottomSheetState extends ConsumerState<CreateSurveyBottomShee
   void dispose() {
     _titleCtrl.dispose();
     _descCtrl.dispose();
+    _areaCtrl.dispose();
     for (final q in _questions) {
       q.textController.dispose();
     }
@@ -119,21 +101,40 @@ class _CreateSurveyBottomSheetState extends ConsumerState<CreateSurveyBottomShee
   }
 
   Future<void> _saveSurvey() async {
+    if (_isSaving) return;
     final lang = ref.read(appLanguageProvider);
     final title = _titleCtrl.text.trim();
     final desc = _descCtrl.text.trim();
 
-    if (title.isEmpty || desc.isEmpty) {
+    if (title.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             AppTranslations.pick(
               lang,
-              en: 'Please enter survey title and details',
-              mr: 'कृपया सर्व्हेक्षण शीर्षक आणि तपशील भरा',
-              hi: 'कृपया सर्वेक्षण शीर्षक और विवरण दर्ज करें',
+              en: 'Please enter a survey title',
+              mr: 'कृपया सर्व्हेक्षण शीर्षक भरा',
+              hi: 'कृपया सर्वेक्षण शीर्षक दर्ज करें',
             ),
           ),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
+      return;
+    }
+
+    if (_questions.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppTranslations.pick(
+              lang,
+              en: 'Please add at least one question',
+              mr: 'कृपया किमान एक प्रश्न जोडा',
+              hi: 'कृपया कम से कम एक प्रश्न जोड़ें',
+            ),
+          ),
+          backgroundColor: const Color(0xFFDC2626),
         ),
       );
       return;
@@ -154,39 +155,57 @@ class _CreateSurveyBottomSheetState extends ConsumerState<CreateSurveyBottomShee
                 hi: 'कृपया प्रश्न $qNum का पाठ दर्ज करें',
               ),
             ),
+            backgroundColor: const Color(0xFFDC2626),
           ),
         );
         return;
       }
+      final cleanOptions = _questions[i]
+          .options
+          .map((o) => o.trim())
+          .where((o) => o.isNotEmpty)
+          .toList();
       finalQuestions.add(SurveyQuestionModel(
-        id: 'q${i + 1}',
+        id: _questions[i].id.isNotEmpty ? _questions[i].id : 'q${i + 1}',
         text: t,
         type: _questions[i].type,
-        options: _questions[i].options,
+        options: cleanOptions,
       ));
     }
 
-    // Default sample target to existing value or 500, and status to 'Active'
-    final newSurvey = SurveyModel(
-      id: widget.surveyToEdit?.id ?? 'surv-${DateTime.now().millisecondsSinceEpoch}',
-      title: title,
-      description: desc,
-      area: _selectedArea,
-      questions: finalQuestions,
-      targetSampleSize: widget.surveyToEdit?.targetSampleSize ?? 500,
-      status: widget.surveyToEdit?.status ?? 'Active',
-      createdAt: widget.surveyToEdit?.createdAt ?? DateTime.now(),
-    );
+    setState(() => _isSaving = true);
+    try {
+      final newSurvey = SurveyModel(
+        id: widget.surveyToEdit?.id ?? '',
+        title: title,
+        description: desc,
+        area: _areaCtrl.text.trim(),
+        questions: finalQuestions,
+        targetSampleSize: widget.surveyToEdit?.targetSampleSize ?? 100,
+        status: widget.surveyToEdit?.status ?? 'Active',
+        createdAt: widget.surveyToEdit?.createdAt ?? DateTime.now(),
+      );
 
-    final repo = ref.read(surveysRepoProvider);
-    if (widget.surveyToEdit != null) {
-      await repo.updateSurvey(newSurvey);
-    } else {
-      await repo.createSurvey(newSurvey);
-    }
+      final repo = ref.read(surveysRepoProvider);
+      if (widget.surveyToEdit != null) {
+        await repo.updateSurvey(newSurvey);
+      } else {
+        await repo.createSurvey(newSurvey);
+      }
 
-    if (mounted) {
-      Navigator.pop(context, true);
+      if (mounted) {
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isSaving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to save survey: $e'),
+            backgroundColor: const Color(0xFFDC2626),
+          ),
+        );
+      }
     }
   }
 
@@ -291,11 +310,11 @@ class _CreateSurveyBottomSheetState extends ConsumerState<CreateSurveyBottomShee
                 _fieldLabel(
                   AppTranslations.pick(
                     lang,
-                    en: 'Survey Description / Objective',
-                    mr: 'सर्व्हेक्षण माहिती व उद्देश',
-                    hi: 'सर्वेक्षण विवरण और उद्देश्य',
+                    en: 'Description (Optional)',
+                    mr: 'सर्व्हेक्षण माहिती (ऐच्छिक)',
+                    hi: 'सर्वेक्षण विवरण (वैकल्पिक)',
                   ),
-                  isRequired: true,
+                  isRequired: false,
                 ),
                 TextField(
                   controller: _descCtrl,
@@ -311,31 +330,21 @@ class _CreateSurveyBottomSheetState extends ConsumerState<CreateSurveyBottomShee
                 ),
                 const SizedBox(height: 14),
 
-                // Area Dropdown (Sample Target and Survey Status removed)
-                AppDropdownFormField<String>(
-                  label: AppTranslations.pick(lang, en: 'Ward / Area', mr: 'प्रभाग / परिसर', hi: 'वार्ड / क्षेत्र'),
-                  value: _selectedArea,
-                  items: _prabhagAreas.map((a) {
-                    final areaLabel = a == 'Entire Ward 12'
-                        ? AppTranslations.pick(
-                            lang,
-                            en: 'Entire Ward 12',
-                            mr: 'संपूर्ण प्रभाग १२',
-                            hi: 'पूरा वार्ड १२',
-                          )
-                        : AppTranslations.getAreaName(a, lang);
-                    return DropdownMenuItem(
-                      value: a,
-                      child: AppTranslatedText(
-                        areaLabel,
-                        targetLanguage: lang,
-                        style: const TextStyle(fontSize: 13),
-                      ),
-                    );
-                  }).toList(),
-                  onChanged: (val) {
-                    if (val != null) setState(() => _selectedArea = val);
-                  },
+                // Ward / Area text input matching Web CreateSurvey.tsx
+                _fieldLabel(
+                  AppTranslations.pick(lang, en: 'Ward / Area', mr: 'प्रभाग / परिसर', hi: 'वार्ड / क्षेत्र'),
+                  isRequired: false,
+                ),
+                TextField(
+                  controller: _areaCtrl,
+                  decoration: _inputDec(
+                    hintText: AppTranslations.pick(
+                      lang,
+                      en: 'e.g. Ward 12, Shaniwar Peth',
+                      mr: 'उदा. प्रभाग १२, शनिवार पेठ',
+                      hi: 'उदा. वार्ड १२, शनिवार पेठ',
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 20),
 
@@ -562,7 +571,7 @@ class _CreateSurveyBottomSheetState extends ConsumerState<CreateSurveyBottomShee
                   width: double.infinity,
                   height: 48,
                   child: ElevatedButton.icon(
-                    onPressed: _saveSurvey,
+                    onPressed: _isSaving ? null : _saveSurvey,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF0284C7),
                       foregroundColor: Colors.white,
@@ -571,14 +580,16 @@ class _CreateSurveyBottomSheetState extends ConsumerState<CreateSurveyBottomShee
                     ),
                     icon: const Icon(Icons.check_circle_outline_rounded, size: 20),
                     label: Text(
-                      isEdit
-                          ? AppTranslations.pick(lang, en: 'Save Changes', mr: 'बदल जतन करा', hi: 'बदलाव सहेजें')
-                          : AppTranslations.pick(
-                              lang,
-                              en: 'Create & Publish Survey',
-                              mr: 'सर्व्हेक्षण प्रकाशित करा',
-                              hi: 'सर्वेक्षण बनाएं और प्रकाशित करें',
-                            ),
+                      _isSaving
+                          ? AppTranslations.pick(lang, en: 'Saving...', mr: 'जतन होत आहे...', hi: 'सहेजा जा रहा है...')
+                          : isEdit
+                              ? AppTranslations.pick(lang, en: 'Save Changes', mr: 'बदल जतन करा', hi: 'बदलाव सहेजें')
+                              : AppTranslations.pick(
+                                  lang,
+                                  en: 'Create & Publish Survey',
+                                  mr: 'सर्व्हेक्षण प्रकाशित करा',
+                                  hi: 'सर्वेक्षण बनाएं और प्रकाशित करें',
+                                ),
                       style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
                     ),
                   ),

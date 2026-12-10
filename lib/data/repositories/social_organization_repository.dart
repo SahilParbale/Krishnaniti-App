@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../core/services/supabase_service.dart';
+import '../../core/constants/app_config.dart';
 import '../../core/services/delta_sync_cache.dart';
+import '../../core/services/supabase_service.dart';
 import '../models/social_organization_model.dart';
 
 final socialOrgRepoProvider = Provider<SocialOrganizationRepository>((ref) {
@@ -11,6 +13,52 @@ final socialOrgRepoProvider = Provider<SocialOrganizationRepository>((ref) {
 class SocialOrganizationRepository {
   final SupabaseClient _client = SupabaseService.instance.client;
   String? get _tenantId => SupabaseService.instance.activeTenantId;
+  String get _resolvedTenantId =>
+      (_tenantId != null && _tenantId!.trim().isNotEmpty)
+          ? _tenantId!.trim()
+          : AppConfig.defaultTenantId;
+  String get _cacheKey => 'social_organization_${_resolvedTenantId}';
+
+  /// Builds the `public.social_organizations` insert/update payload matching Web `SocialOrganizations.tsx`.
+  @visibleForTesting
+  static Map<String, dynamic> buildOrganizationPayload(
+    SocialOrganizationModel org, {
+    String? tenantId,
+    bool forUpdate = false,
+  }) {
+    final mainName = org.name.trim().isNotEmpty
+        ? org.name.trim()
+        : ((org.nameMarathi ?? '').trim().isNotEmpty
+            ? org.nameMarathi!.trim()
+            : (org.nameEnglish ?? '').trim());
+    final nameMarathi = (org.nameMarathi ?? '').trim().isNotEmpty
+        ? org.nameMarathi!.trim()
+        : mainName;
+    final nameEnglish = (org.nameEnglish ?? '').trim().isNotEmpty
+        ? org.nameEnglish!.trim()
+        : mainName;
+    final parsedYear = int.tryParse(org.establishedYear.trim());
+    final effectiveType = org.type.trim().isNotEmpty ? org.type.trim() : 'ngo';
+    final effectiveStatus = org.status.trim().isNotEmpty ? org.status.trim() : 'Active';
+
+    return {
+      'name': mainName,
+      'name_marathi': nameMarathi,
+      'name_english': nameEnglish,
+      'type': effectiveType,
+      'president_name': org.presidentName.trim(),
+      'president_mobile': org.presidentMobile.trim(),
+      'members_count': org.membersCount,
+      'area': org.area.trim(),
+      'established_year': parsedYear,
+      'support_received': org.supportReceived.trim(),
+      'events_conducted': org.eventsConducted.map((e) => e.toJson()).toList(),
+      'description': org.description.trim(),
+      'status': effectiveStatus,
+      if (!forUpdate && tenantId != null && tenantId.trim().isNotEmpty)
+        'tenant_id': tenantId.trim(),
+    };
+  }
 
   Future<List<SocialOrganizationModel>> getOrganizations({
     String? type,
@@ -27,23 +75,7 @@ class SocialOrganizationRepository {
         dbQuery = dbQuery.eq('tenant_id', _tenantId!);
       }
 
-      if (type != null && type.isNotEmpty && type != 'All') {
-        dbQuery = dbQuery.eq('type', type);
-      }
-
-      if (area != null && area.isNotEmpty && area != 'All') {
-        dbQuery = dbQuery.eq('area', area);
-      }
-
-      if (effectiveQuery != null && effectiveQuery.trim().isNotEmpty) {
-        final q = effectiveQuery.trim();
-        dbQuery = dbQuery.or(
-          'name.ilike.%$q%,president_name.ilike.%$q%,president_mobile.ilike.%$q%,area.ilike.%$q%',
-        );
-      }
-
-      final cacheKey = 'social_organization_${_tenantId ?? 'default'}';
-      final response = await DeltaSyncCache.sync(cacheKey, (lastSyncedAt) async {
+      final response = await DeltaSyncCache.sync(_cacheKey, (lastSyncedAt) async {
         var q = dbQuery;
         if (lastSyncedAt != null) {
           q = q.gt('updated_at', lastSyncedAt);
@@ -51,9 +83,39 @@ class SocialOrganizationRepository {
         final res = await q.order('created_at', ascending: false);
         return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
       });
-      return (response as List<dynamic>)
+
+      var list = (response as List<dynamic>)
           .map((item) => SocialOrganizationModel.fromJson(item as Map<String, dynamic>))
           .toList();
+
+      if (type != null && type.isNotEmpty && type.toLowerCase() != 'all') {
+        final targetType = type.trim().toLowerCase();
+        list = list.where((o) => o.type.trim().toLowerCase() == targetType).toList();
+      }
+
+      if (area != null && area.isNotEmpty && area.toLowerCase() != 'all') {
+        final targetArea = area.trim().toLowerCase();
+        list = list.where((o) => o.area.trim().toLowerCase().contains(targetArea)).toList();
+      }
+
+      if (status != null && status.isNotEmpty && status.toLowerCase() != 'all') {
+        final targetStatus = status.trim().toLowerCase();
+        list = list.where((o) => o.status.trim().toLowerCase() == targetStatus).toList();
+      }
+
+      if (effectiveQuery != null && effectiveQuery.trim().isNotEmpty) {
+        final q = effectiveQuery.trim().toLowerCase();
+        list = list.where((o) {
+          return o.name.toLowerCase().contains(q) ||
+              (o.nameMarathi?.toLowerCase().contains(q) ?? false) ||
+              (o.nameEnglish?.toLowerCase().contains(q) ?? false) ||
+              o.presidentName.toLowerCase().contains(q) ||
+              o.presidentMobile.toLowerCase().contains(q) ||
+              o.area.toLowerCase().contains(q);
+        }).toList();
+      }
+
+      return list;
     } catch (_) {
       return [];
     }
@@ -74,11 +136,11 @@ class SocialOrganizationRepository {
   }
 
   Future<SocialOrganizationModel> addOrganization(SocialOrganizationModel org) async {
-    final payload = org.toJson();
-    if (_tenantId != null && _tenantId!.isNotEmpty) {
-      payload['tenant_id'] = _tenantId;
-    }
-    payload.remove('id');
+    final payload = buildOrganizationPayload(
+      org,
+      tenantId: _resolvedTenantId,
+      forUpdate: false,
+    );
 
     final res = await _client
         .from('social_organizations')
@@ -86,17 +148,22 @@ class SocialOrganizationRepository {
         .select()
         .single();
 
+    await DeltaSyncCache.clear(_cacheKey);
     return SocialOrganizationModel.fromJson(res);
   }
 
   Future<void> updateOrganization(SocialOrganizationModel org) async {
-    final payload = org.toJson();
-    payload.remove('id');
+    final payload = buildOrganizationPayload(
+      org,
+      tenantId: _resolvedTenantId,
+      forUpdate: true,
+    );
     var query = _client.from('social_organizations').update(payload).eq('id', org.id);
     if (_tenantId != null && _tenantId!.isNotEmpty) {
       query = query.eq('tenant_id', _tenantId!);
     }
     await query;
+    await DeltaSyncCache.clear(_cacheKey);
   }
 
   Future<void> deleteOrganization(String id) async {
@@ -105,15 +172,21 @@ class SocialOrganizationRepository {
       query = query.eq('tenant_id', _tenantId!);
     }
     await query;
+    await DeltaSyncCache.clear(_cacheKey);
   }
 
   Future<void> addEvent(String orgId, SocialOrgEventModel event) async {
     final org = await getOrganizationById(orgId);
     if (org != null) {
       final updatedEvents = [event, ...org.eventsConducted];
-      await _client.from('social_organizations').update({
+      var query = _client.from('social_organizations').update({
         'events_conducted': updatedEvents.map((e) => e.toJson()).toList(),
       }).eq('id', orgId);
+      if (_tenantId != null && _tenantId!.isNotEmpty) {
+        query = query.eq('tenant_id', _tenantId!);
+      }
+      await query;
+      await DeltaSyncCache.clear(_cacheKey);
     }
   }
 
@@ -121,9 +194,14 @@ class SocialOrganizationRepository {
     final org = await getOrganizationById(orgId);
     if (org != null) {
       final updatedEvents = org.eventsConducted.where((e) => e.id != eventId).toList();
-      await _client.from('social_organizations').update({
+      var query = _client.from('social_organizations').update({
         'events_conducted': updatedEvents.map((e) => e.toJson()).toList(),
       }).eq('id', orgId);
+      if (_tenantId != null && _tenantId!.isNotEmpty) {
+        query = query.eq('tenant_id', _tenantId!);
+      }
+      await query;
+      await DeltaSyncCache.clear(_cacheKey);
     }
   }
 

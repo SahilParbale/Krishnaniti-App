@@ -156,6 +156,11 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    ref.listen<int>(complaintsRefreshProvider, (prev, next) {
+      if (prev != next && mounted) {
+        _fetchComplaints(showLoading: false);
+      }
+    });
     final lang = ref.watch(appLanguageProvider);
     final filtered = _filteredComplaints;
 

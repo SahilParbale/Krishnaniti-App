@@ -5,7 +5,6 @@ import '../../../providers/language_provider.dart';
 import '../../common/desktop_modal_dialog.dart';
 import '../../common/desktop_overview_card.dart';
 import 'package:flutter/material.dart';
-import '../../../../core/services/ward_setup_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../data/models/government_office_model.dart';
@@ -13,7 +12,6 @@ import '../../../../data/models/team_model.dart';
 import '../../../../data/repositories/government_office_repository.dart';
 import '../../../../data/repositories/team_repository.dart';
 import '../../../screens/government_office/gov_office_report_generator.dart';
-import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
 
 class DesktopGovernmentOfficeView extends ConsumerStatefulWidget {
@@ -148,12 +146,11 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
 
   void _showAddOfficeModal() {
     final nameController = TextEditingController();
+    final addressController = TextEditingController();
     final officerController = TextEditingController();
     final contactController = TextEditingController();
-    final addressController = TextEditingController();
-    final areaController = TextEditingController(text: 'Ward 12');
-    String selectedCategory = 'Municipal PMC';
-    bool isEmergency = false;
+    final areaController = TextEditingController();
+    bool isSaving = false;
 
     showDialog(
       context: context,
@@ -182,29 +179,87 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
                 DesktopModalDialog.cancelButton(ctx),
                 const SizedBox(width: 12),
                 DesktopModalDialog.primaryButton(
-                  text: AppTranslations.pick(lang, en: 'Save Office', mr: 'कार्यालय जतन करा', hi: 'कार्यालय सहेजें'),
-                  onPressed: () async {
-                    final normalizedContact = AppTranslations.normalizeAsciiDigits(contactController.text.trim());
-                    if (nameController.text.trim().isEmpty || normalizedContact.isEmpty) return;
-                    final newOffice = GovernmentOfficeModel(
-                      id: 'office-${DateTime.now().millisecondsSinceEpoch}',
-                      name: nameController.text.trim(),
-                      officerName: officerController.text.trim().isEmpty
-                          ? 'Officer In-Charge'
-                          : officerController.text.trim(),
-                      contactNumber: normalizedContact,
-                      address: addressController.text.trim(),
-                      area: areaController.text.trim().isEmpty ? 'Ward 12' : areaController.text.trim(),
-                      category: selectedCategory,
-                      isEmergency: isEmergency,
-                      createdAt: DateTime.now().toIso8601String(),
-                    );
+                  text: isSaving
+                      ? AppTranslations.pick(lang, en: 'Saving...', mr: 'जतन होत आहे...', hi: 'सहेजा जा रहा है...')
+                      : AppTranslations.pick(lang, en: 'Save Office', mr: 'कार्यालय जतन करा', hi: 'कार्यालय सहेजें'),
+                  onPressed: isSaving
+                      ? () {}
+                      : () async {
+                          final name = nameController.text.trim();
+                          final address = addressController.text.trim();
+                          final officer = officerController.text.trim();
+                          final normalizedContact = AppTranslations.normalizeAsciiDigits(
+                            contactController.text.trim(),
+                          );
+                          final area = areaController.text.trim();
 
-                    final repo = ref.read(governmentOfficeRepoProvider);
-                    await repo.addOffice(newOffice);
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    _fetchOffices();
-                  },
+                          if (name.isEmpty ||
+                              address.isEmpty ||
+                              officer.isEmpty ||
+                              normalizedContact.isEmpty ||
+                              area.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  AppTranslations.pick(
+                                    lang,
+                                    en: 'Please fill all required fields',
+                                    mr: 'कृपया सर्व आवश्यक माहिती भरा',
+                                    hi: 'कृपया सभी आवश्यक फ़ील्ड भरें',
+                                  ),
+                                ),
+                                backgroundColor: const Color(0xFFDC2626),
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                            return;
+                          }
+
+                          setModalState(() => isSaving = true);
+                          try {
+                            final newOffice = GovernmentOfficeModel(
+                              id: '',
+                              name: name,
+                              officerName: officer,
+                              contactNumber: normalizedContact,
+                              address: address,
+                              area: area,
+                              createdAt: DateTime.now().toIso8601String(),
+                            );
+
+                            final repo = ref.read(governmentOfficeRepoProvider);
+                            await repo.addOffice(newOffice);
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            await _fetchOffices();
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    AppTranslations.pick(
+                                      lang,
+                                      en: 'Office added successfully!',
+                                      mr: 'सरकारी कार्यालय यशस्वीरित्या जोडले गेले!',
+                                      hi: 'सरकारी कार्यालय सफलतापूर्वक जोड़ा गया!',
+                                    ),
+                                  ),
+                                  backgroundColor: const Color(0xFF16A34A),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            if (ctx.mounted) setModalState(() => isSaving = false);
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Failed to save office: $e'),
+                                  backgroundColor: const Color(0xFFDC2626),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            }
+                          }
+                        },
                 ),
               ],
               child: Column(
@@ -222,9 +277,9 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
                     decoration: InputDecoration(
                       hintText: AppTranslations.pick(
                         lang,
-                        en: 'e.g. Municipal Ward Office No. 12',
-                        mr: 'उदा. महानगरपालिका प्रभाग कार्यालय क्र. १२',
-                        hi: 'जैसे नगर निगम वार्ड कार्यालय क्र. १२',
+                        en: 'e.g. Municipal Ward Office A',
+                        mr: 'उदा. महानगरपालिका प्रभाग कार्यालय अ',
+                        hi: 'जैसे नगर निगम वार्ड कार्यालय ए',
                       ),
                       hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
@@ -237,64 +292,30 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
                   ),
                   const SizedBox(height: 16),
 
-                  // Category & Area
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              AppTranslations.pick(
-                                lang,
-                                en: 'Department / Category *',
-                                mr: 'विभाग / प्रकार *',
-                                hi: 'विभाग / श्रेणी *',
-                              ),
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                            ),
-                            const SizedBox(height: 6),
-                            AppDropdown<String>(
-                              value: selectedCategory,
-                              height: 44,
-                              backgroundColor: const Color(0xFFF8FAFC),
-                              borderColor: const Color(0xFFE2E8F0),
-                              items: {
-                                ...ref.watch(wardSetupProvider).officeDepartments,
-                                selectedCategory,
-                              }.map((c) => DropdownMenuItem(value: c, child: Text(_knownCategoryLabel(c, lang) ?? c))).toList(),
-                              onChanged: (val) {
-                                if (val != null) setModalState(() => selectedCategory = val);
-                              },
-                            ),
-                          ],
-                        ),
+                  // Address
+                  Text(
+                    AppTranslations.pick(lang, en: 'Address *', mr: 'पत्ता *', hi: 'पता *'),
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: addressController,
+                    maxLines: 2,
+                    decoration: InputDecoration(
+                      hintText: AppTranslations.pick(
+                        lang,
+                        en: 'Full office address...',
+                        mr: 'कार्यालयाचा पूर्ण पत्ता...',
+                        hi: 'कार्यालय का पूरा पता...',
                       ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              AppTranslations.pick(lang, en: 'Ward / Area', mr: 'प्रभाग / परिसर', hi: 'वार्ड / क्षेत्र'),
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                            ),
-                            const SizedBox(height: 6),
-                            TextField(
-                              controller: areaController,
-                              decoration: InputDecoration(
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                                fillColor: const Color(0xFFF8FAFC),
-                                filled: true,
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                      hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                      focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
+                      fillColor: const Color(0xFFF8FAFC),
+                      filled: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    ),
                   ),
                   const SizedBox(height: 16),
 
@@ -320,9 +341,9 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
                               decoration: InputDecoration(
                                 hintText: AppTranslations.pick(
                                   lang,
-                                  en: 'e.g. Mr. R. K. Patil',
-                                  mr: 'उदा. श्री. आर. के. पाटील',
-                                  hi: 'जैसे श्री आर. के. पाटिल',
+                                  en: 'e.g. Mr. Deshmukh',
+                                  mr: 'उदा. श्री. देशमुख',
+                                  hi: 'जैसे श्री देशमुख',
                                 ),
                                 hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
@@ -377,21 +398,20 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
                   ),
                   const SizedBox(height: 16),
 
-                  // Address
+                  // Location / Area
                   Text(
-                    AppTranslations.pick(lang, en: 'Address *', mr: 'पत्ता *', hi: 'पता *'),
+                    AppTranslations.pick(lang, en: 'Location / Area *', mr: 'परिसर / भाग *', hi: 'स्थान / क्षेत्र *'),
                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                   ),
                   const SizedBox(height: 6),
                   TextField(
-                    controller: addressController,
-                    maxLines: 2,
+                    controller: areaController,
                     decoration: InputDecoration(
                       hintText: AppTranslations.pick(
                         lang,
-                        en: 'Full office address...',
-                        mr: 'कार्यालयाचा पूर्ण पत्ता...',
-                        hi: 'कार्यालय का पूरा पता...',
+                        en: 'e.g. Ward 12, Kothrud',
+                        mr: 'उदा. प्रभाग १२, कोथरूड',
+                        hi: 'जैसे वार्ड १२, कोथरूड',
                       ),
                       hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
@@ -401,26 +421,6 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
                       filled: true,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Emergency Checkbox
-                  Row(
-                    children: [
-                      Checkbox(
-                        value: isEmergency,
-                        onChanged: (val) => setModalState(() => isEmergency = val ?? false),
-                      ),
-                      Text(
-                        AppTranslations.pick(
-                          lang,
-                          en: 'Emergency Service',
-                          mr: 'अत्यावश्यक सेवा',
-                          hi: 'आपातकालीन सेवा',
-                        ),
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFF334155)),
-                      ),
-                    ],
                   ),
                 ],
               ),
@@ -630,173 +630,320 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
     );
   }
 
-  void _showAddEmployeeModal() {
-    final nameController = TextEditingController();
-    final roleController = TextEditingController();
-    final deptController = TextEditingController();
-    final mobileController = TextEditingController();
-    final areaController = TextEditingController(text: 'Ward 12');
+  void _showAddEmployeeModal({TeamMemberModel? editingMember}) {
+    final nameController = TextEditingController(text: editingMember?.name ?? '');
+    final mobileController = TextEditingController(
+      text: editingMember != null ? editingMember.localMobileDigits : '',
+    );
+    final roleController = TextEditingController(text: editingMember?.role ?? '');
+    final areaController = TextEditingController(text: editingMember?.area ?? '');
+    final keywordsController = TextEditingController(
+      text: editingMember?.keywords.join(', ') ?? '',
+    );
+    bool isSaving = false;
 
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
       builder: (ctx) => ValueListenableBuilder<String>(
         valueListenable: appLanguageValueNotifier,
-        builder: (ctx, lang, _) => DesktopModalDialog(
-          title: AppTranslations.pick(
-            lang,
-            en: 'Add Government Employee',
-            mr: 'शासकीय कर्मचारी जोडा',
-            hi: 'सरकारी कर्मचारी जोड़ें',
-          ),
-          subtitle: AppTranslations.pick(
-            lang,
-            en: 'Add municipal or government staff contact details',
-            mr: 'महानगरपालिका किंवा शासकीय कर्मचाऱ्यांची संपर्क माहिती जोडा',
-            hi: 'नगर निगम या सरकारी कर्मचारी की संपर्क जानकारी जोड़ें',
-          ),
-          icon: Icons.badge_outlined,
-          width: 560,
-          onClose: () => Navigator.pop(ctx),
-          actions: [
-            DesktopModalDialog.cancelButton(ctx),
-            const SizedBox(width: 12),
-            DesktopModalDialog.primaryButton(
-              text: AppTranslations.pick(lang, en: 'Save Employee', mr: 'कर्मचारी जतन करा', hi: 'कर्मचारी सहेजें'),
-              onPressed: () async {
-                final normalizedMobile = AppTranslations.normalizeAsciiDigits(mobileController.text.trim());
-                if (nameController.text.trim().isEmpty || normalizedMobile.isEmpty) return;
-                final member = TeamMemberModel(
-                  id: 'gov-emp-${DateTime.now().millisecondsSinceEpoch}',
-                  name: nameController.text.trim(),
-                  mobile: normalizedMobile,
-                  role: roleController.text.trim().isEmpty ? 'Government Employee' : roleController.text.trim(),
-                  area: areaController.text.trim().isEmpty ? 'Ward 12' : areaController.text.trim(),
-                  category: 'Cooperative',
-                  societyName: deptController.text.trim().isEmpty ? null : deptController.text.trim(),
-                );
-                await ref.read(teamRepoProvider).addTeamMember(member);
-                if (ctx.mounted) Navigator.pop(ctx);
-                _fetchOffices();
-              },
-            ),
-          ],
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                AppTranslations.pick(lang, en: 'Employee Name *', mr: 'कर्मचाऱ्याचे नाव *', hi: 'कर्मचारी का नाम *'),
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+        builder: (ctx, lang, _) => StatefulBuilder(
+          builder: (ctx, setModalState) {
+            return DesktopModalDialog(
+              title: editingMember != null
+                  ? AppTranslations.pick(
+                      lang,
+                      en: 'Edit Cooperative Worker',
+                      mr: 'सहकार कर्मचारी संपादित करा',
+                      hi: 'सहकार कर्मचारी संपादित करें',
+                    )
+                  : AppTranslations.pick(
+                      lang,
+                      en: 'Add Cooperative Worker',
+                      mr: 'सहकार कर्मचारी जोडा',
+                      hi: 'सहकार कर्मचारी जोड़ें',
+                    ),
+              subtitle: AppTranslations.pick(
+                lang,
+                en: 'Cooperative / municipal staff contact and work keywords',
+                mr: 'शासकीय / सहकार कर्मचाऱ्यांची संपर्क माहिती आणि कामाचे कीवर्ड',
+                hi: 'सरकारी / सहकार कर्मचारी की संपर्क जानकारी और कार्य कीवर्ड',
               ),
-              const SizedBox(height: 6),
-              TextField(
-                controller: nameController,
-                decoration: InputDecoration(
-                  hintText: AppTranslations.pick(lang, en: 'Enter full name', mr: 'पूर्ण नाव प्रविष्ट करा', hi: 'पूरा नाम दर्ज करें'),
-                  filled: true,
-                  fillColor: const Color(0xFFF8FAFC),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+              icon: Icons.badge_outlined,
+              width: 560,
+              onClose: () => Navigator.pop(ctx),
+              actions: [
+                DesktopModalDialog.cancelButton(ctx),
+                const SizedBox(width: 12),
+                DesktopModalDialog.primaryButton(
+                  text: isSaving
+                      ? AppTranslations.pick(lang, en: 'Saving...', mr: 'जतन होत आहे...', hi: 'सहेजा जा रहा है...')
+                      : editingMember != null
+                          ? AppTranslations.pick(lang, en: 'Update', mr: 'अपडेट करा', hi: 'अपडेट करें')
+                          : AppTranslations.pick(lang, en: 'Save', mr: 'जतन करा', hi: 'सहेजें'),
+                  onPressed: isSaving
+                      ? () {}
+                      : () async {
+                          final name = nameController.text.trim();
+                          final role = roleController.text.trim();
+                          final cleanMobile = AppTranslations.normalizeAsciiDigits(
+                            mobileController.text.trim(),
+                          ).replaceAll(RegExp(r'[^0-9]'), '');
+                          final normalizedMobile = cleanMobile.length > 10 && cleanMobile.startsWith('91')
+                              ? cleanMobile.substring(cleanMobile.length - 10)
+                              : cleanMobile;
+
+                          if (name.isEmpty || role.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  AppTranslations.pick(
+                                    lang,
+                                    en: 'Please fill name and role',
+                                    mr: 'कृपया नाव आणि पद प्रविष्ट करा',
+                                    hi: 'कृपया नाम और पद दर्ज करें',
+                                  ),
+                                ),
+                                backgroundColor: const Color(0xFFDC2626),
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                            return;
+                          }
+                          if (normalizedMobile.length != 10) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  AppTranslations.pick(
+                                    lang,
+                                    en: 'Please enter valid 10-digit mobile number',
+                                    mr: 'कृपया वैध १० अंकी मोबाइल क्रमांक प्रविष्ट करा',
+                                    hi: 'कृपया मान्य १० अंकों का मोबाइल नंबर दर्ज करें',
+                                  ),
+                                ),
+                                backgroundColor: const Color(0xFFDC2626),
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                            return;
+                          }
+
+                          final keywordsList = keywordsController.text
+                              .split(',')
+                              .map((k) => k.trim())
+                              .where((k) => k.isNotEmpty)
+                              .toList();
+
+                          setModalState(() => isSaving = true);
+                          try {
+                            final teamRepo = ref.read(teamRepoProvider);
+                            final fullMobile = '+91$normalizedMobile';
+                            if (editingMember != null) {
+                              await teamRepo.updateCooperativeStaff(
+                                id: editingMember.id,
+                                name: name,
+                                mobile: fullMobile,
+                                role: role,
+                                area: areaController.text.trim(),
+                                keywords: keywordsList,
+                              );
+                            } else {
+                              await teamRepo.addCooperativeStaff(
+                                name: name,
+                                mobile: fullMobile,
+                                role: role,
+                                area: areaController.text.trim(),
+                                keywords: keywordsList,
+                              );
+                            }
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            await _fetchOffices();
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    editingMember != null
+                                        ? AppTranslations.pick(
+                                            lang,
+                                            en: 'Worker updated successfully!',
+                                            mr: 'कर्मचारी माहिती अद्यतनित केली!',
+                                            hi: 'कर्मचारी जानकारी अपडेट की गई!',
+                                          )
+                                        : AppTranslations.pick(
+                                            lang,
+                                            en: 'Worker added successfully!',
+                                            mr: 'कर्मचारी यशस्वीरित्या जोडला गेला!',
+                                            hi: 'कर्मचारी सफलतापूर्वक जोड़ा गया!',
+                                          ),
+                                  ),
+                                  backgroundColor: const Color(0xFF16A34A),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            if (ctx.mounted) setModalState(() => isSaving = false);
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Failed to save worker: $e'),
+                                  backgroundColor: const Color(0xFFDC2626),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            }
+                          }
+                        },
                 ),
-              ),
-              const SizedBox(height: 14),
-              Row(
+              ],
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          AppTranslations.pick(lang, en: 'Designation / Role', mr: 'पद / भूमिका', hi: 'पद / भूमिका'),
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                        ),
-                        const SizedBox(height: 6),
-                        TextField(
-                          controller: roleController,
-                          decoration: InputDecoration(
-                            hintText: AppTranslations.pick(lang, en: 'e.g. Junior Engineer', mr: 'उदा. कनिष्ठ अभियंता', hi: 'जैसे कनिष्ठ अभियंता'),
-                            filled: true,
-                            fillColor: const Color(0xFFF8FAFC),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                          ),
-                        ),
-                      ],
+                  Text(
+                    AppTranslations.pick(lang, en: 'Name *', mr: 'नाव *', hi: 'नाम *'),
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: nameController,
+                    decoration: InputDecoration(
+                      hintText: AppTranslations.pick(lang, en: 'e.g. Ramesh Patil', mr: 'उदा. रमेश पाटील', hi: 'जैसे रमेश पाटिल'),
+                      filled: true,
+                      fillColor: const Color(0xFFF8FAFC),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
                     ),
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          AppTranslations.pick(lang, en: 'Department / Office', mr: 'विभाग / कार्यालय', hi: 'विभाग / कार्यालय'),
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppTranslations.pick(lang, en: 'Mobile Number *', mr: 'मोबाईल क्रमांक *', hi: 'मोबाइल नंबर *'),
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                            ),
+                            const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                Container(
+                                  height: 48,
+                                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF1F5F9),
+                                    border: Border.all(color: AppColors.slate200),
+                                    borderRadius: const BorderRadius.horizontal(left: Radius.circular(10)),
+                                  ),
+                                  child: Text(
+                                    '+${AppTranslations.formatDigits("91", lang)}',
+                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: TextField(
+                                    controller: mobileController,
+                                    keyboardType: TextInputType.phone,
+                                    maxLength: 10,
+                                    decoration: InputDecoration(
+                                      counterText: '',
+                                      hintText: AppTranslations.formatDigits('9876543210', lang),
+                                      filled: true,
+                                      fillColor: const Color(0xFFF8FAFC),
+                                      border: const OutlineInputBorder(
+                                        borderRadius: BorderRadius.horizontal(right: Radius.circular(10)),
+                                        borderSide: BorderSide(color: AppColors.slate200),
+                                      ),
+                                      enabledBorder: const OutlineInputBorder(
+                                        borderRadius: BorderRadius.horizontal(right: Radius.circular(10)),
+                                        borderSide: BorderSide(color: AppColors.slate200),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 6),
-                        TextField(
-                          controller: deptController,
-                          decoration: InputDecoration(
-                            hintText: AppTranslations.pick(lang, en: 'e.g. Water Supply', mr: 'उदा. पाणी पुरवठा', hi: 'जैसे जल आपूर्ति'),
-                            filled: true,
-                            fillColor: const Color(0xFFF8FAFC),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                          ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppTranslations.pick(lang, en: 'Role / Designation *', mr: 'पद / भूमिका *', hi: 'पद / भूमिका *'),
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                            ),
+                            const SizedBox(height: 6),
+                            TextField(
+                              controller: roleController,
+                              decoration: InputDecoration(
+                                hintText: AppTranslations.pick(lang, en: 'e.g. Junior Engineer', mr: 'उदा. कनिष्ठ अभियंता', hi: 'जैसे कनिष्ठ अभियंता'),
+                                filled: true,
+                                fillColor: const Color(0xFFF8FAFC),
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppTranslations.pick(lang, en: 'Area', mr: 'परिसर / क्षेत्र', hi: 'क्षेत्र'),
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                            ),
+                            const SizedBox(height: 6),
+                            TextField(
+                              controller: areaController,
+                              decoration: InputDecoration(
+                                hintText: AppTranslations.pick(lang, en: 'e.g. Shaniwar Peth', mr: 'उदा. शनिवार पेठ', hi: 'जैसे शनिवार पेठ'),
+                                filled: true,
+                                fillColor: const Color(0xFFF8FAFC),
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppTranslations.pick(lang, en: 'Keywords (Optional)', mr: 'कीवर्ड (पर्यायी)', hi: 'कीवर्ड (वैकल्पिक)'),
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                            ),
+                            const SizedBox(height: 6),
+                            TextField(
+                              controller: keywordsController,
+                              decoration: InputDecoration(
+                                hintText: AppTranslations.pick(lang, en: 'e.g. plumber, water', mr: 'उदा. पाणी, वीज', hi: 'जैसे पानी, बिजली'),
+                                filled: true,
+                                fillColor: const Color(0xFFF8FAFC),
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          AppTranslations.pick(lang, en: 'Mobile Number *', mr: 'मोबाईल क्रमांक *', hi: 'मोबाइल नंबर *'),
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                        ),
-                        const SizedBox(height: 6),
-                        TextField(
-                          controller: mobileController,
-                          keyboardType: TextInputType.phone,
-                          decoration: InputDecoration(
-                            hintText: '98XXXXXXXX',
-                            filled: true,
-                            fillColor: const Color(0xFFF8FAFC),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          AppTranslations.pick(lang, en: 'Ward / Area', mr: 'प्रभाग / परिसर', hi: 'वार्ड / क्षेत्र'),
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                        ),
-                        const SizedBox(height: 6),
-                        TextField(
-                          controller: areaController,
-                          decoration: InputDecoration(
-                            filled: true,
-                            fillColor: const Color(0xFFF8FAFC),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );
@@ -925,13 +1072,35 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
                           ],
                         ),
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFEF4444)),
-                        tooltip: AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएं'),
-                        onPressed: () async {
-                          await ref.read(teamRepoProvider).deleteTeamMember(emp.id);
-                          _fetchOffices();
-                        },
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.edit_outlined, size: 18, color: Color(0xFF0284C7)),
+                            tooltip: AppTranslations.pick(lang, en: 'Edit', mr: 'संपादित करा', hi: 'संपादित करें'),
+                            onPressed: () => _showAddEmployeeModal(editingMember: emp),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFEF4444)),
+                            tooltip: AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएं'),
+                            onPressed: () async {
+                              try {
+                                await ref.read(teamRepoProvider).deleteTeamMember(emp.id);
+                                await _fetchOffices();
+                              } catch (e) {
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Failed to delete worker: $e'),
+                                      backgroundColor: const Color(0xFFDC2626),
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                }
+                              }
+                            },
+                          ),
+                        ],
                       ),
                     ],
                   ),

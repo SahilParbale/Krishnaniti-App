@@ -95,11 +95,14 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView> {
 
   void _showAddModal() {
     final titleController = TextEditingController();
+    final descController = TextEditingController();
     final reqAmountController = TextEditingController();
     final catController = TextEditingController();
-    final areaController = TextEditingController(text: 'Ward 12');
+    final areaController = TextEditingController();
     final refController = TextEditingController();
+    String selectedYear = _year;
     DateTime selectedDate = DateTime.now();
+    bool isSaving = false;
 
     showDialog(
       context: context,
@@ -112,12 +115,7 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView> {
               final dateStr =
                   '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';
               return DesktopModalDialog(
-                title: AppTranslations.pick(
-                  lang,
-                  en: 'Add Provision Request',
-                  mr: 'तरतूद मागणी जोडा',
-                  hi: 'प्रावधान मांग जोड़ें',
-                ),
+                title: AppTranslations.t('ward_provision.add_request', lang: lang),
                 subtitle: AppTranslations.pick(
                   lang,
                   en: 'Municipal provisions, ward works and sanctioned projects',
@@ -125,48 +123,92 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView> {
                   hi: 'नगर निगम प्रावधान, वार्ड कार्य और स्वीकृत परियोजनाएं',
                 ),
                 icon: Icons.handshake_outlined,
-                width: 560,
+                width: 580,
                 onClose: () => Navigator.pop(ctx),
                 actions: [
                   DesktopModalDialog.cancelButton(ctx),
                   const SizedBox(width: 12),
                   DesktopModalDialog.primaryButton(
-                    text: AppTranslations.pick(
-                      lang,
-                      en: 'Save Provision',
-                      mr: 'तरतूद जतन करा',
-                      hi: 'प्रावधान सहेजें',
-                    ),
-                    onPressed: () async {
-                      if (titleController.text.trim().isEmpty) return;
-                      final newProvision = WardProvisionModel(
-                        id: 'prov-${DateTime.now().millisecondsSinceEpoch}',
-                        title: titleController.text.trim(),
-                        requestedAmount: double.tryParse(
-                              AppTranslations.normalizeAsciiDigits(reqAmountController.text.trim()),
-                            ) ??
-                            0,
-                        requestedDate: dateStr,
-                        category: catController.text.trim().isEmpty ? 'General' : catController.text.trim(),
-                        area: areaController.text.trim().isEmpty ? 'Ward 12' : areaController.text.trim(),
-                        letterReference: refController.text.trim(),
-                        financialYear: _year,
-                      );
+                    text: AppTranslations.t('budget.save_btn', lang: lang),
+                    isLoading: isSaving,
+                    onPressed: isSaving
+                        ? () {}
+                        : () async {
+                            final title = titleController.text.trim();
+                            final amtText = AppTranslations.normalizeAsciiDigits(reqAmountController.text.trim());
+                            final parsedAmount = double.tryParse(amtText);
+                            final category = catController.text.trim();
+                            final area = areaController.text.trim();
+                            final letterRef = refController.text.trim();
 
-                      final repo = ref.read(wardProvisionsRepoProvider);
-                      await repo.addProvision(newProvision);
-                      if (ctx.mounted) Navigator.pop(ctx);
-                      _loadProvisions();
-                    },
+                            if (title.isEmpty || parsedAmount == null || category.isEmpty || area.isEmpty || letterRef.isEmpty) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    title.isEmpty
+                                        ? AppTranslations.pick(lang, en: 'Please enter project name', mr: 'कृपया कामाचे नाव प्रविष्ट करा', hi: 'कृपया परियोजना का नाम दर्ज करें')
+                                        : parsedAmount == null
+                                            ? AppTranslations.pick(lang, en: 'Please enter requested amount', mr: 'कृपया मागणी केलेली रक्कम प्रविष्ट करा', hi: 'कृपया मांगी गई राशि दर्ज करें')
+                                            : category.isEmpty
+                                                ? AppTranslations.pick(lang, en: 'Please enter category', mr: 'कृपया वर्गवारी प्रविष्ट करा', hi: 'कृपया श्रेणी दर्ज करें')
+                                                : area.isEmpty
+                                                    ? AppTranslations.pick(lang, en: 'Please enter area / locality', mr: 'कृपया परिसर / क्षेत्र प्रविष्ट करा', hi: 'कृपया क्षेत्र / वार्ड दर्ज करें')
+                                                    : AppTranslations.pick(lang, en: 'Please enter letter reference', mr: 'कृपया पत्र संदर्भ प्रविष्ट करा', hi: 'कृपया पत्र संदर्भ दर्ज करें'),
+                                  ),
+                                  backgroundColor: const Color(0xFFDC2626),
+                                ),
+                              );
+                              return;
+                            }
+
+                            setModalState(() => isSaving = true);
+                            try {
+                              final newProvision = WardProvisionModel(
+                                id: 'prov-${DateTime.now().millisecondsSinceEpoch}',
+                                title: title,
+                                description: descController.text.trim(),
+                                requestedAmount: parsedAmount,
+                                requestedDate: dateStr,
+                                category: category,
+                                area: area,
+                                letterReference: letterRef,
+                                financialYear: selectedYear,
+                              );
+
+                              final repo = ref.read(wardProvisionsRepoProvider);
+                              await repo.addProvision(newProvision);
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(AppTranslations.t('ward_provision.success_add', lang: lang)),
+                                    backgroundColor: const Color(0xFF16A34A),
+                                  ),
+                                );
+                              }
+                              _loadProvisions();
+                            } catch (e) {
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Failed to add provision request: $e'),
+                                    backgroundColor: const Color(0xFFDC2626),
+                                  ),
+                                );
+                              }
+                            } finally {
+                              if (ctx.mounted) setModalState(() => isSaving = false);
+                            }
+                          },
                   ),
                 ],
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Title
+                    // 1. Title *
                     Text(
-                      AppTranslations.pick(lang, en: 'Project Title *', mr: 'प्रकल्पाचे शीर्षक *', hi: 'परियोजना शीर्षक *'),
+                      '${AppTranslations.t('ward_provision.form_title', lang: lang)} *',
                       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                     ),
                     const SizedBox(height: 6),
@@ -175,15 +217,15 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView> {
                       decoration: desktopInputDecoration(
                         hintText: AppTranslations.pick(
                           lang,
-                          en: 'e.g. Ward road concretization...',
-                          mr: 'उदा. प्रभाग रस्ते काँक्रीटीकरण...',
-                          hi: 'उदा. वार्ड सड़क कंक्रीटीकरण...',
+                          en: 'Enter project name...',
+                          mr: 'प्रकल्पाचे नाव प्रविष्ट करा...',
+                          hi: 'परियोजना का नाम दर्ज करें...',
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
 
-                    // Requested Amount & Date
+                    // 2. Requested Amount * & Requested Date *
                     Row(
                       children: [
                         Expanded(
@@ -191,12 +233,7 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                AppTranslations.pick(
-                                  lang,
-                                  en: 'Requested Amount (₹) *',
-                                  mr: 'मागितलेली रक्कम (₹) *',
-                                  hi: 'मांगी गई राशि (₹) *',
-                                ),
+                                '${AppTranslations.t('ward_provision.form_amount', lang: lang)} *',
                                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                               ),
                               const SizedBox(height: 6),
@@ -220,7 +257,7 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                AppTranslations.pick(lang, en: 'Date', mr: 'दिनांक', hi: 'दिनांक'),
+                                '${AppTranslations.t('ward_provision.col_date', lang: lang)} *',
                                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                               ),
                               const SizedBox(height: 6),
@@ -261,9 +298,9 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
 
-                    // Category & Area
+                    // 3. Category * & Area *
                     Row(
                       children: [
                         Expanded(
@@ -271,7 +308,7 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                AppTranslations.pick(lang, en: 'Category *', mr: 'वर्गवारी *', hi: 'श्रेणी *'),
+                                '${AppTranslations.t('ward_provision.form_category', lang: lang)} *',
                                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                               ),
                               const SizedBox(height: 6),
@@ -280,9 +317,9 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView> {
                                 decoration: desktopInputDecoration(
                                   hintText: AppTranslations.pick(
                                     lang,
-                                    en: 'e.g. Roads, Water Supply, Drainage',
-                                    mr: 'उदा. रस्ते, पाणी पुरवठा, ड्रेनेज',
-                                    hi: 'उदा. सड़क, जल आपूर्ति, ड्रेनेज',
+                                    en: 'e.g. Roads, Water',
+                                    mr: 'उदा. रस्ते, पाणी',
+                                    hi: 'उदा. सड़क, पानी',
                                   ),
                                 ),
                               ),
@@ -295,14 +332,19 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                AppTranslations.pick(lang, en: 'Ward / Area', mr: 'प्रभाग / परिसर', hi: 'वार्ड / क्षेत्र'),
+                                '${AppTranslations.t('ward_provision.form_area', lang: lang)} *',
                                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                               ),
                               const SizedBox(height: 6),
                               TextField(
                                 controller: areaController,
                                 decoration: desktopInputDecoration(
-                                  hintText: AppTranslations.pick(lang, en: 'Ward 12', mr: 'प्रभाग १२', hi: 'वार्ड १२'),
+                                  hintText: AppTranslations.pick(
+                                    lang,
+                                    en: 'Enter Area / Ward Sector',
+                                    mr: 'परिसर / प्रभाग क्षेत्र लिहा',
+                                    hi: 'क्षेत्र / वार्ड सेक्टर दर्ज करें',
+                                  ),
                                 ),
                               ),
                             ],
@@ -310,22 +352,79 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
 
-                    // Letter Reference
+                    // 4. Financial Year & Letter Reference *
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                AppTranslations.t('ward_provision.form_year', lang: lang),
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                              ),
+                              const SizedBox(height: 6),
+                              AppDropdown<String>(
+                                value: selectedYear,
+                                height: 44,
+                                backgroundColor: const Color(0xFFF8FAFC),
+                                borderColor: const Color(0xFFE2E8F0),
+                                items: const [
+                                  DropdownMenuItem(value: '2024-2025', child: Text('2024-2025')),
+                                  DropdownMenuItem(value: '2023-2024', child: Text('2023-2024')),
+                                ],
+                                onChanged: (val) {
+                                  if (val != null) setModalState(() => selectedYear = val);
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${AppTranslations.t('ward_provision.form_letter_ref', lang: lang)} *',
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                              ),
+                              const SizedBox(height: 6),
+                              TextField(
+                                controller: refController,
+                                decoration: desktopInputDecoration(
+                                  hintText: AppTranslations.pick(
+                                    lang,
+                                    en: 'Letter No / Registry ID',
+                                    mr: 'पत्र क्र. / नोंदणी आयडी',
+                                    hi: 'पत्र संख्या / पंजीकरण आईडी',
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+
+                    // 5. Description
                     Text(
-                      AppTranslations.pick(lang, en: 'Letter Reference', mr: 'पत्र संदर्भ क्र.', hi: 'पत्र संदर्भ संख्या'),
+                      AppTranslations.t('ward_provision.form_desc', lang: lang),
                       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                     ),
                     const SizedBox(height: 6),
                     TextField(
-                      controller: refController,
+                      controller: descController,
+                      maxLines: 3,
                       decoration: desktopInputDecoration(
                         hintText: AppTranslations.pick(
                           lang,
-                          en: 'e.g. Letter Ref PMC/2024/782',
-                          mr: 'उदा. पत्र क्र. PMC/२०२४/७८२',
-                          hi: 'उदा. पत्र सं. PMC/२०२४/७८२',
+                          en: 'Brief details about the requirement...',
+                          mr: 'गरजेबद्दल थोडक्यात तपशील...',
+                          hi: 'आवश्यकता के बारे में संक्षिप्त विवरण...',
                         ),
                       ),
                     ),
@@ -343,8 +442,12 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView> {
     final sancAmountController = TextEditingController(
       text: item.sanctionedAmount != null ? item.sanctionedAmount!.toInt().toString() : item.requestedAmount.toInt().toString(),
     );
+    final areaController = TextEditingController(text: item.area);
     String selectedStatus = item.status == 'Pending' ? 'Approved' : item.status;
-    final String sancDate = item.sanctionedDate ?? DateTime.now().toIso8601String().split('T')[0];
+    DateTime sancDate = (item.sanctionedDate != null && item.sanctionedDate!.trim().isNotEmpty)
+        ? (DateTime.tryParse(item.sanctionedDate!.trim()) ?? DateTime.now())
+        : DateTime.now();
+    bool isSaving = false;
 
     showDialog(
       context: context,
@@ -354,13 +457,10 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView> {
           final lang = modalRef.watch(desktopLanguageProvider);
           return StatefulBuilder(
             builder: (ctx, setModalState) {
+              final sancDateStr =
+                  '${sancDate.year}-${sancDate.month.toString().padLeft(2, '0')}-${sancDate.day.toString().padLeft(2, '0')}';
               return DesktopModalDialog(
-                title: AppTranslations.pick(
-                  lang,
-                  en: 'Update Sanction Details',
-                  mr: 'मंजुरी तपशील अद्ययावत करा',
-                  hi: 'स्वीकृति विवरण अपडेट करें',
-                ),
+                title: AppTranslations.t('ward_provision.update_sanction', lang: lang),
                 subtitle: item.title,
                 icon: Icons.edit_note_rounded,
                 width: 500,
@@ -369,36 +469,98 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView> {
                   DesktopModalDialog.cancelButton(ctx),
                   const SizedBox(width: 12),
                   DesktopModalDialog.primaryButton(
-                    text: AppTranslations.pick(lang, en: 'Update', mr: 'अद्ययावत करा', hi: 'अपडेट करें'),
-                    onPressed: () async {
-                      final updated = item.copyWith(
-                        sanctionedAmount: double.tryParse(
+                    text: AppTranslations.t('budget.update_btn', lang: lang),
+                    isLoading: isSaving,
+                    onPressed: isSaving
+                        ? () {}
+                        : () async {
+                            final area = areaController.text.trim();
+                            final parsedAmt = double.tryParse(
                               AppTranslations.normalizeAsciiDigits(sancAmountController.text.trim()),
-                            ) ??
-                            item.requestedAmount,
-                        sanctionedDate: sancDate,
-                        status: selectedStatus,
-                      );
+                            );
+                            if (parsedAmt == null || area.isEmpty) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    parsedAmt == null
+                                        ? AppTranslations.pick(lang, en: 'Please enter sanctioned amount', mr: 'कृपया मंजूर रक्कम प्रविष्ट करा', hi: 'कृपया स्वीकृत राशि दर्ज करें')
+                                        : AppTranslations.pick(lang, en: 'Please enter area / locality', mr: 'कृपया परिसर / क्षेत्र प्रविष्ट करा', hi: 'कृपया क्षेत्र / वार्ड दर्ज करें'),
+                                  ),
+                                  backgroundColor: const Color(0xFFDC2626),
+                                ),
+                              );
+                              return;
+                            }
 
-                      final repo = ref.read(wardProvisionsRepoProvider);
-                      await repo.updateProvision(updated);
-                      if (ctx.mounted) Navigator.pop(ctx);
-                      _loadProvisions();
-                    },
+                            setModalState(() => isSaving = true);
+                            try {
+                              final updated = item.copyWith(
+                                sanctionedAmount: parsedAmt,
+                                area: area,
+                                sanctionedDate: sancDateStr,
+                                status: selectedStatus,
+                              );
+
+                              final repo = ref.read(wardProvisionsRepoProvider);
+                              await repo.updateProvision(updated);
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(AppTranslations.t('ward_provision.success_update', lang: lang)),
+                                    backgroundColor: const Color(0xFF16A34A),
+                                  ),
+                                );
+                              }
+                              _loadProvisions();
+                            } catch (e) {
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Failed to update sanction details: $e'),
+                                    backgroundColor: const Color(0xFFDC2626),
+                                  ),
+                                );
+                              }
+                            } finally {
+                              if (ctx.mounted) setModalState(() => isSaving = false);
+                            }
+                          },
                   ),
                 ],
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Sanctioned Amount
-                    Text(
-                      AppTranslations.pick(
-                        lang,
-                        en: 'Sanctioned Amount (₹) *',
-                        mr: 'मंजूर रक्कम (₹) *',
-                        hi: 'स्वीकृत राशि (₹) *',
+                    // Project Info Banner
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.slate200),
                       ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.title,
+                            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Requested: ₹ ${item.requestedAmount.toInt()}',
+                            style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Sanctioned Amount *
+                    Text(
+                      '${AppTranslations.t('ward_provision.sanctioned_amount', lang: lang)} *',
                       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                     ),
                     const SizedBox(height: 6),
@@ -413,11 +575,65 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
+
+                    // Area / Locality *
+                    Text(
+                      '${AppTranslations.t('ward_provision.form_area', lang: lang)} *',
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: areaController,
+                      decoration: desktopInputDecoration(
+                        hintText: AppTranslations.pick(lang, en: 'Enter Area / Ward Sector', mr: 'परिसर / प्रभाग क्षेत्र लिहा', hi: 'क्षेत्र / वार्ड सेक्टर दर्ज करें'),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Sanctioned Date *
+                    Text(
+                      '${AppTranslations.t('ward_provision.sanctioned_date', lang: lang)} *',
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                    ),
+                    const SizedBox(height: 6),
+                    InkWell(
+                      onTap: () async {
+                        final picked = await showThemedDatePicker(
+                          context: ctx,
+                          initialDate: sancDate,
+                          firstDate: DateTime(2020),
+                          lastDate: DateTime(2030),
+                        );
+                        if (picked != null) {
+                          setModalState(() => sancDate = picked);
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          border: Border.all(color: AppColors.slate200),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              AppTranslations.formatDate(sancDate, lang, pattern: 'dd/MM/yyyy'),
+                              style: const TextStyle(fontSize: 13, color: Color(0xFF0F172A)),
+                            ),
+                            const Icon(Icons.calendar_today_outlined, size: 16, color: Color(0xFF64748B)),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
 
                     // Status
                     Text(
-                      AppTranslations.pick(lang, en: 'Status', mr: 'स्थिती', hi: 'स्थिति'),
+                      AppTranslations.t('ward_provision.col_status', lang: lang),
                       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                     ),
                     const SizedBox(height: 6),
@@ -429,8 +645,8 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView> {
                       items: [
                         DropdownMenuItem(value: 'Approved', child: Text(_localizedStatus('Approved', lang))),
                         DropdownMenuItem(value: 'Partially Approved', child: Text(_localizedStatus('Partially Approved', lang))),
-                        DropdownMenuItem(value: 'Rejected', child: Text(_localizedStatus('Rejected', lang))),
                         DropdownMenuItem(value: 'Pending', child: Text(_localizedStatus('Pending', lang))),
+                        DropdownMenuItem(value: 'Rejected', child: Text(_localizedStatus('Rejected', lang))),
                       ],
                       onChanged: (val) {
                         if (val != null) setModalState(() => selectedStatus = val);

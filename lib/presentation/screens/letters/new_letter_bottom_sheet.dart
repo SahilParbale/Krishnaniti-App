@@ -5,14 +5,12 @@ import 'package:image_picker/image_picker.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/voter_model.dart';
-import '../../../data/models/staff_model.dart';
 import '../../../data/repositories/letters_repository.dart';
-import '../../../data/repositories/complaints_repository.dart';
 import '../../../data/repositories/voters_repository.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_image_picker.dart';
 import '../../widgets/app_modal_sheet.dart';
-import '../../widgets/app_date_picker.dart';
 import 'letter_form_constants.dart';
 import '../../../data/models/letter_type_model.dart';
 import '../../widgets/app_dropdown.dart';
@@ -87,6 +85,33 @@ class NewLetterBottomSheet extends ConsumerStatefulWidget {
     );
   }
 
+  /// Extracts `{{field}}` tokens from a letter template identically to Web `LetterForm.tsx`.
+  static List<String> extractTemplateFieldTokens(String? templateContent) {
+    if (templateContent == null || templateContent.trim().isEmpty) {
+      return const [];
+    }
+    final matches = RegExp(r'\{\{\s*([^}]+)\s*\}\}').allMatches(templateContent);
+    final seen = <String>{};
+    final result = <String>[];
+    for (final m in matches) {
+      final token = (m.group(1) ?? '').trim();
+      if (token.isNotEmpty && seen.add(token)) {
+        result.add(token);
+      }
+    }
+    return result;
+  }
+
+  static const Set<String> _standardTemplateFields = {
+    'name',
+    'address',
+    'subject',
+    'purpose',
+    'date',
+    'mobile',
+    'text',
+  };
+
   @override
   ConsumerState<NewLetterBottomSheet> createState() =>
       _NewLetterBottomSheetState();
@@ -104,9 +129,10 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
   final _middleNameCtrl = TextEditingController();
   final _lastNameCtrl = TextEditingController();
   final _mobileCtrl = TextEditingController(text: '+91 ');
-  String _selectedGender = 'Male';
+  String _selectedGender = '';
   String _selectedLetterType = 'Residential Certificate';
   List<LetterTypeModel> _dbLetterTypes = [];
+  List<String> _templateFields = [];
 
   final _areaCtrl = TextEditingController();
   final _subjectCtrl = TextEditingController();
@@ -125,13 +151,8 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
   final _bearerMiddleNameCtrl = TextEditingController();
   final _bearerLastNameCtrl = TextEditingController();
   final _bearerMobileCtrl = TextEditingController(text: '+91 ');
-  DateTime _receivedDate = DateTime.now();
 
-  // Staff Dropdown (loaded from Supabase staff table)
-  List<StaffModel> _staffList = [];
-  String? _selectedStaffId;
-
-  // Attachments
+  // Attachments (Incoming Letters)
   final List<XFile> _pickedFiles = [];
 
   bool _isSubmitting = false;
@@ -170,7 +191,6 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
       }
     }
 
-    _loadStaff();
     _loadLetterTypes();
   }
 
@@ -202,59 +222,75 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
     try {
       final repo = ref.read(lettersRepoProvider);
       final types = await repo.getLetterTypes();
-      if (mounted && types.isNotEmpty) {
-        setState(() {
-          _dbLetterTypes = types;
-        });
-      }
+      if (!mounted || types.isEmpty) return;
+
+      final isAmdar = ref.read(currentUserProvider)?.role == 'amdar';
+      final filtered = types.where((t) {
+        final name = t.name.toLowerCase();
+        final marathi = (t.nameMarathi ?? '').toLowerCase();
+        final isAmdarTemplate = name.contains('amdar') ||
+            marathi.contains('amdar') ||
+            marathi.contains('आमदार');
+        if (isAmdarTemplate && !isAmdar) return false;
+        return true;
+      }).toList();
+
+      if (filtered.isEmpty) return;
+
+      setState(() {
+        _dbLetterTypes = filtered;
+        final hasCurrent = filtered.any((t) => t.name == _selectedLetterType);
+        if (!hasCurrent) {
+          _selectedLetterType = filtered.first.name;
+        }
+      });
+      _syncDynamicFields(_selectedLetterType);
     } catch (_) {}
   }
 
   List<DropdownMenuItem<String>> _buildLetterTypeDropdownItems(String lang) {
-    final Map<String, ({LetterTypeOption option, bool isFromDb})> optionsMap = {
-      for (final opt in kLetterTypeOptions) opt.key: (option: opt, isFromDb: false),
-    };
+    if (_dbLetterTypes.isNotEmpty) {
+      final optionsMap = <String, ({LetterTypeOption option, bool isFromDb})>{};
+      final knownByKey = {for (final opt in kLetterTypeOptions) opt.key: opt};
 
-    for (final dbType in _dbLetterTypes) {
-      final isCustom = !optionsMap.containsKey(dbType.name);
-      final existing = optionsMap[dbType.name]?.option;
-      optionsMap[dbType.name] = (
-        option: LetterTypeOption(
-          key: dbType.name,
-          en: existing?.en ?? dbType.name,
-          mr: dbType.nameMarathi?.isNotEmpty == true
-              ? dbType.nameMarathi!
-              : (existing?.mr ?? dbType.name),
-          hi: existing?.hi ?? dbType.name,
-        ),
-        isFromDb: isCustom,
-      );
+      for (final dbType in _dbLetterTypes) {
+        final existing = knownByKey[dbType.name];
+        optionsMap[dbType.name] = (
+          option: LetterTypeOption(
+            key: dbType.name,
+            en: existing?.en ?? dbType.name,
+            mr: dbType.nameMarathi?.isNotEmpty == true
+                ? dbType.nameMarathi!
+                : (existing?.mr ?? dbType.name),
+            hi: existing?.hi ?? dbType.name,
+          ),
+          isFromDb: existing == null,
+        );
+      }
+
+      return optionsMap.values.map((entry) {
+        final t = entry.option;
+        final label = t.getLabel(lang);
+        return DropdownMenuItem<String>(
+          value: t.key,
+          child: entry.isFromDb
+              ? AppTranslatedText(
+                  label,
+                  targetLanguage: lang,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                )
+              : Text(label, overflow: TextOverflow.ellipsis),
+        );
+      }).toList();
     }
 
-    return optionsMap.values.map((entry) {
-      final t = entry.option;
-      final label = t.getLabel(lang);
+    return kLetterTypeOptions.map((t) {
       return DropdownMenuItem<String>(
         value: t.key,
-        child: entry.isFromDb
-            ? AppTranslatedText(
-                label,
-                targetLanguage: lang,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              )
-            : Text(label, overflow: TextOverflow.ellipsis),
+        child: Text(t.getLabel(lang), overflow: TextOverflow.ellipsis),
       );
     }).toList();
-  }
-
-  Future<void> _loadStaff() async {
-    try {
-      final list = await ref.read(complaintsRepoProvider).getStaffList();
-      if (mounted && list.isNotEmpty) {
-        setState(() => _staffList = list);
-      }
-    } catch (_) {}
   }
 
   void _splitAndFillName(String fullName) {
@@ -356,7 +392,6 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
       _bearerLastNameCtrl.clear();
       _bearerMobileCtrl.text = '+91 ';
       _pickedFiles.clear();
-      _selectedStaffId = null;
     });
     HapticFeedback.mediumImpact();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -421,32 +456,80 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
         );
         return;
       }
+      if (_selectedGender.isEmpty) {
+        _showToast(
+          AppTranslations.pick(
+            lang,
+            en: 'Please select Gender',
+            mr: 'कृपया लिंग निवडा',
+            hi: 'कृपया लिंग चुनें',
+          ),
+          isError: true,
+        );
+        return;
+      }
+      if (_areaCtrl.text.trim().isEmpty) {
+        _showToast(
+          AppTranslations.pick(
+            lang,
+            en: 'Please enter Area',
+            mr: 'कृपया क्षेत्र / परिसर प्रविष्ट करा',
+            hi: 'कृपया क्षेत्र / परिसर दर्ज करें',
+          ),
+          isError: true,
+        );
+        return;
+      }
+      final needsAddress =
+          _templateFields.contains('address') || _templateFields.contains('text');
+      if (needsAddress && _addressCtrl.text.trim().isEmpty) {
+        _showToast(
+          AppTranslations.pick(
+            lang,
+            en: 'Please enter Address',
+            mr: 'कृपया पत्ता प्रविष्ट करा',
+            hi: 'कृपया पता दर्ज करें',
+          ),
+          isError: true,
+        );
+        return;
+      }
+
+      final Map<String, dynamic> additionalDetails = {};
+      for (final key in _activeDynamicFieldKeys) {
+        final ctrl = _dynamicControllers[key];
+        final val = ctrl?.text.trim() ?? '';
+        if (val.isEmpty) {
+          final meta = kDynamicFieldDefinitions[key];
+          final fieldLabel = meta?.getLabel(lang) ?? key.replaceAll('_', ' ');
+          _showToast(
+            AppTranslations.pick(
+              lang,
+              en: 'Please enter $fieldLabel',
+              mr: 'कृपया $fieldLabel प्रविष्ट करा',
+              hi: 'कृपया $fieldLabel दर्ज करें',
+            ),
+            isError: true,
+          );
+          return;
+        }
+        additionalDetails[key] = val;
+      }
 
       setState(() => _isSubmitting = true);
       try {
         final repo = ref.read(lettersRepoProvider);
-        final attachments = _pickedFiles.map((f) => f.path).toList();
-
-        final Map<String, dynamic> additionalDetails = {};
-        for (final key in _activeDynamicFieldKeys) {
-          final ctrl = _dynamicControllers[key];
-          if (ctrl != null && ctrl.text.trim().isNotEmpty) {
-            additionalDetails[key] = ctrl.text.trim();
-          }
-        }
 
         await repo.createLetterRequest(
           type: _selectedLetterType,
           name: fullName,
-          subject: _subjectCtrl.text.trim().isNotEmpty ? _subjectCtrl.text.trim() : '$_selectedLetterType - $fullName',
+          subject: _subjectCtrl.text.trim(),
           address: _addressCtrl.text.trim(),
-          purpose: _purposeCtrl.text.trim().isNotEmpty ? _purposeCtrl.text.trim() : _selectedLetterType,
-          area: _areaCtrl.text.trim().isNotEmpty ? _areaCtrl.text.trim() : null,
+          purpose: _purposeCtrl.text.trim(),
+          area: _areaCtrl.text.trim(),
           mobile: mobile,
           gender: _selectedGender,
           voterId: _selectedVoterId,
-          addedByStaffId: _selectedStaffId,
-          attachments: attachments,
           additionalDetails: additionalDetails,
         );
 
@@ -472,7 +555,20 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
         if (mounted) setState(() => _isSubmitting = false);
       }
     } else {
-      // Incoming Letter
+      // Incoming Letter (matching IncomingLetterUpload.tsx)
+      if (_pickedFiles.isEmpty) {
+        _showToast(
+          AppTranslations.pick(
+            lang,
+            en: 'Please select a file (PDF, JPG, or PNG)',
+            mr: 'कृपया स्कॅन फाईल किंवा फोटो निवडा',
+            hi: 'कृपया स्कैन फ़ाइल या फ़ोटो चुनें',
+          ),
+          isError: true,
+        );
+        return;
+      }
+
       final title = _incomingTitleCtrl.text.trim();
       if (title.isEmpty) {
         _showToast(
@@ -499,19 +595,40 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
       setState(() => _isSubmitting = true);
       try {
         final repo = ref.read(lettersRepoProvider);
-        final fileUrl = _pickedFiles.isNotEmpty ? _pickedFiles.first.path : '';
+        String fileUrl = '';
+        String fileType = 'image/jpeg';
+        if (_pickedFiles.isNotEmpty) {
+          final firstFile = _pickedFiles.first;
+          fileType = firstFile.name.toLowerCase().endsWith('.pdf')
+              ? 'application/pdf'
+              : 'image/jpeg';
+          final isRemote = firstFile.path.startsWith('http://') ||
+              firstFile.path.startsWith('https://');
+          if (isRemote) {
+            fileUrl = firstFile.path;
+          } else {
+            final bytes = await firstFile.readAsBytes();
+            final uploaded = await repo.uploadLetterBytes(
+              bytes,
+              firstFile.name,
+              contentType: fileType,
+            );
+            if (uploaded == null || uploaded.isEmpty) {
+              throw Exception('Failed to upload file: ${firstFile.name}');
+            }
+            fileUrl = uploaded;
+          }
+        }
 
         await repo.uploadIncomingLetter(
           title: title,
           description: _incomingDescCtrl.text.trim(),
           area: _incomingAreaCtrl.text.trim().isNotEmpty ? _incomingAreaCtrl.text.trim() : null,
-          receivedDate: _receivedDate,
+          receivedDate: DateTime.now(),
           fileUrl: fileUrl,
-          fileType: fileUrl.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg',
+          fileType: fileType,
           bearerName: bearerName.isNotEmpty ? bearerName : null,
           bearerMobile: bearerMobile.isNotEmpty ? bearerMobile : null,
-          addedByStaffId: _selectedStaffId,
-          voterId: _selectedVoterId,
         );
 
         if (mounted) {
@@ -550,199 +667,39 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
   }
 
   void _syncDynamicFields(String letterType) {
-    final defaultKeys = kDefaultLetterTypeFields[letterType] ?? ['ward_no', 'reason_for_certificate'];
+    LetterTypeModel? matchedDb;
+    for (final t in _dbLetterTypes) {
+      if (t.name == letterType) {
+        matchedDb = t;
+        break;
+      }
+    }
+
+    final extracted = NewLetterBottomSheet.extractTemplateFieldTokens(
+      matchedDb?.templateContent,
+    );
+    final customFields = extracted
+        .where((f) => !NewLetterBottomSheet._standardTemplateFields.contains(f))
+        .toList();
+
+    // When DB letter_types exist, match Web LetterForm.tsx 1:1 (fields come strictly from template_content).
+    // When offline / DB empty, fall back cleanly to kDefaultLetterTypeFields.
+    final List<String> resolvedDynamic = _dbLetterTypes.isNotEmpty
+        ? customFields
+        : (kDefaultLetterTypeFields[letterType] ?? const <String>[]);
+    final List<String> resolvedTemplateFields = _dbLetterTypes.isNotEmpty
+        ? extracted
+        : const <String>['subject', 'address', 'purpose'];
+
     setState(() {
-      _activeDynamicFieldKeys = List.from(defaultKeys);
+      _templateFields = resolvedTemplateFields;
+      _activeDynamicFieldKeys = List.from(resolvedDynamic);
       for (final key in _activeDynamicFieldKeys) {
         if (!_dynamicControllers.containsKey(key)) {
           _dynamicControllers[key] = TextEditingController();
         }
       }
     });
-  }
-
-  bool _isDefaultFieldForSelectedType(String key) {
-    final defaults = kDefaultLetterTypeFields[_selectedLetterType] ?? [];
-    return defaults.contains(key);
-  }
-
-  void _openAddFieldDialog(String lang) {
-    final available = kDynamicFieldDefinitions.keys
-        .where((k) => !_activeDynamicFieldKeys.contains(k))
-        .toList();
-    final customFieldCtrl = TextEditingController();
-    final isDesktop = MediaQuery.of(context).size.width >= 768;
-
-    Widget buildSheetContent(BuildContext ctx, StateSetter setModalState) {
-      final bottomInset = MediaQuery.of(ctx).viewInsets.bottom;
-      return Container(
-        constraints: BoxConstraints(
-          maxHeight: isDesktop ? 600 : MediaQuery.of(ctx).size.height * 0.85,
-        ),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: isDesktop
-              ? BorderRadius.circular(20)
-              : const BorderRadius.vertical(top: Radius.circular(24)),
-          boxShadow: isDesktop
-              ? null
-              : const [
-                  BoxShadow(color: Colors.black26, blurRadius: 20, offset: Offset(0, -4)),
-                ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // 1. FIXED STANDARDIZED HEADER
-            AppModalHeader(
-              icon: Icons.add_circle_outline_rounded,
-              title: AppTranslations.pick(
-                lang,
-                en: 'Add Additional Field',
-                mr: 'अतिरिक्त माहितीचे फील्ड जोडा',
-                hi: 'अतिरिक्त जानकारी फ़ील्ड जोड़ें',
-              ),
-              subtitle: AppTranslations.pick(
-                lang,
-                en: 'Select field for certificate or letter',
-                mr: 'पत्रासाठी आवश्यक फील्ड निवडा',
-                hi: 'प्रमाणपत्र या पत्र के लिए फ़ील्ड चुनें',
-              ),
-              onClose: () => Navigator.pop(ctx),
-            ),
-
-            // 2. SCROLLABLE BODY
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                padding: EdgeInsets.fromLTRB(16, 12, 16, 16 + bottomInset),
-                children: [
-                  // Custom field input
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: customFieldCtrl,
-                          decoration: appInputDecoration(
-                            hint: AppTranslations.pick(
-                              lang,
-                              en: 'Or enter custom field name...',
-                              mr: 'किंवा नवीन फील्डचे नाव टाका...',
-                              hi: 'या कस्टम फ़ील्ड नाम दर्ज करें...',
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      ElevatedButton(
-                        onPressed: () {
-                          final customName = customFieldCtrl.text.trim();
-                          if (customName.isNotEmpty) {
-                            final key = customName.toLowerCase().replaceAll(RegExp(r'\s+'), '_');
-                            if (!_activeDynamicFieldKeys.contains(key)) {
-                              Navigator.pop(ctx);
-                              setState(() {
-                                _activeDynamicFieldKeys.add(key);
-                                _dynamicControllers.putIfAbsent(key, () => TextEditingController());
-                              });
-                            }
-                          }
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF0284C7),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                        child: Text(
-                          AppTranslations.pick(lang, en: 'Add', mr: 'जोडा', hi: 'जोड़ें'),
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 16),
-                  Text(
-                    AppTranslations.pick(
-                      lang,
-                      en: 'Or choose from standard fields:',
-                      mr: 'किंवा यादीतून निवडा:',
-                      hi: 'या मानक फ़ील्ड में से चुनें:',
-                    ),
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
-                  ),
-                  const SizedBox(height: 8),
-
-                  ...available.map((key) {
-                    final meta = kDynamicFieldDefinitions[key]!;
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 6),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      child: ListTile(
-                        dense: true,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-                        leading: const Icon(Icons.add_circle_outline_rounded, color: Color(0xFF0284C7), size: 20),
-                        title: Text(
-                          meta.getLabel(lang),
-                          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
-                        ),
-                        subtitle: Text(
-                          lang == 'en' ? meta.mrLabel : meta.enLabel,
-                          style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
-                        ),
-                        onTap: () {
-                          Navigator.pop(ctx);
-                          setState(() {
-                            _activeDynamicFieldKeys.add(key);
-                            _dynamicControllers.putIfAbsent(key, () => TextEditingController());
-                          });
-                        },
-                      ),
-                    );
-                  }),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    if (isDesktop) {
-      showDialog(
-        context: context,
-        barrierDismissible: true,
-        barrierColor: Colors.black.withValues(alpha: 0.45),
-        builder: (ctx) => Dialog(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520, maxHeight: 600),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(20),
-              child: StatefulBuilder(
-                builder: (context, setModalState) => buildSheetContent(context, setModalState),
-              ),
-            ),
-          ),
-        ),
-      );
-    } else {
-      showModalBottomSheet(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        builder: (ctx) => StatefulBuilder(
-          builder: (context, setModalState) => buildSheetContent(context, setModalState),
-        ),
-      );
-    }
   }
 
   void _openVoterSearchSheet() {
@@ -782,18 +739,6 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
           },
         ),
       );
-    }
-  }
-
-  Future<void> _pickReceivedDate() async {
-    final picked = await showThemedDatePicker(
-      context: context,
-      initialDate: _receivedDate,
-      firstDate: DateTime(2020),
-      lastDate: DateTime.now().add(const Duration(days: 30)),
-    );
-    if (picked != null) {
-      setState(() => _receivedDate = picked);
     }
   }
 
@@ -1102,18 +1047,25 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
                     child: _buildDropdown(
                       label: AppTranslations.pick(lang, en: 'Gender', mr: 'लिंग', hi: 'लिंग'),
                       value: _selectedGender,
-                      items: kGenderOptions.map((g) {
-                        return DropdownMenuItem(
-                          value: g,
-                          child: Text(
-                            g == 'Male'
-                                ? AppTranslations.pick(lang, en: 'Male', mr: 'पुरुष', hi: 'पुरुष')
-                                : (g == 'Female'
-                                    ? AppTranslations.pick(lang, en: 'Female', mr: 'महिला', hi: 'महिला')
-                                    : AppTranslations.pick(lang, en: 'Other', mr: 'इतर', hi: 'अन्य')),
-                          ),
-                        );
-                      }).toList(),
+                      required: true,
+                      items: [
+                        DropdownMenuItem(
+                          value: '',
+                          child: Text(AppTranslations.pick(lang, en: 'Select', mr: 'निवडा', hi: 'चुनें')),
+                        ),
+                        ...kGenderOptions.map((g) {
+                          return DropdownMenuItem(
+                            value: g,
+                            child: Text(
+                              g == 'Male'
+                                  ? AppTranslations.pick(lang, en: 'Male', mr: 'पुरुष', hi: 'पुरुष')
+                                  : (g == 'Female'
+                                      ? AppTranslations.pick(lang, en: 'Female', mr: 'महिला', hi: 'महिला')
+                                      : AppTranslations.pick(lang, en: 'Other', mr: 'इतर', hi: 'अन्य')),
+                            ),
+                          );
+                        }),
+                      ],
                       onChanged: (val) {
                         if (val != null) setState(() => _selectedGender = val);
                       },
@@ -1139,7 +1091,7 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
 
               const SizedBox(height: 14),
 
-              // Area
+              // Area (always visible & required, matching LetterForm.tsx line 545-555)
               _buildTextField(
                 controller: _areaCtrl,
                 label: AppTranslations.pick(lang, en: 'Area', mr: 'क्षेत्र / परिसर', hi: 'क्षेत्र / परिसर'),
@@ -1147,90 +1099,51 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
                   AppTranslations.pick(lang, en: 'e.g. Ganesh Nagar, Lane 3', mr: 'उदा. गणेश नगर, लेन ३', hi: 'उदा. गणेश नगर, गली 3'),
                   lang,
                 ),
+                required: true,
               ),
 
-              const SizedBox(height: 14),
-
-              // Subject
-              _buildTextField(
-                controller: _subjectCtrl,
-                label: AppTranslations.pick(lang, en: 'Subject', mr: 'पत्राचा विषय', hi: 'पत्र का विषय'),
-                placeholder: AppTranslations.pick(lang, en: 'Subject of the letter...', mr: 'पत्राचा विषय...', hi: 'पत्र का विषय...'),
-              ),
-
-              const SizedBox(height: 14),
-
-              // Address / Details (3 rows, matching LetterForm.tsx line 576)
-              _buildTextField(
-                controller: _addressCtrl,
-                label: AppTranslations.pick(lang, en: 'Address / Details', mr: 'पत्ता / तपशील', hi: 'पता / विवरण'),
-                placeholder: AppTranslations.pick(
-                  lang,
-                  en: 'Current resident address or specific details...',
-                  mr: 'सध्याचा रहिवासी पत्ता किंवा विशिष्ट तपशील...',
-                  hi: 'वर्तमान निवास पता या विशिष्ट विवरण...',
+              if (_templateFields.contains('subject')) ...[
+                const SizedBox(height: 14),
+                _buildTextField(
+                  controller: _subjectCtrl,
+                  label: AppTranslations.pick(lang, en: 'Subject', mr: 'पत्राचा विषय', hi: 'पत्र का विषय'),
+                  placeholder: AppTranslations.pick(lang, en: 'Subject of the letter...', mr: 'पत्राचा विषय...', hi: 'पत्र का विषय...'),
                 ),
-                maxLines: 3,
-              ),
+              ],
 
-              const SizedBox(height: 14),
-
-              // Purpose (matching LetterForm.tsx line 590)
-              _buildTextField(
-                controller: _purposeCtrl,
-                label: AppTranslations.pick(lang, en: 'Purpose', mr: 'उद्देश / कारण', hi: 'उद्देश्य / कारण'),
-                placeholder: AppTranslations.pick(lang, en: 'Purpose of the letter...', mr: 'पत्राचे कारण / उद्देश...', hi: 'पत्र का उद्देश्य...'),
-              ),
-
-              const SizedBox(height: 14),
-
-              // Added By (Staff) - ALWAYS VISIBLE matching pattern
-              _buildDropdown(
-                label: AppTranslations.pick(lang, en: 'Added By (Staff)', mr: 'कर्मचारी (नोंदणीकर्ता) - ऐच्छिक', hi: 'कर्मचारी (दर्जकर्ता) - वैकल्पिक'),
-                value: _selectedStaffId ?? '',
-                items: [
-                  DropdownMenuItem(
-                    value: '',
-                    child: Text(AppTranslations.pick(lang, en: 'Select Staff (Optional)', mr: 'कर्मचारी निवडा (ऐच्छिक)', hi: 'कर्मचारी चुनें (वैकल्पिक)')),
+              if (_templateFields.contains('address') || _templateFields.contains('text')) ...[
+                const SizedBox(height: 14),
+                _buildTextField(
+                  controller: _addressCtrl,
+                  label: AppTranslations.pick(lang, en: 'Address / Details', mr: 'पत्ता / तपशील', hi: 'पता / विवरण'),
+                  placeholder: AppTranslations.pick(
+                    lang,
+                    en: 'Current resident address or specific details...',
+                    mr: 'सध्याचा रहिवासी पत्ता किंवा विशिष्ट तपशील...',
+                    hi: 'वर्तमान निवास पता या विशिष्ट विवरण...',
                   ),
-                  ..._staffList.map((s) {
-                    final roleLabel = AppTranslations.getRoleName(s.role ?? 'Staff', lang);
-                    return DropdownMenuItem(
-                      value: s.id,
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: AppTranslatedText(
-                              s.name,
-                              isName: true,
-                              targetLanguage: lang,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          Text(' ($roleLabel)', overflow: TextOverflow.ellipsis),
-                        ],
-                      ),
-                    );
-                  }),
-                ],
-                onChanged: (val) {
-                  setState(() => _selectedStaffId = (val == null || val.isEmpty) ? null : val);
-                },
-              ),
+                  maxLines: 3,
+                  required: true,
+                ),
+              ],
+
+              if (_templateFields.contains('purpose')) ...[
+                const SizedBox(height: 14),
+                _buildTextField(
+                  controller: _purposeCtrl,
+                  label: AppTranslations.pick(lang, en: 'Purpose', mr: 'उद्देश / कारण', hi: 'उद्देश्य / कारण'),
+                  placeholder: AppTranslations.pick(lang, en: 'Purpose of the letter...', mr: 'पत्राचे कारण / उद्देश...', hi: 'पत्र का उद्देश्य...'),
+                ),
+              ],
             ],
           ),
         ),
 
-        const SizedBox(height: 16),
-
-        // Section 3: Additional Details (अतिरिक्त माहिती - matching LetterForm.tsx lines 600-628)
-        _buildAdditionalDetailsSection(lang),
-
-        const SizedBox(height: 16),
-
-        // Section 4: Attachments
-        _buildAttachmentsSection(lang),
+        if (_activeDynamicFieldKeys.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          // Section 3: Additional Details (matching LetterForm.tsx lines 600-628)
+          _buildAdditionalDetailsSection(lang),
+        ],
       ],
     );
   }
@@ -1259,13 +1172,13 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
               AppImagePickerField(
                 label: AppTranslations.pick(
                   lang,
-                  en: 'Add photo or scanned copy of incoming letter',
-                  mr: 'आवक पत्राचा फोटो किंवा स्कॅन कॉपी जोडा',
-                  hi: 'आवक पत्र की फोटो या स्कैन कॉपी जोड़ें',
+                  en: 'Scan / Photo File (PDF, JPG, PNG)',
+                  mr: 'स्कॅन केलेले पत्र (PDF, JPG, PNG)',
+                  hi: 'स्कैन किया गया पत्र (PDF, JPG, PNG)',
                 ),
-                isRequired: false,
+                isRequired: true,
                 isMarathi: lang == 'mr',
-                allowMultiple: true,
+                allowMultiple: false,
                 initialFiles: _pickedFiles,
                 onFilesChanged: (files) {
                   setState(() {
@@ -1280,7 +1193,7 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
 
         const SizedBox(height: 16),
 
-        // Section 2: Incoming Letter Details (Title, Description, Area, Received Date)
+        // Section 2: Incoming Letter Details (Title, Description, Area, Mobile — matching IncomingLetterUpload.tsx lines 411-467)
         _CardSection(
           title: AppTranslations.pick(lang, en: 'Letter Details', mr: 'पत्राचा तपशील', hi: 'पत्र विवरण'),
           icon: Icons.mark_email_read_outlined,
@@ -1321,79 +1234,15 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          AppTranslations.pick(lang, en: 'Received Date', mr: 'प्राप्त झाल्याची तारीख', hi: 'प्राप्ति तिथि'),
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                        ),
-                        const SizedBox(height: 6),
-                        InkWell(
-                          onTap: _pickReceivedDate,
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: const Color(0xFFCBD5E1)),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.calendar_today_rounded, size: 16, color: Color(0xFF64748B)),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    AppTranslations.formatDate(_receivedDate, lang, pattern: 'dd/MM/yyyy'),
-                                    style: const TextStyle(fontSize: 13, color: Color(0xFF0F172A), fontWeight: FontWeight.w600),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
+                    child: _buildTextField(
+                      controller: _bearerMobileCtrl,
+                      label: AppTranslations.pick(lang, en: 'Mobile Number', mr: 'मोबाईल नंबर', hi: 'मोबाइल नंबर'),
+                      placeholder: AppTranslations.formatDigits('+91 98765 43210', lang),
+                      prefixIcon: Icons.phone_rounded,
+                      keyboardType: TextInputType.phone,
                     ),
                   ),
                 ],
-              ),
-
-              const SizedBox(height: 14),
-
-              // Added By (Staff) - ALWAYS VISIBLE
-              _buildDropdown(
-                label: AppTranslations.pick(lang, en: 'Added By (Staff)', mr: 'कर्मचारी (नोंदणीकर्ता) - ऐच्छिक', hi: 'कर्मचारी (दर्जकर्ता) - वैकल्पिक'),
-                value: _selectedStaffId ?? '',
-                items: [
-                  DropdownMenuItem(
-                    value: '',
-                    child: Text(AppTranslations.pick(lang, en: 'Select Staff (Optional)', mr: 'कर्मचारी निवडा (ऐच्छिक)', hi: 'कर्मचारी चुनें (वैकल्पिक)')),
-                  ),
-                  ..._staffList.map((s) {
-                    final roleLabel = AppTranslations.getRoleName(s.role ?? 'Staff', lang);
-                    return DropdownMenuItem(
-                      value: s.id,
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: AppTranslatedText(
-                              s.name,
-                              isName: true,
-                              targetLanguage: lang,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          Text(' ($roleLabel)', overflow: TextOverflow.ellipsis),
-                        ],
-                      ),
-                    );
-                  }),
-                ],
-                onChanged: (val) {
-                  setState(() => _selectedStaffId = (val == null || val.isEmpty) ? null : val);
-                },
               ),
             ],
           ),
@@ -1418,43 +1267,30 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
               textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
             ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildTextField(
-                      controller: _bearerFirstNameCtrl,
-                      label: AppTranslations.pick(lang, en: 'First Name', mr: 'पहिले नाव', hi: 'पहला नाम'),
-                      placeholder: AppTranslations.pick(lang, en: 'First Name', mr: 'पहिले नाव', hi: 'पहला नाम'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _buildTextField(
-                      controller: _bearerMiddleNameCtrl,
-                      label: AppTranslations.pick(lang, en: 'Middle Name', mr: 'मधले नाव', hi: 'मध्य नाम'),
-                      placeholder: AppTranslations.pick(lang, en: 'Middle Name', mr: 'मधले नाव', hi: 'मध्य नाम'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _buildTextField(
-                      controller: _bearerLastNameCtrl,
-                      label: AppTranslations.pick(lang, en: 'Last Name', mr: 'आडनाव', hi: 'उपनाम'),
-                      placeholder: AppTranslations.pick(lang, en: 'Last Name', mr: 'आडनाव', hi: 'उपनाम'),
-                    ),
-                  ),
-                ],
+              Expanded(
+                child: _buildTextField(
+                  controller: _bearerFirstNameCtrl,
+                  label: AppTranslations.pick(lang, en: 'First Name', mr: 'पहिले नाव', hi: 'पहला नाम'),
+                  placeholder: AppTranslations.pick(lang, en: 'First Name', mr: 'पहिले नाव', hi: 'पहला नाम'),
+                ),
               ),
-              const SizedBox(height: 12),
-              _buildTextField(
-                controller: _bearerMobileCtrl,
-                label: AppTranslations.pick(lang, en: 'Mobile Number', mr: 'मोबाईल नंबर', hi: 'मोबाइल नंबर'),
-                placeholder: AppTranslations.formatDigits('+91 98765 43210', lang),
-                prefixIcon: Icons.phone_rounded,
-                keyboardType: TextInputType.phone,
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildTextField(
+                  controller: _bearerMiddleNameCtrl,
+                  label: AppTranslations.pick(lang, en: 'Middle Name', mr: 'मधले नाव', hi: 'मध्य नाम'),
+                  placeholder: AppTranslations.pick(lang, en: 'Middle Name', mr: 'मधले नाव', hi: 'मध्य नाम'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildTextField(
+                  controller: _bearerLastNameCtrl,
+                  label: AppTranslations.pick(lang, en: 'Last Name', mr: 'आडनाव', hi: 'उपनाम'),
+                  placeholder: AppTranslations.pick(lang, en: 'Last Name', mr: 'आडनाव', hi: 'उपनाम'),
+                ),
               ),
             ],
           ),
@@ -1470,171 +1306,33 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
     return _CardSection(
       title: AppTranslations.pick(lang, en: 'Additional Details', mr: 'अतिरिक्त माहिती', hi: 'अतिरिक्त विवरण'),
       icon: Icons.playlist_add_check_rounded,
-      action: InkWell(
-        onTap: () => _openAddFieldDialog(lang),
-        borderRadius: BorderRadius.circular(8),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF0F9FF),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: const Color(0xFFBAE6FD)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.add_rounded, size: 15, color: Color(0xFF0284C7)),
-              const SizedBox(width: 4),
-              Text(
-                AppTranslations.pick(lang, en: 'Add Field', mr: 'फील्ड जोडा', hi: 'फ़ील्ड जोड़ें'),
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF0284C7),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.info_outline_rounded, size: 14, color: Color(0xFF64748B)),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    AppTranslations.pick(
-                      lang,
-                      en: 'Fill in the specific details below or add custom fields',
-                      mr: 'निवडलेल्या दाखल्यानुसार खालील तपशील भरा किंवा नवीन फील्ड जोडा',
-                      hi: 'नीचे विशिष्ट विवरण भरें या कस्टम फ़ील्ड जोड़ें',
-                    ),
-                    style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B), fontWeight: FontWeight.w500),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          if (_activeDynamicFieldKeys.isEmpty)
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                  AppTranslations.pick(
-                    lang,
-                    en: 'No additional fields added',
-                    mr: 'कोणतेही अतिरिक्त फील्ड नाही',
-                    hi: 'कोई अतिरिक्त फ़ील्ड नहीं जोड़ा गया',
-                  ),
-                  style: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                ),
+          ..._activeDynamicFieldKeys.map((fieldKey) {
+            final meta = kDynamicFieldDefinitions[fieldKey];
+            final label = meta != null
+                ? meta.getLabel(lang)
+                : fieldKey.replaceAll('_', ' ');
+            final placeholder = meta != null
+                ? meta.getPlaceholder(lang)
+                : AppTranslations.pick(lang, en: 'Enter $label', mr: '$label प्रविष्ट करा', hi: '$label दर्ज करें');
+            final keyboardType = meta?.keyboardType ?? TextInputType.text;
+
+            final ctrl = _dynamicControllers.putIfAbsent(fieldKey, () => TextEditingController());
+
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _buildTextField(
+                controller: ctrl,
+                label: label,
+                placeholder: placeholder,
+                keyboardType: keyboardType,
+                required: true,
               ),
-            )
-          else
-            ..._activeDynamicFieldKeys.map((fieldKey) {
-              final meta = kDynamicFieldDefinitions[fieldKey];
-              final label = meta != null
-                  ? meta.getLabel(lang)
-                  : fieldKey.replaceAll('_', ' ').toUpperCase();
-              final placeholder = meta != null
-                  ? meta.getPlaceholder(lang)
-                  : AppTranslations.pick(lang, en: 'Enter $label', mr: '$label प्रविष्ट करा', hi: '$label दर्ज करें');
-              final keyboardType = meta?.keyboardType ?? TextInputType.text;
-
-              final ctrl = _dynamicControllers.putIfAbsent(fieldKey, () => TextEditingController());
-              final isDefault = _isDefaultFieldForSelectedType(fieldKey);
-
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: _buildTextField(
-                        controller: ctrl,
-                        label: label,
-                        placeholder: placeholder,
-                        keyboardType: keyboardType,
-                      ),
-                    ),
-                    if (!isDefault) ...[
-                      const SizedBox(width: 8),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 2),
-                        child: InkWell(
-                          onTap: () {
-                            setState(() {
-                              _activeDynamicFieldKeys.remove(fieldKey);
-                              _dynamicControllers[fieldKey]?.clear();
-                            });
-                          },
-                          borderRadius: BorderRadius.circular(8),
-                          child: Container(
-                            padding: const EdgeInsets.all(9),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFEF2F2),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: const Color(0xFFFECACA)),
-                            ),
-                            child: const Icon(
-                              Icons.delete_outline_rounded,
-                              size: 18,
-                              color: Color(0xFFDC2626),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              );
-            }),
+            );
+          }),
         ],
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // SECTION: ATTACHMENTS
-  // ---------------------------------------------------------------------------
-  Widget _buildAttachmentsSection(String lang) {
-    return _CardSection(
-      title: AppTranslations.pick(
-        lang,
-        en: 'Attachments (Photos & Documents)',
-        mr: 'संलग्न फाईल्स',
-        hi: 'संलग्न फ़ाइलें (फ़ोटो व दस्तावेज़)',
-      ),
-      icon: Icons.attach_file_rounded,
-      action: Text(
-        AppTranslations.formatDigits(
-          AppTranslations.pick(lang, en: 'Max 100MB', mr: 'कमाल 100 MB', hi: 'अधिकतम 100 MB'),
-          lang,
-        ),
-        style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-      ),
-      child: AppImagePickerField(
-        isRequired: false,
-        isMarathi: lang == 'mr',
-        allowMultiple: true,
-        initialFiles: _pickedFiles,
-        onFilesChanged: (files) {
-          setState(() {
-            _pickedFiles.clear();
-            _pickedFiles.addAll(files);
-          });
-        },
       ),
     );
   }

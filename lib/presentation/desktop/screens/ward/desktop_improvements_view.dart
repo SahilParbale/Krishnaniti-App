@@ -9,6 +9,7 @@ import '../../../../data/repositories/improvements_repository.dart';
 import '../../../providers/language_provider.dart';
 import '../../../screens/ward_improvements/improvement_detail_screen.dart';
 import '../../../screens/ward_improvements/improvement_report_generator.dart';
+import '../../../widgets/app_date_picker.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
 import '../../common/desktop_modal_dialog.dart';
@@ -173,10 +174,12 @@ class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsVie
     final titleController = TextEditingController();
     final descController = TextEditingController();
     final locationController = TextEditingController();
-    final areaController = TextEditingController(text: 'Ward 12');
+    final areaController = TextEditingController();
     final peopleController = TextEditingController();
+    DateTime? completionDate;
     String selectedStatus = 'Pending';
     bool isGeneratingAI = false;
+    bool isSaving = false;
 
     showDialog(
       context: context,
@@ -187,12 +190,7 @@ class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsVie
           return StatefulBuilder(
             builder: (ctx, setModalState) {
               return DesktopModalDialog(
-                title: AppTranslations.pick(
-                  lang,
-                  en: 'Suggest Ward Improvement',
-                  mr: 'प्रभाग सुधारणा सुचवा',
-                  hi: 'वार्ड सुधार का सुझाव दें',
-                ),
+                title: AppTranslations.t('improvements.modal_title', lang: lang),
                 subtitle: AppTranslations.pick(
                   lang,
                   en: 'Civic suggestions, road works, and infrastructural proposals',
@@ -206,76 +204,100 @@ class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsVie
                   DesktopModalDialog.cancelButton(ctx),
                   const SizedBox(width: 12),
                   DesktopModalDialog.primaryButton(
-                    text: AppTranslations.pick(
-                      lang,
-                      en: 'Submit Improvement',
-                      mr: 'सुधारणा सबमिट करा',
-                      hi: 'सुधार सबमिट करें',
-                    ),
-                    onPressed: () async {
-                      if (titleController.text.trim().isEmpty) return;
-                      final newImp = ImprovementModel(
-                        id: 'imp-${DateTime.now().millisecondsSinceEpoch}',
-                        title: titleController.text.trim(),
-                        description: descController.text.trim(),
-                        location: locationController.text.trim().isEmpty ? 'Ward 12' : locationController.text.trim(),
-                        area: areaController.text.trim().isEmpty ? 'Ward 12' : areaController.text.trim(),
-                        status: selectedStatus,
-                        peopleBenefited: int.tryParse(
-                          AppTranslations.normalizeAsciiDigits(peopleController.text.trim()),
-                        ),
-                        createdAt: DateTime.now().toIso8601String(),
-                      );
+                    text: AppTranslations.t('improvements.submit', lang: lang),
+                    isLoading: isSaving,
+                    onPressed: isSaving
+                        ? () {}
+                        : () async {
+                            final title = titleController.text.trim();
+                            final desc = descController.text.trim();
+                            final loc = locationController.text.trim();
+                            if (title.isEmpty || desc.isEmpty || loc.isEmpty) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    title.isEmpty
+                                        ? AppTranslations.pick(lang, en: 'Please enter improvement title', mr: 'कृपया सुधारणेचे शीर्षक प्रविष्ट करा', hi: 'कृपया सुधार शीर्षक दर्ज करें')
+                                        : desc.isEmpty
+                                            ? AppTranslations.pick(lang, en: 'Please enter description', mr: 'कृपया वर्णन प्रविष्ट करा', hi: 'कृपया विवरण दर्ज करें')
+                                            : AppTranslations.pick(lang, en: 'Please enter location', mr: 'कृपया ठिकाण प्रविष्ट करा', hi: 'कृपया स्थान दर्ज करें'),
+                                  ),
+                                  backgroundColor: const Color(0xFFDC2626),
+                                ),
+                              );
+                              return;
+                            }
+                            setModalState(() => isSaving = true);
+                            try {
+                              final dateStr = completionDate != null
+                                  ? '${completionDate!.year}-${completionDate!.month.toString().padLeft(2, '0')}-${completionDate!.day.toString().padLeft(2, '0')}'
+                                  : null;
+                              final newImp = ImprovementModel(
+                                id: 'imp-${DateTime.now().millisecondsSinceEpoch}',
+                                title: title,
+                                description: desc,
+                                location: loc,
+                                area: areaController.text.trim(),
+                                status: selectedStatus,
+                                completionDate: dateStr,
+                                peopleBenefited: int.tryParse(
+                                  AppTranslations.normalizeAsciiDigits(peopleController.text.trim()),
+                                ),
+                                createdAt: DateTime.now().toIso8601String(),
+                              );
 
-                      final repo = ref.read(improvementsRepoProvider);
-                      await repo.addImprovement(newImp);
-                      if (ctx.mounted) Navigator.pop(ctx);
-                      _fetchData();
-                    },
+                              final repo = ref.read(improvementsRepoProvider);
+                              await repo.addImprovement(newImp);
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(AppTranslations.t('improvements.success_add', lang: lang)),
+                                    backgroundColor: const Color(0xFF16A34A),
+                                  ),
+                                );
+                              }
+                              _fetchData();
+                            } catch (e) {
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('${AppTranslations.t('work_history.work_failed', lang: lang)}: $e'),
+                                    backgroundColor: const Color(0xFFDC2626),
+                                  ),
+                                );
+                              }
+                            } finally {
+                              if (ctx.mounted) setModalState(() => isSaving = false);
+                            }
+                          },
                   ),
                 ],
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Title
+                    // 1. Title *
                     Text(
-                      AppTranslations.pick(
-                        lang,
-                        en: 'Improvement Title *',
-                        mr: 'सुधारणेचे शीर्षक *',
-                        hi: 'सुधार शीर्षक *',
-                      ),
+                      '${AppTranslations.t('improvements.form_title', lang: lang)} *',
                       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                     ),
                     const SizedBox(height: 6),
                     TextField(
                       controller: titleController,
                       onChanged: (_) => setModalState(() {}),
-                      decoration: InputDecoration(
-                        hintText: AppTranslations.pick(
-                          lang,
-                          en: 'e.g. Install open gym equipment in garden...',
-                          mr: 'उदा. उद्यानात ओपन जिम उपकरणे बसवणे...',
-                          hi: 'उदा. उद्यान में ओपन जिम उपकरण लगाना...',
-                        ),
-                        hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                        focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                        fillColor: const Color(0xFFF8FAFC),
-                        filled: true,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      decoration: desktopInputDecoration(
+                        hintText: AppTranslations.t('improvements.form_title_placeholder', lang: lang),
                       ),
                     ),
                     const SizedBox(height: 16),
 
-                    // Description + AI
+                    // 2. Description * + AI Auto-Draft
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          AppTranslations.pick(lang, en: 'Description *', mr: 'वर्णन *', hi: 'विवरण *'),
+                          '${AppTranslations.t('improvements.form_desc', lang: lang)} *',
                           style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                         ),
                         TextButton.icon(
@@ -283,7 +305,7 @@ class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsVie
                               ? null
                               : () async {
                                   setModalState(() => isGeneratingAI = true);
-                                  await Future.delayed(const Duration(milliseconds: 600));
+                                  await Future.delayed(const Duration(milliseconds: 500));
                                   final topic = titleController.text.trim();
                                   descController.text = AppTranslations.pick(
                                     lang,
@@ -291,7 +313,7 @@ class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsVie
                                     mr: '$topic अंतर्गत नागरिकांसाठी सामुदायिक पायाभूत सुविधांमध्ये लक्षणीय सुधारणा होईल.',
                                     hi: '$topic के अंतर्गत नागरिकों के लिए सामुदायिक बुनियादी ढांचे में उल्लेखनीय सुधार होगा।',
                                   );
-                                  setModalState(() => isGeneratingAI = false);
+                                  if (ctx.mounted) setModalState(() => isGeneratingAI = false);
                                 },
                           icon: isGeneratingAI
                               ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
@@ -309,25 +331,18 @@ class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsVie
                     TextField(
                       controller: descController,
                       maxLines: 3,
-                      decoration: InputDecoration(
-                        hintText: AppTranslations.pick(
-                          lang,
-                          en: 'Provide details about the suggested improvement...',
-                          mr: 'सुचवलेल्या सुधारणेचा तपशील द्या...',
-                          hi: 'सुझाए गए सुधार का विवरण दें...',
-                        ),
-                        hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                        focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                        fillColor: const Color(0xFFF8FAFC),
-                        filled: true,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      decoration: desktopInputDecoration(
+                        hintText: AppTranslations.t('improvements.form_desc_placeholder', lang: lang),
                       ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      AppTranslations.t('improvements.auto_draft_hint', lang: lang),
+                      style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
                     ),
                     const SizedBox(height: 16),
 
-                    // Location & Area
+                    // 3. Location * & Area / Locality
                     Row(
                       children: [
                         Expanded(
@@ -335,26 +350,14 @@ class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsVie
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                AppTranslations.pick(lang, en: 'Location *', mr: 'ठिकाण *', hi: 'स्थान *'),
+                                '${AppTranslations.t('improvements.form_location', lang: lang)} *',
                                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                               ),
                               const SizedBox(height: 6),
                               TextField(
                                 controller: locationController,
-                                decoration: InputDecoration(
-                                  hintText: AppTranslations.pick(
-                                    lang,
-                                    en: 'e.g. Public Garden',
-                                    mr: 'उदा. सार्वजनिक उद्यान',
-                                    hi: 'उदा. सार्वजनिक उद्यान',
-                                  ),
-                                  hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                  focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                                  fillColor: const Color(0xFFF8FAFC),
-                                  filled: true,
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                decoration: desktopInputDecoration(
+                                  hintText: AppTranslations.t('improvements.form_location_placeholder', lang: lang),
                                 ),
                               ),
                             ],
@@ -366,19 +369,14 @@ class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsVie
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                AppTranslations.pick(lang, en: 'Ward / Area', mr: 'प्रभाग / परिसर', hi: 'वार्ड / क्षेत्र'),
+                                AppTranslations.t('improvements.area_locality', lang: lang),
                                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                               ),
                               const SizedBox(height: 6),
                               TextField(
                                 controller: areaController,
-                                decoration: InputDecoration(
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                  focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                                  fillColor: const Color(0xFFF8FAFC),
-                                  filled: true,
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                decoration: desktopInputDecoration(
+                                  hintText: AppTranslations.pick(lang, en: 'e.g. Ward 12', mr: 'उदा. प्रभाग १२', hi: 'उदा. वार्ड १२'),
                                 ),
                               ),
                             ],
@@ -388,7 +386,7 @@ class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsVie
                     ),
                     const SizedBox(height: 16),
 
-                    // Status & People Benefited
+                    // 4. Completion Date & People Benefited (matching PossibleImprovements.tsx lines 593-611)
                     Row(
                       children: [
                         Expanded(
@@ -396,24 +394,54 @@ class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsVie
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                AppTranslations.pick(lang, en: 'Status', mr: 'स्थिती', hi: 'स्थिति'),
+                                AppTranslations.t('improvements.completion_date_label', lang: lang),
                                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                               ),
                               const SizedBox(height: 6),
-                              AppDropdown<String>(
-                                value: selectedStatus,
-                                height: 44,
-                                backgroundColor: const Color(0xFFF8FAFC),
-                                borderColor: const Color(0xFFE2E8F0),
-                                items: [
-                                  DropdownMenuItem(value: 'Pending', child: Text(_localizedStatus('Pending', lang))),
-                                  DropdownMenuItem(value: 'Planned', child: Text(_localizedStatus('Planned', lang))),
-                                  DropdownMenuItem(value: 'In Progress', child: Text(_localizedStatus('In Progress', lang))),
-                                  DropdownMenuItem(value: 'Complete', child: Text(_localizedStatus('Complete', lang))),
-                                ],
-                                onChanged: (val) {
-                                  if (val != null) setModalState(() => selectedStatus = val);
+                              InkWell(
+                                onTap: () async {
+                                  final picked = await showThemedDatePicker(
+                                    context: ctx,
+                                    initialDate: completionDate ?? DateTime.now(),
+                                    firstDate: DateTime(2015),
+                                    lastDate: DateTime(2035),
+                                  );
+                                  if (picked != null) {
+                                    setModalState(() => completionDate = picked);
+                                  }
                                 },
+                                borderRadius: BorderRadius.circular(10),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: AppColors.slate200),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(Icons.calendar_today_rounded, size: 15, color: Color(0xFF64748B)),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          completionDate != null
+                                              ? AppTranslations.formatDate(completionDate!, lang, pattern: 'dd/MM/yyyy')
+                                              : AppTranslations.pick(lang, en: 'Select date', mr: 'तारीख निवडा', hi: 'तिथि चुनें'),
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            color: completionDate != null ? const Color(0xFF0F172A) : const Color(0xFF94A3B8),
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      if (completionDate != null)
+                                        GestureDetector(
+                                          onTap: () => setModalState(() => completionDate = null),
+                                          child: const Icon(Icons.close_rounded, size: 16, color: Color(0xFF94A3B8)),
+                                        ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ],
                           ),
@@ -424,33 +452,44 @@ class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsVie
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                AppTranslations.pick(
-                                  lang,
-                                  en: 'Estimated Beneficiaries',
-                                  mr: 'अंदाजे लाभार्थी',
-                                  hi: 'अनुमानित लाभार्थी',
-                                ),
+                                AppTranslations.t('improvements.people_benefited', lang: lang),
                                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                               ),
                               const SizedBox(height: 6),
                               TextField(
                                 controller: peopleController,
                                 keyboardType: TextInputType.number,
-                                decoration: InputDecoration(
-                                  hintText: AppTranslations.pick(lang, en: 'e.g. 500', mr: 'उदा. ५००', hi: 'उदा. ५००'),
-                                  hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.slate200)),
-                                  focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: AppColors.brand600, width: 1.5)),
-                                  fillColor: const Color(0xFFF8FAFC),
-                                  filled: true,
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                decoration: desktopInputDecoration(
+                                  hintText: AppTranslations.t('improvements.people_benefited_placeholder', lang: lang),
                                 ),
                               ),
                             ],
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 16),
+
+                    // 5. Status (matching PossibleImprovements.tsx lines 613-623)
+                    Text(
+                      AppTranslations.t('improvements.status', lang: lang),
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                    ),
+                    const SizedBox(height: 6),
+                    AppDropdown<String>(
+                      value: selectedStatus,
+                      height: 44,
+                      backgroundColor: const Color(0xFFF8FAFC),
+                      borderColor: const Color(0xFFE2E8F0),
+                      items: [
+                        DropdownMenuItem(value: 'Pending', child: Text(_localizedStatus('Pending', lang))),
+                        DropdownMenuItem(value: 'Planned', child: Text(_localizedStatus('Planned', lang))),
+                        DropdownMenuItem(value: 'In Progress', child: Text(_localizedStatus('In Progress', lang))),
+                        DropdownMenuItem(value: 'Complete', child: Text(_localizedStatus('Complete', lang))),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) setModalState(() => selectedStatus = val);
+                      },
                     ),
                   ],
                 ),

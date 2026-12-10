@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/models/diary_task_model.dart';
+import '../../../data/models/staff_model.dart';
+import '../../../data/repositories/complaints_repository.dart';
 import '../../../data/repositories/diary_tasks_repository.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
@@ -39,11 +41,23 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
   int _displayedLimit = 20;
 
   List<DiaryTaskModel> _allTasks = [];
+  List<StaffModel>? _staffListData = [];
+  List<StaffModel> get _staffList => _staffListData ?? const [];
 
   @override
   void initState() {
     super.initState();
     _fetchTasks();
+    _loadStaff();
+  }
+
+  Future<void> _loadStaff() async {
+    try {
+      final list = await ref.read(complaintsRepoProvider).getStaffList();
+      if (mounted) {
+        setState(() => _staffListData = list);
+      }
+    } catch (_) {}
   }
 
   @override
@@ -190,17 +204,20 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
   }
 
   void _openAddTaskModal() {
+    if (_staffListData == null) {
+      _loadStaff();
+    }
     final lang = ref.read(appLanguageProvider);
     final titleCtrl = TextEditingController();
     final descCtrl = TextEditingController();
     final addrCtrl = TextEditingController();
     final officeCtrl = TextEditingController();
     final personCtrl = TextEditingController();
-    final staffCtrl = TextEditingController();
 
-    DateTime selectedDate = _activeTab == 'timeline' ? _selectedTimelineDate : DateTime.now();
-    TimeOfDay selectedTime = const TimeOfDay(hour: 10, minute: 0);
+    DateTime? selectedDate = _activeTab == 'timeline' ? _selectedTimelineDate : null;
+    TimeOfDay? selectedTime;
     String selectedPriority = 'Medium';
+    String? selectedStaffId;
 
     showModalBottomSheet(
       context: context,
@@ -286,19 +303,13 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   AppFieldLabel(
-                                    label: AppTranslations.pick(
-                                      lang,
-                                      en: 'Scheduled Date',
-                                      mr: 'नियोजित तारीख',
-                                      hi: 'निर्धारित तिथि',
-                                    ),
-                                    isRequired: true,
+                                    label: AppTranslations.t('tasks.due_date', lang: lang),
                                   ),
                                   InkWell(
                                     onTap: () async {
                                       final picked = await showThemedDatePicker(
                                         context: context,
-                                        initialDate: selectedDate,
+                                        initialDate: selectedDate ?? DateTime.now(),
                                         firstDate: DateTime(2020),
                                         lastDate: DateTime(2030),
                                       );
@@ -316,13 +327,29 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
                                         children: [
                                           const Icon(Icons.calendar_today_outlined, size: 16, color: Color(0xFF0284C7)),
                                           const SizedBox(width: 8),
-                                          Flexible(
+                                          Expanded(
                                             child: Text(
-                                              AppTranslations.formatDate(selectedDate, lang, pattern: 'dd MMM yyyy'),
-                                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                                              selectedDate == null
+                                                  ? AppTranslations.pick(
+                                                      lang,
+                                                      en: 'Select Date',
+                                                      mr: 'तारीख निवडा',
+                                                      hi: 'तिथि चुनें',
+                                                    )
+                                                  : AppTranslations.formatDate(selectedDate!, lang, pattern: 'dd MMM yyyy'),
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w600,
+                                                color: selectedDate == null ? const Color(0xFF94A3B8) : const Color(0xFF0F172A),
+                                              ),
                                               overflow: TextOverflow.ellipsis,
                                             ),
                                           ),
+                                          if (selectedDate != null)
+                                            GestureDetector(
+                                              onTap: () => setModalState(() => selectedDate = null),
+                                              child: const Icon(Icons.close_rounded, size: 15, color: Color(0xFF64748B)),
+                                            ),
                                         ],
                                       ),
                                     ),
@@ -336,19 +363,13 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   AppFieldLabel(
-                                    label: AppTranslations.pick(
-                                      lang,
-                                      en: 'Time',
-                                      mr: 'वेळ',
-                                      hi: 'समय',
-                                    ),
-                                    isRequired: true,
+                                    label: AppTranslations.t('tasks.due_time', lang: lang),
                                   ),
                                   InkWell(
                                     onTap: () async {
                                       final picked = await showTimePicker(
                                         context: context,
-                                        initialTime: selectedTime,
+                                        initialTime: selectedTime ?? const TimeOfDay(hour: 10, minute: 0),
                                       );
                                       if (picked != null) {
                                         setModalState(() => selectedTime = picked);
@@ -364,16 +385,32 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
                                         children: [
                                           const Icon(Icons.access_time_rounded, size: 16, color: Color(0xFF0284C7)),
                                           const SizedBox(width: 8),
-                                          Flexible(
+                                          Expanded(
                                             child: Text(
-                                              AppTranslations.formatTime(
-                                                DateTime(2026, 1, 1, selectedTime.hour, selectedTime.minute),
-                                                lang,
+                                              selectedTime == null
+                                                  ? AppTranslations.pick(
+                                                      lang,
+                                                      en: 'Select Time',
+                                                      mr: 'वेळ निवडा',
+                                                      hi: 'समय चुनें',
+                                                    )
+                                                  : AppTranslations.formatTime(
+                                                      DateTime(2026, 1, 1, selectedTime!.hour, selectedTime!.minute),
+                                                      lang,
+                                                    ),
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w600,
+                                                color: selectedTime == null ? const Color(0xFF94A3B8) : const Color(0xFF0F172A),
                                               ),
-                                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                                               overflow: TextOverflow.ellipsis,
                                             ),
                                           ),
+                                          if (selectedTime != null)
+                                            GestureDetector(
+                                              onTap: () => setModalState(() => selectedTime = null),
+                                              child: const Icon(Icons.close_rounded, size: 15, color: Color(0xFF64748B)),
+                                            ),
                                         ],
                                       ),
                                     ),
@@ -474,6 +511,7 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
 
                         // Person to meet & Assigned staff
                         Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Expanded(
                               child: Column(
@@ -505,31 +543,31 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  AppFieldLabel(
-                                    label: AppTranslations.pick(
-                                      lang,
-                                      en: 'Assigned Staff',
-                                      mr: 'नेमलेला कर्मचारी',
-                                      hi: 'नियुक्त कर्मचारी',
+                              child: AppDropdownFormField<String>(
+                                label: AppTranslations.t('tasks.assign_staff', lang: lang),
+                                value: (selectedStaffId != null &&
+                                        _staffList.any((s) => s.id == selectedStaffId))
+                                    ? selectedStaffId!
+                                    : '',
+                                items: [
+                                  DropdownMenuItem(
+                                    value: '',
+                                    child: Text(
+                                      AppTranslations.t('tasks.select_staff', lang: lang),
+                                      overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
-                                  TextField(
-                                    controller: staffCtrl,
-                                    decoration: InputDecoration(
-                                      hintText: AppTranslations.pick(
-                                        lang,
-                                        en: 'e.g. Prashant Kadam (PA)',
-                                        mr: 'उदा. प्रशांत कदम (पी.ए.)',
-                                        hi: 'उदा. प्रशांत कदम (पी.ए.)',
-                                      ),
-                                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                                    ),
-                                  ),
+                                  ..._staffList.map((s) {
+                                    final roleLabel = AppTranslations.getRoleName(s.role ?? 'Staff', lang);
+                                    return DropdownMenuItem(
+                                      value: s.id,
+                                      child: Text('${s.name} ($roleLabel)', overflow: TextOverflow.ellipsis),
+                                    );
+                                  }),
                                 ],
+                                onChanged: (val) => setModalState(
+                                  () => selectedStaffId = (val == null || val.isEmpty) ? null : val,
+                                ),
                               ),
                             ),
                           ],
@@ -539,12 +577,8 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
 
                         // Description / Notes
                         AppFieldLabel(
-                          label: AppTranslations.pick(
-                            lang,
-                            en: 'Detailed Instructions & Notes',
-                            mr: 'सविस्तर सूचना व टिपण',
-                            hi: 'विस्तृत निर्देश और नोट्स',
-                          ),
+                          label: AppTranslations.t('tasks.description', lang: lang),
+                          isRequired: true,
                         ),
                         TextField(
                           controller: descCtrl,
@@ -569,15 +603,16 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
                           child: ElevatedButton(
                             onPressed: () async {
                               final title = titleCtrl.text.trim();
-                              if (title.isEmpty) {
+                              final desc = descCtrl.text.trim();
+                              if (title.isEmpty || desc.isEmpty) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(
                                       AppTranslations.pick(
                                         lang,
-                                        en: 'Please enter task title',
-                                        mr: 'कृपया कामाचे शीर्षक प्रविष्ट करा',
-                                        hi: 'कृपया कार्य का शीर्षक दर्ज करें',
+                                        en: title.isEmpty ? 'Please enter task title' : 'Please enter task description',
+                                        mr: title.isEmpty ? 'कृपया कामाचे शीर्षक प्रविष्ट करा' : 'कृपया कामाचा तपशील प्रविष्ट करा',
+                                        hi: title.isEmpty ? 'कृपया कार्य का शीर्षक दर्ज करें' : 'कृपया कार्य का विवरण दर्ज करें',
                                       ),
                                     ),
                                   ),
@@ -586,20 +621,32 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
                               }
 
                               Navigator.pop(ctx);
-                              final timeStr = '${selectedTime.hour.toString().padLeft(2, '0')}:${selectedTime.minute.toString().padLeft(2, '0')}';
+                              final String? timeStr = selectedTime == null
+                                  ? null
+                                  : '${selectedTime!.hour.toString().padLeft(2, '0')}:${selectedTime!.minute.toString().padLeft(2, '0')}';
+                              StaffModel? matchedStaff;
+                              if (selectedStaffId != null) {
+                                for (final s in _staffList) {
+                                  if (s.id == selectedStaffId) {
+                                    matchedStaff = s;
+                                    break;
+                                  }
+                                }
+                              }
 
                               final newTask = DiaryTaskModel(
                                 id: 'TASK-${DateTime.now().millisecondsSinceEpoch % 10000}',
                                 title: title,
-                                description: descCtrl.text.trim(),
+                                description: desc,
                                 priority: selectedPriority,
                                 status: 'Pending',
                                 dueDate: selectedDate,
                                 dueTime: timeStr,
-                                address: addrCtrl.text.trim(),
-                                officeName: officeCtrl.text.trim(),
-                                meetPersonName: personCtrl.text.trim(),
-                                assignedStaffName: staffCtrl.text.trim(),
+                                address: addrCtrl.text.trim().isEmpty ? null : addrCtrl.text.trim(),
+                                officeName: officeCtrl.text.trim().isEmpty ? null : officeCtrl.text.trim(),
+                                meetPersonName: personCtrl.text.trim().isEmpty ? null : personCtrl.text.trim(),
+                                assignedStaffId: selectedStaffId,
+                                assignedStaffName: matchedStaff?.name,
                                 createdAt: DateTime.now(),
                               );
 
@@ -610,6 +657,7 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
                               try {
                                 final repo = ref.read(diaryTasksRepoProvider);
                                 await repo.addTask(newTask);
+                                await _fetchTasks();
                                 if (mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
@@ -625,7 +673,17 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
                                     ),
                                   );
                                 }
-                              } catch (_) {}
+                              } catch (e) {
+                                await _fetchTasks();
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Error: $e'),
+                                      backgroundColor: const Color(0xFFDC2626),
+                                    ),
+                                  );
+                                }
+                              }
                             },
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF0284C7),
@@ -704,7 +762,7 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                AppTranslations.getNavTitle('tasks', lang),
+                AppTranslations.getNavTitle('diary', lang),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -717,7 +775,7 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
               Text(
                 AppTranslations.pick(
                   lang,
-                  en: 'Task management, daily visits and itinerary',
+                  en: 'Daily visits, meetings and diary itinerary',
                   mr: 'दैनिक नियोजन, बैठका व क्षेत्रीय भेटींची नोंद',
                   hi: 'दैनिक कार्यसूची, बैठकें और क्षेत्रीय दौरे',
                 ),

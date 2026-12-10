@@ -54,10 +54,15 @@ class _DesktopComplaintsViewState extends ConsumerState<DesktopComplaintsView> {
     if (showLoading) setState(() => _loading = true);
     try {
       final repo = ref.read(complaintsRepoProvider);
-      final data = await repo.getComplaints(limit: 100);
+      final results = await Future.wait([
+        repo.getComplaints(limit: 100),
+        repo.getPersonalRequests(),
+      ]);
+      final merged = <ComplaintModel>[...results[0], ...results[1]]
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
       if (mounted) {
         setState(() {
-          _complaints = data;
+          _complaints = merged;
           _loading = false;
         });
       }
@@ -168,6 +173,12 @@ class _DesktopComplaintsViewState extends ConsumerState<DesktopComplaintsView> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(complaintsRefreshProvider, (prev, next) {
+      if (prev != next && mounted) {
+        _loadComplaints(showLoading: false);
+      }
+    });
+
     if (_selectedComplaint != null) {
       return ComplaintDetailScreen(
         complaint: _selectedComplaint!,
