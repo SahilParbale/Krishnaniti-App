@@ -134,7 +134,52 @@ class AhwalReportGenerator {
       activeLang,
     );
 
-    pdf.addPage(
+    final resolvedCards = selectedWorks.asMap().entries.map((entry) {
+      final idxStr = PdfTranslationHelper.formatNumber(entry.key + 1, activeLang);
+      final work = entry.value;
+      final workTitle = PdfTranslationHelper.resolve(textCache, work.title, activeLang);
+      final workDate = work.date.trim().isNotEmpty
+          ? PdfTranslationHelper.parseAndFormatDateString(work.date, activeLang)
+          : '-';
+      final locResolved = _resolveArea(textCache, work.location, activeLang);
+      final areaResolved = _resolveArea(textCache, work.area, activeLang);
+      final locLine = areaResolved.isNotEmpty && locResolved.isNotEmpty && areaResolved != locResolved
+          ? '$locResolved ($areaResolved)'
+          : (locResolved.isNotEmpty ? locResolved : (areaResolved.isNotEmpty ? areaResolved : '-'));
+      final descResolved = work.description.trim().isNotEmpty
+          ? PdfTranslationHelper.resolve(textCache, work.description, activeLang)
+          : '';
+      final statusResolved = _resolveStatus(textCache, work.status, activeLang);
+      final amountStr = work.amount != null && work.amount! > 0
+          ? PdfTranslationHelper.formatCurrency(
+              NumberFormat.decimalPattern('en_IN').format(work.amount!.toInt()),
+              activeLang,
+            )
+          : null;
+      return (
+        idxStr: idxStr,
+        title: workTitle,
+        date: workDate,
+        locLine: locLine,
+        desc: descResolved,
+        status: statusResolved,
+        amount: amountStr,
+      );
+    }).toList();
+
+    final useHarfBuzz = WebReportTheme.needsHarfBuzz(
+      activeLang,
+      [
+        reportTitle,
+        reportSubtitle,
+        resolvedOffice,
+        resolvedWard,
+        ...resolvedCards.expand((c) => [c.title, c.locLine, c.desc, c.status]),
+      ],
+    );
+
+    if (!useHarfBuzz) {
+      pdf.addPage(
       pw.MultiPage(
         pageFormat: WebReportTheme.pageFormat,
         margin: WebReportTheme.pageMargin,
@@ -346,6 +391,61 @@ class AhwalReportGenerator {
         },
       ),
     );
+    }
+
+    Future<List<int>> buildPdfBytes() async {
+      if (!useHarfBuzz) return pdf.save();
+      final totalWorksHeading = activeLang == 'en' ? totalWorksLabel.toUpperCase() : totalWorksLabel;
+      final cardsHtml = selectedWorks.isEmpty
+          ? '<div class="box-slate" style="text-align:center;padding:30px;">${WebReportTheme.escapeHtml(emptyMsg)}</div>'
+          : resolvedCards.map((c) => '''
+              <div class="card">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:4px;">
+                  <strong style="font-size:11.5px;color:#0F172A;">${WebReportTheme.escapeHtml('${c.idxStr}. ${c.title}')}</strong>
+                  <span class="badge">${WebReportTheme.escapeHtml(c.date)}</span>
+                </div>
+                <div style="font-size:9px;color:#475569;margin-bottom:4px;">${WebReportTheme.escapeHtml('$locationLabel: ${c.locLine}')}</div>
+                ${c.desc.isNotEmpty ? '<div style="font-size:9px;color:#1E293B;margin-bottom:6px;line-height:1.45;">${WebReportTheme.escapeHtml(c.desc)}</div>' : ''}
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <span style="font-size:9px;font-weight:700;color:#0369A1;">${WebReportTheme.escapeHtml('$statusLabel: ${c.status}')}</span>
+                  ${c.amount != null ? '<span style="font-size:10px;font-weight:700;color:#15803D;">${WebReportTheme.escapeHtml(c.amount!)}</span>' : ''}
+                </div>
+              </div>
+            ''').join();
+
+      final bodyHtml = '''
+        <div class="report-header">
+          <div><h1 class="report-title">${WebReportTheme.escapeHtml(reportTitle)}</h1><p class="report-subtitle">${WebReportTheme.escapeHtml(reportSubtitle)}</p></div>
+          <div class="meta-col">
+            <div class="meta-line">${WebReportTheme.escapeHtml('$datePrefix: $nowStr')}</div>
+            <div class="meta-line">${WebReportTheme.escapeHtml('$totalWorksLabel: $totalCountStr')}</div>
+          </div>
+        </div>
+        <div class="box-blue" style="display:flex;justify-content:space-around;padding:12px;">
+          <div>
+            <div style="font-size:8.5px;font-weight:700;color:#0369A1;">${WebReportTheme.escapeHtml(totalWorksHeading)}</div>
+            <div style="font-size:16px;font-weight:700;color:#0C4A6E;">${WebReportTheme.escapeHtml(totalCountStr)}</div>
+          </div>
+          ${totalAmount > 0 ? '<div><div style="font-size:8.5px;font-weight:700;color:#0369A1;">${WebReportTheme.escapeHtml(totalSpentLabel)}</div><div style="font-size:16px;font-weight:700;color:#15803D;">${WebReportTheme.escapeHtml(totalAmountStr)}</div></div>' : ''}
+        </div>
+        $cardsHtml
+        <div class="sig-row">
+          <div class="sig-box">
+            <div style="font-weight:700;color:#334155;">${WebReportTheme.escapeHtml(sealSigLabel)}</div>
+            <div style="font-size:8px;color:#64748B;">${WebReportTheme.escapeHtml('$resolvedOffice • $resolvedWard')}</div>
+          </div>
+        </div>
+        <div class="report-footer">${WebReportTheme.escapeHtml(AppTranslations.formatDigits(AppTranslations.t('common.generated_by', lang: activeLang), activeLang))}</div>
+      ''';
+
+      return WebReportTheme.generateCustomHtmlPdfBytes(
+        bodyHtml: bodyHtml,
+        lang: activeLang,
+        fallbackTitle: reportTitle,
+        fallbackSubtitle: reportSubtitle,
+        fallbackLines: resolvedCards.map((c) => '${c.idxStr}. ${c.title} (${c.status}) - ${c.locLine}').toList(),
+      );
+    }
 
     final fileName = 'Ahwal_Report_${DateFormat('yyyyMMdd').format(now)}';
     if (context != null) {
@@ -355,11 +455,11 @@ class AhwalReportGenerator {
         title: reportTitle,
         subtitle: reportSubtitle,
         fileName: fileName,
-        onBuildPdf: () async => pdf.save(),
+        onBuildPdf: () async => (await buildPdfBytes()) as dynamic,
       );
     } else {
       await Printing.layoutPdf(
-        onLayout: (PdfPageFormat format) async => pdf.save(),
+        onLayout: (PdfPageFormat format) async => (await buildPdfBytes()) as dynamic,
         name: '$fileName.pdf',
       );
     }

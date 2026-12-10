@@ -132,209 +132,166 @@ class ResultAnalysisReportGenerator {
       hi: '$wardBadge • उम्मीदवार प्रदर्शन एवं बूथ विश्लेषण',
     );
 
-    pdf.addPage(
-      pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(WebReportTheme.marginPt),
-        header: (pw.Context context) {
-          if (context.pageNumber == 1) return pw.SizedBox.shrink();
-          return WebReportTheme.buildContinuationHeader(
-            context,
-            title: continuationTitle,
-            lang: activeLang,
-          );
-        },
-        footer: (pw.Context context) =>
-            WebReportTheme.buildFooter(context, lang: activeLang),
-        build: (pw.Context context) {
-          return [
-            WebReportTheme.buildHeader(
-              title: reportTitle,
-              subtitle: reportSubtitle,
-              metaLines: [
-                '${AppTranslations.pick(activeLang, en: 'Date', mr: 'दिनांक', hi: 'दिनांक')}: $nowStr',
-                '${AppTranslations.pick(activeLang, en: 'Ward', mr: 'प्रभाग', hi: 'वार्ड')}: $resolvedWard',
-                '${AppTranslations.pick(activeLang, en: 'Total Booths', mr: 'एकूण बूथ', hi: 'कुल बूथ')}: ${PdfTranslationHelper.formatNumber(boothList.length, activeLang)}',
-              ],
-              lang: activeLang,
-            ),
-            pw.SizedBox(height: 12),
+    final metaLines = [
+      '${AppTranslations.pick(activeLang, en: 'Date', mr: 'दिनांक', hi: 'दिनांक')}: $nowStr',
+      '${AppTranslations.pick(activeLang, en: 'Ward', mr: 'प्रभाग', hi: 'वार्ड')}: $resolvedWard',
+      '${AppTranslations.pick(activeLang, en: 'Total Booths', mr: 'एकूण बूथ', hi: 'कुल बूथ')}: ${PdfTranslationHelper.formatNumber(boothList.length, activeLang)}',
+    ];
 
-            // Summary metrics matching web style
-            pw.Container(
-              padding: const pw.EdgeInsets.all(10),
-              decoration: pw.BoxDecoration(
-                color: WebReportTheme.slate50,
-                borderRadius: pw.BorderRadius.circular(6),
-                border: pw.Border.all(color: WebReportTheme.slate200, width: 0.8),
-              ),
-              child: pw.Row(
-                children: [
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Total Votes',
-                      mr: 'एकूण मते',
-                      hi: 'कुल मत',
-                    ),
-                    '${PdfTranslationHelper.formatNumber(ourVotes, activeLang)} / ${PdfTranslationHelper.formatNumber(totalVotes, activeLang)}',
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Vote Share',
-                      mr: 'मत टक्केवारी',
-                      hi: 'मत प्रतिशत',
-                    ),
-                    '${PdfTranslationHelper.formatNumber(voteShare.toStringAsFixed(1), activeLang)}%',
-                    highlightColor: WebReportTheme.brand700,
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Winning Booths',
-                      mr: 'आघाडी असलेले बूथ',
-                      hi: 'बढ़त वाले बूथ',
-                    ),
-                    PdfTranslationHelper.formatNumber(winningBooths, activeLang),
-                    highlightColor: PdfColors.green700,
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Losing Booths',
-                      mr: 'पिछाडी असलेले बूथ',
-                      hi: 'पिछड़े बूथ',
-                    ),
-                    PdfTranslationHelper.formatNumber(losingBooths, activeLang),
-                    highlightColor: PdfColors.red700,
-                  ),
-                ],
-              ),
-            ),
-            pw.SizedBox(height: 12),
-
-            if (boothList.isEmpty)
-              pw.Container(
-                alignment: pw.Alignment.center,
-                padding: const pw.EdgeInsets.all(40),
-                child: pw.Text(
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'No election booth results available.',
-                    mr: 'निवडणूक बूथ निकाल उपलब्ध नाहीत.',
-                    hi: 'चुनाव बूथ परिणाम उपलब्ध नहीं हैं।',
-                  ),
-                  style: const pw.TextStyle(
-                    fontSize: 11,
-                    color: WebReportTheme.slate500,
-                  ),
-                ),
-              )
-            else
-              pw.TableHelper.fromTextArray(
-                border: WebReportTheme.tableBorder,
-                headerCount: 1,
-                headerStyle: WebReportTheme.tableHeaderStyle,
-                headerDecoration: WebReportTheme.tableHeaderDecoration,
-                headerHeight: 22,
-                cellHeight: 20,
-                cellAlignment: pw.Alignment.centerLeft,
-                cellStyle: WebReportTheme.tableCellStyle,
-                columnWidths: const {
-                  0: pw.FixedColumnWidth(28),
-                  1: pw.FlexColumnWidth(2.6),
-                  2: pw.FlexColumnWidth(2.0),
-                  3: pw.FlexColumnWidth(2.0),
-                  4: pw.FlexColumnWidth(2.4),
-                  5: pw.FlexColumnWidth(1.6),
-                },
-                headers: [
-                  AppTranslations.pick(activeLang, en: '#', mr: 'क्र.', hi: 'क्र.'),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Booth / Centre',
-                    mr: 'बूथ / मतदान केंद्र',
-                    hi: 'बूथ / मतदान केंद्र',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Candidate Votes',
-                    mr: 'उमेदवाराची मते',
-                    hi: 'उम्मीदवार के मत',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Total Cast',
-                    mr: 'एकूण मतदान',
-                    hi: 'कुल मतदान',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Winner',
-                    mr: 'विजेता',
-                    hi: 'विजेता',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Margin',
-                    mr: 'मताधिक्य',
-                    hi: 'अंतर',
-                  ),
-                ],
-                data: List.generate(boothList.length, (index) {
-                  final r = boothList[index];
-                  final candVotes = r.votesFor(selectedCandidate);
-                  final isWinner = r.isWinner(selectedCandidate);
-                  final margin = r.margin;
-
-                  final boothNum = PdfTranslationHelper.resolve(
-                    textCache,
-                    r.boothNumber,
-                    activeLang,
-                  );
-                  final boothNameTrim = r.boothName.trim();
-                  final boothDisplay = (boothNameTrim.isNotEmpty &&
-                          boothNameTrim != r.boothNumber.trim())
-                      ? '$boothNum - ${PdfTranslationHelper.resolve(textCache, boothNameTrim, activeLang)}'
-                      : boothNum;
-
-                  final votesWord = AppTranslations.pick(
-                    activeLang,
-                    en: 'votes',
-                    mr: 'मते',
-                    hi: 'मत',
-                  );
-                  final wonWord = AppTranslations.pick(
-                    activeLang,
-                    en: 'Won',
-                    mr: 'विजयी',
-                    hi: 'विजयी',
-                  );
-                  final resolvedWinner = PdfTranslationHelper.resolveName(
-                    nameCache,
-                    r.winner,
-                    activeLang,
-                  );
-
-                  return [
-                    PdfTranslationHelper.formatNumber(index + 1, activeLang),
-                    boothDisplay,
-                    '${PdfTranslationHelper.formatNumber(candVotes, activeLang)} $votesWord',
-                    PdfTranslationHelper.formatNumber(
-                      r.totalVotesCasted,
-                      activeLang,
-                    ),
-                    isWinner ? '$resolvedCandidate ($wonWord)' : resolvedWinner,
-                    '+${PdfTranslationHelper.formatNumber(margin, activeLang)}',
-                  ];
-                }),
-                oddRowDecoration: WebReportTheme.oddRowDecoration,
-              ),
-          ];
-        },
+    final kpiItems = [
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Total Votes', mr: 'एकूण मते', hi: 'कुल मत'),
+        value: '${PdfTranslationHelper.formatNumber(ourVotes, activeLang)} / ${PdfTranslationHelper.formatNumber(totalVotes, activeLang)}',
       ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Vote Share', mr: 'मत टक्केवारी', hi: 'मत प्रतिशत'),
+        value: '${PdfTranslationHelper.formatNumber(voteShare.toStringAsFixed(1), activeLang)}%',
+        accentHex: '#0369A1',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Winning Booths', mr: 'आघाडी असलेले बूथ', hi: 'बढ़त वाले बूथ'),
+        value: PdfTranslationHelper.formatNumber(winningBooths, activeLang),
+        accentHex: '#15803D',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Losing Booths', mr: 'पिछाडी असलेले बूथ', hi: 'पिछड़े बूथ'),
+        value: PdfTranslationHelper.formatNumber(losingBooths, activeLang),
+        accentHex: '#B91C1C',
+      ),
+    ];
+
+    final emptyMsg = AppTranslations.pick(
+      activeLang,
+      en: 'No election booth results available.',
+      mr: 'निवडणूक बूथ निकाल उपलब्ध नाहीत.',
+      hi: 'चुनाव बूथ परिणाम उपलब्ध नहीं हैं।',
     );
+
+    final headers = [
+      AppTranslations.pick(activeLang, en: '#', mr: 'क्र.', hi: 'क्र.'),
+      AppTranslations.pick(activeLang, en: 'Booth / Centre', mr: 'बूथ / मतदान केंद्र', hi: 'बूथ / मतदान केंद्र'),
+      AppTranslations.pick(activeLang, en: 'Candidate Votes', mr: 'उमेदवाराची मते', hi: 'उम्मीदवार के मत'),
+      AppTranslations.pick(activeLang, en: 'Total Cast', mr: 'एकूण मतदान', hi: 'कुल मतदान'),
+      AppTranslations.pick(activeLang, en: 'Winner', mr: 'विजेता', hi: 'विजेता'),
+      AppTranslations.pick(activeLang, en: 'Margin', mr: 'मताधिक्य', hi: 'अंतर'),
+    ];
+
+    final votesWord = AppTranslations.pick(activeLang, en: 'votes', mr: 'मते', hi: 'मत');
+    final wonWord = AppTranslations.pick(activeLang, en: 'Won', mr: 'विजयी', hi: 'विजयी');
+
+    final rowsData = List.generate(boothList.length, (index) {
+      final r = boothList[index];
+      final candVotes = r.votesFor(selectedCandidate);
+      final isWinner = r.isWinner(selectedCandidate);
+      final margin = r.margin;
+
+      final boothNum = PdfTranslationHelper.resolve(textCache, r.boothNumber, activeLang);
+      final boothNameTrim = r.boothName.trim();
+      final boothDisplay = (boothNameTrim.isNotEmpty && boothNameTrim != r.boothNumber.trim())
+          ? '$boothNum - ${PdfTranslationHelper.resolve(textCache, boothNameTrim, activeLang)}'
+          : boothNum;
+
+      final resolvedWinner = PdfTranslationHelper.resolveName(nameCache, r.winner, activeLang);
+
+      return [
+        PdfTranslationHelper.formatNumber(index + 1, activeLang),
+        boothDisplay,
+        '${PdfTranslationHelper.formatNumber(candVotes, activeLang)} $votesWord',
+        PdfTranslationHelper.formatNumber(r.totalVotesCasted, activeLang),
+        isWinner ? '$resolvedCandidate ($wonWord)' : resolvedWinner,
+        '+${PdfTranslationHelper.formatNumber(margin, activeLang)}',
+      ];
+    });
+
+    final useHarfBuzz = WebReportTheme.needsHarfBuzz(
+      activeLang,
+      [reportTitle, reportSubtitle, ...metaLines, ...rowsData.expand((r) => r)],
+    );
+
+    if (!useHarfBuzz) {
+      pdf.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(WebReportTheme.marginPt),
+          header: (pw.Context context) {
+            if (context.pageNumber == 1) return pw.SizedBox.shrink();
+            return WebReportTheme.buildContinuationHeader(context, title: continuationTitle, lang: activeLang);
+          },
+          footer: (pw.Context context) => WebReportTheme.buildFooter(context, lang: activeLang),
+          build: (pw.Context context) {
+            return [
+              WebReportTheme.buildHeader(
+                title: reportTitle,
+                subtitle: reportSubtitle,
+                metaLines: metaLines,
+                lang: activeLang,
+              ),
+              pw.SizedBox(height: 12),
+              pw.Container(
+                padding: const pw.EdgeInsets.all(10),
+                decoration: pw.BoxDecoration(
+                  color: WebReportTheme.slate50,
+                  borderRadius: pw.BorderRadius.circular(6),
+                  border: pw.Border.all(color: WebReportTheme.slate200, width: 0.8),
+                ),
+                child: pw.Row(
+                  children: [
+                    _buildSummaryItem(kpiItems[0].label, kpiItems[0].value),
+                    _buildSummaryItem(kpiItems[1].label, kpiItems[1].value, highlightColor: WebReportTheme.brand700),
+                    _buildSummaryItem(kpiItems[2].label, kpiItems[2].value, highlightColor: PdfColors.green700),
+                    _buildSummaryItem(kpiItems[3].label, kpiItems[3].value, highlightColor: PdfColors.red700),
+                  ],
+                ),
+              ),
+              pw.SizedBox(height: 12),
+              if (boothList.isEmpty)
+                pw.Container(
+                  alignment: pw.Alignment.center,
+                  padding: const pw.EdgeInsets.all(40),
+                  child: pw.Text(emptyMsg, style: const pw.TextStyle(fontSize: 11, color: WebReportTheme.slate500)),
+                )
+              else
+                pw.TableHelper.fromTextArray(
+                  border: WebReportTheme.tableBorder,
+                  headerCount: 1,
+                  headerStyle: WebReportTheme.tableHeaderStyle,
+                  headerDecoration: WebReportTheme.tableHeaderDecoration,
+                  headerHeight: 22,
+                  cellHeight: 20,
+                  cellAlignment: pw.Alignment.centerLeft,
+                  cellStyle: WebReportTheme.tableCellStyle,
+                  columnWidths: const {
+                    0: pw.FixedColumnWidth(28),
+                    1: pw.FlexColumnWidth(2.6),
+                    2: pw.FlexColumnWidth(2.0),
+                    3: pw.FlexColumnWidth(2.0),
+                    4: pw.FlexColumnWidth(2.4),
+                    5: pw.FlexColumnWidth(1.6),
+                  },
+                  headers: headers,
+                  data: rowsData,
+                  oddRowDecoration: WebReportTheme.oddRowDecoration,
+                ),
+            ];
+          },
+        ),
+      );
+    }
+
+    Future<List<int>> buildPdfBytes() async {
+      if (!useHarfBuzz) return pdf.save();
+      return WebReportTheme.generateHtmlPdfBytes(
+        title: reportTitle,
+        subtitle: reportSubtitle,
+        metaLines: metaLines,
+        kpiItems: kpiItems,
+        headers: headers,
+        rows: rowsData,
+        columnWidths: const [0.5, 2.6, 2.0, 2.0, 2.4, 1.6],
+        emptyMessage: emptyMsg,
+        lang: activeLang,
+      );
+    }
 
     final fileName = 'Election_Results_${DateFormat('yyyyMMdd').format(DateTime.now())}';
     if (context != null) {
@@ -344,11 +301,11 @@ class ResultAnalysisReportGenerator {
         title: modalTitle,
         subtitle: modalSubtitle,
         fileName: fileName,
-        onBuildPdf: () async => pdf.save(),
+        onBuildPdf: () async => (await buildPdfBytes()) as dynamic,
       );
     } else {
       await Printing.layoutPdf(
-        onLayout: (PdfPageFormat format) async => pdf.save(),
+        onLayout: (PdfPageFormat format) async => (await buildPdfBytes()) as dynamic,
         name: '$fileName.pdf',
       );
     }

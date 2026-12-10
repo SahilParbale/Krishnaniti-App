@@ -301,19 +301,15 @@ class LetterReportGenerator {
           _resolveStatus(textCache, l.status, activeLang),
         ];
       });
-      try {
-        return await WebReportTheme.generateHtmlPdfBytes(
-          title: resolvedTitle,
-          subtitle: resolvedSubtitle,
-          dateFormatted: formattedDate,
-          totalCount: total,
-          headers: htmlHeaders,
-          rows: htmlRows,
-          lang: activeLang,
-        );
-      } catch (_) {
-        return pdf.save();
-      }
+      return WebReportTheme.generateHtmlPdfBytes(
+        title: resolvedTitle,
+        subtitle: resolvedSubtitle,
+        dateFormatted: formattedDate,
+        totalCount: total,
+        headers: htmlHeaders,
+        rows: htmlRows,
+        lang: activeLang,
+      );
     }
 
     if (context != null) {
@@ -493,7 +489,13 @@ class LetterReportGenerator {
       activeLang,
     );
 
-    pdf.addPage(
+    final useHarfBuzzLetter = WebReportTheme.needsHarfBuzz(
+      activeLang,
+      [resolvedOffice, resolvedWard, resolvedPerson, resolvedType, resolvedArea, resolvedSubject, resolvedBody],
+    );
+
+    if (!useHarfBuzzLetter) {
+      pdf.addPage(
       pw.Page(
         pageFormat: WebReportTheme.pageFormat,
         margin: WebReportTheme.pageMargin,
@@ -692,6 +694,71 @@ class LetterReportGenerator {
         },
       ),
     );
+    }
+
+    Future<List<int>> buildLetterBytes() async {
+      if (!useHarfBuzzLetter) return pdf.save();
+      final docHeading = letter.isIncoming
+          ? AppTranslations.pick(activeLang, en: 'INWARD CORRESPONDENCE', mr: 'आवक पत्र', hi: 'आवक पत्र')
+          : AppTranslations.pick(activeLang, en: 'OUTWARD LETTER', mr: 'जावक पत्र', hi: 'जावक पत्र');
+      final bodyHtml = '''
+        <div class="report-header">
+          <div>
+            <div style="font-size:9px;color:#64748B;">${WebReportTheme.escapeHtml('$resolvedOffice • $resolvedWard')}</div>
+            <h1 class="report-title">${WebReportTheme.escapeHtml(docHeading)}</h1>
+            <p class="report-subtitle">${WebReportTheme.escapeHtml(systemLabel)}</p>
+          </div>
+          <div class="meta-col">
+            <span class="badge badge-blue">${WebReportTheme.escapeHtml(refNo)}</span>
+            <div class="meta-line" style="margin-top:4px;">${WebReportTheme.escapeHtml('$dateLabel: $dateStr')}</div>
+          </div>
+        </div>
+        <div class="box-slate" style="display:flex;justify-content:space-between;">
+          <span style="font-weight:700;color:#0369A1;">${WebReportTheme.escapeHtml('$flowLabel: $flowText')}</span>
+          <span style="font-weight:700;color:#334155;">${WebReportTheme.escapeHtml('${AppTranslations.getReportColumn('status', activeLang)}: $statusText')}</span>
+        </div>
+        <div class="card">
+          <div class="grid-2" style="margin-bottom:0;">
+            <div>
+              <div class="section-label">${WebReportTheme.escapeHtml(fromLabel)}</div>
+              <div style="font-weight:700;font-size:10px;">${WebReportTheme.escapeHtml(resolvedPerson)}</div>
+              <div style="font-size:8.5px;color:#475569;">${WebReportTheme.escapeHtml('$contactLabel: $resolvedMobile')}</div>
+            </div>
+            <div>
+              <div class="section-label">${WebReportTheme.escapeHtml(typeLabel)}</div>
+              <div style="font-weight:700;font-size:10px;">${WebReportTheme.escapeHtml(resolvedType)}</div>
+              <div style="font-size:8.5px;color:#475569;">${WebReportTheme.escapeHtml('${AppTranslations.getReportColumn('area', activeLang)}: $resolvedArea')}</div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="section-label">${WebReportTheme.escapeHtml(subjectHeader)}</div>
+          <div style="font-weight:700;font-size:10.5px;margin-bottom:6px;">${WebReportTheme.escapeHtml('${AppTranslations.getReportColumn('subject', activeLang)}: $resolvedSubject')}</div>
+          <div style="font-size:9.5px;line-height:1.55;white-space:pre-wrap;">${WebReportTheme.escapeHtml(resolvedBody)}</div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:20px;">
+          <div style="text-align:center;">
+            <div style="width:68px;height:68px;border:1px solid #94A3B8;border-radius:34px;display:flex;align-items:center;justify-content:center;font-size:8px;color:#94A3B8;">${WebReportTheme.escapeHtml(sealPlaceholder)}</div>
+            <div style="font-size:8px;color:#64748B;margin-top:4px;">${WebReportTheme.escapeHtml(stampLabel)}</div>
+          </div>
+          <div class="sig-box">
+            <div style="font-weight:700;color:#1E293B;">${WebReportTheme.escapeHtml(signatoryLabel)}</div>
+            <div style="font-size:8px;color:#64748B;">${WebReportTheme.escapeHtml(secretariatLabel)}</div>
+          </div>
+        </div>
+        <div class="report-footer" style="display:flex;justify-content:space-between;">
+          <span>${WebReportTheme.escapeHtml(generatedByText)}</span>
+          <span>${WebReportTheme.escapeHtml('$dateLabel: $dateStr')}</span>
+        </div>
+      ''';
+      return WebReportTheme.generateCustomHtmlPdfBytes(
+        bodyHtml: bodyHtml,
+        lang: activeLang,
+        fallbackTitle: docHeading,
+        fallbackSubtitle: refNo,
+        fallbackLines: [resolvedSubject, resolvedBody, '$resolvedPerson ($resolvedArea)'],
+      );
+    }
 
     final fileName = 'Letter_${letter.id}';
     if (context != null) {
@@ -703,11 +770,11 @@ class LetterReportGenerator {
             : AppTranslations.pick(activeLang, en: 'Outgoing Letter', mr: 'जावक पत्र', hi: 'जावक पत्र'),
         subtitle: '${AppTranslations.pick(activeLang, en: 'Ref:', mr: 'संदर्भ:', hi: 'संदर्भ:')} ${PdfTranslationHelper.formatNumber(rawShortId, activeLang)}',
         fileName: fileName,
-        onBuildPdf: () async => pdf.save(),
+        onBuildPdf: () async => (await buildLetterBytes()) as dynamic,
       );
     } else {
       await Printing.layoutPdf(
-        onLayout: (PdfPageFormat format) async => pdf.save(),
+        onLayout: (PdfPageFormat format) async => (await buildLetterBytes()) as dynamic,
         name: '$fileName.pdf',
       );
     }

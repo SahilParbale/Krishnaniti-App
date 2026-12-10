@@ -276,19 +276,15 @@ class GbRegisterReportGenerator {
           e.area.trim().isNotEmpty ? _resolveArea(e.area, textCache, activeLang) : defaultAreaLabel,
         ];
       });
-      try {
-        return await WebReportTheme.generateHtmlPdfBytes(
-          title: effectiveTitle,
-          subtitle: effectiveSubtitle,
-          dateFormatted: PdfTranslationHelper.formatDateTime(now, activeLang),
-          totalCount: entries.length,
-          headers: htmlHeaders,
-          rows: htmlRows,
-          lang: activeLang,
-        );
-      } catch (_) {
-        return pdf.save();
-      }
+      return WebReportTheme.generateHtmlPdfBytes(
+        title: effectiveTitle,
+        subtitle: effectiveSubtitle,
+        dateFormatted: PdfTranslationHelper.formatDateTime(now, activeLang),
+        totalCount: entries.length,
+        headers: htmlHeaders,
+        rows: htmlRows,
+        lang: activeLang,
+      );
     }
 
     if (context != null) {

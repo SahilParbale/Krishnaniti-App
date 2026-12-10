@@ -60,190 +60,154 @@ class CommunicationHistoryReportGenerator {
     final resolvedTitle = _resolveHeaderTitle(title, activeLang, textCache);
     final resolvedSubtitle = _resolveHeaderSubtitle(subtitle, activeLang, textCache);
 
-    pdf.addPage(
-      pw.MultiPage(
-        pageFormat: WebReportTheme.pageFormat,
-        margin: WebReportTheme.pageMargin,
-        header: (pw.Context context) {
-          if (context.pageNumber == 1) return pw.SizedBox.shrink();
-          return WebReportTheme.buildContinuationHeader(
-            context,
-            title: resolvedTitle,
-            lang: activeLang,
-          );
-        },
-        footer: (pw.Context context) => WebReportTheme.buildFooter(
-          context,
-          lang: activeLang,
-        ),
-        build: (pw.Context context) {
-          return [
-            WebReportTheme.buildHeader(
-              title: resolvedTitle,
-              subtitle: resolvedSubtitle,
-              dateFormatted: formattedDate,
-              totalCount: total,
-              lang: activeLang,
-            ),
-            pw.SizedBox(height: 12),
-
-            // Summary row
-            pw.Container(
-              padding: const pw.EdgeInsets.all(10),
-              decoration: pw.BoxDecoration(
-                color: WebReportTheme.slate50,
-                borderRadius: pw.BorderRadius.circular(6),
-                border: pw.Border.all(color: WebReportTheme.slate200, width: 0.8),
-              ),
-              child: pw.Row(
-                children: [
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Total Campaigns',
-                      mr: 'एकूण मोहिमा',
-                      hi: 'कुल अभियान',
-                    ),
-                    PdfTranslationHelper.formatNumber(total, activeLang),
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Targeted',
-                      mr: 'लक्ष्यित',
-                      hi: 'लक्षित',
-                    ),
-                    PdfTranslationHelper.formatNumber(totalRecipients, activeLang),
-                    highlightColor: WebReportTheme.brand700,
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Delivered',
-                      mr: 'वितरित',
-                      hi: 'वितरित',
-                    ),
-                    PdfTranslationHelper.formatNumber(totalDelivered, activeLang),
-                    highlightColor: PdfColors.green700,
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Failed',
-                      mr: 'अयशस्वी',
-                      hi: 'विफल',
-                    ),
-                    PdfTranslationHelper.formatNumber(totalFailed, activeLang),
-                    highlightColor: PdfColors.red700,
-                  ),
-                ],
-              ),
-            ),
-            pw.SizedBox(height: 12),
-
-            if (logs.isEmpty)
-              pw.Container(
-                alignment: pw.Alignment.center,
-                padding: const pw.EdgeInsets.all(40),
-                child: pw.Text(
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'No communication history records found.',
-                    mr: 'कोणत्याही जनसंवाद नोंदी आढळल्या नाहीत.',
-                    hi: 'कोई जनसंचार इतिहास रिकॉर्ड नहीं मिला।',
-                  ),
-                  style: const pw.TextStyle(fontSize: 11, color: WebReportTheme.slate500),
-                ),
-              )
-            else
-              pw.TableHelper.fromTextArray(
-                border: WebReportTheme.tableBorder,
-                headerCount: 1,
-                headerStyle: WebReportTheme.tableHeaderStyle,
-                headerDecoration: WebReportTheme.tableHeaderDecoration,
-                headerHeight: 22,
-                cellHeight: 20,
-                cellAlignment: pw.Alignment.centerLeft,
-                cellStyle: WebReportTheme.tableCellStyle,
-                columnWidths: const {
-                  0: pw.FixedColumnWidth(24),
-                  1: pw.FlexColumnWidth(2.0),
-                  2: pw.FlexColumnWidth(3.4),
-                  3: pw.FlexColumnWidth(1.2),
-                  4: pw.FlexColumnWidth(1.2),
-                  5: pw.FlexColumnWidth(1.2),
-                  6: pw.FlexColumnWidth(1.2),
-                },
-                headers: [
-                  AppTranslations.pick(activeLang, en: '#', mr: 'क्र.', hi: 'क्र.'),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Dispatched Time',
-                    mr: 'पाठवण्याची वेळ',
-                    hi: 'प्रेषण समय',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Campaign & Message',
-                    mr: 'मोहीम व संदेश',
-                    hi: 'अभियान और संदेश',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Channel',
-                    mr: 'माध्यम',
-                    hi: 'माध्यम',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Targeted',
-                    mr: 'लक्ष्यित',
-                    hi: 'लक्षित',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Delivered',
-                    mr: 'वितरित',
-                    hi: 'वितरित',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Status',
-                    mr: 'स्थिती',
-                    hi: 'स्थिति',
-                  ),
-                ],
-                data: logs.asMap().entries.map((entry) {
-                  final idx = entry.key + 1;
-                  final log = entry.value;
-                  final logTitle = _resolveLogTitle(
-                    log.title,
-                    activeLang,
-                    textCache,
-                    nameCache,
-                  );
-                  final logMsg = PdfTranslationHelper.resolve(
-                    textCache,
-                    log.message,
-                    activeLang,
-                  );
-
-                  return [
-                    PdfTranslationHelper.formatNumber(idx, activeLang),
-                    PdfTranslationHelper.formatDateTime(log.sentAt, activeLang),
-                    '$logTitle\n$logMsg',
-                    _resolveChannel(log.channel, activeLang, textCache),
-                    PdfTranslationHelper.formatNumber(log.recipients, activeLang),
-                    PdfTranslationHelper.formatNumber(log.deliveredCount, activeLang),
-                    _resolveStatus(log.status, activeLang, textCache),
-                  ];
-                }).toList(),
-                oddRowDecoration: WebReportTheme.oddRowDecoration,
-              ),
-          ];
-        },
+    final kpiItems = [
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Total Campaigns', mr: 'एकूण मोहिमा', hi: 'कुल अभियान'),
+        value: PdfTranslationHelper.formatNumber(total, activeLang),
       ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Targeted', mr: 'लक्ष्यित', hi: 'लक्षित'),
+        value: PdfTranslationHelper.formatNumber(totalRecipients, activeLang),
+        accentHex: '#0369A1',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Delivered', mr: 'वितरित', hi: 'वितरित'),
+        value: PdfTranslationHelper.formatNumber(totalDelivered, activeLang),
+        accentHex: '#15803D',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Failed', mr: 'अयशस्वी', hi: 'विफल'),
+        value: PdfTranslationHelper.formatNumber(totalFailed, activeLang),
+        accentHex: '#B91C1C',
+      ),
+    ];
+
+    final emptyMsg = AppTranslations.pick(
+      activeLang,
+      en: 'No communication history records found.',
+      mr: 'कोणत्याही जनसंवाद नोंदी आढळल्या नाहीत.',
+      hi: 'कोई जनसंचार इतिहास रिकॉर्ड नहीं मिला।',
     );
+
+    final headers = [
+      AppTranslations.pick(activeLang, en: '#', mr: 'क्र.', hi: 'क्र.'),
+      AppTranslations.pick(activeLang, en: 'Dispatched Time', mr: 'पाठवण्याची वेळ', hi: 'प्रेषण समय'),
+      AppTranslations.pick(activeLang, en: 'Campaign & Message', mr: 'मोहीम व संदेश', hi: 'अभियान और संदेश'),
+      AppTranslations.pick(activeLang, en: 'Channel', mr: 'माध्यम', hi: 'माध्यम'),
+      AppTranslations.pick(activeLang, en: 'Targeted', mr: 'लक्ष्यित', hi: 'लक्षित'),
+      AppTranslations.pick(activeLang, en: 'Delivered', mr: 'वितरित', hi: 'वितरित'),
+      AppTranslations.pick(activeLang, en: 'Status', mr: 'स्थिती', hi: 'स्थिति'),
+    ];
+
+    final rowsData = logs.asMap().entries.map((entry) {
+      final idx = entry.key + 1;
+      final log = entry.value;
+      final logTitle = _resolveLogTitle(log.title, activeLang, textCache, nameCache);
+      final logMsg = PdfTranslationHelper.resolve(textCache, log.message, activeLang);
+
+      return [
+        PdfTranslationHelper.formatNumber(idx, activeLang),
+        PdfTranslationHelper.formatDateTime(log.sentAt, activeLang),
+        '$logTitle\n$logMsg',
+        _resolveChannel(log.channel, activeLang, textCache),
+        PdfTranslationHelper.formatNumber(log.recipients, activeLang),
+        PdfTranslationHelper.formatNumber(log.deliveredCount, activeLang),
+        _resolveStatus(log.status, activeLang, textCache),
+      ];
+    }).toList();
+
+    final useHarfBuzz = WebReportTheme.needsHarfBuzz(
+      activeLang,
+      [resolvedTitle, resolvedSubtitle, ...rowsData.expand((r) => r)],
+    );
+
+    if (!useHarfBuzz) {
+      pdf.addPage(
+        pw.MultiPage(
+          pageFormat: WebReportTheme.pageFormat,
+          margin: WebReportTheme.pageMargin,
+          header: (pw.Context context) {
+            if (context.pageNumber == 1) return pw.SizedBox.shrink();
+            return WebReportTheme.buildContinuationHeader(context, title: resolvedTitle, lang: activeLang);
+          },
+          footer: (pw.Context context) => WebReportTheme.buildFooter(context, lang: activeLang),
+          build: (pw.Context context) {
+            return [
+              WebReportTheme.buildHeader(
+                title: resolvedTitle,
+                subtitle: resolvedSubtitle,
+                dateFormatted: formattedDate,
+                totalCount: total,
+                lang: activeLang,
+              ),
+              pw.SizedBox(height: 12),
+              pw.Container(
+                padding: const pw.EdgeInsets.all(10),
+                decoration: pw.BoxDecoration(
+                  color: WebReportTheme.slate50,
+                  borderRadius: pw.BorderRadius.circular(6),
+                  border: pw.Border.all(color: WebReportTheme.slate200, width: 0.8),
+                ),
+                child: pw.Row(
+                  children: [
+                    _buildSummaryItem(kpiItems[0].label, kpiItems[0].value),
+                    _buildSummaryItem(kpiItems[1].label, kpiItems[1].value, highlightColor: WebReportTheme.brand700),
+                    _buildSummaryItem(kpiItems[2].label, kpiItems[2].value, highlightColor: PdfColors.green700),
+                    _buildSummaryItem(kpiItems[3].label, kpiItems[3].value, highlightColor: PdfColors.red700),
+                  ],
+                ),
+              ),
+              pw.SizedBox(height: 12),
+              if (logs.isEmpty)
+                pw.Container(
+                  alignment: pw.Alignment.center,
+                  padding: const pw.EdgeInsets.all(40),
+                  child: pw.Text(emptyMsg, style: const pw.TextStyle(fontSize: 11, color: WebReportTheme.slate500)),
+                )
+              else
+                pw.TableHelper.fromTextArray(
+                  border: WebReportTheme.tableBorder,
+                  headerCount: 1,
+                  headerStyle: WebReportTheme.tableHeaderStyle,
+                  headerDecoration: WebReportTheme.tableHeaderDecoration,
+                  headerHeight: 22,
+                  cellHeight: 20,
+                  cellAlignment: pw.Alignment.centerLeft,
+                  cellStyle: WebReportTheme.tableCellStyle,
+                  columnWidths: const {
+                    0: pw.FixedColumnWidth(24),
+                    1: pw.FlexColumnWidth(2.0),
+                    2: pw.FlexColumnWidth(3.4),
+                    3: pw.FlexColumnWidth(1.2),
+                    4: pw.FlexColumnWidth(1.2),
+                    5: pw.FlexColumnWidth(1.2),
+                    6: pw.FlexColumnWidth(1.2),
+                  },
+                  headers: headers,
+                  data: rowsData,
+                  oddRowDecoration: WebReportTheme.oddRowDecoration,
+                ),
+            ];
+          },
+        ),
+      );
+    }
+
+    Future<List<int>> buildPdfBytes() async {
+      if (!useHarfBuzz) return pdf.save();
+      return WebReportTheme.generateHtmlPdfBytes(
+        title: resolvedTitle,
+        subtitle: resolvedSubtitle,
+        dateFormatted: formattedDate,
+        totalCount: total,
+        kpiItems: kpiItems,
+        headers: headers,
+        rows: rowsData,
+        columnWidths: const [0.5, 2.0, 3.4, 1.2, 1.2, 1.2, 1.2],
+        emptyMessage: emptyMsg,
+        lang: activeLang,
+      );
+    }
 
     final fileName = 'Communication_History_Report_${DateFormat('yyyyMMdd').format(now)}';
     if (context != null) {
@@ -253,11 +217,11 @@ class CommunicationHistoryReportGenerator {
         title: resolvedTitle,
         subtitle: resolvedSubtitle,
         fileName: fileName,
-        onBuildPdf: () async => pdf.save(),
+        onBuildPdf: () async => (await buildPdfBytes()) as dynamic,
       );
     } else {
       await Printing.layoutPdf(
-        onLayout: (PdfPageFormat format) async => pdf.save(),
+        onLayout: (PdfPageFormat format) async => (await buildPdfBytes()) as dynamic,
         name: '$fileName.pdf',
       );
     }

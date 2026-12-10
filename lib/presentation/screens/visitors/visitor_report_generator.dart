@@ -215,19 +215,15 @@ class VisitorReportGenerator {
           PdfTranslationHelper.resolveName(nameCache, v.reference, activeLang),
         ];
       }).toList();
-      try {
-        return await WebReportTheme.generateHtmlPdfBytes(
-          title: resolvedTitle,
-          subtitle: resolvedSubtitle,
-          dateFormatted: formattedDate,
-          totalCount: total,
-          headers: htmlHeaders,
-          rows: htmlRows,
-          lang: activeLang,
-        );
-      } catch (_) {
-        return pdf.save();
-      }
+      return WebReportTheme.generateHtmlPdfBytes(
+        title: resolvedTitle,
+        subtitle: resolvedSubtitle,
+        dateFormatted: formattedDate,
+        totalCount: total,
+        headers: htmlHeaders,
+        rows: htmlRows,
+        lang: activeLang,
+      );
     }
 
     if (context != null) {
@@ -359,7 +355,13 @@ class VisitorReportGenerator {
         ? PdfTranslationHelper.resolveName(nameCache, visitor.reference, activeLang)
         : '';
 
-    pdf.addPage(
+    final useHarfBuzzSlip = WebReportTheme.needsHarfBuzz(
+      activeLang,
+      [passTitle, resolvedName, resolvedPurpose, resolvedArea, resolvedRef],
+    );
+
+    if (!useHarfBuzzSlip) {
+      pdf.addPage(
       pw.Page(
         pageFormat: PdfPageFormat.a5,
         margin: const pw.EdgeInsets.all(24),
@@ -521,6 +523,65 @@ class VisitorReportGenerator {
         },
       ),
     );
+    }
+
+    Future<List<int>> buildVisitorSlipBytes() async {
+      if (!useHarfBuzzSlip) return pdf.save();
+      final bodyHtml = '''
+        <div class="report-header">
+          <div>
+            <div style="font-size:8.5px;color:#64748B;">${WebReportTheme.escapeHtml(systemTitle)}</div>
+            <h1 class="report-title" style="font-size:16px;">${WebReportTheme.escapeHtml(passTitle)}</h1>
+          </div>
+          <div class="meta-col"><span class="badge badge-blue">${WebReportTheme.escapeHtml(passNumberText)}</span></div>
+        </div>
+        <div class="card">
+          <div class="grid-2" style="margin-bottom:8px;">
+            <div>
+              <div class="section-label">${WebReportTheme.escapeHtml(visitorNameLabel)}</div>
+              <div style="font-size:11.5px;font-weight:700;">${WebReportTheme.escapeHtml(resolvedName)}</div>
+            </div>
+            <div style="text-align:right;">
+              <div class="section-label">${WebReportTheme.escapeHtml(contactLabel)}</div>
+              <div style="font-size:10px;">${WebReportTheme.escapeHtml(resolvedMobile)}</div>
+            </div>
+          </div>
+          <div style="border-top:0.5px solid #E2E8F0;padding-top:8px;" class="grid-2">
+            <div>
+              <div class="section-label">${WebReportTheme.escapeHtml(purposeLabel)}</div>
+              <div style="font-weight:700;color:#0369A1;">${WebReportTheme.escapeHtml(resolvedPurpose)}</div>
+            </div>
+            <div>
+              <div class="section-label">${WebReportTheme.escapeHtml(areaLabel)}</div>
+              <div>${WebReportTheme.escapeHtml(resolvedArea)}</div>
+            </div>
+          </div>
+          ${resolvedRef.isNotEmpty ? '<div style="font-size:8.5px;color:#475569;margin-top:6px;">${WebReportTheme.escapeHtml('$refLabel $resolvedRef')}</div>' : ''}
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-top:26px;">
+          <div>
+            <div style="font-size:8px;color:#64748B;">${WebReportTheme.escapeHtml(securityLabel)}</div>
+            <div style="width:110px;border-bottom:1px solid #94A3B8;margin-top:22px;"></div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:8px;color:#64748B;">${WebReportTheme.escapeHtml(officerLabel)}</div>
+            <div style="width:110px;border-bottom:1px solid #94A3B8;margin-top:22px;"></div>
+          </div>
+        </div>
+        <div class="report-footer" style="display:flex;justify-content:space-between;">
+          <span>${WebReportTheme.escapeHtml(generatedByText)}</span>
+          <span>${WebReportTheme.escapeHtml('$datePrefix $formattedDate')}</span>
+        </div>
+      ''';
+      return WebReportTheme.generateCustomHtmlPdfBytes(
+        bodyHtml: bodyHtml,
+        lang: activeLang,
+        format: PdfPageFormat.a5,
+        fallbackTitle: passTitle,
+        fallbackSubtitle: passNumberText,
+        fallbackLines: [resolvedName, resolvedMobile, resolvedPurpose, resolvedArea],
+      );
+    }
 
     final fileName = 'Visitor_Pass_${visitor.id}';
     if (context != null) {
@@ -535,11 +596,11 @@ class VisitorReportGenerator {
         ),
         subtitle: modalSubtitle,
         fileName: fileName,
-        onBuildPdf: () async => pdf.save(),
+        onBuildPdf: () async => (await buildVisitorSlipBytes()) as dynamic,
       );
     } else {
       await Printing.layoutPdf(
-        onLayout: (PdfPageFormat format) async => pdf.save(),
+        onLayout: (PdfPageFormat format) async => (await buildVisitorSlipBytes()) as dynamic,
         name: '$fileName.pdf',
       );
     }

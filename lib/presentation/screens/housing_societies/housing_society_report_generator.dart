@@ -66,216 +66,171 @@ class HousingSocietyReportGenerator {
       hi: 'क्षेत्र:',
     );
 
-    pdf.addPage(
-      pw.MultiPage(
-        pageFormat: WebReportTheme.pageFormat,
-        margin: WebReportTheme.pageMargin,
-        header: (pw.Context context) {
-          if (context.pageNumber == 1) return pw.SizedBox.shrink();
-          return WebReportTheme.buildContinuationHeader(
-            context,
-            title: reportTitle,
-            lang: activeLang,
-          );
-        },
-        footer: (pw.Context context) => WebReportTheme.buildFooter(
-          context,
-          lang: activeLang,
-        ),
-        build: (pw.Context context) {
-          return [
-            WebReportTheme.buildHeader(
-              title: reportTitle,
-              subtitle: reportSubtitle,
-              dateFormatted: formattedDate,
-              totalCount: totalSocieties,
-              lang: activeLang,
-            ),
-            pw.SizedBox(height: 12),
-
-            // Summary row matching web layout
-            pw.Container(
-              padding: const pw.EdgeInsets.all(10),
-              decoration: pw.BoxDecoration(
-                color: WebReportTheme.slate50,
-                borderRadius: pw.BorderRadius.circular(6),
-                border: pw.Border.all(color: WebReportTheme.slate200, width: 0.8),
-              ),
-              child: pw.Row(
-                children: [
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Total Societies',
-                      mr: 'एकूण संस्था',
-                      hi: 'कुल सोसायटियां',
-                    ),
-                    PdfTranslationHelper.formatNumber(totalSocieties, activeLang),
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Total Voters',
-                      mr: 'एकूण मतदार',
-                      hi: 'कुल मतदाता',
-                    ),
-                    PdfTranslationHelper.formatNumber(totalVoters, activeLang),
-                    highlightColor: WebReportTheme.brand700,
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Favourable',
-                      mr: 'अनुकूल मतदार',
-                      hi: 'अनुकूल मतदाता',
-                    ),
-                    PdfTranslationHelper.formatNumber(totalFavourable, activeLang),
-                    highlightColor: PdfColors.green700,
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Support Rating',
-                      mr: 'समर्थन टक्केवारी',
-                      hi: 'समर्थन प्रतिशत',
-                    ),
-                    '${PdfTranslationHelper.formatNumber(supportPercentage, activeLang)}%',
-                    highlightColor: WebReportTheme.brand600,
-                  ),
-                ],
-              ),
-            ),
-            pw.SizedBox(height: 12),
-
-            if (societies.isEmpty)
-              pw.Container(
-                alignment: pw.Alignment.center,
-                padding: const pw.EdgeInsets.all(40),
-                child: pw.Text(
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'No housing societies found.',
-                    mr: 'कोणत्याही गृहनिर्माण संस्था आढळल्या नाहीत.',
-                    hi: 'कोई हाउसिंग सोसायटी नहीं मिली।',
-                  ),
-                  style: const pw.TextStyle(fontSize: 11, color: WebReportTheme.slate500),
-                ),
-              )
-            else
-              pw.TableHelper.fromTextArray(
-                border: WebReportTheme.tableBorder,
-                headerCount: 1,
-                headerStyle: WebReportTheme.tableHeaderStyle,
-                headerDecoration: WebReportTheme.tableHeaderDecoration,
-                headerHeight: 22,
-                cellHeight: 20,
-                cellAlignment: pw.Alignment.centerLeft,
-                cellStyle: WebReportTheme.tableCellStyle,
-                columnWidths: const {
-                  0: pw.FixedColumnWidth(24),
-                  1: pw.FlexColumnWidth(2.8),
-                  2: pw.FlexColumnWidth(2.2),
-                  3: pw.FlexColumnWidth(2.2),
-                  4: pw.FlexColumnWidth(1.6),
-                  5: pw.FlexColumnWidth(1.2),
-                  6: pw.FlexColumnWidth(1.2),
-                },
-                headers: [
-                  AppTranslations.pick(activeLang, en: '#', mr: 'क्र.', hi: 'क्र.'),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Society & Area',
-                    mr: 'सोसायटी व परिसर',
-                    hi: 'सोसायटी और क्षेत्र',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Chairman',
-                    mr: 'चेअरमन',
-                    hi: 'चेयरमैन',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Secretary',
-                    mr: 'सेक्रेटरी',
-                    hi: 'सचिव',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Voters (Tot/Fav)',
-                    mr: 'मतदार (एकूण/अनुकूल)',
-                    hi: 'मतदाता (कुल/अनुकूल)',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Support',
-                    mr: 'समर्थन',
-                    hi: 'समर्थन',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Status',
-                    mr: 'स्थिती',
-                    hi: 'स्थिति',
-                  ),
-                ],
-                data: List.generate(societies.length, (index) {
-                  final s = societies[index];
-                  final societyName = PdfTranslationHelper.resolve(
-                    textCache,
-                    _pickSocietyName(s, activeLang),
-                    activeLang,
-                  );
-                  final areaStr = s.area.trim().isNotEmpty
-                      ? '\n$areaPrefix ${_resolveArea(s.area, activeLang, textCache)}'
-                      : '';
-                  final addressStr = (s.address.trim().isNotEmpty &&
-                          s.address.trim().toLowerCase() != s.area.trim().toLowerCase())
-                      ? '\n${PdfTranslationHelper.resolve(textCache, s.address, activeLang)}'
-                      : '';
-
-                  final chairmanResolved = PdfTranslationHelper.resolveName(
-                    nameCache,
-                    s.chairmanName,
-                    activeLang,
-                  );
-                  final chairmanMob = PdfTranslationHelper.formatNumber(
-                    s.chairmanMobile.trim(),
-                    activeLang,
-                  );
-                  final chairmanStr = s.chairmanName.trim().isNotEmpty
-                      ? (chairmanMob.isNotEmpty ? '$chairmanResolved\n($chairmanMob)' : chairmanResolved)
-                      : '-';
-
-                  final secResolved = PdfTranslationHelper.resolveName(
-                    nameCache,
-                    s.secretaryName,
-                    activeLang,
-                  );
-                  final secMob = PdfTranslationHelper.formatNumber(
-                    s.secretaryMobile.trim(),
-                    activeLang,
-                  );
-                  final secStr = s.secretaryName.trim().isNotEmpty
-                      ? (secMob.isNotEmpty ? '$secResolved\n($secMob)' : secResolved)
-                      : '-';
-
-                  return [
-                    PdfTranslationHelper.formatNumber(index + 1, activeLang),
-                    '$societyName$areaStr$addressStr',
-                    chairmanStr,
-                    secStr,
-                    '${PdfTranslationHelper.formatNumber(s.voterCount, activeLang)} / ${PdfTranslationHelper.formatNumber(s.favourableVoterCount, activeLang)}',
-                    '${PdfTranslationHelper.formatNumber(s.supportPercentage, activeLang)}%',
-                    _resolveStatus(s.status, activeLang, textCache),
-                  ];
-                }),
-                oddRowDecoration: WebReportTheme.oddRowDecoration,
-              ),
-          ];
-        },
+    final kpiItems = [
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Total Societies', mr: 'एकूण संस्था', hi: 'कुल सोसायटियां'),
+        value: PdfTranslationHelper.formatNumber(totalSocieties, activeLang),
       ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Total Voters', mr: 'एकूण मतदार', hi: 'कुल मतदाता'),
+        value: PdfTranslationHelper.formatNumber(totalVoters, activeLang),
+        accentHex: '#0369A1',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Favourable', mr: 'अनुकूल मतदार', hi: 'अनुकूल मतदाता'),
+        value: PdfTranslationHelper.formatNumber(totalFavourable, activeLang),
+        accentHex: '#15803D',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Support Rating', mr: 'समर्थन टक्केवारी', hi: 'समर्थन प्रतिशत'),
+        value: '${PdfTranslationHelper.formatNumber(supportPercentage, activeLang)}%',
+        accentHex: '#0284C7',
+      ),
+    ];
+
+    final emptyMsg = AppTranslations.pick(
+      activeLang,
+      en: 'No housing societies found.',
+      mr: 'कोणत्याही गृहनिर्माण संस्था आढळल्या नाहीत.',
+      hi: 'कोई हाउसिंग सोसायटी नहीं मिली।',
     );
+
+    final headers = [
+      AppTranslations.pick(activeLang, en: '#', mr: 'क्र.', hi: 'क्र.'),
+      AppTranslations.pick(activeLang, en: 'Society & Area', mr: 'सोसायटी व परिसर', hi: 'सोसायटी और क्षेत्र'),
+      AppTranslations.pick(activeLang, en: 'Chairman', mr: 'चेअरमन', hi: 'चेयरमैन'),
+      AppTranslations.pick(activeLang, en: 'Secretary', mr: 'सेक्रेटरी', hi: 'सचिव'),
+      AppTranslations.pick(activeLang, en: 'Voters (Tot/Fav)', mr: 'मतदार (एकूण/अनुकूल)', hi: 'मतदाता (कुल/अनुकूल)'),
+      AppTranslations.pick(activeLang, en: 'Support', mr: 'समर्थन', hi: 'समर्थन'),
+      AppTranslations.pick(activeLang, en: 'Status', mr: 'स्थिती', hi: 'स्थिति'),
+    ];
+
+    final rowsData = List.generate(societies.length, (index) {
+      final s = societies[index];
+      final societyName = PdfTranslationHelper.resolve(textCache, _pickSocietyName(s, activeLang), activeLang);
+      final areaStr = s.area.trim().isNotEmpty
+          ? '\n$areaPrefix ${_resolveArea(s.area, activeLang, textCache)}'
+          : '';
+      final addressStr = (s.address.trim().isNotEmpty &&
+              s.address.trim().toLowerCase() != s.area.trim().toLowerCase())
+          ? '\n${PdfTranslationHelper.resolve(textCache, s.address, activeLang)}'
+          : '';
+
+      final chairmanResolved = PdfTranslationHelper.resolveName(nameCache, s.chairmanName, activeLang);
+      final chairmanMob = PdfTranslationHelper.formatNumber(s.chairmanMobile.trim(), activeLang);
+      final chairmanStr = s.chairmanName.trim().isNotEmpty
+          ? (chairmanMob.isNotEmpty ? '$chairmanResolved\n($chairmanMob)' : chairmanResolved)
+          : '-';
+
+      final secResolved = PdfTranslationHelper.resolveName(nameCache, s.secretaryName, activeLang);
+      final secMob = PdfTranslationHelper.formatNumber(s.secretaryMobile.trim(), activeLang);
+      final secStr = s.secretaryName.trim().isNotEmpty
+          ? (secMob.isNotEmpty ? '$secResolved\n($secMob)' : secResolved)
+          : '-';
+
+      return [
+        PdfTranslationHelper.formatNumber(index + 1, activeLang),
+        '$societyName$areaStr$addressStr',
+        chairmanStr,
+        secStr,
+        '${PdfTranslationHelper.formatNumber(s.voterCount, activeLang)} / ${PdfTranslationHelper.formatNumber(s.favourableVoterCount, activeLang)}',
+        '${PdfTranslationHelper.formatNumber(s.supportPercentage, activeLang)}%',
+        _resolveStatus(s.status, activeLang, textCache),
+      ];
+    });
+
+    final useHarfBuzz = WebReportTheme.needsHarfBuzz(
+      activeLang,
+      [reportTitle, reportSubtitle, ...rowsData.expand((r) => r)],
+    );
+
+    if (!useHarfBuzz) {
+      pdf.addPage(
+        pw.MultiPage(
+          pageFormat: WebReportTheme.pageFormat,
+          margin: WebReportTheme.pageMargin,
+          header: (pw.Context context) {
+            if (context.pageNumber == 1) return pw.SizedBox.shrink();
+            return WebReportTheme.buildContinuationHeader(context, title: reportTitle, lang: activeLang);
+          },
+          footer: (pw.Context context) => WebReportTheme.buildFooter(context, lang: activeLang),
+          build: (pw.Context context) {
+            return [
+              WebReportTheme.buildHeader(
+                title: reportTitle,
+                subtitle: reportSubtitle,
+                dateFormatted: formattedDate,
+                totalCount: totalSocieties,
+                lang: activeLang,
+              ),
+              pw.SizedBox(height: 12),
+              pw.Container(
+                padding: const pw.EdgeInsets.all(10),
+                decoration: pw.BoxDecoration(
+                  color: WebReportTheme.slate50,
+                  borderRadius: pw.BorderRadius.circular(6),
+                  border: pw.Border.all(color: WebReportTheme.slate200, width: 0.8),
+                ),
+                child: pw.Row(
+                  children: [
+                    _buildSummaryItem(kpiItems[0].label, kpiItems[0].value),
+                    _buildSummaryItem(kpiItems[1].label, kpiItems[1].value, highlightColor: WebReportTheme.brand700),
+                    _buildSummaryItem(kpiItems[2].label, kpiItems[2].value, highlightColor: PdfColors.green700),
+                    _buildSummaryItem(kpiItems[3].label, kpiItems[3].value, highlightColor: WebReportTheme.brand600),
+                  ],
+                ),
+              ),
+              pw.SizedBox(height: 12),
+              if (societies.isEmpty)
+                pw.Container(
+                  alignment: pw.Alignment.center,
+                  padding: const pw.EdgeInsets.all(40),
+                  child: pw.Text(emptyMsg, style: const pw.TextStyle(fontSize: 11, color: WebReportTheme.slate500)),
+                )
+              else
+                pw.TableHelper.fromTextArray(
+                  border: WebReportTheme.tableBorder,
+                  headerCount: 1,
+                  headerStyle: WebReportTheme.tableHeaderStyle,
+                  headerDecoration: WebReportTheme.tableHeaderDecoration,
+                  headerHeight: 22,
+                  cellHeight: 20,
+                  cellAlignment: pw.Alignment.centerLeft,
+                  cellStyle: WebReportTheme.tableCellStyle,
+                  columnWidths: const {
+                    0: pw.FixedColumnWidth(24),
+                    1: pw.FlexColumnWidth(2.8),
+                    2: pw.FlexColumnWidth(2.2),
+                    3: pw.FlexColumnWidth(2.2),
+                    4: pw.FlexColumnWidth(1.6),
+                    5: pw.FlexColumnWidth(1.2),
+                    6: pw.FlexColumnWidth(1.2),
+                  },
+                  headers: headers,
+                  data: rowsData,
+                  oddRowDecoration: WebReportTheme.oddRowDecoration,
+                ),
+            ];
+          },
+        ),
+      );
+    }
+
+    Future<List<int>> buildPdfBytes() async {
+      if (!useHarfBuzz) return pdf.save();
+      return WebReportTheme.generateHtmlPdfBytes(
+        title: reportTitle,
+        subtitle: reportSubtitle,
+        dateFormatted: formattedDate,
+        totalCount: totalSocieties,
+        kpiItems: kpiItems,
+        headers: headers,
+        rows: rowsData,
+        columnWidths: const [0.5, 2.8, 2.2, 2.2, 1.6, 1.2, 1.2],
+        emptyMessage: emptyMsg,
+        lang: activeLang,
+      );
+    }
 
     final fileName = 'Housing_Societies_Report_${DateFormat('yyyyMMdd').format(now)}';
     if (context != null) {
@@ -285,11 +240,11 @@ class HousingSocietyReportGenerator {
         title: reportTitle,
         subtitle: reportSubtitle,
         fileName: fileName,
-        onBuildPdf: () async => pdf.save(),
+        onBuildPdf: () async => (await buildPdfBytes()) as dynamic,
       );
     } else {
       await Printing.layoutPdf(
-        onLayout: (PdfPageFormat format) async => pdf.save(),
+        onLayout: (PdfPageFormat format) async => (await buildPdfBytes()) as dynamic,
         name: '$fileName.pdf',
       );
     }

@@ -164,212 +164,169 @@ class OppositionReportGenerator {
       hi: 'विपक्षी कार्यकर्ताओं, गढ़ों और प्रमुख जन अभियानों की निगरानी एवं विश्लेषण',
     );
 
-    pdf.addPage(
-      pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(WebReportTheme.marginPt),
-        header: (pw.Context context) {
-          if (context.pageNumber == 1) return pw.SizedBox.shrink();
-          return WebReportTheme.buildContinuationHeader(
-            context,
-            title: continuationTitle,
-            lang: activeLang,
-          );
-        },
-        footer: (pw.Context context) =>
-            WebReportTheme.buildFooter(context, lang: activeLang),
-        build: (pw.Context context) {
-          return [
-            WebReportTheme.buildHeader(
-              title: reportTitle,
-              subtitle: reportSubtitle,
-              dateFormatted: formattedDate,
-              totalCount: totalMembers,
-              lang: activeLang,
-            ),
-            pw.SizedBox(height: 12),
-
-            // Summary metrics
-            pw.Container(
-              padding: const pw.EdgeInsets.all(10),
-              decoration: pw.BoxDecoration(
-                color: WebReportTheme.slate50,
-                borderRadius: pw.BorderRadius.circular(6),
-                border: pw.Border.all(color: WebReportTheme.slate200, width: 0.8),
-              ),
-              child: pw.Row(
-                children: [
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Total Members',
-                      mr: 'एकूण सदस्य',
-                      hi: 'कुल सदस्य',
-                    ),
-                    PdfTranslationHelper.formatNumber(totalMembers, activeLang),
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Candidates',
-                      mr: 'उमेदवार',
-                      hi: 'उम्मीदवार',
-                    ),
-                    PdfTranslationHelper.formatNumber(totalCandidates, activeLang),
-                    highlightColor: WebReportTheme.brand700,
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Workers',
-                      mr: 'कार्यकर्ते',
-                      hi: 'कार्यकर्ता',
-                    ),
-                    PdfTranslationHelper.formatNumber(totalWorkers, activeLang),
-                    highlightColor: WebReportTheme.slate700,
-                  ),
-                ],
-              ),
-            ),
-            pw.SizedBox(height: 12),
-
-            if (members.isEmpty)
-              pw.Container(
-                alignment: pw.Alignment.center,
-                padding: const pw.EdgeInsets.all(40),
-                child: pw.Text(
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'No opposition members found.',
-                    mr: 'कोणतेही विरोधी पक्ष सदस्य आढळले नाहीत.',
-                    hi: 'कोई विपक्षी सदस्य नहीं मिला।',
-                  ),
-                  style: const pw.TextStyle(
-                    fontSize: 11,
-                    color: WebReportTheme.slate500,
-                  ),
-                ),
-              )
-            else
-              pw.TableHelper.fromTextArray(
-                border: WebReportTheme.tableBorder,
-                headerCount: 1,
-                headerStyle: WebReportTheme.tableHeaderStyle,
-                headerDecoration: WebReportTheme.tableHeaderDecoration,
-                headerHeight: 22,
-                cellHeight: 20,
-                cellAlignment: pw.Alignment.centerLeft,
-                cellStyle: WebReportTheme.tableCellStyle,
-                columnWidths: const {
-                  0: pw.FixedColumnWidth(24),
-                  1: pw.FlexColumnWidth(2.8),
-                  2: pw.FlexColumnWidth(1.6),
-                  3: pw.FlexColumnWidth(1.6),
-                  4: pw.FlexColumnWidth(1.8),
-                  5: pw.FlexColumnWidth(2.6),
-                },
-                headers: [
-                  AppTranslations.pick(activeLang, en: '#', mr: 'क्र.', hi: 'क्र.'),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Name & Party',
-                    mr: 'नाव व पक्ष',
-                    hi: 'नाम एवं पार्टी',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Role / Designation',
-                    mr: 'पद / जबाबदारी',
-                    hi: 'पद / भूमिका',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Type',
-                    mr: 'प्रकार',
-                    hi: 'प्रकार',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Mobile',
-                    mr: 'मोबाईल',
-                    hi: 'मोबाइल',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Area & Strongholds',
-                    mr: 'परिसर व बालेकिल्ले',
-                    hi: 'क्षेत्र एवं गढ़',
-                  ),
-                ],
-                data: List.generate(members.length, (index) {
-                  final m = members[index];
-                  final resolvedName = PdfTranslationHelper.resolveName(
-                    nameCache,
-                    m.name,
-                    activeLang,
-                  );
-                  final partyLabel = AppTranslations.pick(
-                    activeLang,
-                    en: 'Party',
-                    mr: 'पक्ष',
-                    hi: 'पार्टी',
-                  );
-                  final resolvedParty = _localizeParty(m.party, activeLang, textCache);
-                  final partyStr =
-                      resolvedParty.isNotEmpty ? '\n$partyLabel: $resolvedParty' : '';
-
-                  final strongholdsLabel = AppTranslations.pick(
-                    activeLang,
-                    en: 'Strongholds',
-                    mr: 'बालेकिल्ले',
-                    hi: 'प्रभाव क्षेत्र',
-                  );
-                  final strongholdsStr = m.strongholds.isNotEmpty
-                      ? '\n$strongholdsLabel: ${m.strongholds.take(2).map((s) => PdfTranslationHelper.resolve(textCache, s, activeLang)).join(', ')}'
-                      : '';
-                  final areaStr = _resolveArea(m.area, activeLang, textCache);
-
-                  final baseType = m.isCandidate
-                      ? AppTranslations.pick(
-                          activeLang,
-                          en: 'Candidate',
-                          mr: 'उमेदवार',
-                          hi: 'उम्मीदवार',
-                        )
-                      : AppTranslations.pick(
-                          activeLang,
-                          en: 'Worker',
-                          mr: 'कार्यकर्ता',
-                          hi: 'कार्यकर्ता',
-                        );
-                  final linkedCand = linkedCandidates[m.id];
-                  final typeStr = linkedCand != null
-                      ? '$baseType\n(${PdfTranslationHelper.resolveName(nameCache, linkedCand, activeLang)})'
-                      : baseType;
-
-                  return [
-                    PdfTranslationHelper.formatNumber(index + 1, activeLang),
-                    '$resolvedName$partyStr',
-                    (m.role != null && m.role!.trim().isNotEmpty)
-                        ? PdfTranslationHelper.resolve(
-                            textCache,
-                            m.role,
-                            activeLang,
-                          )
-                        : '-',
-                    typeStr,
-                    (m.mobile != null && m.mobile!.trim().isNotEmpty)
-                        ? m.mobile!.trim()
-                        : '-',
-                    '$areaStr$strongholdsStr',
-                  ];
-                }),
-                oddRowDecoration: WebReportTheme.oddRowDecoration,
-              ),
-          ];
-        },
+    final kpiItems = [
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Total Members', mr: 'एकूण सदस्य', hi: 'कुल सदस्य'),
+        value: PdfTranslationHelper.formatNumber(totalMembers, activeLang),
       ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Candidates', mr: 'उमेदवार', hi: 'उम्मीदवार'),
+        value: PdfTranslationHelper.formatNumber(totalCandidates, activeLang),
+        accentHex: '#0369A1',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Workers', mr: 'कार्यकर्ते', hi: 'कार्यकर्ता'),
+        value: PdfTranslationHelper.formatNumber(totalWorkers, activeLang),
+        accentHex: '#334155',
+      ),
+    ];
+
+    final emptyMsg = AppTranslations.pick(
+      activeLang,
+      en: 'No opposition members found.',
+      mr: 'कोणतेही विरोधी पक्ष सदस्य आढळले नाहीत.',
+      hi: 'कोई विपक्षी सदस्य नहीं मिला।',
     );
+
+    final headers = [
+      AppTranslations.pick(activeLang, en: '#', mr: 'क्र.', hi: 'क्र.'),
+      AppTranslations.pick(activeLang, en: 'Name & Party', mr: 'नाव व पक्ष', hi: 'नाम एवं पार्टी'),
+      AppTranslations.pick(activeLang, en: 'Role / Designation', mr: 'पद / जबाबदारी', hi: 'पद / भूमिका'),
+      AppTranslations.pick(activeLang, en: 'Type', mr: 'प्रकार', hi: 'प्रकार'),
+      AppTranslations.pick(activeLang, en: 'Mobile', mr: 'मोबाईल', hi: 'मोबाइल'),
+      AppTranslations.pick(activeLang, en: 'Area & Strongholds', mr: 'परिसर व बालेकिल्ले', hi: 'क्षेत्र एवं गढ़'),
+    ];
+
+    final rowsData = List.generate(members.length, (index) {
+      final m = members[index];
+      final resolvedName = PdfTranslationHelper.resolveName(nameCache, m.name, activeLang);
+      final partyLabel = AppTranslations.pick(activeLang, en: 'Party', mr: 'पक्ष', hi: 'पार्टी');
+      final resolvedParty = _localizeParty(m.party, activeLang, textCache);
+      final partyStr = resolvedParty.isNotEmpty ? '\n$partyLabel: $resolvedParty' : '';
+
+      final strongholdsLabel = AppTranslations.pick(
+        activeLang,
+        en: 'Strongholds',
+        mr: 'बालेकिल्ले',
+        hi: 'प्रभाव क्षेत्र',
+      );
+      final strongholdsStr = m.strongholds.isNotEmpty
+          ? '\n$strongholdsLabel: ${m.strongholds.take(2).map((s) => PdfTranslationHelper.resolve(textCache, s, activeLang)).join(', ')}'
+          : '';
+      final areaStr = _resolveArea(m.area, activeLang, textCache);
+
+      final baseType = m.isCandidate
+          ? AppTranslations.pick(activeLang, en: 'Candidate', mr: 'उमेदवार', hi: 'उम्मीदवार')
+          : AppTranslations.pick(activeLang, en: 'Worker', mr: 'कार्यकर्ता', hi: 'कार्यकर्ता');
+      final linkedCand = linkedCandidates[m.id];
+      final typeStr = linkedCand != null
+          ? '$baseType\n(${PdfTranslationHelper.resolveName(nameCache, linkedCand, activeLang)})'
+          : baseType;
+
+      return [
+        PdfTranslationHelper.formatNumber(index + 1, activeLang),
+        '$resolvedName$partyStr',
+        (m.role != null && m.role!.trim().isNotEmpty)
+            ? PdfTranslationHelper.resolve(textCache, m.role, activeLang)
+            : '-',
+        typeStr,
+        (m.mobile != null && m.mobile!.trim().isNotEmpty)
+            ? PdfTranslationHelper.formatNumber(m.mobile!.trim(), activeLang)
+            : '-',
+        '$areaStr$strongholdsStr',
+      ];
+    });
+
+    final useHarfBuzz = WebReportTheme.needsHarfBuzz(
+      activeLang,
+      [reportTitle, reportSubtitle, ...rowsData.expand((r) => r)],
+    );
+
+    if (!useHarfBuzz) {
+      pdf.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(WebReportTheme.marginPt),
+          header: (pw.Context context) {
+            if (context.pageNumber == 1) return pw.SizedBox.shrink();
+            return WebReportTheme.buildContinuationHeader(context, title: continuationTitle, lang: activeLang);
+          },
+          footer: (pw.Context context) => WebReportTheme.buildFooter(context, lang: activeLang),
+          build: (pw.Context context) {
+            return [
+              WebReportTheme.buildHeader(
+                title: reportTitle,
+                subtitle: reportSubtitle,
+                dateFormatted: formattedDate,
+                totalCount: totalMembers,
+                lang: activeLang,
+              ),
+              pw.SizedBox(height: 12),
+              pw.Container(
+                padding: const pw.EdgeInsets.all(10),
+                decoration: pw.BoxDecoration(
+                  color: WebReportTheme.slate50,
+                  borderRadius: pw.BorderRadius.circular(6),
+                  border: pw.Border.all(color: WebReportTheme.slate200, width: 0.8),
+                ),
+                child: pw.Row(
+                  children: [
+                    _buildSummaryItem(kpiItems[0].label, kpiItems[0].value),
+                    _buildSummaryItem(kpiItems[1].label, kpiItems[1].value, highlightColor: WebReportTheme.brand700),
+                    _buildSummaryItem(kpiItems[2].label, kpiItems[2].value, highlightColor: WebReportTheme.slate700),
+                  ],
+                ),
+              ),
+              pw.SizedBox(height: 12),
+              if (members.isEmpty)
+                pw.Container(
+                  alignment: pw.Alignment.center,
+                  padding: const pw.EdgeInsets.all(40),
+                  child: pw.Text(emptyMsg, style: const pw.TextStyle(fontSize: 11, color: WebReportTheme.slate500)),
+                )
+              else
+                pw.TableHelper.fromTextArray(
+                  border: WebReportTheme.tableBorder,
+                  headerCount: 1,
+                  headerStyle: WebReportTheme.tableHeaderStyle,
+                  headerDecoration: WebReportTheme.tableHeaderDecoration,
+                  headerHeight: 22,
+                  cellHeight: 20,
+                  cellAlignment: pw.Alignment.centerLeft,
+                  cellStyle: WebReportTheme.tableCellStyle,
+                  columnWidths: const {
+                    0: pw.FixedColumnWidth(24),
+                    1: pw.FlexColumnWidth(2.8),
+                    2: pw.FlexColumnWidth(1.6),
+                    3: pw.FlexColumnWidth(1.6),
+                    4: pw.FlexColumnWidth(1.8),
+                    5: pw.FlexColumnWidth(2.6),
+                  },
+                  headers: headers,
+                  data: rowsData,
+                  oddRowDecoration: WebReportTheme.oddRowDecoration,
+                ),
+            ];
+          },
+        ),
+      );
+    }
+
+    Future<List<int>> buildPdfBytes() async {
+      if (!useHarfBuzz) return pdf.save();
+      return WebReportTheme.generateHtmlPdfBytes(
+        title: reportTitle,
+        subtitle: reportSubtitle,
+        dateFormatted: formattedDate,
+        totalCount: totalMembers,
+        kpiItems: kpiItems,
+        headers: headers,
+        rows: rowsData,
+        columnWidths: const [0.5, 2.8, 1.6, 1.6, 1.8, 2.6],
+        emptyMessage: emptyMsg,
+        lang: activeLang,
+      );
+    }
 
     final fileName = 'Opposition_Report_${DateFormat('yyyyMMdd').format(now)}';
     if (context != null) {
@@ -379,11 +336,11 @@ class OppositionReportGenerator {
         title: reportTitle,
         subtitle: reportSubtitle,
         fileName: fileName,
-        onBuildPdf: () async => pdf.save(),
+        onBuildPdf: () async => (await buildPdfBytes()) as dynamic,
       );
     } else {
       await Printing.layoutPdf(
-        onLayout: (PdfPageFormat format) async => pdf.save(),
+        onLayout: (PdfPageFormat format) async => (await buildPdfBytes()) as dynamic,
         name: '$fileName.pdf',
       );
     }

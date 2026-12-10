@@ -64,181 +64,156 @@ class ConferenceMeetingReportGenerator {
           ]
         : null;
 
-    pdf.addPage(
-      pw.MultiPage(
-        pageFormat: WebReportTheme.pageFormat,
-        margin: WebReportTheme.pageMargin,
-        header: (pw.Context context) {
-          if (context.pageNumber == 1) return pw.SizedBox.shrink();
-          return WebReportTheme.buildContinuationHeader(
-            context,
-            title: reportTitle,
-            lang: activeLang,
-          );
-        },
-        footer: (pw.Context context) => WebReportTheme.buildFooter(
-          context,
-          lang: activeLang,
-        ),
-        build: (pw.Context context) {
-          return [
-            WebReportTheme.buildHeader(
-              title: reportTitle,
-              subtitle: reportSubtitle,
-              dateFormatted: formattedDate,
-              totalCount: total,
-              metaLines: metaLines,
-              lang: activeLang,
-            ),
-            pw.SizedBox(height: 12),
-
-            // Statistics Row matching web
-            pw.Container(
-              padding: const pw.EdgeInsets.all(10),
-              decoration: pw.BoxDecoration(
-                color: WebReportTheme.slate50,
-                borderRadius: pw.BorderRadius.circular(6),
-                border: pw.Border.all(color: WebReportTheme.slate200, width: 0.8),
-              ),
-              child: pw.Row(
-                children: [
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Total Meetings',
-                      mr: 'एकूण सभा',
-                      hi: 'कुल बैठकें',
-                    ),
-                    PdfTranslationHelper.formatNumber(total, activeLang),
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Scheduled',
-                      mr: 'नियोजित',
-                      hi: 'निर्धारित',
-                    ),
-                    PdfTranslationHelper.formatNumber(scheduled, activeLang),
-                    highlightColor: WebReportTheme.brand700,
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Active',
-                      mr: 'सक्रिय',
-                      hi: 'सक्रिय',
-                    ),
-                    PdfTranslationHelper.formatNumber(active, activeLang),
-                    highlightColor: PdfColors.green700,
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Ended',
-                      mr: 'संपन्न',
-                      hi: 'समाप्त',
-                    ),
-                    PdfTranslationHelper.formatNumber(ended, activeLang),
-                    highlightColor: WebReportTheme.slate600,
-                  ),
-                ],
-              ),
-            ),
-            pw.SizedBox(height: 12),
-
-            if (meetings.isEmpty)
-              pw.Container(
-                alignment: pw.Alignment.center,
-                padding: const pw.EdgeInsets.all(40),
-                child: pw.Text(
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'No conference meetings found.',
-                    mr: 'कोणत्याही कॉन्फरन्स सभा आढळल्या नाहीत.',
-                    hi: 'कोई कॉन्फ्रेंस मीटिंग नहीं मिली।',
-                  ),
-                  style: const pw.TextStyle(fontSize: 11, color: WebReportTheme.slate500),
-                ),
-              )
-            else
-              pw.TableHelper.fromTextArray(
-                border: WebReportTheme.tableBorder,
-                headerCount: 1,
-                headerDecoration: WebReportTheme.tableHeaderDecoration,
-                headerStyle: WebReportTheme.tableHeaderStyle,
-                headerHeight: 22,
-                cellHeight: 20,
-                cellAlignment: pw.Alignment.centerLeft,
-                cellStyle: WebReportTheme.tableCellStyle,
-                columnWidths: const {
-                  0: pw.FixedColumnWidth(24),
-                  1: pw.FlexColumnWidth(2.0),
-                  2: pw.FlexColumnWidth(3.0),
-                  3: pw.FlexColumnWidth(1.2),
-                  4: pw.FlexColumnWidth(1.6),
-                  5: pw.FlexColumnWidth(2.0),
-                },
-                headers: [
-                  AppTranslations.pick(activeLang, en: '#', mr: 'क्र.', hi: 'क्र.'),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Scheduled Date & Time',
-                    mr: 'नियोजित दिनांक व वेळ',
-                    hi: 'निर्धारित दिनांक और समय',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Title / Purpose',
-                    mr: 'शीर्षक / उद्देश',
-                    hi: 'शीर्षक / उद्देश्य',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Status',
-                    mr: 'स्थिती',
-                    hi: 'स्थिति',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Invited',
-                    mr: 'निमंत्रित',
-                    hi: 'आमंत्रित',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Conference Link',
-                    mr: 'मीटिंग लिंक',
-                    hi: 'कॉन्फ्रेंस लिंक',
-                  ),
-                ],
-                data: List.generate(meetings.length, (index) {
-                  final m = meetings[index];
-                  final dateStr = PdfTranslationHelper.formatDateTime(m.scheduledAt, activeLang);
-                  final meetingTitle = PdfTranslationHelper.resolve(
-                    textCache,
-                    m.title,
-                    activeLang,
-                  );
-                  final notesPart = (m.notes != null && m.notes!.trim().isNotEmpty)
-                      ? '\n${PdfTranslationHelper.resolve(textCache, m.notes, activeLang)}'
-                      : '';
-                  final meetLinkStr = m.meetLink.trim().isNotEmpty ? m.meetLink.trim() : '-';
-
-                  return [
-                    PdfTranslationHelper.formatNumber(index + 1, activeLang),
-                    dateStr,
-                    '$meetingTitle$notesPart',
-                    _resolveMeetingStatus(m.status, activeLang, textCache),
-                    PdfTranslationHelper.formatNumber(m.invitedCount, activeLang),
-                    meetLinkStr,
-                  ];
-                }),
-                oddRowDecoration: WebReportTheme.oddRowDecoration,
-              ),
-          ];
-        },
+    final kpiItems = [
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Total Meetings', mr: 'एकूण सभा', hi: 'कुल बैठकें'),
+        value: PdfTranslationHelper.formatNumber(total, activeLang),
       ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Scheduled', mr: 'नियोजित', hi: 'निर्धारित'),
+        value: PdfTranslationHelper.formatNumber(scheduled, activeLang),
+        accentHex: '#0369A1',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Active', mr: 'सक्रिय', hi: 'सक्रिय'),
+        value: PdfTranslationHelper.formatNumber(active, activeLang),
+        accentHex: '#15803D',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Ended', mr: 'संपन्न', hi: 'समाप्त'),
+        value: PdfTranslationHelper.formatNumber(ended, activeLang),
+        accentHex: '#475569',
+      ),
+    ];
+
+    final emptyMsg = AppTranslations.pick(
+      activeLang,
+      en: 'No conference meetings found.',
+      mr: 'कोणत्याही कॉन्फरन्स सभा आढळल्या नाहीत.',
+      hi: 'कोई कॉन्फ्रेंस मीटिंग नहीं मिली।',
     );
+
+    final headers = [
+      AppTranslations.pick(activeLang, en: '#', mr: 'क्र.', hi: 'क्र.'),
+      AppTranslations.pick(activeLang, en: 'Scheduled Date & Time', mr: 'नियोजित दिनांक व वेळ', hi: 'निर्धारित दिनांक और समय'),
+      AppTranslations.pick(activeLang, en: 'Title / Purpose', mr: 'शीर्षक / उद्देश', hi: 'शीर्षक / उद्देश्य'),
+      AppTranslations.pick(activeLang, en: 'Status', mr: 'स्थिती', hi: 'स्थिति'),
+      AppTranslations.pick(activeLang, en: 'Invited', mr: 'निमंत्रित', hi: 'आमंत्रित'),
+      AppTranslations.pick(activeLang, en: 'Conference Link', mr: 'मीटिंग लिंक', hi: 'कॉन्फ्रेंस लिंक'),
+    ];
+
+    final rowsData = List.generate(meetings.length, (index) {
+      final m = meetings[index];
+      final dateStr = PdfTranslationHelper.formatDateTime(m.scheduledAt, activeLang);
+      final meetingTitle = PdfTranslationHelper.resolve(textCache, m.title, activeLang);
+      final notesPart = (m.notes != null && m.notes!.trim().isNotEmpty)
+          ? '\n${PdfTranslationHelper.resolve(textCache, m.notes, activeLang)}'
+          : '';
+      final meetLinkStr = m.meetLink.trim().isNotEmpty ? m.meetLink.trim() : '-';
+
+      return [
+        PdfTranslationHelper.formatNumber(index + 1, activeLang),
+        dateStr,
+        '$meetingTitle$notesPart',
+        _resolveMeetingStatus(m.status, activeLang, textCache),
+        PdfTranslationHelper.formatNumber(m.invitedCount, activeLang),
+        meetLinkStr,
+      ];
+    });
+
+    final useHarfBuzz = WebReportTheme.needsHarfBuzz(
+      activeLang,
+      [reportTitle, reportSubtitle, ...rowsData.expand((r) => r)],
+    );
+
+    if (!useHarfBuzz) {
+      pdf.addPage(
+        pw.MultiPage(
+          pageFormat: WebReportTheme.pageFormat,
+          margin: WebReportTheme.pageMargin,
+          header: (pw.Context context) {
+            if (context.pageNumber == 1) return pw.SizedBox.shrink();
+            return WebReportTheme.buildContinuationHeader(context, title: reportTitle, lang: activeLang);
+          },
+          footer: (pw.Context context) => WebReportTheme.buildFooter(context, lang: activeLang),
+          build: (pw.Context context) {
+            return [
+              WebReportTheme.buildHeader(
+                title: reportTitle,
+                subtitle: reportSubtitle,
+                dateFormatted: formattedDate,
+                totalCount: total,
+                metaLines: metaLines,
+                lang: activeLang,
+              ),
+              pw.SizedBox(height: 12),
+              pw.Container(
+                padding: const pw.EdgeInsets.all(10),
+                decoration: pw.BoxDecoration(
+                  color: WebReportTheme.slate50,
+                  borderRadius: pw.BorderRadius.circular(6),
+                  border: pw.Border.all(color: WebReportTheme.slate200, width: 0.8),
+                ),
+                child: pw.Row(
+                  children: [
+                    _buildSummaryItem(kpiItems[0].label, kpiItems[0].value),
+                    _buildSummaryItem(kpiItems[1].label, kpiItems[1].value, highlightColor: WebReportTheme.brand700),
+                    _buildSummaryItem(kpiItems[2].label, kpiItems[2].value, highlightColor: PdfColors.green700),
+                    _buildSummaryItem(kpiItems[3].label, kpiItems[3].value, highlightColor: WebReportTheme.slate600),
+                  ],
+                ),
+              ),
+              pw.SizedBox(height: 12),
+              if (meetings.isEmpty)
+                pw.Container(
+                  alignment: pw.Alignment.center,
+                  padding: const pw.EdgeInsets.all(40),
+                  child: pw.Text(emptyMsg, style: const pw.TextStyle(fontSize: 11, color: WebReportTheme.slate500)),
+                )
+              else
+                pw.TableHelper.fromTextArray(
+                  border: WebReportTheme.tableBorder,
+                  headerCount: 1,
+                  headerDecoration: WebReportTheme.tableHeaderDecoration,
+                  headerStyle: WebReportTheme.tableHeaderStyle,
+                  headerHeight: 22,
+                  cellHeight: 20,
+                  cellAlignment: pw.Alignment.centerLeft,
+                  cellStyle: WebReportTheme.tableCellStyle,
+                  columnWidths: const {
+                    0: pw.FixedColumnWidth(24),
+                    1: pw.FlexColumnWidth(2.0),
+                    2: pw.FlexColumnWidth(3.0),
+                    3: pw.FlexColumnWidth(1.2),
+                    4: pw.FlexColumnWidth(1.6),
+                    5: pw.FlexColumnWidth(2.0),
+                  },
+                  headers: headers,
+                  data: rowsData,
+                  oddRowDecoration: WebReportTheme.oddRowDecoration,
+                ),
+            ];
+          },
+        ),
+      );
+    }
+
+    Future<List<int>> buildPdfBytes() async {
+      if (!useHarfBuzz) return pdf.save();
+      return WebReportTheme.generateHtmlPdfBytes(
+        title: reportTitle,
+        subtitle: reportSubtitle,
+        dateFormatted: formattedDate,
+        totalCount: total,
+        metaLines: metaLines,
+        kpiItems: kpiItems,
+        headers: headers,
+        rows: rowsData,
+        columnWidths: const [0.5, 2.0, 3.0, 1.2, 1.6, 2.0],
+        emptyMessage: emptyMsg,
+        lang: activeLang,
+      );
+    }
 
     final fileName = 'Conference_Meetings_Report_${DateFormat('yyyyMMdd').format(now)}';
     if (context != null) {
@@ -248,11 +223,11 @@ class ConferenceMeetingReportGenerator {
         title: reportTitle,
         subtitle: reportSubtitle,
         fileName: fileName,
-        onBuildPdf: () async => pdf.save(),
+        onBuildPdf: () async => (await buildPdfBytes()) as dynamic,
       );
     } else {
       await Printing.layoutPdf(
-        onLayout: (PdfPageFormat format) async => pdf.save(),
+        onLayout: (PdfPageFormat format) async => (await buildPdfBytes()) as dynamic,
         name: '$fileName.pdf',
       );
     }

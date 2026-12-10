@@ -121,166 +121,198 @@ class MediaTrackingReportGenerator {
       metaLines.add('$foundLabel: ${PdfTranslationHelper.formatNumber(totalCount, activeLang)}');
     }
 
-    pdf.addPage(
-      pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(WebReportTheme.marginPt),
-        header: (pw.Context context) {
-          if (context.pageNumber == 1) return pw.SizedBox.shrink();
-          return WebReportTheme.buildContinuationHeader(
-            context,
-            title: contTitle,
-            lang: activeLang,
-          );
-        },
-        footer: (pw.Context context) =>
-            WebReportTheme.buildFooter(context, lang: activeLang),
-        build: (pw.Context context) {
-          return [
-            WebReportTheme.buildHeader(
-              title: reportTitle,
-              subtitle: reportSubtitle,
-              dateFormatted: metaLines.isEmpty ? nowStr : null,
-              totalCount: metaLines.isEmpty ? totalCount : null,
-              foundLabel: foundLabel,
-              metaLines: metaLines.isNotEmpty ? metaLines : null,
-              lang: activeLang,
-            ),
-            pw.SizedBox(height: 12),
-
-            // Summary metrics
-            pw.Container(
-              padding: const pw.EdgeInsets.all(10),
-              decoration: pw.BoxDecoration(
-                color: WebReportTheme.slate50,
-                borderRadius: pw.BorderRadius.circular(6),
-                border: pw.Border.all(color: WebReportTheme.slate200, width: 0.8),
-              ),
-              child: pw.Row(
-                children: [
-                  _buildSummaryItem(
-                    AppTranslations.pick(activeLang, en: 'Total Mentions', mr: 'एकूण उल्लेख', hi: 'कुल उल्लेख'),
-                    PdfTranslationHelper.formatNumber(totalCount, activeLang),
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(activeLang, en: 'Positive Press', mr: 'सकारात्मक कव्हरेज', hi: 'सकारात्मक कवरेज'),
-                    PdfTranslationHelper.formatNumber(positiveCount, activeLang),
-                    highlightColor: PdfColors.green700,
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(activeLang, en: 'Critical Issues', mr: 'दखलपात्र समस्या', hi: 'गंभीर मुद्दे'),
-                    PdfTranslationHelper.formatNumber(negativeCount, activeLang),
-                    highlightColor: PdfColors.red700,
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(activeLang, en: 'Est. Digital Reach', mr: 'अंदाजे डिजिटल पोहोच', hi: 'अनुमानित डिजिटल पहुंच'),
-                    PdfTranslationHelper.formatNumber(totalReach.toLocaleString(), activeLang),
-                    highlightColor: WebReportTheme.brand700,
-                  ),
-                ],
-              ),
-            ),
-            pw.SizedBox(height: 12),
-
-            if (articles.isEmpty)
-              pw.Container(
-                alignment: pw.Alignment.center,
-                padding: const pw.EdgeInsets.all(40),
-                child: pw.Text(
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'No media mentions or tracked articles found.',
-                    mr: 'कोणतेही माध्यम उल्लेख किंवा बातम्या आढळल्या नाहीत.',
-                    hi: 'कोई मीडिया उल्लेख या ट्रैक किया गया लेख नहीं मिला।',
-                  ),
-                  style: const pw.TextStyle(fontSize: 11, color: WebReportTheme.slate500),
-                ),
-              )
-            else
-              pw.TableHelper.fromTextArray(
-                border: WebReportTheme.tableBorder,
-                headerCount: 1,
-                headerStyle: WebReportTheme.tableHeaderStyle,
-                headerDecoration: WebReportTheme.tableHeaderDecoration,
-                headerHeight: 22,
-                cellHeight: 20,
-                cellAlignment: pw.Alignment.centerLeft,
-                cellStyle: WebReportTheme.tableCellStyle,
-                columnWidths: const {
-                  0: pw.FixedColumnWidth(24),
-                  1: pw.FlexColumnWidth(1.8),
-                  2: pw.FlexColumnWidth(2.0),
-                  3: pw.FlexColumnWidth(1.8),
-                  4: pw.FlexColumnWidth(3.8),
-                  5: pw.FlexColumnWidth(1.4),
-                },
-                headers: [
-                  '#',
-                  AppTranslations.getReportColumn('date', activeLang),
-                  AppTranslations.pick(activeLang, en: 'News Source', mr: 'बातमीचे माध्यम', hi: 'समाचार स्रोत'),
-                  AppTranslations.pick(activeLang, en: 'Tracked Subject', mr: 'संबंधित विषय / व्यक्ती', hi: 'ट्रैक किया गया विषय'),
-                  AppTranslations.pick(activeLang, en: 'Headline & Summary', mr: 'मथळा व सारांश', hi: 'शीर्षक एवं सारांश'),
-                  AppTranslations.pick(activeLang, en: 'Sentiment', mr: 'सूर / भाव', hi: 'भावना'),
-                ],
-                data: articles.asMap().entries.map((entry) {
-                  final idx = entry.key + 1;
-                  final a = entry.value;
-
-                  final dateStr =
-                      PdfTranslationHelper.parseAndFormatDateString(a.date, activeLang);
-                  final timeStr = a.time.trim().isNotEmpty
-                      ? '\n${PdfTranslationHelper.resolve(textCache, a.time, activeLang)}'
-                      : '';
-                  final sourceStr =
-                      PdfTranslationHelper.resolve(textCache, a.source, activeLang);
-                  final sourceTypeLabel = _knownSourceType(a.sourceType, activeLang) ??
-                      PdfTranslationHelper.resolve(textCache, a.sourceType, activeLang);
-
-                  final subjectStr = _knownSubjectLabel(a.personTracked, activeLang) ??
-                      (_isSubjectPhrase(a.personTracked)
-                          ? PdfTranslationHelper.resolve(
-                              textCache, a.personTracked, activeLang)
-                          : PdfTranslationHelper.resolveName(
-                              nameCache, a.personTracked, activeLang));
-
-                  final titleText = _hasDirectMarathi(a.titleMarathi, activeLang)
-                      ? AppTranslations.formatDigits(a.titleMarathi.trim(), activeLang)
-                      : PdfTranslationHelper.resolve(
-                          textCache,
-                          a.title.trim().isNotEmpty ? a.title : a.titleMarathi,
-                          activeLang,
-                        );
-                  final summaryText = _hasDirectMarathi(a.summaryMarathi, activeLang)
-                      ? AppTranslations.formatDigits(a.summaryMarathi.trim(), activeLang)
-                      : (a.summary.trim().isNotEmpty || a.summaryMarathi.trim().isNotEmpty)
-                          ? PdfTranslationHelper.resolve(
-                              textCache,
-                              a.summary.trim().isNotEmpty
-                                  ? a.summary
-                                  : a.summaryMarathi,
-                              activeLang,
-                            )
-                          : '';
-
-                  final headlineSummary = summaryText.isNotEmpty && summaryText != '-'
-                      ? '$titleText\n$summaryText'
-                      : titleText;
-
-                  return [
-                    PdfTranslationHelper.formatNumber(idx, activeLang),
-                    '$dateStr$timeStr',
-                    '$sourceStr\n($sourceTypeLabel)',
-                    subjectStr,
-                    headlineSummary,
-                    _sentimentLabel(a.sentiment, activeLang),
-                  ];
-                }).toList(),
-                oddRowDecoration: WebReportTheme.oddRowDecoration,
-              ),
-          ];
-        },
+    final kpiItems = [
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Total Mentions', mr: 'एकूण उल्लेख', hi: 'कुल उल्लेख'),
+        value: PdfTranslationHelper.formatNumber(totalCount, activeLang),
       ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Positive Press', mr: 'सकारात्मक कव्हरेज', hi: 'सकारात्मक कवरेज'),
+        value: PdfTranslationHelper.formatNumber(positiveCount, activeLang),
+        accentHex: '#15803D',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Critical Issues', mr: 'दखलपात्र समस्या', hi: 'गंभीर मुद्दे'),
+        value: PdfTranslationHelper.formatNumber(negativeCount, activeLang),
+        accentHex: '#B91C1C',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Est. Digital Reach', mr: 'अंदाजे डिजिटल पोहोच', hi: 'अनुमानित डिजिटल पहुंच'),
+        value: PdfTranslationHelper.formatNumber(totalReach.toLocaleString(), activeLang),
+        accentHex: '#0369A1',
+      ),
+    ];
+
+    final emptyMsg = AppTranslations.pick(
+      activeLang,
+      en: 'No media mentions or tracked articles found.',
+      mr: 'कोणतेही माध्यम उल्लेख किंवा बातम्या आढळल्या नाहीत.',
+      hi: 'कोई मीडिया उल्लेख या ट्रैक किया गया लेख नहीं मिला।',
     );
+
+    final headers = [
+      AppTranslations.getReportColumn('#', activeLang),
+      AppTranslations.getReportColumn('date', activeLang),
+      AppTranslations.pick(activeLang, en: 'News Source', mr: 'बातमीचे माध्यम', hi: 'समाचार स्रोत'),
+      AppTranslations.pick(activeLang, en: 'Tracked Subject', mr: 'संबंधित विषय / व्यक्ती', hi: 'ट्रैक किया गया विषय'),
+      AppTranslations.pick(activeLang, en: 'Headline & Summary', mr: 'मथळा व सारांश', hi: 'शीर्षक एवं सारांश'),
+      AppTranslations.pick(activeLang, en: 'Sentiment', mr: 'सूर / भाव', hi: 'भावना'),
+    ];
+
+    final rowsData = articles.asMap().entries.map((entry) {
+      final idx = entry.key + 1;
+      final a = entry.value;
+
+      final dateStr = PdfTranslationHelper.parseAndFormatDateString(a.date, activeLang);
+      final timeStr = a.time.trim().isNotEmpty
+          ? '\n${PdfTranslationHelper.resolve(textCache, a.time, activeLang)}'
+          : '';
+      final sourceStr = PdfTranslationHelper.resolve(textCache, a.source, activeLang);
+      final sourceTypeLabel = _knownSourceType(a.sourceType, activeLang) ??
+          PdfTranslationHelper.resolve(textCache, a.sourceType, activeLang);
+
+      final subjectStr = _knownSubjectLabel(a.personTracked, activeLang) ??
+          (_isSubjectPhrase(a.personTracked)
+              ? PdfTranslationHelper.resolve(textCache, a.personTracked, activeLang)
+              : PdfTranslationHelper.resolveName(nameCache, a.personTracked, activeLang));
+
+      final titleText = _hasDirectMarathi(a.titleMarathi, activeLang)
+          ? AppTranslations.formatDigits(a.titleMarathi.trim(), activeLang)
+          : PdfTranslationHelper.resolve(
+              textCache,
+              a.title.trim().isNotEmpty ? a.title : a.titleMarathi,
+              activeLang,
+            );
+      final summaryText = _hasDirectMarathi(a.summaryMarathi, activeLang)
+          ? AppTranslations.formatDigits(a.summaryMarathi.trim(), activeLang)
+          : (a.summary.trim().isNotEmpty || a.summaryMarathi.trim().isNotEmpty)
+              ? PdfTranslationHelper.resolve(
+                  textCache,
+                  a.summary.trim().isNotEmpty ? a.summary : a.summaryMarathi,
+                  activeLang,
+                )
+              : '';
+
+      final headlineSummary = summaryText.isNotEmpty && summaryText != '-'
+          ? '$titleText\n$summaryText'
+          : titleText;
+
+      return [
+        PdfTranslationHelper.formatNumber(idx, activeLang),
+        '$dateStr$timeStr',
+        '$sourceStr\n($sourceTypeLabel)',
+        subjectStr,
+        headlineSummary,
+        _sentimentLabel(a.sentiment, activeLang),
+      ];
+    }).toList();
+
+    final useHarfBuzz = WebReportTheme.needsHarfBuzz(
+      activeLang,
+      [reportTitle, reportSubtitle, ...rowsData.expand((r) => r)],
+    );
+
+    if (!useHarfBuzz) {
+      pdf.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(WebReportTheme.marginPt),
+          header: (pw.Context context) {
+            if (context.pageNumber == 1) return pw.SizedBox.shrink();
+            return WebReportTheme.buildContinuationHeader(
+              context,
+              title: contTitle,
+              lang: activeLang,
+            );
+          },
+          footer: (pw.Context context) =>
+              WebReportTheme.buildFooter(context, lang: activeLang),
+          build: (pw.Context context) {
+            return [
+              WebReportTheme.buildHeader(
+                title: reportTitle,
+                subtitle: reportSubtitle,
+                dateFormatted: metaLines.isEmpty ? nowStr : null,
+                totalCount: metaLines.isEmpty ? totalCount : null,
+                foundLabel: foundLabel,
+                metaLines: metaLines.isNotEmpty ? metaLines : null,
+                lang: activeLang,
+              ),
+              pw.SizedBox(height: 12),
+
+              // Summary metrics
+              pw.Container(
+                padding: const pw.EdgeInsets.all(10),
+                decoration: pw.BoxDecoration(
+                  color: WebReportTheme.slate50,
+                  borderRadius: pw.BorderRadius.circular(6),
+                  border: pw.Border.all(color: WebReportTheme.slate200, width: 0.8),
+                ),
+                child: pw.Row(
+                  children: [
+                    _buildSummaryItem(kpiItems[0].label, kpiItems[0].value),
+                    _buildSummaryItem(kpiItems[1].label, kpiItems[1].value, highlightColor: PdfColors.green700),
+                    _buildSummaryItem(kpiItems[2].label, kpiItems[2].value, highlightColor: PdfColors.red700),
+                    _buildSummaryItem(kpiItems[3].label, kpiItems[3].value, highlightColor: WebReportTheme.brand700),
+                  ],
+                ),
+              ),
+              pw.SizedBox(height: 12),
+
+              if (articles.isEmpty)
+                pw.Container(
+                  alignment: pw.Alignment.center,
+                  padding: const pw.EdgeInsets.all(40),
+                  child: pw.Text(
+                    emptyMsg,
+                    style: const pw.TextStyle(fontSize: 11, color: WebReportTheme.slate500),
+                  ),
+                )
+              else
+                pw.TableHelper.fromTextArray(
+                  border: WebReportTheme.tableBorder,
+                  headerCount: 1,
+                  headerStyle: WebReportTheme.tableHeaderStyle,
+                  headerDecoration: WebReportTheme.tableHeaderDecoration,
+                  headerHeight: 22,
+                  cellHeight: 20,
+                  cellAlignment: pw.Alignment.centerLeft,
+                  cellStyle: WebReportTheme.tableCellStyle,
+                  columnWidths: const {
+                    0: pw.FixedColumnWidth(24),
+                    1: pw.FlexColumnWidth(1.8),
+                    2: pw.FlexColumnWidth(2.0),
+                    3: pw.FlexColumnWidth(1.8),
+                    4: pw.FlexColumnWidth(3.8),
+                    5: pw.FlexColumnWidth(1.4),
+                  },
+                  headers: headers,
+                  data: rowsData,
+                  oddRowDecoration: WebReportTheme.oddRowDecoration,
+                ),
+            ];
+          },
+        ),
+      );
+    }
+
+    Future<List<int>> buildPdfBytes() async {
+      if (!useHarfBuzz) return pdf.save();
+      return WebReportTheme.generateHtmlPdfBytes(
+        title: reportTitle,
+        subtitle: reportSubtitle,
+        dateFormatted: metaLines.isEmpty ? nowStr : null,
+        totalCount: metaLines.isEmpty ? totalCount : null,
+        foundLabel: foundLabel,
+        metaLines: metaLines.isNotEmpty ? metaLines : null,
+        kpiItems: kpiItems,
+        headers: headers,
+        rows: rowsData,
+        columnWidths: const [0.5, 1.8, 2.0, 1.8, 3.8, 1.4],
+        emptyMessage: emptyMsg,
+        lang: activeLang,
+      );
+    }
 
     final fileName = 'Media_Tracking_Report_${DateFormat('yyyyMMdd').format(DateTime.now())}';
     if (context != null) {
@@ -290,11 +322,11 @@ class MediaTrackingReportGenerator {
         title: reportTitle,
         subtitle: reportSubtitle,
         fileName: fileName,
-        onBuildPdf: () async => pdf.save(),
+        onBuildPdf: () async => (await buildPdfBytes()) as dynamic,
       );
     } else {
       await Printing.layoutPdf(
-        onLayout: (PdfPageFormat format) async => pdf.save(),
+        onLayout: (PdfPageFormat format) async => (await buildPdfBytes()) as dynamic,
         name: '$fileName.pdf',
       );
     }

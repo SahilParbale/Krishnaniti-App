@@ -113,161 +113,194 @@ class NewspaperReportGenerator {
       metaLines.add('$foundLabel: ${PdfTranslationHelper.formatNumber(totalCount, activeLang)}');
     }
 
-    pdf.addPage(
-      pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(WebReportTheme.marginPt),
-        header: (pw.Context context) {
-          if (context.pageNumber == 1) return pw.SizedBox.shrink();
-          return WebReportTheme.buildContinuationHeader(
-            context,
-            title: reportTitle,
-            lang: activeLang,
-          );
-        },
-        footer: (pw.Context context) =>
-            WebReportTheme.buildFooter(context, lang: activeLang),
-        build: (pw.Context context) {
-          return [
-            WebReportTheme.buildHeader(
-              title: reportTitle,
-              subtitle: reportSubtitle,
-              dateFormatted: metaLines.isEmpty ? nowStr : null,
-              totalCount: metaLines.isEmpty ? totalCount : null,
-              foundLabel: foundLabel,
-              metaLines: metaLines.isNotEmpty ? metaLines : null,
-              lang: activeLang,
-            ),
-            pw.SizedBox(height: 12),
-
-            // Summary metrics
-            pw.Container(
-              padding: const pw.EdgeInsets.all(10),
-              decoration: pw.BoxDecoration(
-                color: WebReportTheme.slate50,
-                borderRadius: pw.BorderRadius.circular(6),
-                border: pw.Border.all(color: WebReportTheme.slate200, width: 0.8),
-              ),
-              child: pw.Row(
-                children: [
-                  _buildSummaryItem(
-                    AppTranslations.pick(activeLang, en: 'Total Clippings', mr: 'एकूण कात्रणे', hi: 'कुल कतरनें'),
-                    PdfTranslationHelper.formatNumber(totalCount, activeLang),
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(activeLang, en: 'Positive Coverage', mr: 'सकारात्मक बातम्या', hi: 'सकारात्मक कवरेज'),
-                    PdfTranslationHelper.formatNumber(positiveCount, activeLang),
-                    highlightColor: PdfColors.green700,
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(activeLang, en: 'Critical Issues', mr: 'दखलपात्र समस्या', hi: 'गंभीर मुद्दे'),
-                    PdfTranslationHelper.formatNumber(negativeCount, activeLang),
-                    highlightColor: PdfColors.red700,
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(activeLang, en: 'Dailies Tracked', mr: 'नोंदवलेली वृत्तपत्रे', hi: 'ट्रैक किए गए अखबार'),
-                    PdfTranslationHelper.formatNumber(uniquePapers, activeLang),
-                    highlightColor: WebReportTheme.brand700,
-                  ),
-                ],
-              ),
-            ),
-            pw.SizedBox(height: 12),
-
-            if (clippings.isEmpty)
-              pw.Container(
-                alignment: pw.Alignment.center,
-                padding: const pw.EdgeInsets.all(40),
-                child: pw.Text(
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'No newspaper clippings found.',
-                    mr: 'कोणतीही वृत्तपत्र कात्रणे सापडली नाहीत.',
-                    hi: 'कोई समाचार पत्र कतरन नहीं मिली।',
-                  ),
-                  style: const pw.TextStyle(fontSize: 11, color: WebReportTheme.slate500),
-                ),
-              )
-            else
-              pw.TableHelper.fromTextArray(
-                border: WebReportTheme.tableBorder,
-                headerCount: 1,
-                headerStyle: WebReportTheme.tableHeaderStyle,
-                headerDecoration: WebReportTheme.tableHeaderDecoration,
-                headerHeight: 22,
-                cellHeight: 20,
-                cellAlignment: pw.Alignment.centerLeft,
-                cellStyle: WebReportTheme.tableCellStyle,
-                columnWidths: const {
-                  0: pw.FixedColumnWidth(24),
-                  1: pw.FlexColumnWidth(1.6),
-                  2: pw.FlexColumnWidth(2.2),
-                  3: pw.FlexColumnWidth(4.2),
-                  4: pw.FlexColumnWidth(1.4),
-                },
-                headers: [
-                  '#',
-                  AppTranslations.getReportColumn('date', activeLang),
-                  AppTranslations.pick(activeLang, en: 'Newspaper & Page', mr: 'वृत्तपत्र व पान क्र.', hi: 'समाचार पत्र एवं पृष्ठ'),
-                  AppTranslations.pick(activeLang, en: 'Title & Coverage Summary', mr: 'मथळा व बातमीचा गोषवारा', hi: 'शीर्षक एवं कवरेज सारांश'),
-                  AppTranslations.pick(activeLang, en: 'Sentiment', mr: 'सूर / भाव', hi: 'भावना'),
-                ],
-                data: clippings.asMap().entries.map((entry) {
-                  final idx = entry.key + 1;
-                  final c = entry.value;
-
-                  final dateStr =
-                      PdfTranslationHelper.parseAndFormatDateString(c.date, activeLang);
-                  final newspaperStr = _knownNewspaper(c.newspaper, activeLang) ??
-                      PdfTranslationHelper.resolve(textCache, c.newspaper, activeLang);
-
-                  String pageStr = '';
-                  if (c.pageNumber != null && c.pageNumber!.trim().isNotEmpty) {
-                    final formattedPage = _formatPageLabel(c.pageNumber!, activeLang) ??
-                        PdfTranslationHelper.resolve(textCache, c.pageNumber!, activeLang);
-                    pageStr = ' ($formattedPage)';
-                  }
-
-                  final titleText = _hasDirectMarathi(c.titleMarathi, activeLang)
-                      ? AppTranslations.formatDigits(c.titleMarathi.trim(), activeLang)
-                      : PdfTranslationHelper.resolve(
-                          textCache,
-                          c.title.trim().isNotEmpty ? c.title : c.titleMarathi,
-                          activeLang,
-                        );
-                  final descText = _hasDirectMarathi(c.descriptionMarathi, activeLang)
-                      ? AppTranslations.formatDigits(c.descriptionMarathi.trim(), activeLang)
-                      : (c.description.trim().isNotEmpty ||
-                              c.descriptionMarathi.trim().isNotEmpty)
-                          ? PdfTranslationHelper.resolve(
-                              textCache,
-                              c.description.trim().isNotEmpty
-                                  ? c.description
-                                  : c.descriptionMarathi,
-                              activeLang,
-                            )
-                          : '';
-                  final descPart =
-                      (descText.isNotEmpty && descText != '-') ? '\n$descText' : '';
-
-                  final sentimentLabel = c.isPositive
-                      ? AppTranslations.pick(activeLang, en: 'Positive', mr: 'सकारात्मक', hi: 'सकारात्मक')
-                      : AppTranslations.pick(activeLang, en: 'Critical', mr: 'दखलपात्र / नकारात्मक', hi: 'गंभीर / नकारात्मक');
-
-                  return [
-                    PdfTranslationHelper.formatNumber(idx, activeLang),
-                    dateStr,
-                    '$newspaperStr$pageStr',
-                    '$titleText$descPart',
-                    sentimentLabel,
-                  ];
-                }).toList(),
-                oddRowDecoration: WebReportTheme.oddRowDecoration,
-              ),
-          ];
-        },
+    final kpiItems = [
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Total Clippings', mr: 'एकूण कात्रणे', hi: 'कुल कतरनें'),
+        value: PdfTranslationHelper.formatNumber(totalCount, activeLang),
       ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Positive Coverage', mr: 'सकारात्मक बातम्या', hi: 'सकारात्मक कवरेज'),
+        value: PdfTranslationHelper.formatNumber(positiveCount, activeLang),
+        accentHex: '#15803D',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Critical Issues', mr: 'दखलपात्र समस्या', hi: 'गंभीर मुद्दे'),
+        value: PdfTranslationHelper.formatNumber(negativeCount, activeLang),
+        accentHex: '#B91C1C',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Dailies Tracked', mr: 'नोंदवलेली वृत्तपत्रे', hi: 'ट्रैक किए गए अखबार'),
+        value: PdfTranslationHelper.formatNumber(uniquePapers, activeLang),
+        accentHex: '#0369A1',
+      ),
+    ];
+
+    final emptyMsg = AppTranslations.pick(
+      activeLang,
+      en: 'No newspaper clippings found.',
+      mr: 'कोणतीही वृत्तपत्र कात्रणे सापडली नाहीत.',
+      hi: 'कोई समाचार पत्र कतरन नहीं मिली।',
     );
+
+    final headers = [
+      AppTranslations.getReportColumn('#', activeLang),
+      AppTranslations.getReportColumn('date', activeLang),
+      AppTranslations.pick(activeLang, en: 'Newspaper & Page', mr: 'वृत्तपत्र व पान क्र.', hi: 'समाचार पत्र एवं पृष्ठ'),
+      AppTranslations.pick(activeLang, en: 'Title & Coverage Summary', mr: 'मथळा व बातमीचा गोषवारा', hi: 'शीर्षक एवं कवरेज सारांश'),
+      AppTranslations.pick(activeLang, en: 'Sentiment', mr: 'सूर / भाव', hi: 'भावना'),
+    ];
+
+    final rowsData = clippings.asMap().entries.map((entry) {
+      final idx = entry.key + 1;
+      final c = entry.value;
+
+      final dateStr = PdfTranslationHelper.parseAndFormatDateString(c.date, activeLang);
+      final newspaperStr = _knownNewspaper(c.newspaper, activeLang) ??
+          PdfTranslationHelper.resolve(textCache, c.newspaper, activeLang);
+
+      String pageStr = '';
+      if (c.pageNumber != null && c.pageNumber!.trim().isNotEmpty) {
+        final formattedPage = _formatPageLabel(c.pageNumber!, activeLang) ??
+            PdfTranslationHelper.resolve(textCache, c.pageNumber!, activeLang);
+        pageStr = ' ($formattedPage)';
+      }
+
+      final titleText = _hasDirectMarathi(c.titleMarathi, activeLang)
+          ? AppTranslations.formatDigits(c.titleMarathi.trim(), activeLang)
+          : PdfTranslationHelper.resolve(
+              textCache,
+              c.title.trim().isNotEmpty ? c.title : c.titleMarathi,
+              activeLang,
+            );
+      final descText = _hasDirectMarathi(c.descriptionMarathi, activeLang)
+          ? AppTranslations.formatDigits(c.descriptionMarathi.trim(), activeLang)
+          : (c.description.trim().isNotEmpty || c.descriptionMarathi.trim().isNotEmpty)
+              ? PdfTranslationHelper.resolve(
+                  textCache,
+                  c.description.trim().isNotEmpty ? c.description : c.descriptionMarathi,
+                  activeLang,
+                )
+              : '';
+      final descPart = (descText.isNotEmpty && descText != '-') ? '\n$descText' : '';
+
+      final sentimentLabel = c.isPositive
+          ? AppTranslations.pick(activeLang, en: 'Positive', mr: 'सकारात्मक', hi: 'सकारात्मक')
+          : AppTranslations.pick(activeLang, en: 'Critical', mr: 'दखलपात्र / नकारात्मक', hi: 'गंभीर / नकारात्मक');
+
+      return [
+        PdfTranslationHelper.formatNumber(idx, activeLang),
+        dateStr,
+        '$newspaperStr$pageStr',
+        '$titleText$descPart',
+        sentimentLabel,
+      ];
+    }).toList();
+
+    final useHarfBuzz = WebReportTheme.needsHarfBuzz(
+      activeLang,
+      [reportTitle, reportSubtitle, ...rowsData.expand((r) => r)],
+    );
+
+    if (!useHarfBuzz) {
+      pdf.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(WebReportTheme.marginPt),
+          header: (pw.Context context) {
+            if (context.pageNumber == 1) return pw.SizedBox.shrink();
+            return WebReportTheme.buildContinuationHeader(
+              context,
+              title: reportTitle,
+              lang: activeLang,
+            );
+          },
+          footer: (pw.Context context) =>
+              WebReportTheme.buildFooter(context, lang: activeLang),
+          build: (pw.Context context) {
+            return [
+              WebReportTheme.buildHeader(
+                title: reportTitle,
+                subtitle: reportSubtitle,
+                dateFormatted: metaLines.isEmpty ? nowStr : null,
+                totalCount: metaLines.isEmpty ? totalCount : null,
+                foundLabel: foundLabel,
+                metaLines: metaLines.isNotEmpty ? metaLines : null,
+                lang: activeLang,
+              ),
+              pw.SizedBox(height: 12),
+
+              // Summary metrics
+              pw.Container(
+                padding: const pw.EdgeInsets.all(10),
+                decoration: pw.BoxDecoration(
+                  color: WebReportTheme.slate50,
+                  borderRadius: pw.BorderRadius.circular(6),
+                  border: pw.Border.all(color: WebReportTheme.slate200, width: 0.8),
+                ),
+                child: pw.Row(
+                  children: [
+                    _buildSummaryItem(kpiItems[0].label, kpiItems[0].value),
+                    _buildSummaryItem(kpiItems[1].label, kpiItems[1].value, highlightColor: PdfColors.green700),
+                    _buildSummaryItem(kpiItems[2].label, kpiItems[2].value, highlightColor: PdfColors.red700),
+                    _buildSummaryItem(kpiItems[3].label, kpiItems[3].value, highlightColor: WebReportTheme.brand700),
+                  ],
+                ),
+              ),
+              pw.SizedBox(height: 12),
+
+              if (clippings.isEmpty)
+                pw.Container(
+                  alignment: pw.Alignment.center,
+                  padding: const pw.EdgeInsets.all(40),
+                  child: pw.Text(
+                    emptyMsg,
+                    style: const pw.TextStyle(fontSize: 11, color: WebReportTheme.slate500),
+                  ),
+                )
+              else
+                pw.TableHelper.fromTextArray(
+                  border: WebReportTheme.tableBorder,
+                  headerCount: 1,
+                  headerStyle: WebReportTheme.tableHeaderStyle,
+                  headerDecoration: WebReportTheme.tableHeaderDecoration,
+                  headerHeight: 22,
+                  cellHeight: 20,
+                  cellAlignment: pw.Alignment.centerLeft,
+                  cellStyle: WebReportTheme.tableCellStyle,
+                  columnWidths: const {
+                    0: pw.FixedColumnWidth(24),
+                    1: pw.FlexColumnWidth(1.6),
+                    2: pw.FlexColumnWidth(2.2),
+                    3: pw.FlexColumnWidth(4.2),
+                    4: pw.FlexColumnWidth(1.4),
+                  },
+                  headers: headers,
+                  data: rowsData,
+                  oddRowDecoration: WebReportTheme.oddRowDecoration,
+                ),
+            ];
+          },
+        ),
+      );
+    }
+
+    Future<List<int>> buildPdfBytes() async {
+      if (!useHarfBuzz) return pdf.save();
+      return WebReportTheme.generateHtmlPdfBytes(
+        title: reportTitle,
+        subtitle: reportSubtitle,
+        dateFormatted: metaLines.isEmpty ? nowStr : null,
+        totalCount: metaLines.isEmpty ? totalCount : null,
+        foundLabel: foundLabel,
+        metaLines: metaLines.isNotEmpty ? metaLines : null,
+        kpiItems: kpiItems,
+        headers: headers,
+        rows: rowsData,
+        columnWidths: const [0.5, 1.6, 2.2, 4.2, 1.4],
+        emptyMessage: emptyMsg,
+        lang: activeLang,
+      );
+    }
 
     final fileName = 'Newspaper_Clippings_Report_${DateFormat('yyyyMMdd').format(DateTime.now())}';
     if (context != null) {
@@ -277,11 +310,11 @@ class NewspaperReportGenerator {
         title: reportTitle,
         subtitle: reportSubtitle,
         fileName: fileName,
-        onBuildPdf: () async => pdf.save(),
+        onBuildPdf: () async => (await buildPdfBytes()) as dynamic,
       );
     } else {
       await Printing.layoutPdf(
-        onLayout: (PdfPageFormat format) async => pdf.save(),
+        onLayout: (PdfPageFormat format) async => (await buildPdfBytes()) as dynamic,
         name: '$fileName.pdf',
       );
     }

@@ -301,19 +301,15 @@ class DiaryReportGenerator {
           statusStr,
         ];
       });
-      try {
-        return await WebReportTheme.generateHtmlPdfBytes(
-          title: effectiveTitle,
-          subtitle: effectiveSubtitle,
-          dateFormatted: formattedDate,
-          totalCount: total,
-          headers: htmlHeaders,
-          rows: htmlRows,
-          lang: activeLang,
-        );
-      } catch (_) {
-        return pdf.save();
-      }
+      return WebReportTheme.generateHtmlPdfBytes(
+        title: effectiveTitle,
+        subtitle: effectiveSubtitle,
+        dateFormatted: formattedDate,
+        totalCount: total,
+        headers: htmlHeaders,
+        rows: htmlRows,
+        lang: activeLang,
+      );
     }
 
     if (context != null) {
@@ -407,7 +403,13 @@ class DiaryReportGenerator {
     final resolvedMeetPerson = PdfTranslationHelper.resolveName(nameCache, task.meetPersonName, activeLang);
     final resolvedStaff = PdfTranslationHelper.resolveName(nameCache, task.assignedStaffName, activeLang);
 
-    pdf.addPage(
+    final useHarfBuzzTask = WebReportTheme.needsHarfBuzz(
+      activeLang,
+      [docketTitle, resolvedTitle, resolvedDesc, resolvedAddress, resolvedOffice, resolvedMeetPerson, resolvedStaff],
+    );
+
+    if (!useHarfBuzzTask) {
+      pdf.addPage(
       pw.MultiPage(
         pageFormat: WebReportTheme.pageFormat,
         margin: WebReportTheme.pageMargin,
@@ -596,6 +598,49 @@ class DiaryReportGenerator {
         },
       ),
     );
+    }
+
+    Future<List<int>> buildTaskBytes() async {
+      if (!useHarfBuzzTask) return pdf.save();
+      final statusDisp = activeLang == 'en' ? statusValue.toUpperCase() : statusValue;
+      final prioDisp = activeLang == 'en' ? priorityValue.toUpperCase() : priorityValue;
+      final assignDisp = activeLang == 'en' ? assignedValue.toUpperCase() : assignedValue;
+      final dueTimeDisp = taskDueTimeStr.isNotEmpty ? taskDueTimeStr : '-';
+      String trRow(String l1, String v1, String l2, String v2) =>
+          '<tr><td style="font-weight:700;background:#F8FAFC;width:22%;">${WebReportTheme.escapeHtml(l1)}</td><td style="width:28%;">${WebReportTheme.escapeHtml(v1)}</td><td style="font-weight:700;background:#F8FAFC;width:22%;">${WebReportTheme.escapeHtml(l2)}</td><td style="width:28%;">${WebReportTheme.escapeHtml(v2)}</td></tr>';
+      final bodyHtml = '''
+        <div class="report-header">
+          <div><h1 class="report-title">${WebReportTheme.escapeHtml(docketTitle)}</h1><p class="report-subtitle">${WebReportTheme.escapeHtml(docketSubtitle)}</p></div>
+          <div class="meta-col">
+            <div class="meta-line">${WebReportTheme.escapeHtml(formattedDate)}</div>
+            <div class="meta-line">${WebReportTheme.escapeHtml('$taskIdLabel: $taskIdDisplay')}</div>
+          </div>
+        </div>
+        <div class="box-slate" style="border-left:3px solid #0284C7;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <span><strong>${WebReportTheme.escapeHtml(statusLabel)}</strong> <span style="color:#0369A1;font-weight:700;">${WebReportTheme.escapeHtml(statusDisp)}</span></span>
+          <span><strong>${WebReportTheme.escapeHtml(priorityLabel)}</strong> <span style="font-weight:700;">${WebReportTheme.escapeHtml(prioDisp)}</span></span>
+          <span><strong>${WebReportTheme.escapeHtml(assignedToLabel)}</strong> ${WebReportTheme.escapeHtml(assignDisp)}</span>
+        </div>
+        <div class="card">
+          <div class="section-label">${WebReportTheme.escapeHtml(taskTitleHeading)}</div>
+          <div style="font-size:12px;font-weight:700;color:#0F172A;">${WebReportTheme.escapeHtml(resolvedTitle)}</div>
+          ${resolvedDesc.isNotEmpty ? '<div class="section-label" style="margin-top:8px;">${WebReportTheme.escapeHtml(descHeading)}</div><div style="font-size:9.5px;color:#1E293B;white-space:pre-wrap;">${WebReportTheme.escapeHtml(resolvedDesc)}</div>' : ''}
+        </div>
+        <table><tbody>
+          ${trRow(AppTranslations.getReportColumn('due_date', activeLang), taskDueDateStr, AppTranslations.pick(activeLang, en: 'Due Time', mr: 'नियोजित वेळ', hi: 'नियत समय'), dueTimeDisp)}
+          ${trRow(AppTranslations.pick(activeLang, en: 'Location / Address', mr: 'ठिकाण / पत्ता', hi: 'स्थान / पता'), resolvedAddress, AppTranslations.pick(activeLang, en: 'Office', mr: 'कार्यालय', hi: 'कार्यालय'), resolvedOffice)}
+          ${trRow(AppTranslations.pick(activeLang, en: 'Person to Meet', mr: 'भेटण्याची व्यक्ती', hi: 'मिलने वाले व्यक्ति'), resolvedMeetPerson, AppTranslations.pick(activeLang, en: 'Assigned Staff', mr: 'नियुक्त कर्मचारी', hi: 'नियुक्त कर्मचारी'), resolvedStaff)}
+        </tbody></table>
+        <div class="report-footer">${WebReportTheme.escapeHtml(AppTranslations.formatDigits(AppTranslations.t('common.generated_by', lang: activeLang), activeLang))}</div>
+      ''';
+      return WebReportTheme.generateCustomHtmlPdfBytes(
+        bodyHtml: bodyHtml,
+        lang: activeLang,
+        fallbackTitle: docketTitle,
+        fallbackSubtitle: '$taskIdLabel: $taskIdDisplay',
+        fallbackLines: [resolvedTitle, if (resolvedDesc.isNotEmpty) resolvedDesc, '$resolvedAddress | $resolvedOffice'],
+      );
+    }
 
     final fileName = 'Task_Docket_${task.id}';
     if (context != null) {
@@ -605,11 +650,11 @@ class DiaryReportGenerator {
         title: docketTitle,
         subtitle: '${AppTranslations.pick(activeLang, en: 'ID:', mr: 'क्र.:', hi: 'आईडी:')} $taskIdDisplay',
         fileName: fileName,
-        onBuildPdf: () async => pdf.save(),
+        onBuildPdf: () async => (await buildTaskBytes()) as dynamic,
       );
     } else {
       await Printing.layoutPdf(
-        onLayout: (PdfPageFormat format) async => pdf.save(),
+        onLayout: (PdfPageFormat format) async => (await buildTaskBytes()) as dynamic,
         name: '$fileName.pdf',
       );
     }

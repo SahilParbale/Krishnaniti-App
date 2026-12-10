@@ -109,7 +109,112 @@ class SocialAnalyticsReportGenerator {
       metaLines.add('$foundLabel: ${PdfTranslationHelper.formatNumber(posts.length, activeLang)}');
     }
 
-    pdf.addPage(
+    final kpiItems = [
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Total Reach', mr: 'एकूण पोहोच (Reach)', hi: 'कुल पहुंच (Reach)'),
+        value: PdfTranslationHelper.formatNumber(summary.totalReach.toLocaleString(), activeLang),
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Total Likes', mr: 'एकूण लाईक्स', hi: 'कुल लाइक्स'),
+        value: PdfTranslationHelper.formatNumber(summary.totalLikes.toLocaleString(), activeLang),
+        accentHex: '#BE185D',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Comments', mr: 'प्रतिक्रिया (Comments)', hi: 'टिप्पणियां (Comments)'),
+        value: PdfTranslationHelper.formatNumber(summary.totalComments.toLocaleString(), activeLang),
+        accentHex: '#0369A1',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Shares', mr: 'शेअर्स', hi: 'शेयर'),
+        value: PdfTranslationHelper.formatNumber(summary.totalShares.toLocaleString(), activeLang),
+        accentHex: '#15803D',
+      ),
+    ];
+
+    final emptyMsg = AppTranslations.pick(
+      activeLang,
+      en: 'No social media post records found.',
+      mr: 'कोणत्याही सोशल मीडिया पोस्टची नोंद आढळली नाही.',
+      hi: 'कोई सोशल मीडिया पोस्ट रिकॉर्ड नहीं मिला।',
+    );
+
+    final postHeaders = [
+      AppTranslations.getReportColumn('#', activeLang),
+      AppTranslations.getReportColumn('date', activeLang),
+      AppTranslations.pick(activeLang, en: 'Platform', mr: 'माध्यम', hi: 'प्लेटफ़ॉर्म'),
+      AppTranslations.pick(activeLang, en: 'Post Content & Updates', mr: 'पोस्ट मजकूर व माहिती', hi: 'पोस्ट सामग्री एवं अपडेट'),
+      AppTranslations.pick(activeLang, en: 'Reach', mr: 'पोहोच', hi: 'पहुंच'),
+      AppTranslations.pick(activeLang, en: 'Eng. %', mr: 'प्रतिसाद %', hi: 'सहभागिता %'),
+    ];
+
+    final postRows = posts.asMap().entries.map((entry) {
+      final idx = entry.key + 1;
+      final p = entry.value;
+      final dateStr = PdfTranslationHelper.parseAndFormatDateString(p.date, activeLang);
+      final platformStr = _knownPlatform(p.platform, activeLang) ??
+          PdfTranslationHelper.resolve(textCache, p.platform, activeLang);
+      final contentStr = _hasDirectMarathi(p.contentMarathi, activeLang)
+          ? AppTranslations.formatDigits(_sanitizeForPdf(p.contentMarathi), activeLang)
+          : PdfTranslationHelper.resolve(
+              textCache,
+              _sanitizeForPdf(p.content.trim().isNotEmpty ? p.content : p.contentMarathi),
+              activeLang,
+            );
+      final reachStr = PdfTranslationHelper.formatNumber(p.reach.toLocaleString(), activeLang);
+      final engStr = '${PdfTranslationHelper.formatNumber(p.engagementRate.toStringAsFixed(1), activeLang)}%';
+      return [
+        PdfTranslationHelper.formatNumber(idx, activeLang),
+        dateStr,
+        platformStr,
+        contentStr,
+        reachStr,
+        engStr,
+      ];
+    }).toList();
+
+    final bdayHeaders = [
+      AppTranslations.getReportColumn('#', activeLang),
+      AppTranslations.getReportColumn('name', activeLang),
+      AppTranslations.getReportColumn('mobile', activeLang),
+      AppTranslations.getReportColumn('area', activeLang),
+      AppTranslations.pick(activeLang, en: 'Booth / Age', mr: 'बूथ / वय', hi: 'बूथ / आयु'),
+    ];
+
+    final bdayRows = birthdays.asMap().entries.map((entry) {
+      final idx = entry.key + 1;
+      final b = entry.value;
+      final voterName = _hasDirectMarathi(b.nameMarathi, activeLang)
+          ? AppTranslations.formatDigits(b.nameMarathi.trim(), activeLang)
+          : PdfTranslationHelper.resolveName(nameCache, b.displayName, activeLang);
+      final mobileStr = b.mobile.trim().isNotEmpty
+          ? PdfTranslationHelper.formatNumber(b.mobile.trim(), activeLang)
+          : '-';
+      final areaStr = _resolveArea(b.area, textCache, activeLang);
+      final boothPrefix = AppTranslations.pick(activeLang, en: 'Booth', mr: 'बूथ', hi: 'बूथ');
+      final ageSuffix = AppTranslations.pick(activeLang, en: 'yrs', mr: 'वर्षे', hi: 'वर्ष');
+      final boothAge =
+          '$boothPrefix ${PdfTranslationHelper.formatNumber(b.boothNumber, activeLang)} • ${PdfTranslationHelper.formatNumber(b.age, activeLang)} $ageSuffix';
+      return [
+        PdfTranslationHelper.formatNumber(idx, activeLang),
+        voterName,
+        mobileStr,
+        areaStr,
+        boothAge,
+      ];
+    }).toList();
+
+    final useHarfBuzz = WebReportTheme.needsHarfBuzz(
+      activeLang,
+      [
+        reportTitle,
+        reportSubtitle,
+        ...postRows.expand((r) => r),
+        ...bdayRows.expand((r) => r),
+      ],
+    );
+
+    if (!useHarfBuzz) {
+      pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(WebReportTheme.marginPt),
@@ -283,42 +388,8 @@ class SocialAnalyticsReportGenerator {
                   3: pw.FlexColumnWidth(2.4),
                   4: pw.FlexColumnWidth(1.8),
                 },
-                headers: [
-                  '#',
-                  AppTranslations.getReportColumn('name', activeLang),
-                  AppTranslations.getReportColumn('mobile', activeLang),
-                  AppTranslations.getReportColumn('area', activeLang),
-                  AppTranslations.pick(activeLang, en: 'Booth / Age', mr: 'बूथ / वय', hi: 'बूथ / आयु'),
-                ],
-                data: birthdays.asMap().entries.map((entry) {
-                  final idx = entry.key + 1;
-                  final b = entry.value;
-                  final voterName = _hasDirectMarathi(b.nameMarathi, activeLang)
-                      ? AppTranslations.formatDigits(b.nameMarathi.trim(), activeLang)
-                      : PdfTranslationHelper.resolveName(
-                          nameCache,
-                          b.displayName,
-                          activeLang,
-                        );
-                  final mobileStr = b.mobile.trim().isNotEmpty
-                      ? PdfTranslationHelper.formatNumber(b.mobile.trim(), activeLang)
-                      : '-';
-                  final areaStr = _resolveArea(b.area, textCache, activeLang);
-                  final boothPrefix =
-                      AppTranslations.pick(activeLang, en: 'Booth', mr: 'बूथ', hi: 'बूथ');
-                  final ageSuffix =
-                      AppTranslations.pick(activeLang, en: 'yrs', mr: 'वर्षे', hi: 'वर्ष');
-                  final boothAge =
-                      '$boothPrefix ${PdfTranslationHelper.formatNumber(b.boothNumber, activeLang)} • ${PdfTranslationHelper.formatNumber(b.age, activeLang)} $ageSuffix';
-
-                  return [
-                    PdfTranslationHelper.formatNumber(idx, activeLang),
-                    voterName,
-                    mobileStr,
-                    areaStr,
-                    boothAge,
-                  ];
-                }).toList(),
+                headers: bdayHeaders,
+                data: bdayRows,
                 oddRowDecoration: WebReportTheme.oddRowDecoration,
               ),
             ],
@@ -326,6 +397,69 @@ class SocialAnalyticsReportGenerator {
         },
       ),
     );
+    }
+
+    Future<List<int>> buildPdfBytes() async {
+      if (!useHarfBuzz) return pdf.save();
+      if (birthdays.isEmpty) {
+        return WebReportTheme.generateHtmlPdfBytes(
+          title: reportTitle,
+          subtitle: reportSubtitle,
+          dateFormatted: metaLines.isEmpty ? nowStr : null,
+          totalCount: metaLines.isEmpty ? posts.length : null,
+          foundLabel: foundLabel,
+          metaLines: metaLines.isNotEmpty ? metaLines : null,
+          kpiItems: kpiItems,
+          headers: postHeaders,
+          rows: postRows,
+          columnWidths: const [0.5, 1.8, 1.6, 4.2, 1.6, 1.6],
+          emptyMessage: emptyMsg,
+          lang: activeLang,
+        );
+      }
+      final datePrefix = AppTranslations.pick(activeLang, en: 'Date:', mr: 'दिनांक:', hi: 'दिनांक:');
+      final metaHtml = metaLines.isNotEmpty
+          ? metaLines.map((l) => '<div class="meta-line">${WebReportTheme.escapeHtml(l)}</div>').join()
+          : '<div class="meta-line">${WebReportTheme.escapeHtml(datePrefix)} ${WebReportTheme.escapeHtml(nowStr)}</div>'
+              '<div class="meta-line">${WebReportTheme.escapeHtml(foundLabel)}: ${WebReportTheme.escapeHtml(PdfTranslationHelper.formatNumber(posts.length, activeLang))}</div>';
+      final kpiHtml = kpiItems
+          .map((k) => '<div class="kpi-card"><div class="kpi-label">${WebReportTheme.escapeHtml(k.label)}</div><div class="kpi-val" style="color:${k.accentHex ?? '#0F172A'}">${WebReportTheme.escapeHtml(k.value)}</div></div>')
+          .join();
+      final pTh = postHeaders.map((h) => '<th>${WebReportTheme.escapeHtml(h)}</th>').join();
+      final pTr = List.generate(
+        postRows.length,
+        (i) => '<tr${i.isOdd ? ' class="alt"' : ''}>${postRows[i].map((c) => '<td>${WebReportTheme.escapeHtml(c).replaceAll('\n', '<br>')}</td>').join()}</tr>',
+      ).join();
+      final bTh = bdayHeaders.map((h) => '<th>${WebReportTheme.escapeHtml(h)}</th>').join();
+      final bTr = List.generate(
+        bdayRows.length,
+        (i) => '<tr${i.isOdd ? ' class="alt"' : ''}>${bdayRows[i].map((c) => '<td>${WebReportTheme.escapeHtml(c)}</td>').join()}</tr>',
+      ).join();
+      final bdaySectionTitle = AppTranslations.pick(
+        activeLang,
+        en: 'UPCOMING VOTER BIRTHDAYS',
+        mr: 'आगामी मतदार वाढदिवस सूची',
+        hi: 'आगामी मतदाता जन्मदिन सूची',
+      );
+      final bodyHtml = '''
+        <div class="report-header">
+          <div><h1 class="report-title">${WebReportTheme.escapeHtml(reportTitle)}</h1><p class="report-subtitle">${WebReportTheme.escapeHtml(reportSubtitle)}</p></div>
+          <div class="meta-col">$metaHtml</div>
+        </div>
+        <div class="kpi-grid">$kpiHtml</div>
+        ${posts.isEmpty ? '<div class="box-slate" style="text-align:center;padding:28px;">${WebReportTheme.escapeHtml(emptyMsg)}</div>' : '<table><thead><tr>$pTh</tr></thead><tbody>$pTr</tbody></table>'}
+        <div style="margin-top:16px;margin-bottom:6px;font-weight:700;font-size:10px;color:#0369A1;">${WebReportTheme.escapeHtml(bdaySectionTitle)}</div>
+        <table><thead><tr>$bTh</tr></thead><tbody>$bTr</tbody></table>
+        <div class="report-footer">${WebReportTheme.escapeHtml(AppTranslations.formatDigits(AppTranslations.t('common.generated_by', lang: activeLang), activeLang))}</div>
+      ''';
+      return WebReportTheme.generateCustomHtmlPdfBytes(
+        bodyHtml: bodyHtml,
+        lang: activeLang,
+        fallbackTitle: reportTitle,
+        fallbackSubtitle: reportSubtitle,
+        fallbackLines: [...postRows.map((r) => r.join(' | ')), ...bdayRows.map((r) => r.join(' | '))],
+      );
+    }
 
     final fileName = 'Social_Analytics_Report_${DateFormat('yyyyMMdd').format(DateTime.now())}';
     if (context != null) {
@@ -335,11 +469,11 @@ class SocialAnalyticsReportGenerator {
         title: reportTitle,
         subtitle: reportSubtitle,
         fileName: fileName,
-        onBuildPdf: () async => pdf.save(),
+        onBuildPdf: () async => (await buildPdfBytes()) as dynamic,
       );
     } else {
       await Printing.layoutPdf(
-        onLayout: (PdfPageFormat format) async => pdf.save(),
+        onLayout: (PdfPageFormat format) async => (await buildPdfBytes()) as dynamic,
         name: '$fileName.pdf',
       );
     }

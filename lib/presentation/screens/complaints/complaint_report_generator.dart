@@ -303,20 +303,18 @@ class ComplaintReportGenerator {
         return ['$dateStr\n$timeStr', citizenInfo, titleInfo, area, staff, status];
       }).toList();
 
-      try {
-        return await WebReportTheme.generateHtmlPdfBytes(
-          title: resolvedTitle,
-          subtitle: resolvedSubtitle,
-          dateFormatted: formattedDate,
-          totalCount: total,
-          headers: htmlHeaders,
-          rows: htmlRows,
-          summaryText: activeFilters.isNotEmpty ? activeFilters.join('  |  ') : null,
-          lang: activeLang,
-        );
-      } catch (_) {
-        return pdf.save();
-      }
+      return WebReportTheme.generateHtmlPdfBytes(
+        title: resolvedTitle,
+        subtitle: resolvedSubtitle,
+        dateFormatted: formattedDate,
+        totalCount: total,
+        headers: htmlHeaders,
+        rows: htmlRows,
+        columnWidths: const [1.5, 1.8, 2.2, 1.8, 1.6, 1.1],
+        columnAlignments: const ['left', 'left', 'left', 'left', 'left', 'center'],
+        summaryText: activeFilters.isNotEmpty ? activeFilters.join('  |  ') : null,
+        lang: activeLang,
+      );
     }
 
     if (context != null) {
@@ -458,7 +456,13 @@ class ComplaintReportGenerator {
       activeLang,
     );
 
-    pdf.addPage(
+    final useHarfBuzzDocket = WebReportTheme.needsHarfBuzz(
+      activeLang,
+      [docketTitle, citizenName, staffName, locationText, titleText, descText, statusLabel, categoryLabel],
+    );
+
+    if (!useHarfBuzzDocket) {
+      pdf.addPage(
       pw.Page(
         pageFormat: WebReportTheme.pageFormat,
         margin: WebReportTheme.pageMargin,
@@ -647,6 +651,55 @@ class ComplaintReportGenerator {
         },
       ),
     );
+    }
+
+    Future<List<int>> buildDocketBytes() async {
+      if (!useHarfBuzzDocket) return pdf.save();
+      final statusDisplay = activeLang == 'en' ? statusLabel.toUpperCase() : statusLabel;
+      final catDisplay = activeLang == 'en' ? categoryLabel.toUpperCase() : categoryLabel;
+      final bodyHtml = '''
+        <div class="report-header">
+          <div>
+            <div style="font-size:9px;color:#64748B;">${WebReportTheme.escapeHtml(systemTitle)}</div>
+            <h1 class="report-title">${WebReportTheme.escapeHtml(docketTitle)}</h1>
+            <p class="report-subtitle">${WebReportTheme.escapeHtml(docketSubtitle)}</p>
+          </div>
+          <div class="meta-col">
+            <span class="badge badge-blue">${WebReportTheme.escapeHtml(ticketId)}</span>
+            <div class="meta-line" style="margin-top:4px;">${WebReportTheme.escapeHtml('$datePrefix $createdDateFormatted')}</div>
+          </div>
+        </div>
+        <div class="box-slate" style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:10px;font-weight:700;color:#0369A1;">${WebReportTheme.escapeHtml('$statusPrefix $statusDisplay')}</span>
+          <span style="font-size:9.5px;font-weight:700;color:#334155;">${WebReportTheme.escapeHtml('$categoryPrefix $catDisplay')}</span>
+        </div>
+        <div class="card">
+          <div class="section-label">${WebReportTheme.escapeHtml(citizenInfoHeading)}</div>
+          <div class="grid-2" style="margin-bottom:0;">
+            <div><strong>${WebReportTheme.escapeHtml(nameLabel)}</strong> ${WebReportTheme.escapeHtml(citizenName)}</div>
+            <div><strong>${WebReportTheme.escapeHtml(mobileLabel)}</strong> ${WebReportTheme.escapeHtml(citizenMobile)}</div>
+            <div><strong>${WebReportTheme.escapeHtml(locationLabel)}</strong> ${WebReportTheme.escapeHtml(locationText)}</div>
+            <div><strong>${WebReportTheme.escapeHtml(assignedLabel)}</strong> ${WebReportTheme.escapeHtml(staffName)}</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="section-label">${WebReportTheme.escapeHtml(subjectDescHeading)}</div>
+          <div style="font-size:11px;font-weight:700;color:#0F172A;margin-bottom:4px;">${WebReportTheme.escapeHtml(titleText)}</div>
+          <div style="font-size:9.5px;color:#1E293B;line-height:1.5;white-space:pre-wrap;">${WebReportTheme.escapeHtml(descText)}</div>
+        </div>
+        <div class="report-footer" style="display:flex;justify-content:space-between;">
+          <span>${WebReportTheme.escapeHtml(generatedByText)}</span>
+          <span>${WebReportTheme.escapeHtml('$datePrefix $formattedDate')}</span>
+        </div>
+      ''';
+      return WebReportTheme.generateCustomHtmlPdfBytes(
+        bodyHtml: bodyHtml,
+        lang: activeLang,
+        fallbackTitle: docketTitle,
+        fallbackSubtitle: ticketId,
+        fallbackLines: ['$nameLabel $citizenName', '$locationLabel $locationText', titleText, descText],
+      );
+    }
 
     final docketLabel = AppTranslations.pick(
       activeLang,
@@ -662,11 +715,11 @@ class ComplaintReportGenerator {
         title: docketLabel,
         subtitle: ticketId,
         fileName: fileName,
-        onBuildPdf: () async => pdf.save(),
+        onBuildPdf: () async => (await buildDocketBytes()) as dynamic,
       );
     } else {
       await Printing.layoutPdf(
-        onLayout: (PdfPageFormat format) async => pdf.save(),
+        onLayout: (PdfPageFormat format) async => (await buildDocketBytes()) as dynamic,
         name: '$fileName.pdf',
       );
     }

@@ -373,19 +373,16 @@ class SadasyaReportGenerator {
           dateFormatted,
         ];
       }).toList();
-      try {
-        return await WebReportTheme.generateHtmlPdfBytes(
-          title: reportTitle,
-          subtitle: reportSubtitle,
-          dateFormatted: PdfTranslationHelper.formatDateTime(DateTime.now(), activeLang),
-          totalCount: members.length,
-          headers: htmlHeaders,
-          rows: htmlRows,
-          lang: activeLang,
-        );
-      } catch (_) {
-        return pdf.save();
-      }
+      return WebReportTheme.generateHtmlPdfBytes(
+        title: reportTitle,
+        subtitle: reportSubtitle,
+        dateFormatted: PdfTranslationHelper.formatDateTime(DateTime.now(), activeLang),
+        totalCount: members.length,
+        headers: htmlHeaders,
+        rows: htmlRows,
+        format: WebReportTheme.landscapePageFormat,
+        lang: activeLang,
+      );
     }
 
     if (context != null) {

@@ -112,6 +112,19 @@ class WebReportTheme {
     return (regB64: _cachedDevRegB64!, boldB64: _cachedDevBoldB64!);
   }
 
+  /// Checks whether HarfBuzz shaping is required (Marathi/Hindi active language
+  /// OR any dynamic string contains Devanagari characters).
+  static bool needsHarfBuzz(String lang, [Iterable<String?> texts = const []]) {
+    if (lang == 'mr' || lang == 'hi') return true;
+    final devRegex = RegExp(r'[\u0900-\u097F]');
+    for (final t in texts) {
+      if (t != null && devRegex.hasMatch(t)) return true;
+    }
+    return false;
+  }
+
+  static String escapeHtml(String input) => _escapeHtml(input);
+
   static String _escapeHtml(String input) {
     return input
         .replaceAll('&', '&amp;')
@@ -121,9 +134,9 @@ class WebReportTheme {
         .replaceAll("'", '&#39;');
   }
 
-  /// Generates a PDF using the platform's native Chromium/WebView2 HarfBuzz engine
-  /// via [Printing.convertHtml], guaranteeing 100% accurate Devanagari (Marathi & Hindi)
-  /// text shaping, matra positioning, conjuncts (जोडाक्षरे), and selectable/copyable text.
+  /// Generates a PDF using the platform's native Chromium/WebView HarfBuzz engine
+  /// (Edge/Chrome on Windows, WebView on Android/iOS, Skia/HarfBuzz TextPainter on Web & fallback),
+  /// guaranteeing 100% accurate Devanagari (Marathi & Hindi) vyanjans, matras, and conjuncts.
   static Future<Uint8List> generateHtmlPdfBytes({
     required String title,
     required String subtitle,
@@ -131,16 +144,22 @@ class WebReportTheme {
     int? totalCount,
     String? foundLabel,
     List<String>? metaLines,
+    List<ReportKpiItem>? kpiItems,
     required List<String> headers,
     required List<List<String>> rows,
+    List<double>? columnWidths,
+    List<String>? columnAlignments,
     String? summaryText,
+    String? emptyMessage,
     String lang = 'en',
     PdfPageFormat? format,
   }) async {
     final fonts = await _getDevanagariFontBase64();
     final pageFmt = format ?? pageFormat;
+    final isLandscape = pageFmt.width > pageFmt.height;
     final datePrefix = AppTranslations.pick(lang, en: 'Date:', mr: 'दिनांक:', hi: 'दिनांक:');
     final effectiveFound = foundLabel ?? AppTranslations.pick(lang, en: 'Found', mr: 'एकूण', hi: 'कुल');
+    final generatedBy = AppTranslations.t('common.generated_by', lang: lang);
 
     final metaHtml = StringBuffer();
     if (metaLines != null && metaLines.isNotEmpty) {
@@ -156,17 +175,57 @@ class WebReportTheme {
       }
     }
 
-    final thHtml = headers.map((h) => '<th>${_escapeHtml(h)}</th>').join();
+    final kpiHtml = StringBuffer();
+    if (kpiItems != null && kpiItems.isNotEmpty) {
+      kpiHtml.write('<div class="kpi-grid">');
+      for (final item in kpiItems) {
+        final valColor = item.accentHex ?? '#0F172A';
+        kpiHtml.write(
+          '<div class="kpi-card">'
+          '<div class="kpi-label">${_escapeHtml(AppTranslations.formatDigits(item.label, lang))}</div>'
+          '<div class="kpi-val" style="color: $valColor">${_escapeHtml(AppTranslations.formatDigits(item.value, lang))}</div>'
+          '</div>',
+        );
+      }
+      kpiHtml.write('</div>');
+    }
+
+    final totalFlex = (columnWidths != null && columnWidths.length == headers.length)
+        ? columnWidths.fold<double>(0, (a, b) => a + b)
+        : 0.0;
+
+    final thHtml = StringBuffer();
+    for (int c = 0; c < headers.length; c++) {
+      final align = (columnAlignments != null && c < columnAlignments.length) ? columnAlignments[c] : 'left';
+      final widthStyle = (totalFlex > 0)
+          ? 'width: ${(columnWidths![c] / totalFlex * 100).toStringAsFixed(2)}%; '
+          : '';
+      thHtml.write('<th style="${widthStyle}text-align: $align;">${_escapeHtml(headers[c])}</th>');
+    }
+
     final trHtml = StringBuffer();
     for (int i = 0; i < rows.length; i++) {
       final rowClass = i.isOdd ? ' class="alt"' : '';
-      final tds = rows[i].map((c) => '<td>${_escapeHtml(c)}</td>').join();
+      final tds = StringBuffer();
+      for (int c = 0; c < rows[i].length; c++) {
+        final align = (columnAlignments != null && c < columnAlignments.length) ? columnAlignments[c] : 'left';
+        final cellHtml = _escapeHtml(rows[i][c]).replaceAll('\n', '<br>');
+        tds.write('<td style="text-align: $align;">$cellHtml</td>');
+      }
       trHtml.write('<tr$rowClass>$tds</tr>');
     }
 
     final summaryBlock = (summaryText != null && summaryText.trim().isNotEmpty)
-        ? '<div class="summary">${_escapeHtml(summaryText)}</div>'
+        ? '<div class="summary">${_escapeHtml(AppTranslations.formatDigits(summaryText, lang))}</div>'
         : '';
+
+    final tableOrEmptyBlock = rows.isEmpty && emptyMessage != null && emptyMessage.trim().isNotEmpty
+        ? '<div class="empty-box">${_escapeHtml(emptyMessage)}</div>'
+        : '''
+  <table>
+    <thead><tr>$thHtml</tr></thead>
+    <tbody>$trHtml</tbody>
+  </table>''';
 
     final html = '''
 <!DOCTYPE html>
@@ -174,6 +233,10 @@ class WebReportTheme {
 <head>
 <meta charset="UTF-8">
 <style>
+  @page {
+    size: A4 ${isLandscape ? 'landscape' : 'portrait'};
+    margin: 10mm;
+  }
   @font-face {
     font-family: 'NotoSansDevanagari';
     src: url('data:font/ttf;base64,${fonts.regB64}') format('truetype');
@@ -188,7 +251,7 @@ class WebReportTheme {
   }
   * {
     box-sizing: border-box;
-    font-family: 'NotoSansDevanagari', 'Noto Sans', sans-serif;
+    font-family: 'NotoSansDevanagari', 'Noto Sans Devanagari', 'Kohinoor Devanagari', 'NotoSans', 'Noto Sans', sans-serif;
   }
   body {
     margin: 0;
@@ -218,11 +281,35 @@ class WebReportTheme {
   }
   .meta-col {
     text-align: right;
+    flex-shrink: 0;
+    margin-left: 12px;
   }
   .meta-line {
     font-size: 9.5px;
     color: #64748B;
     margin-bottom: 2px;
+  }
+  .kpi-grid {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .kpi-card {
+    flex: 1;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 6px;
+    padding: 8px 10px;
+  }
+  .kpi-label {
+    font-size: 8.5px;
+    color: #64748B;
+    margin-bottom: 2px;
+  }
+  .kpi-val {
+    font-size: 13px;
+    font-weight: 700;
+    color: #0F172A;
   }
   .summary {
     background: #F0F9FF;
@@ -233,52 +320,216 @@ class WebReportTheme {
     font-size: 10px;
     color: #0C4A6E;
   }
+  .empty-box {
+    text-align: center;
+    padding: 36px 16px;
+    color: #64748B;
+    font-size: 11px;
+    border: 1px dashed #CBD5E1;
+    border-radius: 6px;
+  }
   table {
     width: 100%;
     border-collapse: collapse;
     margin-top: 4px;
+    table-layout: ${totalFlex > 0 ? 'fixed' : 'auto'};
   }
+  thead { display: table-header-group; }
+  tr { page-break-inside: avoid; }
   th {
     background-color: #F8FAFC;
     color: #334155;
     font-weight: 700;
-    font-size: 10px;
+    font-size: 9.5px;
     text-align: left;
-    padding: 7px 8px;
+    padding: 7px 6px;
     border-bottom: 1.5px solid #CBD5E1;
     border-top: 1px solid #E2E8F0;
+    border-left: 0.5px solid #E2E8F0;
+    border-right: 0.5px solid #E2E8F0;
+    word-wrap: break-word;
   }
   td {
-    padding: 6px 8px;
-    border-bottom: 1px solid #E2E8F0;
-    font-size: 10px;
+    padding: 6px 6px;
+    border: 0.5px solid #E2E8F0;
+    font-size: 9.5px;
     color: #1E293B;
     vertical-align: top;
+    word-wrap: break-word;
   }
   tr.alt td {
     background-color: #F8FAFC;
+  }
+  .report-footer {
+    margin-top: 18px;
+    padding-top: 6px;
+    border-top: 0.5px solid #E2E8F0;
+    font-size: 8.5px;
+    color: #94A3B8;
+    font-style: italic;
   }
 </style>
 </head>
 <body>
   <div class="report-header">
     <div>
-      <h1 class="report-title">${_escapeHtml(title)}</h1>
-      <p class="report-subtitle">${_escapeHtml(subtitle)}</p>
+      <h1 class="report-title">${_escapeHtml(AppTranslations.formatDigits(title, lang))}</h1>
+      <p class="report-subtitle">${_escapeHtml(AppTranslations.formatDigits(subtitle, lang))}</p>
     </div>
     <div class="meta-col">
       $metaHtml
     </div>
   </div>
+  $kpiHtml
   $summaryBlock
-  <table>
-    <thead><tr>$thHtml</tr></thead>
-    <tbody>$trHtml</tbody>
-  </table>
+  $tableOrEmptyBlock
+  <div class="report-footer">${_escapeHtml(AppTranslations.formatDigits(generatedBy, lang))}</div>
 </body>
 </html>
 ''';
 
+    return _renderHtmlOrHarfBuzzFallback(
+      html: html,
+      pageFmt: pageFmt,
+      onHarfBuzzFallback: () => _generateHarfBuzzRasterPdfBytes(
+        title: title,
+        subtitle: subtitle,
+        dateFormatted: dateFormatted,
+        totalCount: totalCount,
+        foundLabel: effectiveFound,
+        metaLines: metaLines,
+        kpiItems: kpiItems,
+        headers: headers,
+        rows: rows,
+        columnWidths: columnWidths,
+        columnAlignments: columnAlignments,
+        summaryText: summaryText,
+        emptyMessage: emptyMessage,
+        lang: lang,
+        format: pageFmt,
+      ),
+    );
+  }
+
+  /// Generates a custom HTML-styled PDF (for single-item dockets, slips, flyers,
+  /// letters, Ahwal, and custom card reports) with guaranteed Devanagari HarfBuzz shaping.
+  static Future<Uint8List> generateCustomHtmlPdfBytes({
+    required String bodyHtml,
+    String extraCss = '',
+    String lang = 'en',
+    PdfPageFormat? format,
+    String? fallbackTitle,
+    String? fallbackSubtitle,
+    List<String>? fallbackLines,
+  }) async {
+    final fonts = await _getDevanagariFontBase64();
+    final pageFmt = format ?? pageFormat;
+    final isLandscape = pageFmt.width > pageFmt.height;
+
+    final html = '''
+<!DOCTYPE html>
+<html lang="${_escapeHtml(lang)}">
+<head>
+<meta charset="UTF-8">
+<style>
+  @page {
+    size: A4 ${isLandscape ? 'landscape' : 'portrait'};
+    margin: 10mm;
+  }
+  @font-face {
+    font-family: 'NotoSansDevanagari';
+    src: url('data:font/ttf;base64,${fonts.regB64}') format('truetype');
+    font-weight: 400;
+    font-style: normal;
+  }
+  @font-face {
+    font-family: 'NotoSansDevanagari';
+    src: url('data:font/ttf;base64,${fonts.boldB64}') format('truetype');
+    font-weight: 700;
+    font-style: normal;
+  }
+  * {
+    box-sizing: border-box;
+    font-family: 'NotoSansDevanagari', 'Noto Sans Devanagari', 'Kohinoor Devanagari', 'NotoSans', 'Noto Sans', sans-serif;
+  }
+  body {
+    margin: 0;
+    padding: 0;
+    color: #1E293B;
+    font-size: 10.5px;
+    line-height: 1.45;
+  }
+  .report-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    border-bottom: 2px solid #0284C7;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+  }
+  .report-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #0369A1;
+    margin: 0 0 3px 0;
+  }
+  .report-subtitle {
+    font-size: 11px;
+    color: #64748B;
+    margin: 0;
+  }
+  .meta-col { text-align: right; flex-shrink: 0; margin-left: 12px; }
+  .meta-line { font-size: 9.5px; color: #64748B; margin-bottom: 2px; }
+  .kpi-grid { display: flex; gap: 8px; margin-bottom: 12px; }
+  .kpi-card { flex: 1; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 8px 10px; }
+  .kpi-label { font-size: 8.5px; color: #64748B; margin-bottom: 2px; }
+  .kpi-val { font-size: 13px; font-weight: 700; color: #0F172A; }
+  .card { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; page-break-inside: avoid; }
+  .box-slate { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; page-break-inside: avoid; }
+  .box-blue { background: #F0F9FF; border: 1px solid #BAE6FD; border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; page-break-inside: avoid; }
+  .box-green { background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; page-break-inside: avoid; }
+  .section-label { font-size: 8.5px; font-weight: 700; color: #0369A1; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 4px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 8.5px; font-weight: 700; border: 1px solid #CBD5E1; background: #F8FAFC; color: #334155; }
+  .badge-blue { background: #E0F2FE; border-color: #BAE6FD; color: #0369A1; }
+  .badge-green { background: #DCFCE7; border-color: #BBF7D0; color: #166534; }
+  .badge-amber { background: #FEF3C7; border-color: #FDE68A; color: #92400E; }
+  .sig-row { display: flex; justify-content: flex-end; margin-top: 26px; page-break-inside: avoid; }
+  .sig-box { border-top: 1px solid #94A3B8; padding-top: 4px; min-width: 170px; text-align: center; font-size: 9px; color: #475569; }
+  .report-footer { margin-top: 18px; padding-top: 6px; border-top: 0.5px solid #E2E8F0; font-size: 8.5px; color: #94A3B8; font-style: italic; }
+  table { width: 100%; border-collapse: collapse; margin-top: 4px; }
+  th { background-color: #F8FAFC; color: #334155; font-weight: 700; font-size: 9.5px; text-align: left; padding: 7px 6px; border: 0.5px solid #E2E8F0; }
+  td { padding: 6px; border: 0.5px solid #E2E8F0; font-size: 9.5px; color: #1E293B; vertical-align: top; }
+  tr.alt td { background-color: #F8FAFC; }
+  $extraCss
+</style>
+</head>
+<body>
+  $bodyHtml
+</body>
+</html>
+''';
+
+    return _renderHtmlOrHarfBuzzFallback(
+      html: html,
+      pageFmt: pageFmt,
+      onHarfBuzzFallback: () => _generateHarfBuzzRasterPdfBytes(
+        title: fallbackTitle ?? 'Report',
+        subtitle: fallbackSubtitle ?? '',
+        foundLabel: AppTranslations.pick(lang, en: 'Found', mr: 'एकूण', hi: 'कुल'),
+        headers: const ['Details'],
+        rows: (fallbackLines ?? const []).map((l) => [l]).toList(),
+        lang: lang,
+        format: pageFmt,
+      ),
+    );
+  }
+
+  static Future<Uint8List> _renderHtmlOrHarfBuzzFallback({
+    required String html,
+    required PdfPageFormat pageFmt,
+    required Future<Uint8List> Function() onHarfBuzzFallback,
+  }) async {
     if (!kIsWeb && Platform.isWindows) {
       final tempDir = await File('${Platform.environment['TEMP'] ?? '.'}\\ns_pdf_${DateTime.now().microsecondsSinceEpoch}').parent.create(recursive: true);
       final stamp = DateTime.now().microsecondsSinceEpoch;
@@ -286,13 +537,6 @@ class WebReportTheme {
       final pdfFile = File('${tempDir.path}\\ns_report_$stamp.pdf');
       try {
         await htmlFile.writeAsString(html, flush: true);
-        final isLandscape = pageFmt.width > pageFmt.height;
-        final htmlWithPage = html.replaceFirst(
-          '</style>',
-          '@page { size: A4 ${isLandscape ? 'landscape' : 'portrait'}; margin: 10mm; }\n</style>',
-        );
-        await htmlFile.writeAsString(htmlWithPage, flush: true);
-
         final edgePaths = [
           r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
           r'C:\Program Files\Microsoft\Edge\Application\msedge.exe',
@@ -316,35 +560,36 @@ class WebReportTheme {
             Uri.file(htmlFile.path).toString(),
           ]);
           if (res.exitCode == 0 && await pdfFile.exists()) {
-            return await pdfFile.readAsBytes();
+            final bytes = await pdfFile.readAsBytes();
+            if (bytes.isNotEmpty) return bytes;
           }
         }
+      } catch (_) {
+        // Fall through to HarfBuzz raster PDF generator
       } finally {
         if (await htmlFile.exists()) await htmlFile.delete().catchError((_) => htmlFile);
         if (await pdfFile.exists()) await pdfFile.delete().catchError((_) => pdfFile);
       }
+      return onHarfBuzzFallback();
     }
 
     if (kIsWeb) {
-      return _generateHarfBuzzRasterPdfBytes(
-        title: title,
-        subtitle: subtitle,
-        dateFormatted: dateFormatted,
-        totalCount: totalCount,
-        foundLabel: effectiveFound,
-        metaLines: metaLines,
-        headers: headers,
-        rows: rows,
-        summaryText: summaryText,
-        lang: lang,
-        format: pageFmt,
-      );
+      return onHarfBuzzFallback();
     }
 
-    return Printing.convertHtml(
-      html: html,
-      format: pageFmt,
-    );
+    // Android / iOS / macOS / Linux: Try native WebView convertHtml first (with 0 PrintAttributes
+    // margins so CSS @page { margin: 10mm; } controls spacing without Android marginLeft bug),
+    // and fall back to Skia/HarfBuzz TextPainter raster PDF (NEVER raw unshaped pw.Text!).
+    try {
+      final converted = await Printing.convertHtml(
+        html: html,
+        format: PdfPageFormat(pageFmt.width, pageFmt.height),
+      );
+      if (converted.isNotEmpty) return converted;
+    } catch (_) {
+      // Fall back to Skia/HarfBuzz TextPainter rendering
+    }
+    return onHarfBuzzFallback();
   }
 
   /// Renders a single string using Flutter's native Skia/HarfBuzz [m.TextPainter]
@@ -362,6 +607,8 @@ class WebReportTheme {
       text: m.TextSpan(
         text: text.isEmpty ? ' ' : text,
         style: m.TextStyle(
+          fontFamily: 'NotoSansDevanagari',
+          fontFamilyFallback: const ['NotoSans'],
           fontSize: fontSize,
           fontWeight: fontWeight,
           color: color,
@@ -386,6 +633,42 @@ class WebReportTheme {
     return pw.MemoryImage(byteData!.buffer.asUint8List());
   }
 
+  static Future<Uint8List> generateHarfBuzzTablePdfBytes({
+    required String title,
+    required String subtitle,
+    String? dateFormatted,
+    int? totalCount,
+    String foundLabel = 'Found',
+    List<String>? metaLines,
+    List<ReportKpiItem>? kpiItems,
+    required List<String> headers,
+    required List<List<String>> rows,
+    List<double>? columnWidths,
+    List<String>? columnAlignments,
+    String? summaryText,
+    String? emptyMessage,
+    String lang = 'en',
+    PdfPageFormat? format,
+  }) {
+    return _generateHarfBuzzRasterPdfBytes(
+      title: title,
+      subtitle: subtitle,
+      dateFormatted: dateFormatted,
+      totalCount: totalCount,
+      foundLabel: foundLabel,
+      metaLines: metaLines,
+      kpiItems: kpiItems,
+      headers: headers,
+      rows: rows,
+      columnWidths: columnWidths,
+      columnAlignments: columnAlignments,
+      summaryText: summaryText,
+      emptyMessage: emptyMessage,
+      lang: lang,
+      format: format ?? pageFormat,
+    );
+  }
+
   static Future<Uint8List> _generateHarfBuzzRasterPdfBytes({
     required String title,
     required String subtitle,
@@ -393,24 +676,29 @@ class WebReportTheme {
     int? totalCount,
     required String foundLabel,
     List<String>? metaLines,
+    List<ReportKpiItem>? kpiItems,
     required List<String> headers,
     required List<List<String>> rows,
+    List<double>? columnWidths,
+    List<String>? columnAlignments,
     String? summaryText,
+    String? emptyMessage,
     required String lang,
     required PdfPageFormat format,
   }) async {
-    final doc = pw.Document();
+    final pdfTheme = await getTheme();
+    final doc = pw.Document(theme: pdfTheme);
     final usableWidth = format.availableWidth - (marginPt * 2);
 
     final titleImg = await _renderShapedText(
-      title,
+      AppTranslations.formatDigits(title, lang),
       fontSize: 16,
       maxWidth: usableWidth * 0.65,
       fontWeight: m.FontWeight.bold,
       color: const m.Color(0xFF0369A1),
     );
     final subtitleImg = await _renderShapedText(
-      subtitle,
+      AppTranslations.formatDigits(subtitle, lang),
       fontSize: 10,
       maxWidth: usableWidth * 0.65,
       color: const m.Color(0xFF64748B),
@@ -438,31 +726,108 @@ class WebReportTheme {
           )
         : null;
 
+    final kpiRendered = <({pw.MemoryImage label, pw.MemoryImage value})>[];
+    if (kpiItems != null && kpiItems.isNotEmpty) {
+      final cardW = (usableWidth / kpiItems.length) - 16;
+      for (final item in kpiItems) {
+        final lblImg = await _renderShapedText(
+          AppTranslations.formatDigits(item.label, lang),
+          fontSize: 8,
+          maxWidth: cardW,
+          color: const m.Color(0xFF64748B),
+        );
+        final parsedColor = item.accentHex != null
+            ? m.Color(int.parse(item.accentHex!.replaceFirst('#', '0xFF')))
+            : const m.Color(0xFF0F172A);
+        final valImg = await _renderShapedText(
+          AppTranslations.formatDigits(item.value, lang),
+          fontSize: 11.5,
+          maxWidth: cardW,
+          fontWeight: m.FontWeight.bold,
+          color: parsedColor,
+        );
+        kpiRendered.add((label: lblImg, value: valImg));
+      }
+    }
+
+    final summaryImg = (summaryText != null && summaryText.trim().isNotEmpty)
+        ? await _renderShapedText(
+            AppTranslations.formatDigits(summaryText, lang),
+            fontSize: 9,
+            maxWidth: usableWidth - 20,
+            color: const m.Color(0xFF0C4A6E),
+          )
+        : null;
+
+    final emptyImg = (rows.isEmpty && emptyMessage != null && emptyMessage.trim().isNotEmpty)
+        ? await _renderShapedText(
+            emptyMessage,
+            fontSize: 10.5,
+            maxWidth: usableWidth - 20,
+            color: const m.Color(0xFF64748B),
+            textAlign: m.TextAlign.center,
+          )
+        : null;
+
+    final totalFlex = (columnWidths != null && columnWidths.length == headers.length)
+        ? columnWidths.fold<double>(0, (a, b) => a + b)
+        : 0.0;
     final colCount = headers.isNotEmpty ? headers.length : 1;
-    final colWidth = (usableWidth / colCount) - 12;
+
+    double cellMaxWidth(int colIdx) {
+      if (totalFlex > 0) {
+        return (usableWidth * (columnWidths![colIdx] / totalFlex) - 12).clamp(24.0, usableWidth);
+      }
+      return ((usableWidth / colCount) - 12).clamp(24.0, usableWidth);
+    }
+
+    m.TextAlign cellAlign(int colIdx) {
+      if (columnAlignments != null && colIdx < columnAlignments.length) {
+        switch (columnAlignments[colIdx]) {
+          case 'center':
+            return m.TextAlign.center;
+          case 'right':
+            return m.TextAlign.right;
+        }
+      }
+      return m.TextAlign.left;
+    }
 
     final headerImgs = await Future.wait(
-      headers.map((h) => _renderShapedText(
-            h,
-            fontSize: 9,
-            maxWidth: colWidth,
+      List.generate(headers.length, (c) => _renderShapedText(
+            headers[c],
+            fontSize: 8.5,
+            maxWidth: cellMaxWidth(c),
             fontWeight: m.FontWeight.bold,
             color: const m.Color(0xFF334155),
+            textAlign: cellAlign(c),
           )),
     );
 
     final rowImgs = <List<pw.MemoryImage>>[];
     for (final row in rows) {
       final imgs = await Future.wait(
-        row.map((cell) => _renderShapedText(
-              cell,
-              fontSize: 8.5,
-              maxWidth: colWidth,
+        List.generate(row.length, (c) => _renderShapedText(
+              row[c],
+              fontSize: 8,
+              maxWidth: cellMaxWidth(c),
               color: const m.Color(0xFF1E293B),
+              textAlign: cellAlign(c),
             )),
       );
       rowImgs.add(imgs);
     }
+
+    final footerTextImg = await _renderShapedText(
+      AppTranslations.formatDigits(AppTranslations.t('common.generated_by', lang: lang), lang),
+      fontSize: 8,
+      maxWidth: usableWidth * 0.7,
+      color: const m.Color(0xFF94A3B8),
+    );
+
+    final tableColWidths = (totalFlex > 0)
+        ? {for (int c = 0; c < headers.length; c++) c: pw.FlexColumnWidth(columnWidths![c])}
+        : null;
 
     doc.addPage(
       pw.MultiPage(
@@ -491,31 +856,99 @@ class WebReportTheme {
             pw.SizedBox(height: 10),
           ],
         ),
-        build: (ctx) => [
-          pw.Table(
-            border: tableBorder,
+        footer: (ctx) => pw.Container(
+          margin: const pw.EdgeInsets.only(top: 8),
+          padding: const pw.EdgeInsets.only(top: 6),
+          decoration: const pw.BoxDecoration(
+            border: pw.Border(top: pw.BorderSide(color: slate100, width: 0.5)),
+          ),
+          child: pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
-              pw.TableRow(
-                decoration: tableHeaderDecoration,
-                children: headerImgs
-                    .map((img) => pw.Padding(
-                          padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                          child: pw.Image(img, width: img.width! / 3.0),
-                        ))
-                    .toList(),
+              pw.Image(footerTextImg, width: footerTextImg.width! / 3.0),
+              pw.Text(
+                '${ctx.pageNumber} / ${ctx.pagesCount}',
+                style: const pw.TextStyle(fontSize: 8, color: slate400),
               ),
-              for (int i = 0; i < rowImgs.length; i++)
+            ],
+          ),
+        ),
+        build: (ctx) => [
+          if (kpiRendered.isNotEmpty) ...[
+            pw.Row(
+              children: [
+                for (int i = 0; i < kpiRendered.length; i++) ...[
+                  if (i > 0) pw.SizedBox(width: 8),
+                  pw.Expanded(
+                    child: pw.Container(
+                      padding: const pw.EdgeInsets.all(8),
+                      decoration: pw.BoxDecoration(
+                        color: slate50,
+                        borderRadius: pw.BorderRadius.circular(5),
+                        border: pw.Border.all(color: slate200, width: 0.6),
+                      ),
+                      child: pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        children: [
+                          pw.Image(kpiRendered[i].label, width: kpiRendered[i].label.width! / 3.0),
+                          pw.SizedBox(height: 2),
+                          pw.Image(kpiRendered[i].value, width: kpiRendered[i].value.width! / 3.0),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            pw.SizedBox(height: 10),
+          ],
+          if (summaryImg != null) ...[
+            pw.Container(
+              width: double.infinity,
+              padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: pw.BoxDecoration(
+                color: brand50,
+                borderRadius: pw.BorderRadius.circular(5),
+                border: pw.Border.all(color: const PdfColor.fromInt(0xFFBAE6FD), width: 0.6),
+              ),
+              child: pw.Image(summaryImg, width: summaryImg.width! / 3.0),
+            ),
+            pw.SizedBox(height: 10),
+          ],
+          if (emptyImg != null)
+            pw.Container(
+              width: double.infinity,
+              alignment: pw.Alignment.center,
+              padding: const pw.EdgeInsets.all(32),
+              child: pw.Image(emptyImg, width: emptyImg.width! / 3.0),
+            )
+          else
+            pw.Table(
+              border: tableBorder,
+              columnWidths: tableColWidths,
+              children: [
                 pw.TableRow(
-                  decoration: i.isOdd ? oddRowDecoration : null,
-                  children: rowImgs[i]
+                  decoration: tableHeaderDecoration,
+                  repeat: true,
+                  children: headerImgs
                       .map((img) => pw.Padding(
-                            padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                            padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 6),
                             child: pw.Image(img, width: img.width! / 3.0),
                           ))
                       .toList(),
                 ),
-            ],
-          ),
+                for (int i = 0; i < rowImgs.length; i++)
+                  pw.TableRow(
+                    decoration: i.isOdd ? oddRowDecoration : null,
+                    children: rowImgs[i]
+                        .map((img) => pw.Padding(
+                              padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+                              child: pw.Image(img, width: img.width! / 3.0),
+                            ))
+                        .toList(),
+                  ),
+              ],
+            ),
         ],
       ),
     );
@@ -839,4 +1272,17 @@ class PdfTranslationHelper {
     } catch (_) {}
     return AppTranslations.formatDigits(trimmed, lang);
   }
+}
+
+/// KPI summary card descriptor for HTML / HarfBuzz reports.
+class ReportKpiItem {
+  final String label;
+  final String value;
+  final String? accentHex;
+
+  const ReportKpiItem({
+    required this.label,
+    required this.value,
+    this.accentHex,
+  });
 }

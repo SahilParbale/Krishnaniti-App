@@ -279,19 +279,15 @@ class WorkReportGenerator {
           amountStr,
         ];
       });
-      try {
-        return await WebReportTheme.generateHtmlPdfBytes(
-          title: effectiveTitle,
-          subtitle: effectiveSubtitle,
-          dateFormatted: formattedDate,
-          totalCount: total,
-          headers: htmlHeaders,
-          rows: htmlRows,
-          lang: activeLang,
-        );
-      } catch (_) {
-        return pdf.save();
-      }
+      return WebReportTheme.generateHtmlPdfBytes(
+        title: effectiveTitle,
+        subtitle: effectiveSubtitle,
+        dateFormatted: formattedDate,
+        totalCount: total,
+        headers: htmlHeaders,
+        rows: htmlRows,
+        lang: activeLang,
+      );
     }
 
     if (context != null) {

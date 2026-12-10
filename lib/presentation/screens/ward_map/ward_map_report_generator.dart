@@ -89,199 +89,151 @@ class WardMapReportGenerator {
       hi: 'परत',
     );
 
-    pdf.addPage(
-      pw.MultiPage(
-        pageFormat: WebReportTheme.pageFormat,
-        margin: WebReportTheme.pageMargin,
-        header: (pw.Context context) {
-          if (context.pageNumber == 1) return pw.SizedBox.shrink();
-          return WebReportTheme.buildContinuationHeader(
-            context,
-            title: continuationTitle,
-            lang: activeLang,
-          );
-        },
-        footer: (pw.Context context) {
-          return WebReportTheme.buildFooter(context, lang: activeLang);
-        },
-        build: (pw.Context context) {
-          return [
-            WebReportTheme.buildHeader(
-              title: headerTitle,
-              subtitle: headerSubtitle,
-              dateFormatted: nowStr,
-              totalCount: total,
-              foundLabel: totalPointsLabel,
-              lang: activeLang,
-              metaLines: hasCategoryFilter
-                  ? [
-                      '$dateLabel: $nowStr',
-                      '$layerLabel: ${_resolveCategory(categoryFilter, textCache, activeLang)}',
-                      '$totalPointsLabel: ${PdfTranslationHelper.formatNumber(total, activeLang)}',
-                    ]
-                  : null,
-            ),
+    final metaLines = hasCategoryFilter
+        ? [
+            '$dateLabel: $nowStr',
+            '$layerLabel: ${_resolveCategory(categoryFilter, textCache, activeLang)}',
+            '$totalPointsLabel: ${PdfTranslationHelper.formatNumber(total, activeLang)}',
+          ]
+        : null;
 
-            // Summary Strip
-            pw.Container(
-              padding: const pw.EdgeInsets.all(10),
-              margin: const pw.EdgeInsets.only(bottom: 14),
-              decoration: pw.BoxDecoration(
-                color: WebReportTheme.slate50,
-                borderRadius: pw.BorderRadius.circular(6),
-                border: pw.Border.all(color: WebReportTheme.slate200, width: 0.5),
-              ),
-              child: pw.Row(
-                mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
-                children: [
-                  _statItem(
-                    totalPointsLabel,
-                    PdfTranslationHelper.formatNumber(total, activeLang),
-                  ),
-                  _statItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Electoral Booths',
-                      mr: 'मतदान केंद्रे',
-                      hi: 'मतदान केंद्र',
-                    ),
-                    PdfTranslationHelper.formatNumber(booths, activeLang),
-                  ),
-                  _statItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Civil Works Sites',
-                      mr: 'विकासकामे ठिकाणे',
-                      hi: 'विकास कार्य स्थल',
-                    ),
-                    PdfTranslationHelper.formatNumber(works, activeLang),
-                  ),
-                  _statItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Civic Amenities',
-                      mr: 'नागरी सुविधा',
-                      hi: 'नागरिक सुविधाएं',
-                    ),
-                    PdfTranslationHelper.formatNumber(amenities, activeLang),
-                  ),
-                  _statItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Civic Hotspots',
-                      mr: 'समस्या ठिकाणे',
-                      hi: 'समस्या स्थल',
-                    ),
-                    PdfTranslationHelper.formatNumber(problems, activeLang),
-                  ),
-                ],
-              ),
-            ),
-
-            if (points.isEmpty)
-              pw.Container(
-                alignment: pw.Alignment.center,
-                padding: const pw.EdgeInsets.all(40),
-                child: pw.Text(
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'No ward map points found for the selected view.',
-                    mr: 'निवडलेल्या पर्यायासाठी प्रभाग नकाशावरील ठिकाणे आढळली नाहीत.',
-                    hi: 'चयनित दृश्य के लिए कोई वार्ड मानचित्र बिंदु नहीं मिला।',
-                  ),
-                  style: const pw.TextStyle(
-                    fontSize: 11,
-                    color: WebReportTheme.slate500,
-                  ),
-                ),
-              )
-            else
-              // Table of Points
-              pw.TableHelper.fromTextArray(
-                border: WebReportTheme.tableBorder,
-                headerStyle: WebReportTheme.tableHeaderStyle,
-                headerDecoration: WebReportTheme.tableHeaderDecoration,
-                headerHeight: 22,
-                cellHeight: 20,
-                cellStyle: WebReportTheme.tableCellStyle,
-                headerCount: 1,
-                oddRowDecoration: WebReportTheme.oddRowDecoration,
-                columnWidths: const {
-                  0: pw.FixedColumnWidth(30), // Sr
-                  1: pw.FlexColumnWidth(2.4), // Location Title
-                  2: pw.FixedColumnWidth(75), // Category
-                  3: pw.FlexColumnWidth(2.6), // Address & Details
-                  4: pw.FixedColumnWidth(85), // GPS Coordinates
-                  5: pw.FixedColumnWidth(55), // Status
-                },
-                headers: [
-                  AppTranslations.pick(activeLang, en: '#', mr: 'अ.क्र.', hi: 'क्र.'),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Landmark / Location Title',
-                    mr: 'ठिकाण / खूण शीर्षक',
-                    hi: 'स्थल / स्थान शीर्षक',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Category Layer',
-                    mr: 'वर्गवारी स्तर',
-                    hi: 'श्रेणी स्तर',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Address & Scope',
-                    mr: 'पत्ता आणि तपशील',
-                    hi: 'पता और विवरण',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'GPS Coordinates',
-                    mr: 'जीपीएस निर्देशांक',
-                    hi: 'जीपीएस निर्देशांक',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Current Status',
-                    mr: 'सद्यस्थिती',
-                    hi: 'वर्तमान स्थिति',
-                  ),
-                ],
-                data: points.asMap().entries.map((entry) {
-                  final idx = entry.key + 1;
-                  final pt = entry.value;
-                  final titleStr =
-                      PdfTranslationHelper.resolve(textCache, pt.title, activeLang);
-                  final titleDesc = pt.description.trim().isNotEmpty
-                      ? '$titleStr\n${PdfTranslationHelper.resolve(textCache, pt.description, activeLang)}'
-                      : titleStr;
-                  final coordsStr = PdfTranslationHelper.formatNumber(
-                    '${pt.latitude.toStringAsFixed(4)}, ${pt.longitude.toStringAsFixed(4)}',
-                    activeLang,
-                  );
-
-                  return [
-                    PdfTranslationHelper.formatNumber(idx, activeLang),
-                    titleDesc,
-                    _resolveCategory(pt.category, textCache, activeLang),
-                    PdfTranslationHelper.resolve(textCache, pt.address, activeLang),
-                    coordsStr,
-                    _resolvePointStatus(pt.status, textCache, activeLang),
-                  ];
-                }).toList(),
-                cellAlignments: {
-                  0: pw.Alignment.center,
-                  1: pw.Alignment.centerLeft,
-                  2: pw.Alignment.center,
-                  3: pw.Alignment.centerLeft,
-                  4: pw.Alignment.center,
-                  5: pw.Alignment.center,
-                },
-              ),
-          ];
-        },
+    final kpiItems = [
+      ReportKpiItem(label: totalPointsLabel, value: PdfTranslationHelper.formatNumber(total, activeLang)),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Electoral Booths', mr: 'मतदान केंद्रे', hi: 'मतदान केंद्र'),
+        value: PdfTranslationHelper.formatNumber(booths, activeLang),
       ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Civil Works Sites', mr: 'विकासकामे ठिकाणे', hi: 'विकास कार्य स्थल'),
+        value: PdfTranslationHelper.formatNumber(works, activeLang),
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Civic Amenities', mr: 'नागरी सुविधा', hi: 'नागरिक सुविधाएं'),
+        value: PdfTranslationHelper.formatNumber(amenities, activeLang),
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Civic Hotspots', mr: 'समस्या ठिकाणे', hi: 'समस्या स्थल'),
+        value: PdfTranslationHelper.formatNumber(problems, activeLang),
+      ),
+    ];
+
+    final emptyMsg = AppTranslations.pick(
+      activeLang,
+      en: 'No ward map points found for the selected view.',
+      mr: 'निवडलेल्या पर्यायासाठी प्रभाग नकाशावरील ठिकाणे आढळली नाहीत.',
+      hi: 'चयनित दृश्य के लिए कोई वार्ड मानचित्र बिंदु नहीं मिला।',
     );
+
+    final headers = [
+      AppTranslations.pick(activeLang, en: '#', mr: 'अ.क्र.', hi: 'क्र.'),
+      AppTranslations.pick(activeLang, en: 'Landmark / Location Title', mr: 'ठिकाण / खूण शीर्षक', hi: 'स्थल / स्थान शीर्षक'),
+      AppTranslations.pick(activeLang, en: 'Category Layer', mr: 'वर्गवारी स्तर', hi: 'श्रेणी स्तर'),
+      AppTranslations.pick(activeLang, en: 'Address & Scope', mr: 'पत्ता आणि तपशील', hi: 'पता और विवरण'),
+      AppTranslations.pick(activeLang, en: 'GPS Coordinates', mr: 'जीपीएस निर्देशांक', hi: 'जीपीएस निर्देशांक'),
+      AppTranslations.pick(activeLang, en: 'Current Status', mr: 'सद्यस्थिती', hi: 'वर्तमान स्थिति'),
+    ];
+
+    final rowsData = points.asMap().entries.map((entry) {
+      final idx = entry.key + 1;
+      final pt = entry.value;
+      final titleStr = PdfTranslationHelper.resolve(textCache, pt.title, activeLang);
+      final titleDesc = pt.description.trim().isNotEmpty
+          ? '$titleStr\n${PdfTranslationHelper.resolve(textCache, pt.description, activeLang)}'
+          : titleStr;
+      final coordsStr = PdfTranslationHelper.formatNumber(
+        '${pt.latitude.toStringAsFixed(4)}, ${pt.longitude.toStringAsFixed(4)}',
+        activeLang,
+      );
+
+      return [
+        PdfTranslationHelper.formatNumber(idx, activeLang),
+        titleDesc,
+        _resolveCategory(pt.category, textCache, activeLang),
+        PdfTranslationHelper.resolve(textCache, pt.address, activeLang),
+        coordsStr,
+        _resolvePointStatus(pt.status, textCache, activeLang),
+      ];
+    }).toList();
+
+    final useHarfBuzz = WebReportTheme.needsHarfBuzz(
+      activeLang,
+      [headerTitle, headerSubtitle, ...rowsData.expand((r) => r)],
+    );
+
+    if (!useHarfBuzz) {
+      pdf.addPage(
+        pw.MultiPage(
+          pageFormat: WebReportTheme.pageFormat,
+          margin: WebReportTheme.pageMargin,
+          header: (pw.Context context) {
+            if (context.pageNumber == 1) return pw.SizedBox.shrink();
+            return WebReportTheme.buildContinuationHeader(context, title: continuationTitle, lang: activeLang);
+          },
+          footer: (pw.Context context) => WebReportTheme.buildFooter(context, lang: activeLang),
+          build: (pw.Context context) {
+            return [
+              WebReportTheme.buildHeader(
+                title: headerTitle,
+                subtitle: headerSubtitle,
+                dateFormatted: nowStr,
+                totalCount: total,
+                foundLabel: totalPointsLabel,
+                lang: activeLang,
+                metaLines: metaLines,
+              ),
+              pw.Container(
+                padding: const pw.EdgeInsets.all(10),
+                margin: const pw.EdgeInsets.only(bottom: 14),
+                decoration: pw.BoxDecoration(
+                  color: WebReportTheme.slate50,
+                  borderRadius: pw.BorderRadius.circular(6),
+                  border: pw.Border.all(color: WebReportTheme.slate200, width: 0.5),
+                ),
+                child: pw.Row(
+                  mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
+                  children: kpiItems.map((k) => _statItem(k.label, k.value)).toList(),
+                ),
+              ),
+              if (points.isEmpty)
+                pw.Container(
+                  alignment: pw.Alignment.center,
+                  padding: const pw.EdgeInsets.all(40),
+                  child: pw.Text(emptyMsg, style: const pw.TextStyle(fontSize: 11, color: WebReportTheme.slate500)),
+                )
+              else
+                pw.TableHelper.fromTextArray(
+                  border: WebReportTheme.tableBorder,
+                  headerStyle: WebReportTheme.tableHeaderStyle,
+                  headerDecoration: WebReportTheme.tableHeaderDecoration,
+                  headerHeight: 22,
+                  cellHeight: 20,
+                  cellStyle: WebReportTheme.tableCellStyle,
+                  headerCount: 1,
+                  oddRowDecoration: WebReportTheme.oddRowDecoration,
+                  columnWidths: const {
+                    0: pw.FixedColumnWidth(30),
+                    1: pw.FlexColumnWidth(2.4),
+                    2: pw.FixedColumnWidth(75),
+                    3: pw.FlexColumnWidth(2.6),
+                    4: pw.FixedColumnWidth(85),
+                    5: pw.FixedColumnWidth(55),
+                  },
+                  headers: headers,
+                  data: rowsData,
+                  cellAlignments: {
+                    0: pw.Alignment.center,
+                    1: pw.Alignment.centerLeft,
+                    2: pw.Alignment.center,
+                    3: pw.Alignment.centerLeft,
+                    4: pw.Alignment.center,
+                    5: pw.Alignment.center,
+                  },
+                ),
+            ];
+          },
+        ),
+      );
+    }
 
     final modalTitle = AppTranslations.pick(
       activeLang,
@@ -296,6 +248,25 @@ class WardMapReportGenerator {
       hi: 'प्रमुख स्थल, मतदान केंद्र और सार्वजनिक सुविधा बिंदु',
     );
 
+    Future<List<int>> buildPdfBytes() async {
+      if (!useHarfBuzz) return pdf.save();
+      return WebReportTheme.generateHtmlPdfBytes(
+        title: headerTitle,
+        subtitle: headerSubtitle,
+        dateFormatted: nowStr,
+        totalCount: total,
+        foundLabel: totalPointsLabel,
+        metaLines: metaLines,
+        kpiItems: kpiItems,
+        headers: headers,
+        rows: rowsData,
+        columnWidths: const [0.5, 2.4, 1.3, 2.6, 1.5, 1.0],
+        columnAlignments: const ['center', 'left', 'center', 'left', 'center', 'center'],
+        emptyMessage: emptyMsg,
+        lang: activeLang,
+      );
+    }
+
     final fileName = 'Ward_Map_Directory_${DateFormat('yyyyMMdd').format(now)}';
     if (context != null) {
       if (!context.mounted) return;
@@ -304,11 +275,11 @@ class WardMapReportGenerator {
         title: modalTitle,
         subtitle: modalSubtitle,
         fileName: fileName,
-        onBuildPdf: () async => pdf.save(),
+        onBuildPdf: () async => (await buildPdfBytes()) as dynamic,
       );
     } else {
       await Printing.layoutPdf(
-        onLayout: (PdfPageFormat format) async => pdf.save(),
+        onLayout: (PdfPageFormat format) async => (await buildPdfBytes()) as dynamic,
         name: '$fileName.pdf',
       );
     }

@@ -424,19 +424,15 @@ class TeamReportGenerator {
           keywordsStr,
         ];
       }).toList();
-      try {
-        return await WebReportTheme.generateHtmlPdfBytes(
-          title: reportTitle,
-          subtitle: reportSubtitle,
-          dateFormatted: PdfTranslationHelper.formatDateTime(DateTime.now(), activeLang),
-          totalCount: staffList.length,
-          headers: htmlHeaders,
-          rows: htmlRows,
-          lang: activeLang,
-        );
-      } catch (_) {
-        return pdf.save();
-      }
+      return WebReportTheme.generateHtmlPdfBytes(
+        title: reportTitle,
+        subtitle: reportSubtitle,
+        dateFormatted: PdfTranslationHelper.formatDateTime(DateTime.now(), activeLang),
+        totalCount: staffList.length,
+        headers: htmlHeaders,
+        rows: htmlRows,
+        lang: activeLang,
+      );
     }
 
     if (context != null) {

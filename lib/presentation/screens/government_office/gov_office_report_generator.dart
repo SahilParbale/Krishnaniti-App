@@ -116,203 +116,171 @@ class GovOfficeReportGenerator {
       hi: 'प्रभारी अधिकारी',
     );
 
-    pdf.addPage(
-      pw.MultiPage(
-        pageFormat: WebReportTheme.pageFormat,
-        margin: WebReportTheme.pageMargin,
-        header: (pw.Context context) {
-          if (context.pageNumber == 1) return pw.SizedBox.shrink();
-          return WebReportTheme.buildContinuationHeader(
-            context,
-            title: continuationTitle,
-            lang: activeLang,
-          );
-        },
-        footer: (pw.Context context) =>
-            WebReportTheme.buildFooter(context, lang: activeLang),
-        build: (pw.Context context) {
-          return [
-            WebReportTheme.buildHeader(
-              title: reportTitle,
-              subtitle: reportSubtitle,
-              lang: activeLang,
-              metaLines: [
-                '$dateLabel: $nowStr',
-                '$countLabel: ${PdfTranslationHelper.formatNumber(totalCount, activeLang)}',
-                if (hasCategoryFilter)
-                  '$categoryLabel: ${_resolveOfficeCategory(categoryFilter, textCache, activeLang)}',
-                if (hasAreaFilter)
-                  '$areaLabel: ${_resolveArea(areaFilter, textCache, activeLang)}',
-              ],
-            ),
-            pw.SizedBox(height: 12),
+    final officeMetaLines = [
+      '$dateLabel: $nowStr',
+      '$countLabel: ${PdfTranslationHelper.formatNumber(totalCount, activeLang)}',
+      if (hasCategoryFilter) '$categoryLabel: ${_resolveOfficeCategory(categoryFilter, textCache, activeLang)}',
+      if (hasAreaFilter) '$areaLabel: ${_resolveArea(areaFilter, textCache, activeLang)}',
+    ];
 
-            // Summary strip
-            pw.Container(
-              padding: const pw.EdgeInsets.all(10),
-              decoration: pw.BoxDecoration(
-                color: WebReportTheme.slate50,
-                borderRadius: pw.BorderRadius.circular(6),
-                border: pw.Border.all(color: WebReportTheme.slate200, width: 0.8),
-              ),
-              child: pw.Row(
-                children: [
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Total Authorities',
-                      mr: 'एकूण कार्यालये',
-                      hi: 'कुल कार्यालय',
-                    ),
-                    PdfTranslationHelper.formatNumber(totalCount, activeLang),
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Emergency 24x7',
-                      mr: 'आपत्कालीन २४x७',
-                      hi: 'आपातकालीन २४x७',
-                    ),
-                    PdfTranslationHelper.formatNumber(emergencyCount, activeLang),
-                    highlightColor: PdfColors.red700,
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Municipal Centers',
-                      mr: 'मनपा केंद्रे',
-                      hi: 'नगर निगम केंद्र',
-                    ),
-                    PdfTranslationHelper.formatNumber(municipalCount, activeLang),
-                    highlightColor: WebReportTheme.brand700,
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Police / Security',
-                      mr: 'पोलीस / सुरक्षा',
-                      hi: 'पुलिस / सुरक्षा',
-                    ),
-                    PdfTranslationHelper.formatNumber(policeCount, activeLang),
-                  ),
-                ],
-              ),
-            ),
-            pw.SizedBox(height: 12),
-
-            if (offices.isEmpty)
-              pw.Container(
-                alignment: pw.Alignment.center,
-                padding: const pw.EdgeInsets.all(40),
-                child: pw.Text(
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'No government office records found for the selected view.',
-                    mr: 'निवडलेल्या पर्यायासाठी शासकीय कार्यालयांच्या नोंदी आढळल्या नाहीत.',
-                    hi: 'चयनित दृश्य के लिए कोई सरकारी कार्यालय रिकॉर्ड नहीं मिला।',
-                  ),
-                  style: const pw.TextStyle(
-                    fontSize: 11,
-                    color: WebReportTheme.slate500,
-                  ),
-                ),
-              )
-            else
-              pw.TableHelper.fromTextArray(
-                border: WebReportTheme.tableBorder,
-                headerStyle: WebReportTheme.tableHeaderStyle,
-                headerDecoration: WebReportTheme.tableHeaderDecoration,
-                headerHeight: 22,
-                cellHeight: 20,
-                cellAlignment: pw.Alignment.centerLeft,
-                cellStyle: WebReportTheme.tableCellStyle,
-                columnWidths: const {
-                  0: pw.FixedColumnWidth(30),
-                  1: pw.FlexColumnWidth(3.0),
-                  2: pw.FlexColumnWidth(2.0),
-                  3: pw.FlexColumnWidth(2.0),
-                  4: pw.FlexColumnWidth(2.5),
-                },
-                headers: [
-                  AppTranslations.pick(activeLang, en: '#', mr: 'अ.क्र.', hi: 'क्र.'),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Office / Department',
-                    mr: 'कार्यालय / विभाग',
-                    hi: 'कार्यालय / विभाग',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Officer Name',
-                    mr: 'अधिकाऱ्याचे नाव',
-                    hi: 'अधिकारी का नाम',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Contact Number',
-                    mr: 'संपर्क क्रमांक',
-                    hi: 'संपर्क नंबर',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Address & Area',
-                    mr: 'पत्ता आणि परिसर',
-                    hi: 'पता और क्षेत्र',
-                  ),
-                ],
-                data: List.generate(offices.length, (index) {
-                  final item = offices[index];
-                  final officeName =
-                      PdfTranslationHelper.resolve(textCache, item.name, activeLang);
-                  final emergencyBadge =
-                      item.isEmergency ? emergencyBadgeLabel : '';
-                  final officerStr = item.officerName.trim().isEmpty
-                      ? '-'
-                      : (item.officerName.trim().toLowerCase() ==
-                              'officer in-charge'
-                          ? defaultOfficerLabel
-                          : PdfTranslationHelper.resolveName(
-                              nameCache,
-                              item.officerName,
-                              activeLang,
-                            ));
-                  final contacts = [item.contactNumber, item.secondaryContact]
-                      .where((s) => s != null && s.trim().isNotEmpty)
-                      .map((s) =>
-                          PdfTranslationHelper.formatNumber(s!.trim(), activeLang))
-                      .join('\n');
-                  final addrStr = item.address.trim().isNotEmpty
-                      ? PdfTranslationHelper.resolve(
-                          textCache,
-                          item.address,
-                          activeLang,
-                        )
-                      : '';
-                  final areaStr = item.area.trim().isNotEmpty
-                      ? _resolveArea(item.area, textCache, activeLang)
-                      : '';
-                  final addressPart = [
-                    if (addrStr.isNotEmpty) addrStr,
-                    if (areaStr.isNotEmpty) '$areaLabel: $areaStr',
-                  ].join('\n');
-
-                  return [
-                    PdfTranslationHelper.formatNumber(index + 1, activeLang),
-                    '$officeName$emergencyBadge',
-                    officerStr,
-                    contacts.isNotEmpty ? contacts : '-',
-                    addressPart.isNotEmpty ? addressPart : '-',
-                  ];
-                }),
-                oddRowDecoration: WebReportTheme.oddRowDecoration,
-              ),
-          ];
-        },
+    final officeKpiItems = [
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Total Authorities', mr: 'एकूण कार्यालये', hi: 'कुल कार्यालय'),
+        value: PdfTranslationHelper.formatNumber(totalCount, activeLang),
       ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Emergency 24x7', mr: 'आपत्कालीन २४x७', hi: 'आपातकालीन २४x७'),
+        value: PdfTranslationHelper.formatNumber(emergencyCount, activeLang),
+        accentHex: '#B91C1C',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Municipal Centers', mr: 'मनपा केंद्रे', hi: 'नगर निगम केंद्र'),
+        value: PdfTranslationHelper.formatNumber(municipalCount, activeLang),
+        accentHex: '#0369A1',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Police / Security', mr: 'पोलीस / सुरक्षा', hi: 'पुलिस / सुरक्षा'),
+        value: PdfTranslationHelper.formatNumber(policeCount, activeLang),
+      ),
+    ];
+
+    final officeEmptyMsg = AppTranslations.pick(
+      activeLang,
+      en: 'No government office records found for the selected view.',
+      mr: 'निवडलेल्या पर्यायासाठी शासकीय कार्यालयांच्या नोंदी आढळल्या नाहीत.',
+      hi: 'चयनित दृश्य के लिए कोई सरकारी कार्यालय रिकॉर्ड नहीं मिला।',
     );
 
-    final fileName =
-        'Government_Offices_Directory_${DateFormat('yyyyMMdd').format(now)}';
+    final officeHeaders = [
+      AppTranslations.pick(activeLang, en: '#', mr: 'अ.क्र.', hi: 'क्र.'),
+      AppTranslations.pick(activeLang, en: 'Office / Department', mr: 'कार्यालय / विभाग', hi: 'कार्यालय / विभाग'),
+      AppTranslations.pick(activeLang, en: 'Officer Name', mr: 'अधिकाऱ्याचे नाव', hi: 'अधिकारी का नाम'),
+      AppTranslations.pick(activeLang, en: 'Contact Number', mr: 'संपर्क क्रमांक', hi: 'संपर्क नंबर'),
+      AppTranslations.pick(activeLang, en: 'Address & Area', mr: 'पत्ता आणि परिसर', hi: 'पता और क्षेत्र'),
+    ];
+
+    final officeRows = List.generate(offices.length, (index) {
+      final item = offices[index];
+      final officeName = PdfTranslationHelper.resolve(textCache, item.name, activeLang);
+      final emergencyBadge = item.isEmergency ? emergencyBadgeLabel : '';
+      final officerStr = item.officerName.trim().isEmpty
+          ? '-'
+          : (item.officerName.trim().toLowerCase() == 'officer in-charge'
+              ? defaultOfficerLabel
+              : PdfTranslationHelper.resolveName(nameCache, item.officerName, activeLang));
+      final contacts = [item.contactNumber, item.secondaryContact]
+          .where((s) => s != null && s.trim().isNotEmpty)
+          .map((s) => PdfTranslationHelper.formatNumber(s!.trim(), activeLang))
+          .join('\n');
+      final addrStr = item.address.trim().isNotEmpty
+          ? PdfTranslationHelper.resolve(textCache, item.address, activeLang)
+          : '';
+      final areaStr = item.area.trim().isNotEmpty
+          ? _resolveArea(item.area, textCache, activeLang)
+          : '';
+      final addressPart = [
+        if (addrStr.isNotEmpty) addrStr,
+        if (areaStr.isNotEmpty) '$areaLabel: $areaStr',
+      ].join('\n');
+
+      return [
+        PdfTranslationHelper.formatNumber(index + 1, activeLang),
+        '$officeName$emergencyBadge',
+        officerStr,
+        contacts.isNotEmpty ? contacts : '-',
+        addressPart.isNotEmpty ? addressPart : '-',
+      ];
+    });
+
+    final useHarfBuzz = WebReportTheme.needsHarfBuzz(
+      activeLang,
+      [reportTitle, reportSubtitle, ...officeMetaLines, ...officeRows.expand((r) => r)],
+    );
+
+    if (!useHarfBuzz) {
+      pdf.addPage(
+        pw.MultiPage(
+          pageFormat: WebReportTheme.pageFormat,
+          margin: WebReportTheme.pageMargin,
+          header: (pw.Context context) {
+            if (context.pageNumber == 1) return pw.SizedBox.shrink();
+            return WebReportTheme.buildContinuationHeader(context, title: continuationTitle, lang: activeLang);
+          },
+          footer: (pw.Context context) => WebReportTheme.buildFooter(context, lang: activeLang),
+          build: (pw.Context context) {
+            return [
+              WebReportTheme.buildHeader(
+                title: reportTitle,
+                subtitle: reportSubtitle,
+                lang: activeLang,
+                metaLines: officeMetaLines,
+              ),
+              pw.SizedBox(height: 12),
+              pw.Container(
+                padding: const pw.EdgeInsets.all(10),
+                decoration: pw.BoxDecoration(
+                  color: WebReportTheme.slate50,
+                  borderRadius: pw.BorderRadius.circular(6),
+                  border: pw.Border.all(color: WebReportTheme.slate200, width: 0.8),
+                ),
+                child: pw.Row(
+                  children: [
+                    _buildSummaryItem(officeKpiItems[0].label, officeKpiItems[0].value),
+                    _buildSummaryItem(officeKpiItems[1].label, officeKpiItems[1].value, highlightColor: PdfColors.red700),
+                    _buildSummaryItem(officeKpiItems[2].label, officeKpiItems[2].value, highlightColor: WebReportTheme.brand700),
+                    _buildSummaryItem(officeKpiItems[3].label, officeKpiItems[3].value),
+                  ],
+                ),
+              ),
+              pw.SizedBox(height: 12),
+              if (offices.isEmpty)
+                pw.Container(
+                  alignment: pw.Alignment.center,
+                  padding: const pw.EdgeInsets.all(40),
+                  child: pw.Text(officeEmptyMsg, style: const pw.TextStyle(fontSize: 11, color: WebReportTheme.slate500)),
+                )
+              else
+                pw.TableHelper.fromTextArray(
+                  border: WebReportTheme.tableBorder,
+                  headerStyle: WebReportTheme.tableHeaderStyle,
+                  headerDecoration: WebReportTheme.tableHeaderDecoration,
+                  headerHeight: 22,
+                  cellHeight: 20,
+                  cellAlignment: pw.Alignment.centerLeft,
+                  cellStyle: WebReportTheme.tableCellStyle,
+                  columnWidths: const {
+                    0: pw.FixedColumnWidth(30),
+                    1: pw.FlexColumnWidth(3.0),
+                    2: pw.FlexColumnWidth(2.0),
+                    3: pw.FlexColumnWidth(2.0),
+                    4: pw.FlexColumnWidth(2.5),
+                  },
+                  headers: officeHeaders,
+                  data: officeRows,
+                  oddRowDecoration: WebReportTheme.oddRowDecoration,
+                ),
+            ];
+          },
+        ),
+      );
+    }
+
+    Future<List<int>> buildPdfBytes() async {
+      if (!useHarfBuzz) return pdf.save();
+      return WebReportTheme.generateHtmlPdfBytes(
+        title: reportTitle,
+        subtitle: reportSubtitle,
+        metaLines: officeMetaLines,
+        kpiItems: officeKpiItems,
+        headers: officeHeaders,
+        rows: officeRows,
+        columnWidths: const [0.6, 3.0, 2.0, 2.0, 2.5],
+        emptyMessage: officeEmptyMsg,
+        lang: activeLang,
+      );
+    }
+
+    final fileName = 'Government_Offices_Directory_${DateFormat('yyyyMMdd').format(now)}';
     if (context != null) {
       if (!context.mounted) return;
       await AppReportPreviewModal.show(
@@ -320,11 +288,11 @@ class GovOfficeReportGenerator {
         title: reportTitle,
         subtitle: reportSubtitle,
         fileName: fileName,
-        onBuildPdf: () async => pdf.save(),
+        onBuildPdf: () async => (await buildPdfBytes()) as dynamic,
       );
     } else {
       await Printing.layoutPdf(
-        onLayout: (PdfPageFormat format) async => pdf.save(),
+        onLayout: (PdfPageFormat format) async => (await buildPdfBytes()) as dynamic,
         name: '$fileName.pdf',
       );
     }
@@ -429,210 +397,165 @@ class GovOfficeReportGenerator {
       hi: 'विभाग',
     );
 
-    pdf.addPage(
-      pw.MultiPage(
-        pageFormat: WebReportTheme.pageFormat,
-        margin: WebReportTheme.pageMargin,
-        header: (pw.Context context) {
-          if (context.pageNumber == 1) return pw.SizedBox.shrink();
-          return WebReportTheme.buildContinuationHeader(
-            context,
-            title: reportTitle,
-            lang: activeLang,
-          );
-        },
-        footer: (pw.Context context) =>
-            WebReportTheme.buildFooter(context, lang: activeLang),
-        build: (pw.Context context) {
-          return [
-            WebReportTheme.buildHeader(
-              title: reportTitle,
-              subtitle: reportSubtitle,
-              lang: activeLang,
-              metaLines: [
-                '$dateLabel: $nowStr',
-                '$foundLabel: ${PdfTranslationHelper.formatNumber(totalCount, activeLang)}',
-                if (hasStatusFilter)
-                  '$statusLabel: ${_resolveTrackerStatus(statusFilter, textCache, activeLang)}',
-              ],
-            ),
-            pw.SizedBox(height: 12),
+    final trackerMetaLines = [
+      '$dateLabel: $nowStr',
+      '$foundLabel: ${PdfTranslationHelper.formatNumber(totalCount, activeLang)}',
+      if (hasStatusFilter) '$statusLabel: ${_resolveTrackerStatus(statusFilter, textCache, activeLang)}',
+    ];
 
-            // Summary
-            pw.Container(
-              padding: const pw.EdgeInsets.all(10),
-              decoration: pw.BoxDecoration(
-                color: WebReportTheme.slate50,
-                borderRadius: pw.BorderRadius.circular(6),
-                border: pw.Border.all(color: WebReportTheme.slate200, width: 0.8),
-              ),
-              child: pw.Row(
-                children: [
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Total Files',
-                      mr: 'एकूण फाईल्स',
-                      hi: 'कुल फाइलें',
-                    ),
-                    PdfTranslationHelper.formatNumber(totalCount, activeLang),
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'In Process',
-                      mr: 'प्रक्रियेत',
-                      hi: 'प्रक्रिया में',
-                    ),
-                    PdfTranslationHelper.formatNumber(inProcessCount, activeLang),
-                    highlightColor: PdfColors.amber800,
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Completed',
-                      mr: 'पूर्ण',
-                      hi: 'पूर्ण',
-                    ),
-                    PdfTranslationHelper.formatNumber(completedCount, activeLang),
-                    highlightColor: PdfColors.green700,
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Action Required',
-                      mr: 'कार्यवाही आवश्यक',
-                      hi: 'कार्रवाई आवश्यक',
-                    ),
-                    PdfTranslationHelper.formatNumber(
-                      actionRequiredCount,
-                      activeLang,
-                    ),
-                    highlightColor: PdfColors.red700,
-                  ),
-                ],
-              ),
-            ),
-            pw.SizedBox(height: 12),
-
-            if (trackers.isEmpty)
-              pw.Container(
-                alignment: pw.Alignment.center,
-                padding: const pw.EdgeInsets.all(40),
-                child: pw.Text(
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'No file tracking records found for the selected view.',
-                    mr: 'निवडलेल्या पर्यायासाठी फाईल मागोवा नोंदी आढळल्या नाहीत.',
-                    hi: 'चयनित दृश्य के लिए कोई फाइल ट्रैकिंग रिकॉर्ड नहीं मिला।',
-                  ),
-                  style: const pw.TextStyle(
-                    fontSize: 11,
-                    color: WebReportTheme.slate500,
-                  ),
-                ),
-              )
-            else
-              pw.TableHelper.fromTextArray(
-                border: WebReportTheme.tableBorder,
-                headerStyle: WebReportTheme.tableHeaderStyle,
-                headerDecoration: WebReportTheme.tableHeaderDecoration,
-                headerHeight: 22,
-                cellHeight: 20,
-                cellAlignment: pw.Alignment.centerLeft,
-                cellStyle: WebReportTheme.tableCellStyle,
-                columnWidths: const {
-                  0: pw.FixedColumnWidth(30),
-                  1: pw.FlexColumnWidth(2.8),
-                  2: pw.FlexColumnWidth(2.0),
-                  3: pw.FlexColumnWidth(1.4),
-                  4: pw.FlexColumnWidth(1.4),
-                  5: pw.FlexColumnWidth(1.4),
-                  6: pw.FlexColumnWidth(1.4),
-                },
-                headers: [
-                  AppTranslations.pick(activeLang, en: '#', mr: 'अ.क्र.', hi: 'क्र.'),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'File Title & Scope',
-                    mr: 'फाईल शीर्षक आणि तपशील',
-                    hi: 'फाइल शीर्षक और विवरण',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Subject / Dept',
-                    mr: 'विषय / विभाग',
-                    hi: 'विषय / विभाग',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Inward No.',
-                    mr: 'आवक क्र.',
-                    hi: 'आवक सं.',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Outward No.',
-                    mr: 'जावक क्र.',
-                    hi: 'जावक सं.',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Status',
-                    mr: 'स्थिती',
-                    hi: 'स्थिति',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Updated',
-                    mr: 'अद्ययावत',
-                    hi: 'अद्यतन',
-                  ),
-                ],
-                data: List.generate(trackers.length, (index) {
-                  final t = trackers[index];
-                  final titleStr =
-                      PdfTranslationHelper.resolve(textCache, t.title, activeLang);
-                  final descPart = t.description.trim().isNotEmpty
-                      ? '\n${PdfTranslationHelper.resolve(textCache, t.description, activeLang)}'
-                      : '';
-                  final subjectStr =
-                      PdfTranslationHelper.resolve(textCache, t.subject, activeLang);
-                  final deptPart = t.department.trim().isNotEmpty
-                      ? '\n$deptPrefix: ${PdfTranslationHelper.resolve(textCache, t.department, activeLang)}'
-                      : '';
-                  final updatedStr =
-                      PdfTranslationHelper.formatDate(t.updatedAt, activeLang);
-
-                  return [
-                    PdfTranslationHelper.formatNumber(index + 1, activeLang),
-                    '$titleStr$descPart',
-                    '$subjectStr$deptPart',
-                    t.inwardNumber.trim().isNotEmpty
-                        ? PdfTranslationHelper.formatNumber(
-                            t.inwardNumber.trim(),
-                            activeLang,
-                          )
-                        : '-',
-                    t.outwardNumber.trim().isNotEmpty
-                        ? PdfTranslationHelper.formatNumber(
-                            t.outwardNumber.trim(),
-                            activeLang,
-                          )
-                        : '-',
-                    _resolveTrackerStatus(t.currentStatus, textCache, activeLang),
-                    updatedStr,
-                  ];
-                }),
-                oddRowDecoration: WebReportTheme.oddRowDecoration,
-              ),
-          ];
-        },
+    final trackerKpiItems = [
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Total Files', mr: 'एकूण फाईल्स', hi: 'कुल फाइलें'),
+        value: PdfTranslationHelper.formatNumber(totalCount, activeLang),
       ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'In Process', mr: 'प्रक्रियेत', hi: 'प्रक्रिया में'),
+        value: PdfTranslationHelper.formatNumber(inProcessCount, activeLang),
+        accentHex: '#92400E',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Completed', mr: 'पूर्ण', hi: 'पूर्ण'),
+        value: PdfTranslationHelper.formatNumber(completedCount, activeLang),
+        accentHex: '#15803D',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Action Required', mr: 'कार्यवाही आवश्यक', hi: 'कार्रवाई आवश्यक'),
+        value: PdfTranslationHelper.formatNumber(actionRequiredCount, activeLang),
+        accentHex: '#B91C1C',
+      ),
+    ];
+
+    final trackerEmptyMsg = AppTranslations.pick(
+      activeLang,
+      en: 'No file tracking records found for the selected view.',
+      mr: 'निवडलेल्या पर्यायासाठी फाईल मागोवा नोंदी आढळल्या नाहीत.',
+      hi: 'चयनित दृश्य के लिए कोई फाइल ट्रैकिंग रिकॉर्ड नहीं मिला।',
     );
 
-    final fileName =
-        'Municipal_File_Tracker_Report_${DateFormat('yyyyMMdd').format(now)}';
+    final trackerHeaders = [
+      AppTranslations.pick(activeLang, en: '#', mr: 'अ.क्र.', hi: 'क्र.'),
+      AppTranslations.pick(activeLang, en: 'File Title & Scope', mr: 'फाईल शीर्षक आणि तपशील', hi: 'फाइल शीर्षक और विवरण'),
+      AppTranslations.pick(activeLang, en: 'Subject / Dept', mr: 'विषय / विभाग', hi: 'विषय / विभाग'),
+      AppTranslations.pick(activeLang, en: 'Inward No.', mr: 'आवक क्र.', hi: 'आवक सं.'),
+      AppTranslations.pick(activeLang, en: 'Outward No.', mr: 'जावक क्र.', hi: 'जावक सं.'),
+      AppTranslations.pick(activeLang, en: 'Status', mr: 'स्थिती', hi: 'स्थिति'),
+      AppTranslations.pick(activeLang, en: 'Updated', mr: 'अद्ययावत', hi: 'अद्यतन'),
+    ];
+
+    final trackerRows = List.generate(trackers.length, (index) {
+      final t = trackers[index];
+      final titleStr = PdfTranslationHelper.resolve(textCache, t.title, activeLang);
+      final descPart = t.description.trim().isNotEmpty
+          ? '\n${PdfTranslationHelper.resolve(textCache, t.description, activeLang)}'
+          : '';
+      final subjectStr = PdfTranslationHelper.resolve(textCache, t.subject, activeLang);
+      final deptPart = t.department.trim().isNotEmpty
+          ? '\n$deptPrefix: ${PdfTranslationHelper.resolve(textCache, t.department, activeLang)}'
+          : '';
+      final updatedStr = PdfTranslationHelper.formatDate(t.updatedAt, activeLang);
+
+      return [
+        PdfTranslationHelper.formatNumber(index + 1, activeLang),
+        '$titleStr$descPart',
+        '$subjectStr$deptPart',
+        t.inwardNumber.trim().isNotEmpty ? PdfTranslationHelper.formatNumber(t.inwardNumber.trim(), activeLang) : '-',
+        t.outwardNumber.trim().isNotEmpty ? PdfTranslationHelper.formatNumber(t.outwardNumber.trim(), activeLang) : '-',
+        _resolveTrackerStatus(t.currentStatus, textCache, activeLang),
+        updatedStr,
+      ];
+    });
+
+    final useHarfBuzz = WebReportTheme.needsHarfBuzz(
+      activeLang,
+      [reportTitle, reportSubtitle, ...trackerMetaLines, ...trackerRows.expand((r) => r)],
+    );
+
+    if (!useHarfBuzz) {
+      pdf.addPage(
+        pw.MultiPage(
+          pageFormat: WebReportTheme.pageFormat,
+          margin: WebReportTheme.pageMargin,
+          header: (pw.Context context) {
+            if (context.pageNumber == 1) return pw.SizedBox.shrink();
+            return WebReportTheme.buildContinuationHeader(context, title: reportTitle, lang: activeLang);
+          },
+          footer: (pw.Context context) => WebReportTheme.buildFooter(context, lang: activeLang),
+          build: (pw.Context context) {
+            return [
+              WebReportTheme.buildHeader(
+                title: reportTitle,
+                subtitle: reportSubtitle,
+                lang: activeLang,
+                metaLines: trackerMetaLines,
+              ),
+              pw.SizedBox(height: 12),
+              pw.Container(
+                padding: const pw.EdgeInsets.all(10),
+                decoration: pw.BoxDecoration(
+                  color: WebReportTheme.slate50,
+                  borderRadius: pw.BorderRadius.circular(6),
+                  border: pw.Border.all(color: WebReportTheme.slate200, width: 0.8),
+                ),
+                child: pw.Row(
+                  children: [
+                    _buildSummaryItem(trackerKpiItems[0].label, trackerKpiItems[0].value),
+                    _buildSummaryItem(trackerKpiItems[1].label, trackerKpiItems[1].value, highlightColor: PdfColors.amber800),
+                    _buildSummaryItem(trackerKpiItems[2].label, trackerKpiItems[2].value, highlightColor: PdfColors.green700),
+                    _buildSummaryItem(trackerKpiItems[3].label, trackerKpiItems[3].value, highlightColor: PdfColors.red700),
+                  ],
+                ),
+              ),
+              pw.SizedBox(height: 12),
+              if (trackers.isEmpty)
+                pw.Container(
+                  alignment: pw.Alignment.center,
+                  padding: const pw.EdgeInsets.all(40),
+                  child: pw.Text(trackerEmptyMsg, style: const pw.TextStyle(fontSize: 11, color: WebReportTheme.slate500)),
+                )
+              else
+                pw.TableHelper.fromTextArray(
+                  border: WebReportTheme.tableBorder,
+                  headerStyle: WebReportTheme.tableHeaderStyle,
+                  headerDecoration: WebReportTheme.tableHeaderDecoration,
+                  headerHeight: 22,
+                  cellHeight: 20,
+                  cellAlignment: pw.Alignment.centerLeft,
+                  cellStyle: WebReportTheme.tableCellStyle,
+                  columnWidths: const {
+                    0: pw.FixedColumnWidth(30),
+                    1: pw.FlexColumnWidth(2.8),
+                    2: pw.FlexColumnWidth(2.0),
+                    3: pw.FlexColumnWidth(1.4),
+                    4: pw.FlexColumnWidth(1.4),
+                    5: pw.FlexColumnWidth(1.4),
+                    6: pw.FlexColumnWidth(1.4),
+                  },
+                  headers: trackerHeaders,
+                  data: trackerRows,
+                  oddRowDecoration: WebReportTheme.oddRowDecoration,
+                ),
+            ];
+          },
+        ),
+      );
+    }
+
+    Future<List<int>> buildPdfBytes() async {
+      if (!useHarfBuzz) return pdf.save();
+      return WebReportTheme.generateHtmlPdfBytes(
+        title: reportTitle,
+        subtitle: reportSubtitle,
+        metaLines: trackerMetaLines,
+        kpiItems: trackerKpiItems,
+        headers: trackerHeaders,
+        rows: trackerRows,
+        columnWidths: const [0.6, 2.8, 2.0, 1.4, 1.4, 1.4, 1.4],
+        emptyMessage: trackerEmptyMsg,
+        lang: activeLang,
+      );
+    }
+
+    final fileName = 'Municipal_File_Tracker_Report_${DateFormat('yyyyMMdd').format(now)}';
     if (context != null) {
       if (!context.mounted) return;
       await AppReportPreviewModal.show(
@@ -640,11 +563,11 @@ class GovOfficeReportGenerator {
         title: modalTitle,
         subtitle: modalSubtitle,
         fileName: fileName,
-        onBuildPdf: () async => pdf.save(),
+        onBuildPdf: () async => (await buildPdfBytes()) as dynamic,
       );
     } else {
       await Printing.layoutPdf(
-        onLayout: (PdfPageFormat format) async => pdf.save(),
+        onLayout: (PdfPageFormat format) async => (await buildPdfBytes()) as dynamic,
         name: '$fileName.pdf',
       );
     }

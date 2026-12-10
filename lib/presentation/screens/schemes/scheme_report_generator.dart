@@ -212,19 +212,15 @@ class SchemeReportGenerator {
           PdfTranslationHelper.resolve(textCache, rawBenefits[index], activeLang),
         ];
       });
-      try {
-        return await WebReportTheme.generateHtmlPdfBytes(
-          title: title,
-          subtitle: subtitle,
-          dateFormatted: PdfTranslationHelper.formatDateTime(now, activeLang),
-          totalCount: schemes.length,
-          headers: htmlHeaders,
-          rows: htmlRows,
-          lang: activeLang,
-        );
-      } catch (_) {
-        return pdf.save();
-      }
+      return WebReportTheme.generateHtmlPdfBytes(
+        title: title,
+        subtitle: subtitle,
+        dateFormatted: PdfTranslationHelper.formatDateTime(now, activeLang),
+        totalCount: schemes.length,
+        headers: htmlHeaders,
+        rows: htmlRows,
+        lang: activeLang,
+      );
     }
 
     if (context != null) {
@@ -293,7 +289,13 @@ class SchemeReportGenerator {
       hi: 'योजना मार्गदर्शिका व पात्रता पत्र',
     );
 
-    pdf.addPage(
+    final useHarfBuzzFlyer = WebReportTheme.needsHarfBuzz(
+      activeLang,
+      [resolvedName, resolvedDesc, resolvedElig, resolvedBen, resolvedDoc, resolvedCategory],
+    );
+
+    if (!useHarfBuzzFlyer) {
+      pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(WebReportTheme.marginPt),
@@ -375,6 +377,35 @@ class SchemeReportGenerator {
         },
       ),
     );
+    }
+
+    Future<List<int>> buildFlyerBytes() async {
+      if (!useHarfBuzzFlyer) return pdf.save();
+      String sec(String t, String hex, String body) => '''
+        <div class="card" style="border-left:3.5px solid $hex;">
+          <div style="font-size:10px;font-weight:700;color:$hex;margin-bottom:4px;">${WebReportTheme.escapeHtml(t)}</div>
+          <div style="font-size:9.5px;color:#1E293B;line-height:1.5;white-space:pre-wrap;">${WebReportTheme.escapeHtml(body)}</div>
+        </div>
+      ''';
+      final bodyHtml = '''
+        <div style="text-align:center;border-bottom:2px solid #0284C7;padding-bottom:10px;margin-bottom:14px;">
+          <h1 class="report-title" style="margin-bottom:6px;">${WebReportTheme.escapeHtml(resolvedName)}</h1>
+          <span class="badge badge-blue">${WebReportTheme.escapeHtml(resolvedCategory)}</span>
+        </div>
+        ${sec(AppTranslations.pick(activeLang, en: 'Description', mr: 'माहिती / वर्णन', hi: 'विवरण / जानकारी'), '#0284C7', resolvedDesc)}
+        ${sec(AppTranslations.pick(activeLang, en: 'Eligibility', mr: 'पात्रता', hi: 'पात्रता'), '#15803D', resolvedElig)}
+        ${sec(AppTranslations.pick(activeLang, en: 'Benefits', mr: 'फायदे / लाभ', hi: 'लाभ / फायदे'), '#B45309', resolvedBen)}
+        ${sec(AppTranslations.pick(activeLang, en: 'Required Documents', mr: 'आवश्यक कागदपत्रे', hi: 'आवश्यक दस्तावेज़'), '#6D28D9', resolvedDoc)}
+        <div class="report-footer">${WebReportTheme.escapeHtml(AppTranslations.formatDigits(AppTranslations.t('common.generated_by', lang: activeLang), activeLang))}</div>
+      ''';
+      return WebReportTheme.generateCustomHtmlPdfBytes(
+        bodyHtml: bodyHtml,
+        lang: activeLang,
+        fallbackTitle: resolvedName,
+        fallbackSubtitle: flyerSubtitle,
+        fallbackLines: [resolvedDesc, resolvedElig, resolvedBen, resolvedDoc],
+      );
+    }
 
     final fileName = 'Scheme_${scheme.id}_Flyer';
     if (context != null) {
@@ -384,11 +415,11 @@ class SchemeReportGenerator {
         title: resolvedName,
         subtitle: flyerSubtitle,
         fileName: fileName,
-        onBuildPdf: () async => pdf.save(),
+        onBuildPdf: () async => (await buildFlyerBytes()) as dynamic,
       );
     } else {
       await Printing.layoutPdf(
-        onLayout: (PdfPageFormat format) async => pdf.save(),
+        onLayout: (PdfPageFormat format) async => (await buildFlyerBytes()) as dynamic,
         name: '$fileName.pdf',
       );
     }
@@ -463,128 +494,146 @@ class SchemeReportGenerator {
     final rejectedLabel = AppTranslations.getStatus('Rejected', effectiveLang);
     final datePrefix = AppTranslations.pick(effectiveLang, en: 'Date', mr: 'तारीख', hi: 'दिनांक');
 
-    pdf.addPage(
-      pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(WebReportTheme.marginPt),
-        header: (pw.Context context) {
-          if (context.pageNumber == 1) return pw.SizedBox.shrink();
-          return WebReportTheme.buildContinuationHeader(
-            context,
-            title: contTitle,
-            lang: effectiveLang,
-          );
-        },
-        footer: (pw.Context context) => WebReportTheme.buildFooter(context, lang: effectiveLang),
-        build: (pw.Context context) {
-          return [
-            WebReportTheme.buildHeader(
-              title: title,
-              subtitle: subtitle,
-              metaLines: [
-                '$datePrefix: $nowStr',
-                '$totalAppsLabel: ${PdfTranslationHelper.formatNumber(total, effectiveLang)}',
-              ],
-              lang: effectiveLang,
-            ),
-            pw.SizedBox(height: 12),
+    final benMetaLines = [
+      '$datePrefix: $nowStr',
+      '$totalAppsLabel: ${PdfTranslationHelper.formatNumber(total, effectiveLang)}',
+    ];
 
-            // Overview summary bar
-            pw.Container(
-              padding: const pw.EdgeInsets.all(10),
-              decoration: pw.BoxDecoration(
-                color: WebReportTheme.slate50,
-                borderRadius: pw.BorderRadius.circular(6),
-                border: pw.Border.all(color: WebReportTheme.slate200, width: 0.8),
-              ),
-              child: pw.Row(
-                children: [
-                  _buildSummaryItem(totalAppsLabel, PdfTranslationHelper.formatNumber(total, effectiveLang)),
-                  _buildSummaryItem(approvedLabel, PdfTranslationHelper.formatNumber(approved, effectiveLang), highlightColor: PdfColors.green700),
-                  _buildSummaryItem(pendingLabel, PdfTranslationHelper.formatNumber(pending, effectiveLang), highlightColor: PdfColors.amber800),
-                  _buildSummaryItem(rejectedLabel, PdfTranslationHelper.formatNumber(rejected, effectiveLang), highlightColor: PdfColors.red700),
-                ],
-              ),
-            ),
-            pw.SizedBox(height: 12),
+    final benKpiItems = [
+      ReportKpiItem(label: totalAppsLabel, value: PdfTranslationHelper.formatNumber(total, effectiveLang)),
+      ReportKpiItem(label: approvedLabel, value: PdfTranslationHelper.formatNumber(approved, effectiveLang), accentHex: '#15803D'),
+      ReportKpiItem(label: pendingLabel, value: PdfTranslationHelper.formatNumber(pending, effectiveLang), accentHex: '#92400E'),
+      ReportKpiItem(label: rejectedLabel, value: PdfTranslationHelper.formatNumber(rejected, effectiveLang), accentHex: '#B91C1C'),
+    ];
 
-            if (applications.isEmpty)
-              pw.Container(
-                alignment: pw.Alignment.center,
-                padding: const pw.EdgeInsets.all(40),
-                child: pw.Text(
-                  AppTranslations.pick(
-                    effectiveLang,
-                    en: 'No scheme application records found for the selected view.',
-                    mr: 'निवडलेल्या दृश्यासाठी कोणतीही योजना अर्ज नोंद आढळली नाही.',
-                    hi: 'चयनित दृश्य के लिए कोई योजना आवेदन रिकॉर्ड नहीं मिला।',
-                  ),
-                  style: const pw.TextStyle(fontSize: 11, color: WebReportTheme.slate500),
-                ),
-              )
-            else
-              pw.TableHelper.fromTextArray(
-                border: WebReportTheme.tableBorder,
-                headerStyle: WebReportTheme.tableHeaderStyle,
-                headerDecoration: WebReportTheme.tableHeaderDecoration,
-                headerHeight: 22,
-                cellHeight: 20,
-                cellAlignment: pw.Alignment.centerLeft,
-                cellStyle: WebReportTheme.tableCellStyle,
-                columnWidths: const {
-                  0: pw.FixedColumnWidth(24),
-                  1: pw.FlexColumnWidth(2.0),
-                  2: pw.FlexColumnWidth(2.0),
-                  3: pw.FlexColumnWidth(2.6),
-                  4: pw.FlexColumnWidth(1.4),
-                  5: pw.FlexColumnWidth(1.2),
-                  6: pw.FlexColumnWidth(2.2),
-                },
-                headers: [
-                  AppTranslations.pick(effectiveLang, en: '#', mr: 'क्र.', hi: 'क्र.'),
-                  AppTranslations.pick(effectiveLang, en: 'Applicant Name', mr: 'अर्जदाराचे नाव', hi: 'आवेदक का नाम'),
-                  AppTranslations.pick(effectiveLang, en: 'Mobile / Address', mr: 'मोबाईल / पत्ता', hi: 'मोबाइल / पता'),
-                  AppTranslations.getReportColumn('scheme_name', effectiveLang),
-                  AppTranslations.getReportColumn('date', effectiveLang),
-                  AppTranslations.getReportColumn('status', effectiveLang),
-                  AppTranslations.pick(effectiveLang, en: 'Benefit / Reason', mr: 'लाभ / कारण', hi: 'लाभ / कारण'),
-                ],
-                data: List.generate(applications.length, (index) {
-                  final app = applications[index];
-                  final mobilePart = app.mobile.trim().isNotEmpty
-                      ? PdfTranslationHelper.formatNumber(app.mobile.trim(), effectiveLang)
-                      : '';
-                  final addressPart = app.address.trim().isNotEmpty
-                      ? PdfTranslationHelper.resolve(textCache, app.address, effectiveLang)
-                      : '';
-                  final contactPart = [mobilePart, addressPart].where((s) => s.isNotEmpty).join('\n');
-                  final dateStr = PdfTranslationHelper.formatDate(
-                    app.createdAt,
-                    effectiveLang,
-                    pattern: 'dd/MM/yyyy',
-                  );
-                  final rawNote = app.isRejected ? app.rejectionReason : app.benefit;
-                  final notePart = PdfTranslationHelper.resolve(textCache, rawNote, effectiveLang);
-                  final schemeStr = rawSchemes[index].isNotEmpty
-                      ? PdfTranslationHelper.resolve(textCache, rawSchemes[index], effectiveLang)
-                      : '-';
-
-                  return [
-                    PdfTranslationHelper.formatNumber(index + 1, effectiveLang),
-                    PdfTranslationHelper.resolveName(nameCache, app.applicantName, effectiveLang),
-                    contactPart.isNotEmpty ? contactPart : '-',
-                    schemeStr,
-                    dateStr,
-                    _resolveStatus(textCache, app.status, effectiveLang),
-                    notePart,
-                  ];
-                }),
-                oddRowDecoration: WebReportTheme.oddRowDecoration,
-              ),
-          ];
-        },
-      ),
+    final benEmptyMsg = AppTranslations.pick(
+      effectiveLang,
+      en: 'No scheme application records found for the selected view.',
+      mr: 'निवडलेल्या दृश्यासाठी कोणतीही योजना अर्ज नोंद आढळली नाही.',
+      hi: 'चयनित दृश्य के लिए कोई योजना आवेदन रिकॉर्ड नहीं मिला।',
     );
+
+    final benHeaders = [
+      AppTranslations.pick(effectiveLang, en: '#', mr: 'क्र.', hi: 'क्र.'),
+      AppTranslations.pick(effectiveLang, en: 'Applicant Name', mr: 'अर्जदाराचे नाव', hi: 'आवेदक का नाम'),
+      AppTranslations.pick(effectiveLang, en: 'Mobile / Address', mr: 'मोबाईल / पत्ता', hi: 'मोबाइल / पता'),
+      AppTranslations.getReportColumn('scheme_name', effectiveLang),
+      AppTranslations.getReportColumn('date', effectiveLang),
+      AppTranslations.getReportColumn('status', effectiveLang),
+      AppTranslations.pick(effectiveLang, en: 'Benefit / Reason', mr: 'लाभ / कारण', hi: 'लाभ / कारण'),
+    ];
+
+    final benRows = List.generate(applications.length, (index) {
+      final app = applications[index];
+      final mobilePart = app.mobile.trim().isNotEmpty
+          ? PdfTranslationHelper.formatNumber(app.mobile.trim(), effectiveLang)
+          : '';
+      final addressPart = app.address.trim().isNotEmpty
+          ? PdfTranslationHelper.resolve(textCache, app.address, effectiveLang)
+          : '';
+      final contactPart = [mobilePart, addressPart].where((s) => s.isNotEmpty).join('\n');
+      final dateStr = PdfTranslationHelper.formatDate(app.createdAt, effectiveLang, pattern: 'dd/MM/yyyy');
+      final rawNote = app.isRejected ? app.rejectionReason : app.benefit;
+      final notePart = PdfTranslationHelper.resolve(textCache, rawNote, effectiveLang);
+      final schemeStr = rawSchemes[index].isNotEmpty
+          ? PdfTranslationHelper.resolve(textCache, rawSchemes[index], effectiveLang)
+          : '-';
+
+      return [
+        PdfTranslationHelper.formatNumber(index + 1, effectiveLang),
+        PdfTranslationHelper.resolveName(nameCache, app.applicantName, effectiveLang),
+        contactPart.isNotEmpty ? contactPart : '-',
+        schemeStr,
+        dateStr,
+        _resolveStatus(textCache, app.status, effectiveLang),
+        notePart,
+      ];
+    });
+
+    final useHarfBuzzBen = WebReportTheme.needsHarfBuzz(
+      effectiveLang,
+      [title, subtitle, ...benMetaLines, ...benRows.expand((r) => r)],
+    );
+
+    if (!useHarfBuzzBen) {
+      pdf.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(WebReportTheme.marginPt),
+          header: (pw.Context context) {
+            if (context.pageNumber == 1) return pw.SizedBox.shrink();
+            return WebReportTheme.buildContinuationHeader(context, title: contTitle, lang: effectiveLang);
+          },
+          footer: (pw.Context context) => WebReportTheme.buildFooter(context, lang: effectiveLang),
+          build: (pw.Context context) {
+            return [
+              WebReportTheme.buildHeader(title: title, subtitle: subtitle, metaLines: benMetaLines, lang: effectiveLang),
+              pw.SizedBox(height: 12),
+              pw.Container(
+                padding: const pw.EdgeInsets.all(10),
+                decoration: pw.BoxDecoration(
+                  color: WebReportTheme.slate50,
+                  borderRadius: pw.BorderRadius.circular(6),
+                  border: pw.Border.all(color: WebReportTheme.slate200, width: 0.8),
+                ),
+                child: pw.Row(
+                  children: [
+                    _buildSummaryItem(benKpiItems[0].label, benKpiItems[0].value),
+                    _buildSummaryItem(benKpiItems[1].label, benKpiItems[1].value, highlightColor: PdfColors.green700),
+                    _buildSummaryItem(benKpiItems[2].label, benKpiItems[2].value, highlightColor: PdfColors.amber800),
+                    _buildSummaryItem(benKpiItems[3].label, benKpiItems[3].value, highlightColor: PdfColors.red700),
+                  ],
+                ),
+              ),
+              pw.SizedBox(height: 12),
+              if (applications.isEmpty)
+                pw.Container(
+                  alignment: pw.Alignment.center,
+                  padding: const pw.EdgeInsets.all(40),
+                  child: pw.Text(benEmptyMsg, style: const pw.TextStyle(fontSize: 11, color: WebReportTheme.slate500)),
+                )
+              else
+                pw.TableHelper.fromTextArray(
+                  border: WebReportTheme.tableBorder,
+                  headerStyle: WebReportTheme.tableHeaderStyle,
+                  headerDecoration: WebReportTheme.tableHeaderDecoration,
+                  headerHeight: 22,
+                  cellHeight: 20,
+                  cellAlignment: pw.Alignment.centerLeft,
+                  cellStyle: WebReportTheme.tableCellStyle,
+                  columnWidths: const {
+                    0: pw.FixedColumnWidth(24),
+                    1: pw.FlexColumnWidth(2.0),
+                    2: pw.FlexColumnWidth(2.0),
+                    3: pw.FlexColumnWidth(2.6),
+                    4: pw.FlexColumnWidth(1.4),
+                    5: pw.FlexColumnWidth(1.2),
+                    6: pw.FlexColumnWidth(2.2),
+                  },
+                  headers: benHeaders,
+                  data: benRows,
+                  oddRowDecoration: WebReportTheme.oddRowDecoration,
+                ),
+            ];
+          },
+        ),
+      );
+    }
+
+    Future<List<int>> buildBenBytes() async {
+      if (!useHarfBuzzBen) return pdf.save();
+      return WebReportTheme.generateHtmlPdfBytes(
+        title: title,
+        subtitle: subtitle,
+        metaLines: benMetaLines,
+        kpiItems: benKpiItems,
+        headers: benHeaders,
+        rows: benRows,
+        columnWidths: const [0.5, 2.0, 2.0, 2.6, 1.4, 1.2, 2.2],
+        emptyMessage: benEmptyMsg,
+        lang: effectiveLang,
+      );
+    }
 
     final modalTitle = AppTranslations.pick(
       effectiveLang,
@@ -606,11 +655,11 @@ class SchemeReportGenerator {
         title: modalTitle,
         subtitle: modalSubtitle,
         fileName: fileName,
-        onBuildPdf: () async => pdf.save(),
+        onBuildPdf: () async => (await buildBenBytes()) as dynamic,
       );
     } else {
       await Printing.layoutPdf(
-        onLayout: (PdfPageFormat format) async => pdf.save(),
+        onLayout: (PdfPageFormat format) async => (await buildBenBytes()) as dynamic,
         name: '$fileName.pdf',
       );
     }

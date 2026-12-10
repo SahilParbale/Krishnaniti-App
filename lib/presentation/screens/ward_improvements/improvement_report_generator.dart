@@ -97,214 +97,176 @@ class ImprovementReportGenerator {
       hi: 'क्षेत्र',
     );
 
-    pdf.addPage(
-      pw.MultiPage(
-        pageFormat: WebReportTheme.pageFormat,
-        margin: WebReportTheme.pageMargin,
-        header: (pw.Context context) {
-          if (context.pageNumber == 1) return pw.SizedBox.shrink();
-          return WebReportTheme.buildContinuationHeader(
-            context,
-            title: reportTitle,
-            lang: activeLang,
-          );
-        },
-        footer: (pw.Context context) =>
-            WebReportTheme.buildFooter(context, lang: activeLang),
-        build: (pw.Context context) {
-          return [
-            WebReportTheme.buildHeader(
-              title: reportTitle,
-              subtitle: reportSubtitle,
-              lang: activeLang,
-              metaLines: [
-                '$dateLabel: $nowStr',
-                '$foundLabel: ${PdfTranslationHelper.formatNumber(total, activeLang)}',
-                if (hasAreaFilter)
-                  '$areaLabel: ${_resolveArea(areaFilter, textCache, activeLang)}',
-                if (hasStatusFilter)
-                  '$filterLabel: ${_resolveStatus(statusFilter, textCache, activeLang)}',
-              ],
-            ),
-            pw.SizedBox(height: 12),
+    final metaLines = [
+      '$dateLabel: $nowStr',
+      '$foundLabel: ${PdfTranslationHelper.formatNumber(total, activeLang)}',
+      if (hasAreaFilter) '$areaLabel: ${_resolveArea(areaFilter, textCache, activeLang)}',
+      if (hasStatusFilter) '$filterLabel: ${_resolveStatus(statusFilter, textCache, activeLang)}',
+    ];
 
-            // Overview summary bar
-            pw.Container(
-              padding: const pw.EdgeInsets.all(10),
-              decoration: pw.BoxDecoration(
-                color: WebReportTheme.slate50,
-                borderRadius: pw.BorderRadius.circular(6),
-                border: pw.Border.all(color: WebReportTheme.slate200, width: 0.8),
-              ),
-              child: pw.Row(
-                children: [
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Total Proposals',
-                      mr: 'एकूण प्रस्ताव',
-                      hi: 'कुल प्रस्ताव',
-                    ),
-                    PdfTranslationHelper.formatNumber(total, activeLang),
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Completed',
-                      mr: 'पूर्ण',
-                      hi: 'पूर्ण',
-                    ),
-                    PdfTranslationHelper.formatNumber(complete, activeLang),
-                    highlightColor: PdfColors.green700,
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'In Progress',
-                      mr: 'प्रगतीपथावर',
-                      hi: 'प्रगति पर',
-                    ),
-                    PdfTranslationHelper.formatNumber(inProgress, activeLang),
-                    highlightColor: WebReportTheme.brand700,
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Planned',
-                      mr: 'नियोजित',
-                      hi: 'योजनाबद्ध',
-                    ),
-                    PdfTranslationHelper.formatNumber(planned, activeLang),
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Pending',
-                      mr: 'प्रलंबित',
-                      hi: 'लंबित',
-                    ),
-                    PdfTranslationHelper.formatNumber(pending, activeLang),
-                  ),
-                ],
-              ),
-            ),
-            pw.SizedBox(height: 12),
-
-            if (improvements.isEmpty)
-              pw.Container(
-                alignment: pw.Alignment.center,
-                padding: const pw.EdgeInsets.all(40),
-                child: pw.Text(
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'No ward improvement records found for the selected view.',
-                    mr: 'निवडलेल्या पर्यायासाठी प्रभाग सुधारणांच्या नोंदी आढळल्या नाहीत.',
-                    hi: 'चयनित दृश्य के लिए कोई वार्ड सुधार रिकॉर्ड नहीं मिला।',
-                  ),
-                  style: const pw.TextStyle(
-                    fontSize: 11,
-                    color: WebReportTheme.slate500,
-                  ),
-                ),
-              )
-            else
-              pw.TableHelper.fromTextArray(
-                border: WebReportTheme.tableBorder,
-                headerStyle: WebReportTheme.tableHeaderStyle,
-                headerDecoration: WebReportTheme.tableHeaderDecoration,
-                headerHeight: 22,
-                cellHeight: 20,
-                cellAlignment: pw.Alignment.centerLeft,
-                cellStyle: WebReportTheme.tableCellStyle,
-                columnWidths: const {
-                  0: pw.FixedColumnWidth(30),
-                  1: pw.FlexColumnWidth(3.5),
-                  2: pw.FlexColumnWidth(2.5),
-                  3: pw.FlexColumnWidth(1.5),
-                  4: pw.FlexColumnWidth(1.5),
-                },
-                headers: [
-                  AppTranslations.pick(activeLang, en: '#', mr: 'अ.क्र.', hi: 'क्र.'),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Proposal Title & Description',
-                    mr: 'प्रस्ताव शीर्षक आणि तपशील',
-                    hi: 'प्रस्ताव शीर्षक और विवरण',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Location / Area',
-                    mr: 'ठिकाण / परिसर',
-                    hi: 'स्थान / क्षेत्र',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Status',
-                    mr: 'स्थिती',
-                    hi: 'स्थिति',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Date',
-                    mr: 'दिनांक',
-                    hi: 'दिनांक',
-                  ),
-                ],
-                data: List.generate(improvements.length, (index) {
-                  final item = improvements[index];
-                  final titleStr =
-                      PdfTranslationHelper.resolve(textCache, item.title, activeLang);
-                  final descPart = item.description.trim().isNotEmpty
-                      ? '\n${PdfTranslationHelper.resolve(textCache, item.description, activeLang)}'
-                      : '';
-                  final locStr = item.location.trim().isNotEmpty
-                      ? PdfTranslationHelper.resolve(
-                          textCache,
-                          item.location,
-                          activeLang,
-                        )
-                      : '';
-                  final areaStr = item.area.trim().isNotEmpty
-                      ? _resolveArea(item.area, textCache, activeLang)
-                      : '';
-                  final locAreaStr = locStr.isNotEmpty && areaStr.isNotEmpty
-                      ? '$locStr ($areaStr)'
-                      : (locStr.isNotEmpty
-                          ? locStr
-                          : (areaStr.isNotEmpty ? areaStr : '-'));
-
-                  String dateStr = '-';
-                  if (item.createdAt.trim().isNotEmpty) {
-                    final dt = DateTime.tryParse(item.createdAt.trim());
-                    dateStr = dt != null
-                        ? PdfTranslationHelper.formatDate(
-                            dt,
-                            activeLang,
-                            pattern: 'MMM d, yyyy',
-                          )
-                        : PdfTranslationHelper.parseAndFormatDateString(
-                            item.createdAt,
-                            activeLang,
-                          );
-                  }
-
-                  return [
-                    PdfTranslationHelper.formatNumber(index + 1, activeLang),
-                    '$titleStr$descPart',
-                    locAreaStr,
-                    _resolveStatus(item.status, textCache, activeLang),
-                    dateStr,
-                  ];
-                }),
-                oddRowDecoration: WebReportTheme.oddRowDecoration,
-              ),
-          ];
-        },
+    final kpiItems = [
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Total Proposals', mr: 'एकूण प्रस्ताव', hi: 'कुल प्रस्ताव'),
+        value: PdfTranslationHelper.formatNumber(total, activeLang),
       ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Completed', mr: 'पूर्ण', hi: 'पूर्ण'),
+        value: PdfTranslationHelper.formatNumber(complete, activeLang),
+        accentHex: '#15803D',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'In Progress', mr: 'प्रगतीपथावर', hi: 'प्रगति पर'),
+        value: PdfTranslationHelper.formatNumber(inProgress, activeLang),
+        accentHex: '#0369A1',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Planned', mr: 'नियोजित', hi: 'योजनाबद्ध'),
+        value: PdfTranslationHelper.formatNumber(planned, activeLang),
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Pending', mr: 'प्रलंबित', hi: 'लंबित'),
+        value: PdfTranslationHelper.formatNumber(pending, activeLang),
+      ),
+    ];
+
+    final emptyMsg = AppTranslations.pick(
+      activeLang,
+      en: 'No ward improvement records found for the selected view.',
+      mr: 'निवडलेल्या पर्यायासाठी प्रभाग सुधारणांच्या नोंदी आढळल्या नाहीत.',
+      hi: 'चयनित दृश्य के लिए कोई वार्ड सुधार रिकॉर्ड नहीं मिला।',
     );
 
-    final fileName =
-        'Ward_Improvements_Report_${DateFormat('yyyyMMdd').format(now)}';
+    final headers = [
+      AppTranslations.pick(activeLang, en: '#', mr: 'अ.क्र.', hi: 'क्र.'),
+      AppTranslations.pick(activeLang, en: 'Proposal Title & Description', mr: 'प्रस्ताव शीर्षक आणि तपशील', hi: 'प्रस्ताव शीर्षक और विवरण'),
+      AppTranslations.pick(activeLang, en: 'Location / Area', mr: 'ठिकाण / परिसर', hi: 'स्थान / क्षेत्र'),
+      AppTranslations.pick(activeLang, en: 'Status', mr: 'स्थिती', hi: 'स्थिति'),
+      AppTranslations.pick(activeLang, en: 'Date', mr: 'दिनांक', hi: 'दिनांक'),
+    ];
+
+    final rowsData = List.generate(improvements.length, (index) {
+      final item = improvements[index];
+      final titleStr = PdfTranslationHelper.resolve(textCache, item.title, activeLang);
+      final descPart = item.description.trim().isNotEmpty
+          ? '\n${PdfTranslationHelper.resolve(textCache, item.description, activeLang)}'
+          : '';
+      final locStr = item.location.trim().isNotEmpty
+          ? PdfTranslationHelper.resolve(textCache, item.location, activeLang)
+          : '';
+      final areaStr = item.area.trim().isNotEmpty
+          ? _resolveArea(item.area, textCache, activeLang)
+          : '';
+      final locAreaStr = locStr.isNotEmpty && areaStr.isNotEmpty
+          ? '$locStr ($areaStr)'
+          : (locStr.isNotEmpty ? locStr : (areaStr.isNotEmpty ? areaStr : '-'));
+
+      String dateStr = '-';
+      if (item.createdAt.trim().isNotEmpty) {
+        final dt = DateTime.tryParse(item.createdAt.trim());
+        dateStr = dt != null
+            ? PdfTranslationHelper.formatDate(dt, activeLang, pattern: 'MMM d, yyyy')
+            : PdfTranslationHelper.parseAndFormatDateString(item.createdAt, activeLang);
+      }
+
+      return [
+        PdfTranslationHelper.formatNumber(index + 1, activeLang),
+        '$titleStr$descPart',
+        locAreaStr,
+        _resolveStatus(item.status, textCache, activeLang),
+        dateStr,
+      ];
+    });
+
+    final useHarfBuzz = WebReportTheme.needsHarfBuzz(
+      activeLang,
+      [reportTitle, reportSubtitle, ...metaLines, ...rowsData.expand((r) => r)],
+    );
+
+    if (!useHarfBuzz) {
+      pdf.addPage(
+        pw.MultiPage(
+          pageFormat: WebReportTheme.pageFormat,
+          margin: WebReportTheme.pageMargin,
+          header: (pw.Context context) {
+            if (context.pageNumber == 1) return pw.SizedBox.shrink();
+            return WebReportTheme.buildContinuationHeader(context, title: reportTitle, lang: activeLang);
+          },
+          footer: (pw.Context context) => WebReportTheme.buildFooter(context, lang: activeLang),
+          build: (pw.Context context) {
+            return [
+              WebReportTheme.buildHeader(
+                title: reportTitle,
+                subtitle: reportSubtitle,
+                lang: activeLang,
+                metaLines: metaLines,
+              ),
+              pw.SizedBox(height: 12),
+              pw.Container(
+                padding: const pw.EdgeInsets.all(10),
+                decoration: pw.BoxDecoration(
+                  color: WebReportTheme.slate50,
+                  borderRadius: pw.BorderRadius.circular(6),
+                  border: pw.Border.all(color: WebReportTheme.slate200, width: 0.8),
+                ),
+                child: pw.Row(
+                  children: [
+                    _buildSummaryItem(kpiItems[0].label, kpiItems[0].value),
+                    _buildSummaryItem(kpiItems[1].label, kpiItems[1].value, highlightColor: PdfColors.green700),
+                    _buildSummaryItem(kpiItems[2].label, kpiItems[2].value, highlightColor: WebReportTheme.brand700),
+                    _buildSummaryItem(kpiItems[3].label, kpiItems[3].value),
+                    _buildSummaryItem(kpiItems[4].label, kpiItems[4].value),
+                  ],
+                ),
+              ),
+              pw.SizedBox(height: 12),
+              if (improvements.isEmpty)
+                pw.Container(
+                  alignment: pw.Alignment.center,
+                  padding: const pw.EdgeInsets.all(40),
+                  child: pw.Text(emptyMsg, style: const pw.TextStyle(fontSize: 11, color: WebReportTheme.slate500)),
+                )
+              else
+                pw.TableHelper.fromTextArray(
+                  border: WebReportTheme.tableBorder,
+                  headerStyle: WebReportTheme.tableHeaderStyle,
+                  headerDecoration: WebReportTheme.tableHeaderDecoration,
+                  headerHeight: 22,
+                  cellHeight: 20,
+                  cellAlignment: pw.Alignment.centerLeft,
+                  cellStyle: WebReportTheme.tableCellStyle,
+                  columnWidths: const {
+                    0: pw.FixedColumnWidth(30),
+                    1: pw.FlexColumnWidth(3.5),
+                    2: pw.FlexColumnWidth(2.5),
+                    3: pw.FlexColumnWidth(1.5),
+                    4: pw.FlexColumnWidth(1.5),
+                  },
+                  headers: headers,
+                  data: rowsData,
+                  oddRowDecoration: WebReportTheme.oddRowDecoration,
+                ),
+            ];
+          },
+        ),
+      );
+    }
+
+    Future<List<int>> buildPdfBytes() async {
+      if (!useHarfBuzz) return pdf.save();
+      return WebReportTheme.generateHtmlPdfBytes(
+        title: reportTitle,
+        subtitle: reportSubtitle,
+        metaLines: metaLines,
+        kpiItems: kpiItems,
+        headers: headers,
+        rows: rowsData,
+        columnWidths: const [0.6, 3.5, 2.5, 1.5, 1.5],
+        emptyMessage: emptyMsg,
+        lang: activeLang,
+      );
+    }
+
+    final fileName = 'Ward_Improvements_Report_${DateFormat('yyyyMMdd').format(now)}';
     if (context != null) {
       if (!context.mounted) return;
       await AppReportPreviewModal.show(
@@ -312,11 +274,11 @@ class ImprovementReportGenerator {
         title: reportTitle,
         subtitle: reportSubtitle,
         fileName: fileName,
-        onBuildPdf: () async => pdf.save(),
+        onBuildPdf: () async => (await buildPdfBytes()) as dynamic,
       );
     } else {
       await Printing.layoutPdf(
-        onLayout: (PdfPageFormat format) async => pdf.save(),
+        onLayout: (PdfPageFormat format) async => (await buildPdfBytes()) as dynamic,
         name: '$fileName.pdf',
       );
     }

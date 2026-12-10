@@ -97,223 +97,181 @@ class KaryakartaWorkReportGenerator {
       hi: 'स्टाफ कार्य और नागरिक शिकायत आवंटन डोजियर',
     );
 
-    pdf.addPage(
-      pw.MultiPage(
-        pageFormat: WebReportTheme.pageFormat,
-        margin: WebReportTheme.pageMargin,
-        header: (pw.Context context) {
-          if (context.pageNumber == 1) return pw.SizedBox.shrink();
-          return WebReportTheme.buildContinuationHeader(
-            context,
-            title: reportTitle,
-            lang: activeLang,
-          );
-        },
-        footer: (pw.Context context) => WebReportTheme.buildFooter(
-          context,
-          lang: activeLang,
-        ),
-        build: (pw.Context context) {
-          return [
-            WebReportTheme.buildHeader(
-              title: reportTitle,
-              subtitle: reportSubtitle,
-              dateFormatted: nowStr,
-              totalCount: staffList.length,
-              foundLabel: AppTranslations.pick(
-                activeLang,
-                en: 'Members',
-                mr: 'सदस्य',
-                hi: 'सदस्य',
-              ),
-              lang: activeLang,
-            ),
-            pw.SizedBox(height: 12),
+    final foundLabel = AppTranslations.pick(activeLang, en: 'Members', mr: 'सदस्य', hi: 'सदस्य');
 
-            // Summary KPI strip matching web style
-            pw.Container(
-              padding: const pw.EdgeInsets.all(10),
-              decoration: pw.BoxDecoration(
-                color: WebReportTheme.slate50,
-                borderRadius: pw.BorderRadius.circular(6),
-                border: pw.Border.all(color: WebReportTheme.slate200, width: 0.8),
-              ),
-              child: pw.Row(
-                children: [
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Total Workload',
-                      mr: 'एकूण कार्यभार',
-                      hi: 'कुल कार्यभार',
-                    ),
-                    PdfTranslationHelper.formatNumber(totalLoad, activeLang),
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Pending',
-                      mr: 'प्रलंबित',
-                      hi: 'लंबित',
-                    ),
-                    PdfTranslationHelper.formatNumber(pendingLoad, activeLang),
-                    highlightColor: PdfColors.amber800,
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'In Progress',
-                      mr: 'काम चालू',
-                      hi: 'प्रगति पर',
-                    ),
-                    PdfTranslationHelper.formatNumber(inProgressLoad, activeLang),
-                    highlightColor: WebReportTheme.brand700,
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Completed',
-                      mr: 'पूर्ण',
-                      hi: 'पूर्ण',
-                    ),
-                    PdfTranslationHelper.formatNumber(completedLoad, activeLang),
-                    highlightColor: PdfColors.green700,
-                  ),
-                ],
-              ),
-            ),
-            pw.SizedBox(height: 12),
-
-            if (staffList.isEmpty)
-              pw.Container(
-                alignment: pw.Alignment.center,
-                padding: const pw.EdgeInsets.all(40),
-                child: pw.Text(
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'No team members found for the selected category.',
-                    mr: 'निवडलेल्या श्रेणीसाठी कोणतेही सदस्य आढळले नाहीत.',
-                    hi: 'चयनित श्रेणी के लिए कोई टीम सदस्य नहीं मिला।',
-                  ),
-                  style: const pw.TextStyle(fontSize: 11, color: WebReportTheme.slate500),
-                ),
-              )
-            else
-              pw.TableHelper.fromTextArray(
-                border: WebReportTheme.tableBorder,
-                headerCount: 1,
-                headerStyle: WebReportTheme.tableHeaderStyle,
-                headerDecoration: WebReportTheme.tableHeaderDecoration,
-                headerHeight: 22,
-                cellHeight: 20,
-                cellAlignment: pw.Alignment.centerLeft,
-                cellStyle: WebReportTheme.tableCellStyle,
-                columnWidths: const {
-                  0: pw.FixedColumnWidth(24),
-                  1: pw.FlexColumnWidth(2.6),
-                  2: pw.FlexColumnWidth(2.2),
-                  3: pw.FlexColumnWidth(1.4),
-                  4: pw.FlexColumnWidth(1.4),
-                  5: pw.FlexColumnWidth(1.1),
-                  6: pw.FlexColumnWidth(1.1),
-                  7: pw.FlexColumnWidth(1.2),
-                },
-                headers: [
-                  AppTranslations.pick(activeLang, en: '#', mr: 'क्र.', hi: 'क्र.'),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Member & Mobile',
-                    mr: 'सदस्य व मोबाईल',
-                    hi: 'सदस्य और मोबाइल',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Role & Area',
-                    mr: 'पद व परिसर',
-                    hi: 'पद और क्षेत्र',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Tasks',
-                    mr: 'कामे',
-                    hi: 'कार्य',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Complaints',
-                    mr: 'तक्रारी',
-                    hi: 'शिकायतें',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Pending',
-                    mr: 'प्रलंबित',
-                    hi: 'लंबित',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Done',
-                    mr: 'पूर्ण',
-                    hi: 'पूर्ण',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Progress',
-                    mr: 'प्रगती',
-                    hi: 'प्रगति',
-                  ),
-                ],
-                data: staffList.asMap().entries.map((entry) {
-                  final index = entry.key + 1;
-                  final member = entry.value;
-
-                  final mTasks = tasks.where((t) => t.assignedStaffId == member.id).toList();
-                  final mComplaints = complaints.where((c) => c.assignedTo == member.id).toList();
-
-                  final mTPending = mTasks.where((t) => t.isPending || t.isInProgress).length;
-                  final mCPending = mComplaints.where((c) => c.isPending || c.isInProgress).length;
-
-                  final totalAssigned = mTasks.length + mComplaints.length;
-                  final totalCompleted =
-                      mTasks.where((t) => t.isCompleted).length +
-                      mComplaints.where((c) => c.isResolved).length;
-
-                  final totalPending = mTPending + mCPending;
-                  final progressPct = totalAssigned > 0 ? ((totalCompleted / totalAssigned) * 100).round() : 0;
-
-                  final resolvedName = PdfTranslationHelper.resolveName(
-                    nameCache,
-                    _pickStaffName(member, activeLang),
-                    activeLang,
-                  );
-                  final formattedPhone = PdfTranslationHelper.formatNumber(
-                    member.mobile.trim(),
-                    activeLang,
-                  );
-                  final phoneStr = formattedPhone.isNotEmpty ? '\n$formattedPhone' : '';
-
-                  final resolvedRole = _resolveRole(member.role, activeLang, textCache);
-                  final areaStr = (member.area != null && member.area!.trim().isNotEmpty)
-                      ? '\n${_resolveArea(member.area!, activeLang, textCache)}'
-                      : '';
-
-                  return [
-                    PdfTranslationHelper.formatNumber(index, activeLang),
-                    '$resolvedName$phoneStr',
-                    '$resolvedRole$areaStr',
-                    '${PdfTranslationHelper.formatNumber(mTPending, activeLang)} / ${PdfTranslationHelper.formatNumber(mTasks.length, activeLang)}',
-                    '${PdfTranslationHelper.formatNumber(mCPending, activeLang)} / ${PdfTranslationHelper.formatNumber(mComplaints.length, activeLang)}',
-                    PdfTranslationHelper.formatNumber(totalPending, activeLang),
-                    PdfTranslationHelper.formatNumber(totalCompleted, activeLang),
-                    '${PdfTranslationHelper.formatNumber(progressPct, activeLang)}%',
-                  ];
-                }).toList(),
-                oddRowDecoration: WebReportTheme.oddRowDecoration,
-              ),
-          ];
-        },
+    final kpiItems = [
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Total Workload', mr: 'एकूण कार्यभार', hi: 'कुल कार्यभार'),
+        value: PdfTranslationHelper.formatNumber(totalLoad, activeLang),
       ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Pending', mr: 'प्रलंबित', hi: 'लंबित'),
+        value: PdfTranslationHelper.formatNumber(pendingLoad, activeLang),
+        accentHex: '#92400E',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'In Progress', mr: 'काम चालू', hi: 'प्रगति पर'),
+        value: PdfTranslationHelper.formatNumber(inProgressLoad, activeLang),
+        accentHex: '#0369A1',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Completed', mr: 'पूर्ण', hi: 'पूर्ण'),
+        value: PdfTranslationHelper.formatNumber(completedLoad, activeLang),
+        accentHex: '#15803D',
+      ),
+    ];
+
+    final emptyMsg = AppTranslations.pick(
+      activeLang,
+      en: 'No team members found for the selected category.',
+      mr: 'निवडलेल्या श्रेणीसाठी कोणतेही सदस्य आढळले नाहीत.',
+      hi: 'चयनित श्रेणी के लिए कोई टीम सदस्य नहीं मिला।',
     );
+
+    final headers = [
+      AppTranslations.pick(activeLang, en: '#', mr: 'क्र.', hi: 'क्र.'),
+      AppTranslations.pick(activeLang, en: 'Member & Mobile', mr: 'सदस्य व मोबाईल', hi: 'सदस्य और मोबाइल'),
+      AppTranslations.pick(activeLang, en: 'Role & Area', mr: 'पद व परिसर', hi: 'पद और क्षेत्र'),
+      AppTranslations.pick(activeLang, en: 'Tasks', mr: 'कामे', hi: 'कार्य'),
+      AppTranslations.pick(activeLang, en: 'Complaints', mr: 'तक्रारी', hi: 'शिकायतें'),
+      AppTranslations.pick(activeLang, en: 'Pending', mr: 'प्रलंबित', hi: 'लंबित'),
+      AppTranslations.pick(activeLang, en: 'Done', mr: 'पूर्ण', hi: 'पूर्ण'),
+      AppTranslations.pick(activeLang, en: 'Progress', mr: 'प्रगती', hi: 'प्रगति'),
+    ];
+
+    final rowsData = staffList.asMap().entries.map((entry) {
+      final index = entry.key + 1;
+      final member = entry.value;
+
+      final mTasks = tasks.where((t) => t.assignedStaffId == member.id).toList();
+      final mComplaints = complaints.where((c) => c.assignedTo == member.id).toList();
+
+      final mTPending = mTasks.where((t) => t.isPending || t.isInProgress).length;
+      final mCPending = mComplaints.where((c) => c.isPending || c.isInProgress).length;
+
+      final totalAssigned = mTasks.length + mComplaints.length;
+      final totalCompleted = mTasks.where((t) => t.isCompleted).length +
+          mComplaints.where((c) => c.isResolved).length;
+
+      final totalPending = mTPending + mCPending;
+      final progressPct = totalAssigned > 0 ? ((totalCompleted / totalAssigned) * 100).round() : 0;
+
+      final resolvedName = PdfTranslationHelper.resolveName(nameCache, _pickStaffName(member, activeLang), activeLang);
+      final formattedPhone = PdfTranslationHelper.formatNumber(member.mobile.trim(), activeLang);
+      final phoneStr = formattedPhone.isNotEmpty ? '\n$formattedPhone' : '';
+
+      final resolvedRole = _resolveRole(member.role, activeLang, textCache);
+      final areaStr = (member.area != null && member.area!.trim().isNotEmpty)
+          ? '\n${_resolveArea(member.area!, activeLang, textCache)}'
+          : '';
+
+      return [
+        PdfTranslationHelper.formatNumber(index, activeLang),
+        '$resolvedName$phoneStr',
+        '$resolvedRole$areaStr',
+        '${PdfTranslationHelper.formatNumber(mTPending, activeLang)} / ${PdfTranslationHelper.formatNumber(mTasks.length, activeLang)}',
+        '${PdfTranslationHelper.formatNumber(mCPending, activeLang)} / ${PdfTranslationHelper.formatNumber(mComplaints.length, activeLang)}',
+        PdfTranslationHelper.formatNumber(totalPending, activeLang),
+        PdfTranslationHelper.formatNumber(totalCompleted, activeLang),
+        '${PdfTranslationHelper.formatNumber(progressPct, activeLang)}%',
+      ];
+    }).toList();
+
+    final useHarfBuzz = WebReportTheme.needsHarfBuzz(
+      activeLang,
+      [reportTitle, reportSubtitle, ...rowsData.expand((r) => r)],
+    );
+
+    if (!useHarfBuzz) {
+      pdf.addPage(
+        pw.MultiPage(
+          pageFormat: WebReportTheme.pageFormat,
+          margin: WebReportTheme.pageMargin,
+          header: (pw.Context context) {
+            if (context.pageNumber == 1) return pw.SizedBox.shrink();
+            return WebReportTheme.buildContinuationHeader(context, title: reportTitle, lang: activeLang);
+          },
+          footer: (pw.Context context) => WebReportTheme.buildFooter(context, lang: activeLang),
+          build: (pw.Context context) {
+            return [
+              WebReportTheme.buildHeader(
+                title: reportTitle,
+                subtitle: reportSubtitle,
+                dateFormatted: nowStr,
+                totalCount: staffList.length,
+                foundLabel: foundLabel,
+                lang: activeLang,
+              ),
+              pw.SizedBox(height: 12),
+              pw.Container(
+                padding: const pw.EdgeInsets.all(10),
+                decoration: pw.BoxDecoration(
+                  color: WebReportTheme.slate50,
+                  borderRadius: pw.BorderRadius.circular(6),
+                  border: pw.Border.all(color: WebReportTheme.slate200, width: 0.8),
+                ),
+                child: pw.Row(
+                  children: [
+                    _buildSummaryItem(kpiItems[0].label, kpiItems[0].value),
+                    _buildSummaryItem(kpiItems[1].label, kpiItems[1].value, highlightColor: PdfColors.amber800),
+                    _buildSummaryItem(kpiItems[2].label, kpiItems[2].value, highlightColor: WebReportTheme.brand700),
+                    _buildSummaryItem(kpiItems[3].label, kpiItems[3].value, highlightColor: PdfColors.green700),
+                  ],
+                ),
+              ),
+              pw.SizedBox(height: 12),
+              if (staffList.isEmpty)
+                pw.Container(
+                  alignment: pw.Alignment.center,
+                  padding: const pw.EdgeInsets.all(40),
+                  child: pw.Text(emptyMsg, style: const pw.TextStyle(fontSize: 11, color: WebReportTheme.slate500)),
+                )
+              else
+                pw.TableHelper.fromTextArray(
+                  border: WebReportTheme.tableBorder,
+                  headerCount: 1,
+                  headerStyle: WebReportTheme.tableHeaderStyle,
+                  headerDecoration: WebReportTheme.tableHeaderDecoration,
+                  headerHeight: 22,
+                  cellHeight: 20,
+                  cellAlignment: pw.Alignment.centerLeft,
+                  cellStyle: WebReportTheme.tableCellStyle,
+                  columnWidths: const {
+                    0: pw.FixedColumnWidth(24),
+                    1: pw.FlexColumnWidth(2.6),
+                    2: pw.FlexColumnWidth(2.2),
+                    3: pw.FlexColumnWidth(1.4),
+                    4: pw.FlexColumnWidth(1.4),
+                    5: pw.FlexColumnWidth(1.1),
+                    6: pw.FlexColumnWidth(1.1),
+                    7: pw.FlexColumnWidth(1.2),
+                  },
+                  headers: headers,
+                  data: rowsData,
+                  oddRowDecoration: WebReportTheme.oddRowDecoration,
+                ),
+            ];
+          },
+        ),
+      );
+    }
+
+    Future<List<int>> buildPdfBytes() async {
+      if (!useHarfBuzz) return pdf.save();
+      return WebReportTheme.generateHtmlPdfBytes(
+        title: reportTitle,
+        subtitle: reportSubtitle,
+        dateFormatted: nowStr,
+        totalCount: staffList.length,
+        foundLabel: foundLabel,
+        kpiItems: kpiItems,
+        headers: headers,
+        rows: rowsData,
+        columnWidths: const [0.5, 2.6, 2.2, 1.4, 1.4, 1.1, 1.1, 1.2],
+        emptyMessage: emptyMsg,
+        lang: activeLang,
+      );
+    }
 
     final fileName = 'Karyakarta_Workload_Report_${DateFormat('yyyyMMdd').format(now)}';
     if (context != null) {
@@ -323,11 +281,11 @@ class KaryakartaWorkReportGenerator {
         title: previewTitle,
         subtitle: previewSubtitle,
         fileName: fileName,
-        onBuildPdf: () async => pdf.save(),
+        onBuildPdf: () async => (await buildPdfBytes()) as dynamic,
       );
     } else {
       await Printing.layoutPdf(
-        onLayout: (PdfPageFormat format) async => pdf.save(),
+        onLayout: (PdfPageFormat format) async => (await buildPdfBytes()) as dynamic,
         name: '$fileName.pdf',
       );
     }

@@ -352,19 +352,15 @@ class WardProblemsReportGenerator {
           dateStr,
         ];
       });
-      try {
-        return await WebReportTheme.generateHtmlPdfBytes(
-          title: reportTitle,
-          subtitle: reportSubtitle,
-          dateFormatted: PdfTranslationHelper.formatDateTime(now, activeLang),
-          totalCount: problems.length,
-          headers: htmlHeaders,
-          rows: htmlRows,
-          lang: activeLang,
-        );
-      } catch (_) {
-        return pdf.save();
-      }
+      return WebReportTheme.generateHtmlPdfBytes(
+        title: reportTitle,
+        subtitle: reportSubtitle,
+        dateFormatted: PdfTranslationHelper.formatDateTime(now, activeLang),
+        totalCount: problems.length,
+        headers: htmlHeaders,
+        rows: htmlRows,
+        lang: activeLang,
+      );
     }
 
     if (context != null) {

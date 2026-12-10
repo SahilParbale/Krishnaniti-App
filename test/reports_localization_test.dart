@@ -114,6 +114,109 @@ void main() {
     }
   });
 
+  test('WebReportTheme.needsHarfBuzz detects mr, hi, and Devanagari content in en', () {
+    expect(WebReportTheme.needsHarfBuzz('mr'), isTrue);
+    expect(WebReportTheme.needsHarfBuzz('hi'), isTrue);
+    expect(WebReportTheme.needsHarfBuzz('en', ['Ward 12', 'Pending']), isFalse);
+    expect(WebReportTheme.needsHarfBuzz('en', ['प्रभाग १२']), isTrue);
+  });
+
+  test(
+    'WebReportTheme.generateHtmlPdfBytes and generateCustomHtmlPdfBytes render Devanagari conjuncts in mr and hi',
+    () async {
+      for (final lang in ['mr', 'hi']) {
+        final tableBytes = await WebReportTheme.generateHtmlPdfBytes(
+          title: AppTranslations.pick(
+            lang,
+            en: 'Complaints Report',
+            mr: 'प्रभाग क्र. १२ तक्रार व विनंती अहवाल',
+            hi: 'वार्ड क्र. १२ शिकायत एवं अनुरोध रिपोर्ट',
+          ),
+          subtitle: AppTranslations.pick(
+            lang,
+            en: 'Detailed Register',
+            mr: 'सविस्तर नोंदवही (क्ष, त्र, ज्ञ, श्र, क्र)',
+            hi: 'विस्तृत पंजिका (क्ष, त्र, ज्ञ, श्र, क्र)',
+          ),
+          dateFormatted: AppTranslations.formatDate(DateTime(2026, 12, 10), lang),
+          totalCount: 12,
+          kpiItems: [
+            ReportKpiItem(
+              label: AppTranslations.pick(lang, en: 'Total', mr: 'एकूण', hi: 'कुल'),
+              value: AppTranslations.formatDigits('12', lang),
+            ),
+            ReportKpiItem(
+              label: AppTranslations.pick(lang, en: 'Resolved', mr: 'सोडवलेले', hi: 'सुलझाए गए'),
+              value: AppTranslations.formatDigits('8', lang),
+              accentHex: '#15803D',
+            ),
+          ],
+          headers: [
+            AppTranslations.getReportColumn('#', lang),
+            AppTranslations.getReportColumn('subject', lang),
+            AppTranslations.getReportColumn('status', lang),
+          ],
+          rows: [
+            [
+              AppTranslations.formatDigits('1', lang),
+              lang == 'mr' ? 'पाणीपुरवठा व स्वच्छता प्रश्न' : 'जलापूर्ति एवं स्वच्छता समस्या',
+              AppTranslations.getStatus('Pending', lang),
+            ],
+          ],
+          columnWidths: const [0.5, 3.0, 1.5],
+          columnAlignments: const ['center', 'left', 'center'],
+          summaryText: lang == 'mr' ? 'अंदाजित तरतूद: ₹ ५०,०००' : 'अनुमानित प्रावधान: ₹ ५०,०००',
+          lang: lang,
+        );
+        expect(tableBytes.length, greaterThan(100), reason: 'Empty HTML table PDF for $lang');
+        expect(String.fromCharCodes(tableBytes.take(4)), '%PDF');
+
+        final customBytes = await WebReportTheme.generateCustomHtmlPdfBytes(
+          bodyHtml: '''
+            <div class="report-header">
+              <div><h1 class="report-title">${WebReportTheme.escapeHtml(lang == 'mr' ? 'अधिकृत प्रमाणपत्र व शिफारस पत्र' : 'आधिकारिक प्रमाणपत्र एवं अनुशंसा पत्र')}</h1></div>
+            </div>
+            <div class="card">${WebReportTheme.escapeHtml(lang == 'mr' ? 'प्रभाग क्र. १२ अंतर्गत विकासकामे अहवाल' : 'वार्ड क्र. १२ अंतर्गत विकास कार्य रिपोर्ट')}</div>
+          ''',
+          lang: lang,
+          fallbackTitle: lang == 'mr' ? 'अहवाल' : 'रिपोर्ट',
+          fallbackLines: const ['प्रभाग क्र. १२'],
+        );
+        expect(customBytes.length, greaterThan(100), reason: 'Empty Custom HTML PDF for $lang');
+        expect(String.fromCharCodes(customBytes.take(4)), '%PDF');
+      }
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  testWidgets('WebReportTheme.generateHarfBuzzTablePdfBytes shapes Devanagari vyanjans via TextPainter',
+      (WidgetTester tester) async {
+    final bytes = await tester.runAsync(() async {
+      return WebReportTheme.generateHarfBuzzTablePdfBytes(
+        title: 'प्रभाग क्र. १२ तक्रार अहवाल',
+        subtitle: 'क्ष, त्र, ज्ञ, श्र, प्र, क्र जोडाक्षरे तपासणी',
+        dateFormatted: '१०/१२/२०२६',
+        totalCount: 1,
+        foundLabel: 'एकूण',
+        kpiItems: const [
+          ReportKpiItem(label: 'एकूण तक्रारी', value: '१'),
+          ReportKpiItem(label: 'प्रलंबित', value: '१', accentHex: '#92400E'),
+        ],
+        headers: const ['क्र.', 'तक्रार विषय', 'स्थिती'],
+        rows: const [
+          ['१', 'पाणीपुरवठा व रस्ते दुरुस्ती प्रलंबित', 'प्रलंबित'],
+        ],
+        columnWidths: const [0.5, 3.0, 1.5],
+        columnAlignments: const ['center', 'left', 'center'],
+        summaryText: 'प्रभाग क्र. १२',
+        lang: 'mr',
+      );
+    });
+    expect(bytes, isNotNull);
+    expect(bytes!.length, greaterThan(100));
+    expect(String.fromCharCodes(bytes.take(4)), '%PDF');
+  });
+
   for (final lang in ['en', 'mr', 'hi']) {
     testWidgets('AppReportPreviewModal renders cleanly on mobile (390x844) in $lang',
         (WidgetTester tester) async {

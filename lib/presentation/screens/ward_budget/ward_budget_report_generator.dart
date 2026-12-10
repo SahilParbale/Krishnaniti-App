@@ -390,19 +390,15 @@ class WardBudgetReportGenerator {
           '${PdfTranslationHelper.formatNumber(percent.toStringAsFixed(0), activeLang)}% $utilizedSuffix',
         ];
       });
-      try {
-        return await WebReportTheme.generateHtmlPdfBytes(
-          title: effectiveTitle,
-          subtitle: effectiveSubtitle,
-          dateFormatted: PdfTranslationHelper.formatDateTime(now, activeLang),
-          totalCount: budgets.length,
-          headers: htmlHeaders,
-          rows: htmlRows,
-          lang: activeLang,
-        );
-      } catch (_) {
-        return pdf.save();
-      }
+      return WebReportTheme.generateHtmlPdfBytes(
+        title: effectiveTitle,
+        subtitle: effectiveSubtitle,
+        dateFormatted: PdfTranslationHelper.formatDateTime(now, activeLang),
+        totalCount: budgets.length,
+        headers: htmlHeaders,
+        rows: htmlRows,
+        lang: activeLang,
+      );
     }
 
     if (context != null) {

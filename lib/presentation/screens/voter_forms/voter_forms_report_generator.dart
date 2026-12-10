@@ -132,193 +132,155 @@ class VoterFormsReportGenerator {
       hi: 'दर्ज सभी मतदाता फॉर्म आवेदनों की सूची (फॉर्म ६, ७, ८)',
     );
 
-    pdf.addPage(
-      pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(WebReportTheme.marginPt),
-        header: (pw.Context context) {
-          if (context.pageNumber == 1) return pw.SizedBox.shrink();
-          return WebReportTheme.buildContinuationHeader(
-            context,
-            title: continuationTitle,
-            lang: activeLang,
-          );
-        },
-        footer: (pw.Context context) =>
-            WebReportTheme.buildFooter(context, lang: activeLang),
-        build: (pw.Context context) {
-          return [
-            WebReportTheme.buildHeader(
-              title: reportTitle,
-              subtitle: reportSubtitle,
-              dateFormatted: formattedDate,
-              totalCount: total,
-              lang: activeLang,
-            ),
-            pw.SizedBox(height: 12),
-
-            // Summary KPI Row matching web
-            pw.Container(
-              padding: const pw.EdgeInsets.all(10),
-              decoration: pw.BoxDecoration(
-                color: WebReportTheme.slate50,
-                borderRadius: pw.BorderRadius.circular(6),
-                border: pw.Border.all(color: WebReportTheme.slate200, width: 0.8),
-              ),
-              child: pw.Row(
-                children: [
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Total Applications',
-                      mr: 'एकूण अर्ज',
-                      hi: 'कुल आवेदन',
-                    ),
-                    PdfTranslationHelper.formatNumber(total, activeLang),
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Approved',
-                      mr: 'मंजूर',
-                      hi: 'स्वीकृत',
-                    ),
-                    PdfTranslationHelper.formatNumber(approved, activeLang),
-                    highlightColor: PdfColors.green700,
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Pending',
-                      mr: 'प्रलंबित',
-                      hi: 'लंबित',
-                    ),
-                    PdfTranslationHelper.formatNumber(pending, activeLang),
-                    highlightColor: PdfColors.amber800,
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Submitted',
-                      mr: 'दाखल केलेले',
-                      hi: 'प्रस्तुत',
-                    ),
-                    PdfTranslationHelper.formatNumber(submitted, activeLang),
-                    highlightColor: WebReportTheme.brand700,
-                  ),
-                ],
-              ),
-            ),
-            pw.SizedBox(height: 12),
-
-            if (applications.isEmpty)
-              pw.Container(
-                alignment: pw.Alignment.center,
-                padding: const pw.EdgeInsets.all(40),
-                child: pw.Text(
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'No voter form applications found.',
-                    mr: 'कोणतेही मतदार अर्ज आढळले नाहीत.',
-                    hi: 'कोई मतदाता फॉर्म आवेदन नहीं मिला।',
-                  ),
-                  style: const pw.TextStyle(
-                    fontSize: 11,
-                    color: WebReportTheme.slate500,
-                  ),
-                ),
-              )
-            else
-              pw.TableHelper.fromTextArray(
-                border: WebReportTheme.tableBorder,
-                headerStyle: WebReportTheme.tableHeaderStyle,
-                headerDecoration: WebReportTheme.tableHeaderDecoration,
-                headerHeight: 22,
-                cellHeight: 20,
-                cellAlignment: pw.Alignment.centerLeft,
-                cellStyle: WebReportTheme.tableCellStyle,
-                columnWidths: const {
-                  0: pw.FixedColumnWidth(24),
-                  1: pw.FlexColumnWidth(2.6),
-                  2: pw.FlexColumnWidth(1.8),
-                  3: pw.FlexColumnWidth(2.0),
-                  4: pw.FlexColumnWidth(1.4),
-                  5: pw.FlexColumnWidth(1.4),
-                  6: pw.FlexColumnWidth(2.8),
-                },
-                headers: [
-                  AppTranslations.pick(activeLang, en: '#', mr: 'क्र.', hi: 'क्र.'),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Applicant Name',
-                    mr: 'अर्जदाराचे नाव',
-                    hi: 'आवेदक का नाम',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Mobile',
-                    mr: 'मोबाईल',
-                    hi: 'मोबाइल',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Form Type',
-                    mr: 'फॉर्म प्रकार',
-                    hi: 'फॉर्म प्रकार',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Status',
-                    mr: 'स्थिती',
-                    hi: 'स्थिति',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Date',
-                    mr: 'दिनांक',
-                    hi: 'दिनांक',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Notes / Purpose',
-                    mr: 'नोंदी / उद्देश',
-                    hi: 'टिप्पणी / उद्देश्य',
-                  ),
-                ],
-                data: List.generate(applications.length, (index) {
-                  final app = applications[index];
-                  final dateStr =
-                      PdfTranslationHelper.formatDate(app.createdAt, activeLang);
-
-                  return [
-                    PdfTranslationHelper.formatNumber(index + 1, activeLang),
-                    PdfTranslationHelper.resolveName(
-                      nameCache,
-                      app.applicantName,
-                      activeLang,
-                    ),
-                    (app.applicantMobile != null &&
-                            app.applicantMobile!.trim().isNotEmpty)
-                        ? app.applicantMobile!.trim()
-                        : '-',
-                    _localizeFormType(app.formType, activeLang, textCache),
-                    _localizeStatus(app.status, activeLang, textCache),
-                    dateStr,
-                    (app.notes != null && app.notes!.trim().isNotEmpty)
-                        ? PdfTranslationHelper.resolve(
-                            textCache,
-                            app.notes,
-                            activeLang,
-                          )
-                        : '-',
-                  ];
-                }),
-                oddRowDecoration: WebReportTheme.oddRowDecoration,
-              ),
-          ];
-        },
+    final kpiItems = [
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Total Applications', mr: 'एकूण अर्ज', hi: 'कुल आवेदन'),
+        value: PdfTranslationHelper.formatNumber(total, activeLang),
       ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Approved', mr: 'मंजूर', hi: 'स्वीकृत'),
+        value: PdfTranslationHelper.formatNumber(approved, activeLang),
+        accentHex: '#15803D',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Pending', mr: 'प्रलंबित', hi: 'लंबित'),
+        value: PdfTranslationHelper.formatNumber(pending, activeLang),
+        accentHex: '#92400E',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Submitted', mr: 'दाखल केलेले', hi: 'प्रस्तुत'),
+        value: PdfTranslationHelper.formatNumber(submitted, activeLang),
+        accentHex: '#0369A1',
+      ),
+    ];
+
+    final emptyMsg = AppTranslations.pick(
+      activeLang,
+      en: 'No voter form applications found.',
+      mr: 'कोणतेही मतदार अर्ज आढळले नाहीत.',
+      hi: 'कोई मतदाता फॉर्म आवेदन नहीं मिला।',
     );
+
+    final headers = [
+      AppTranslations.pick(activeLang, en: '#', mr: 'क्र.', hi: 'क्र.'),
+      AppTranslations.pick(activeLang, en: 'Applicant Name', mr: 'अर्जदाराचे नाव', hi: 'आवेदक का नाम'),
+      AppTranslations.pick(activeLang, en: 'Mobile', mr: 'मोबाईल', hi: 'मोबाइल'),
+      AppTranslations.pick(activeLang, en: 'Form Type', mr: 'फॉर्म प्रकार', hi: 'फॉर्म प्रकार'),
+      AppTranslations.pick(activeLang, en: 'Status', mr: 'स्थिती', hi: 'स्थिति'),
+      AppTranslations.pick(activeLang, en: 'Date', mr: 'दिनांक', hi: 'दिनांक'),
+      AppTranslations.pick(activeLang, en: 'Notes / Purpose', mr: 'नोंदी / उद्देश', hi: 'टिप्पणी / उद्देश्य'),
+    ];
+
+    final rowsData = List.generate(applications.length, (index) {
+      final app = applications[index];
+      final dateStr = PdfTranslationHelper.formatDate(app.createdAt, activeLang);
+
+      return [
+        PdfTranslationHelper.formatNumber(index + 1, activeLang),
+        PdfTranslationHelper.resolveName(nameCache, app.applicantName, activeLang),
+        (app.applicantMobile != null && app.applicantMobile!.trim().isNotEmpty)
+            ? PdfTranslationHelper.formatNumber(app.applicantMobile!.trim(), activeLang)
+            : '-',
+        _localizeFormType(app.formType, activeLang, textCache),
+        _localizeStatus(app.status, activeLang, textCache),
+        dateStr,
+        (app.notes != null && app.notes!.trim().isNotEmpty)
+            ? PdfTranslationHelper.resolve(textCache, app.notes, activeLang)
+            : '-',
+      ];
+    });
+
+    final useHarfBuzz = WebReportTheme.needsHarfBuzz(
+      activeLang,
+      [reportTitle, reportSubtitle, ...rowsData.expand((r) => r)],
+    );
+
+    if (!useHarfBuzz) {
+      pdf.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(WebReportTheme.marginPt),
+          header: (pw.Context context) {
+            if (context.pageNumber == 1) return pw.SizedBox.shrink();
+            return WebReportTheme.buildContinuationHeader(context, title: continuationTitle, lang: activeLang);
+          },
+          footer: (pw.Context context) => WebReportTheme.buildFooter(context, lang: activeLang),
+          build: (pw.Context context) {
+            return [
+              WebReportTheme.buildHeader(
+                title: reportTitle,
+                subtitle: reportSubtitle,
+                dateFormatted: formattedDate,
+                totalCount: total,
+                lang: activeLang,
+              ),
+              pw.SizedBox(height: 12),
+              pw.Container(
+                padding: const pw.EdgeInsets.all(10),
+                decoration: pw.BoxDecoration(
+                  color: WebReportTheme.slate50,
+                  borderRadius: pw.BorderRadius.circular(6),
+                  border: pw.Border.all(color: WebReportTheme.slate200, width: 0.8),
+                ),
+                child: pw.Row(
+                  children: [
+                    _buildSummaryItem(kpiItems[0].label, kpiItems[0].value),
+                    _buildSummaryItem(kpiItems[1].label, kpiItems[1].value, highlightColor: PdfColors.green700),
+                    _buildSummaryItem(kpiItems[2].label, kpiItems[2].value, highlightColor: PdfColors.amber800),
+                    _buildSummaryItem(kpiItems[3].label, kpiItems[3].value, highlightColor: WebReportTheme.brand700),
+                  ],
+                ),
+              ),
+              pw.SizedBox(height: 12),
+              if (applications.isEmpty)
+                pw.Container(
+                  alignment: pw.Alignment.center,
+                  padding: const pw.EdgeInsets.all(40),
+                  child: pw.Text(emptyMsg, style: const pw.TextStyle(fontSize: 11, color: WebReportTheme.slate500)),
+                )
+              else
+                pw.TableHelper.fromTextArray(
+                  border: WebReportTheme.tableBorder,
+                  headerStyle: WebReportTheme.tableHeaderStyle,
+                  headerDecoration: WebReportTheme.tableHeaderDecoration,
+                  headerHeight: 22,
+                  cellHeight: 20,
+                  cellAlignment: pw.Alignment.centerLeft,
+                  cellStyle: WebReportTheme.tableCellStyle,
+                  columnWidths: const {
+                    0: pw.FixedColumnWidth(24),
+                    1: pw.FlexColumnWidth(2.6),
+                    2: pw.FlexColumnWidth(1.8),
+                    3: pw.FlexColumnWidth(2.0),
+                    4: pw.FlexColumnWidth(1.4),
+                    5: pw.FlexColumnWidth(1.4),
+                    6: pw.FlexColumnWidth(2.8),
+                  },
+                  headers: headers,
+                  data: rowsData,
+                  oddRowDecoration: WebReportTheme.oddRowDecoration,
+                ),
+            ];
+          },
+        ),
+      );
+    }
+
+    Future<List<int>> buildPdfBytes() async {
+      if (!useHarfBuzz) return pdf.save();
+      return WebReportTheme.generateHtmlPdfBytes(
+        title: reportTitle,
+        subtitle: reportSubtitle,
+        dateFormatted: formattedDate,
+        totalCount: total,
+        kpiItems: kpiItems,
+        headers: headers,
+        rows: rowsData,
+        columnWidths: const [0.5, 2.6, 1.8, 2.0, 1.4, 1.4, 2.8],
+        emptyMessage: emptyMsg,
+        lang: activeLang,
+      );
+    }
 
     final fileName = 'Voter_Forms_Report_${DateFormat('yyyyMMdd').format(now)}';
     if (context != null) {
@@ -328,11 +290,11 @@ class VoterFormsReportGenerator {
         title: reportTitle,
         subtitle: reportSubtitle,
         fileName: fileName,
-        onBuildPdf: () async => pdf.save(),
+        onBuildPdf: () async => (await buildPdfBytes()) as dynamic,
       );
     } else {
       await Printing.layoutPdf(
-        onLayout: (PdfPageFormat format) async => pdf.save(),
+        onLayout: (PdfPageFormat format) async => (await buildPdfBytes()) as dynamic,
         name: '$fileName.pdf',
       );
     }

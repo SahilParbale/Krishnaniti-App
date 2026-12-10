@@ -71,7 +71,80 @@ class SocialOrgReportGenerator {
       hi: 'स्थापना:',
     );
 
-    pdf.addPage(
+    final kpiItems = [
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Total NGOs', mr: 'एकूण NGO', hi: 'कुल एनजीओ'),
+        value: PdfTranslationHelper.formatNumber(ngos, activeLang),
+        accentHex: '#0369A1',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Sports Clubs', mr: 'क्रीडा क्लब', hi: 'स्पोर्ट्स क्लब'),
+        value: PdfTranslationHelper.formatNumber(sports, activeLang),
+        accentHex: '#0F766E',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Mandals', mr: 'मंडळे', hi: 'मंडल'),
+        value: PdfTranslationHelper.formatNumber(mandals, activeLang),
+        accentHex: '#92400E',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Total Registered', mr: 'एकूण नोंदणी', hi: 'कुल पंजीकृत'),
+        value: PdfTranslationHelper.formatNumber(total, activeLang),
+      ),
+    ];
+
+    final emptyMsg = AppTranslations.pick(
+      activeLang,
+      en: 'No social organizations or mandals found.',
+      mr: 'कोणत्याही सामाजिक संस्था किंवा मंडळे आढळल्या नाहीत.',
+      hi: 'कोई सामाजिक संगठन या मंडल नहीं मिला।',
+    );
+
+    final headers = [
+      AppTranslations.pick(activeLang, en: '#', mr: 'क्र.', hi: 'क्र.'),
+      AppTranslations.pick(activeLang, en: 'Organization Name & Type', mr: 'संस्थेचे नाव व प्रकार', hi: 'संगठन का नाम और प्रकार'),
+      AppTranslations.pick(activeLang, en: 'President & Mobile', mr: 'अध्यक्ष व मोबाईल', hi: 'अध्यक्ष और मोबाइल'),
+      AppTranslations.pick(activeLang, en: 'Area', mr: 'परिसर', hi: 'क्षेत्र'),
+      AppTranslations.pick(activeLang, en: 'Members & Est.', mr: 'सदस्य व स्थापना', hi: 'सदस्य और स्थापना'),
+      AppTranslations.pick(activeLang, en: 'Status', mr: 'स्थिती', hi: 'स्थिति'),
+    ];
+
+    final rowsData = List.generate(organizations.length, (index) {
+      final o = organizations[index];
+      final orgName = PdfTranslationHelper.resolve(textCache, _pickOrgName(o, activeLang), activeLang);
+      final typeStr = '\n$typePrefix ${_resolveOrgType(o.type, activeLang, textCache)}';
+
+      final presResolved = PdfTranslationHelper.resolveName(nameCache, o.presidentName, activeLang);
+      final presMobile = PdfTranslationHelper.formatNumber(o.presidentMobile.trim(), activeLang);
+      final presStr = o.presidentName.trim().isNotEmpty
+          ? (presMobile.isNotEmpty ? '$presResolved\n$presMobile' : presResolved)
+          : '-';
+
+      final memCount = PdfTranslationHelper.formatNumber(o.membersCount, activeLang);
+      final memStr = o.membersCount > 0
+          ? AppTranslations.pick(activeLang, en: '$memCount members', mr: '$memCount सदस्य', hi: '$memCount सदस्य')
+          : '-';
+      final estStr = o.establishedYear.trim().isNotEmpty
+          ? '\n$estPrefix ${PdfTranslationHelper.formatNumber(o.establishedYear.trim(), activeLang)}'
+          : '';
+
+      return [
+        PdfTranslationHelper.formatNumber(index + 1, activeLang),
+        '$orgName$typeStr',
+        presStr,
+        _resolveArea(o.area, activeLang, textCache),
+        '$memStr$estStr',
+        _resolveStatus(o.status, activeLang, textCache),
+      ];
+    });
+
+    final useHarfBuzz = WebReportTheme.needsHarfBuzz(
+      activeLang,
+      [reportTitle, reportSubtitle, ...rowsData.expand((r) => r)],
+    );
+
+    if (!useHarfBuzz) {
+      pdf.addPage(
       pw.MultiPage(
         pageFormat: WebReportTheme.pageFormat,
         margin: WebReportTheme.pageMargin,
@@ -267,6 +340,23 @@ class SocialOrgReportGenerator {
         },
       ),
     );
+    }
+
+    Future<List<int>> buildPdfBytes() async {
+      if (!useHarfBuzz) return pdf.save();
+      return WebReportTheme.generateHtmlPdfBytes(
+        title: reportTitle,
+        subtitle: reportSubtitle,
+        dateFormatted: formattedDate,
+        totalCount: total,
+        kpiItems: kpiItems,
+        headers: headers,
+        rows: rowsData,
+        columnWidths: const [0.5, 3.0, 2.4, 1.8, 1.4, 1.2],
+        emptyMessage: emptyMsg,
+        lang: activeLang,
+      );
+    }
 
     final fileName = 'Mandal_NGO_Report_${DateFormat('yyyyMMdd').format(now)}';
     if (context != null) {
@@ -276,11 +366,11 @@ class SocialOrgReportGenerator {
         title: reportTitle,
         subtitle: reportSubtitle,
         fileName: fileName,
-        onBuildPdf: () async => pdf.save(),
+        onBuildPdf: () async => (await buildPdfBytes()) as dynamic,
       );
     } else {
       await Printing.layoutPdf(
-        onLayout: (PdfPageFormat format) async => pdf.save(),
+        onLayout: (PdfPageFormat format) async => (await buildPdfBytes()) as dynamic,
         name: '$fileName.pdf',
       );
     }

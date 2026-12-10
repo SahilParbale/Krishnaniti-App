@@ -68,183 +68,152 @@ class WhatsAppHistoryReportGenerator {
       hi: 'आधिकारिक व्हाट्सएप जनसंपर्क एवं अभियान प्रेषण',
     );
 
-    pdf.addPage(
-      pw.MultiPage(
-        pageFormat: WebReportTheme.pageFormat,
-        margin: WebReportTheme.pageMargin,
-        header: (pw.Context context) {
-          if (context.pageNumber == 1) return pw.SizedBox.shrink();
-          return WebReportTheme.buildContinuationHeader(
-            context,
-            title: continuationTitle,
-            lang: activeLang,
-          );
-        },
-        footer: (pw.Context context) => WebReportTheme.buildFooter(
-          context,
-          lang: activeLang,
-        ),
-        build: (pw.Context context) {
-          return [
-            WebReportTheme.buildHeader(
-              title: reportTitle,
-              subtitle: reportSubtitle,
-              dateFormatted: nowStr,
-              totalCount: totalBroadcasts,
-              lang: activeLang,
-            ),
-            pw.SizedBox(height: 12),
-
-            // Summary metrics
-            pw.Container(
-              padding: const pw.EdgeInsets.all(10),
-              decoration: pw.BoxDecoration(
-                color: WebReportTheme.slate50,
-                borderRadius: pw.BorderRadius.circular(6),
-                border: pw.Border.all(color: WebReportTheme.slate200, width: 0.8),
-              ),
-              child: pw.Row(
-                children: [
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Total Broadcasts',
-                      mr: 'एकूण प्रसारण',
-                      hi: 'कुल प्रसारण',
-                    ),
-                    PdfTranslationHelper.formatNumber(totalBroadcasts, activeLang),
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Targeted',
-                      mr: 'लक्ष्यित',
-                      hi: 'लक्षित',
-                    ),
-                    PdfTranslationHelper.formatNumber(totalRecipients, activeLang),
-                    highlightColor: WebReportTheme.brand700,
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Delivered',
-                      mr: 'वितरित',
-                      hi: 'वितरित',
-                    ),
-                    PdfTranslationHelper.formatNumber(totalDelivered, activeLang),
-                    highlightColor: PdfColors.green700,
-                  ),
-                  _buildSummaryItem(
-                    AppTranslations.pick(
-                      activeLang,
-                      en: 'Failed',
-                      mr: 'अयशस्वी',
-                      hi: 'विफल',
-                    ),
-                    PdfTranslationHelper.formatNumber(totalFailed, activeLang),
-                    highlightColor: PdfColors.red700,
-                  ),
-                ],
-              ),
-            ),
-            pw.SizedBox(height: 12),
-
-            if (broadcasts.isEmpty)
-              pw.Container(
-                alignment: pw.Alignment.center,
-                padding: const pw.EdgeInsets.all(40),
-                child: pw.Text(
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'No WhatsApp broadcast dispatches found.',
-                    mr: 'कोणतीही व्हॉट्सॲप प्रसारण नोंद आढळली नाही.',
-                    hi: 'कोई व्हाट्सएप प्रसारण रिकॉर्ड नहीं मिला।',
-                  ),
-                  style: const pw.TextStyle(fontSize: 11, color: WebReportTheme.slate500),
-                ),
-              )
-            else
-              pw.TableHelper.fromTextArray(
-                border: WebReportTheme.tableBorder,
-                headerCount: 1,
-                headerStyle: WebReportTheme.tableHeaderStyle,
-                headerDecoration: WebReportTheme.tableHeaderDecoration,
-                headerHeight: 22,
-                cellHeight: 20,
-                cellAlignment: pw.Alignment.centerLeft,
-                cellStyle: WebReportTheme.tableCellStyle,
-                columnWidths: const {
-                  0: pw.FixedColumnWidth(24),
-                  1: pw.FlexColumnWidth(2.0),
-                  2: pw.FlexColumnWidth(3.4),
-                  3: pw.FlexColumnWidth(1.2),
-                  4: pw.FlexColumnWidth(1.2),
-                  5: pw.FlexColumnWidth(1.2),
-                },
-                headers: [
-                  AppTranslations.pick(activeLang, en: '#', mr: 'क्र.', hi: 'क्र.'),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Dispatched Time',
-                    mr: 'पाठवण्याची वेळ',
-                    hi: 'प्रेषण समय',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Campaign & Message',
-                    mr: 'मोहीम व संदेश',
-                    hi: 'अभियान और संदेश',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Targeted',
-                    mr: 'लक्ष्यित',
-                    hi: 'लक्षित',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Delivered',
-                    mr: 'वितरित',
-                    hi: 'वितरित',
-                  ),
-                  AppTranslations.pick(
-                    activeLang,
-                    en: 'Status',
-                    mr: 'स्थिती',
-                    hi: 'स्थिति',
-                  ),
-                ],
-                data: broadcasts.asMap().entries.map((entry) {
-                  final idx = entry.key + 1;
-                  final b = entry.value;
-
-                  final resolvedTitle = _resolveBroadcastTitle(
-                    b.title,
-                    activeLang,
-                    textCache,
-                    nameCache,
-                  );
-                  final resolvedMsg = PdfTranslationHelper.resolve(
-                    textCache,
-                    b.message,
-                    activeLang,
-                  );
-
-                  return [
-                    PdfTranslationHelper.formatNumber(idx, activeLang),
-                    PdfTranslationHelper.formatDateTime(b.sentAt, activeLang),
-                    '$resolvedTitle\n$resolvedMsg',
-                    PdfTranslationHelper.formatNumber(b.recipients, activeLang),
-                    PdfTranslationHelper.formatNumber(b.deliveredCount, activeLang),
-                    _resolveStatus(b.status, activeLang, textCache),
-                  ];
-                }).toList(),
-                oddRowDecoration: WebReportTheme.oddRowDecoration,
-              ),
-          ];
-        },
+    final kpiItems = [
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Total Broadcasts', mr: 'एकूण प्रसारण', hi: 'कुल प्रसारण'),
+        value: PdfTranslationHelper.formatNumber(totalBroadcasts, activeLang),
       ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Targeted', mr: 'लक्ष्यित', hi: 'लक्षित'),
+        value: PdfTranslationHelper.formatNumber(totalRecipients, activeLang),
+        accentHex: '#0369A1',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Delivered', mr: 'वितरित', hi: 'वितरित'),
+        value: PdfTranslationHelper.formatNumber(totalDelivered, activeLang),
+        accentHex: '#15803D',
+      ),
+      ReportKpiItem(
+        label: AppTranslations.pick(activeLang, en: 'Failed', mr: 'अयशस्वी', hi: 'विफल'),
+        value: PdfTranslationHelper.formatNumber(totalFailed, activeLang),
+        accentHex: '#B91C1C',
+      ),
+    ];
+
+    final emptyMsg = AppTranslations.pick(
+      activeLang,
+      en: 'No WhatsApp broadcast dispatches found.',
+      mr: 'कोणतीही व्हॉट्सॲप प्रसारण नोंद आढळली नाही.',
+      hi: 'कोई व्हाट्सएप प्रसारण रिकॉर्ड नहीं मिला।',
     );
+
+    final headers = [
+      AppTranslations.pick(activeLang, en: '#', mr: 'क्र.', hi: 'क्र.'),
+      AppTranslations.pick(activeLang, en: 'Dispatched Time', mr: 'पाठवण्याची वेळ', hi: 'प्रेषण समय'),
+      AppTranslations.pick(activeLang, en: 'Campaign & Message', mr: 'मोहीम व संदेश', hi: 'अभियान और संदेश'),
+      AppTranslations.pick(activeLang, en: 'Targeted', mr: 'लक्ष्यित', hi: 'लक्षित'),
+      AppTranslations.pick(activeLang, en: 'Delivered', mr: 'वितरित', hi: 'वितरित'),
+      AppTranslations.pick(activeLang, en: 'Status', mr: 'स्थिती', hi: 'स्थिति'),
+    ];
+
+    final rowsData = broadcasts.asMap().entries.map((entry) {
+      final idx = entry.key + 1;
+      final b = entry.value;
+
+      final resolvedTitle = _resolveBroadcastTitle(b.title, activeLang, textCache, nameCache);
+      final resolvedMsg = PdfTranslationHelper.resolve(textCache, b.message, activeLang);
+
+      return [
+        PdfTranslationHelper.formatNumber(idx, activeLang),
+        PdfTranslationHelper.formatDateTime(b.sentAt, activeLang),
+        '$resolvedTitle\n$resolvedMsg',
+        PdfTranslationHelper.formatNumber(b.recipients, activeLang),
+        PdfTranslationHelper.formatNumber(b.deliveredCount, activeLang),
+        _resolveStatus(b.status, activeLang, textCache),
+      ];
+    }).toList();
+
+    final useHarfBuzz = WebReportTheme.needsHarfBuzz(
+      activeLang,
+      [reportTitle, reportSubtitle, ...rowsData.expand((r) => r)],
+    );
+
+    if (!useHarfBuzz) {
+      pdf.addPage(
+        pw.MultiPage(
+          pageFormat: WebReportTheme.pageFormat,
+          margin: WebReportTheme.pageMargin,
+          header: (pw.Context context) {
+            if (context.pageNumber == 1) return pw.SizedBox.shrink();
+            return WebReportTheme.buildContinuationHeader(context, title: continuationTitle, lang: activeLang);
+          },
+          footer: (pw.Context context) => WebReportTheme.buildFooter(context, lang: activeLang),
+          build: (pw.Context context) {
+            return [
+              WebReportTheme.buildHeader(
+                title: reportTitle,
+                subtitle: reportSubtitle,
+                dateFormatted: nowStr,
+                totalCount: totalBroadcasts,
+                lang: activeLang,
+              ),
+              pw.SizedBox(height: 12),
+              pw.Container(
+                padding: const pw.EdgeInsets.all(10),
+                decoration: pw.BoxDecoration(
+                  color: WebReportTheme.slate50,
+                  borderRadius: pw.BorderRadius.circular(6),
+                  border: pw.Border.all(color: WebReportTheme.slate200, width: 0.8),
+                ),
+                child: pw.Row(
+                  children: [
+                    _buildSummaryItem(kpiItems[0].label, kpiItems[0].value),
+                    _buildSummaryItem(kpiItems[1].label, kpiItems[1].value, highlightColor: WebReportTheme.brand700),
+                    _buildSummaryItem(kpiItems[2].label, kpiItems[2].value, highlightColor: PdfColors.green700),
+                    _buildSummaryItem(kpiItems[3].label, kpiItems[3].value, highlightColor: PdfColors.red700),
+                  ],
+                ),
+              ),
+              pw.SizedBox(height: 12),
+              if (broadcasts.isEmpty)
+                pw.Container(
+                  alignment: pw.Alignment.center,
+                  padding: const pw.EdgeInsets.all(40),
+                  child: pw.Text(emptyMsg, style: const pw.TextStyle(fontSize: 11, color: WebReportTheme.slate500)),
+                )
+              else
+                pw.TableHelper.fromTextArray(
+                  border: WebReportTheme.tableBorder,
+                  headerCount: 1,
+                  headerStyle: WebReportTheme.tableHeaderStyle,
+                  headerDecoration: WebReportTheme.tableHeaderDecoration,
+                  headerHeight: 22,
+                  cellHeight: 20,
+                  cellAlignment: pw.Alignment.centerLeft,
+                  cellStyle: WebReportTheme.tableCellStyle,
+                  columnWidths: const {
+                    0: pw.FixedColumnWidth(24),
+                    1: pw.FlexColumnWidth(2.0),
+                    2: pw.FlexColumnWidth(3.4),
+                    3: pw.FlexColumnWidth(1.2),
+                    4: pw.FlexColumnWidth(1.2),
+                    5: pw.FlexColumnWidth(1.2),
+                  },
+                  headers: headers,
+                  data: rowsData,
+                  oddRowDecoration: WebReportTheme.oddRowDecoration,
+                ),
+            ];
+          },
+        ),
+      );
+    }
+
+    Future<List<int>> buildPdfBytes() async {
+      if (!useHarfBuzz) return pdf.save();
+      return WebReportTheme.generateHtmlPdfBytes(
+        title: reportTitle,
+        subtitle: reportSubtitle,
+        dateFormatted: nowStr,
+        totalCount: totalBroadcasts,
+        kpiItems: kpiItems,
+        headers: headers,
+        rows: rowsData,
+        columnWidths: const [0.5, 2.0, 3.4, 1.2, 1.2, 1.2],
+        emptyMessage: emptyMsg,
+        lang: activeLang,
+      );
+    }
 
     final fileName = 'WhatsApp_Broadcast_History_${DateFormat('yyyyMMdd').format(now)}';
     if (context != null) {
@@ -254,11 +223,11 @@ class WhatsAppHistoryReportGenerator {
         title: reportTitle,
         subtitle: reportSubtitle,
         fileName: fileName,
-        onBuildPdf: () async => pdf.save(),
+        onBuildPdf: () async => (await buildPdfBytes()) as dynamic,
       );
     } else {
       await Printing.layoutPdf(
-        onLayout: (PdfPageFormat format) async => pdf.save(),
+        onLayout: (PdfPageFormat format) async => (await buildPdfBytes()) as dynamic,
         name: '$fileName.pdf',
       );
     }
