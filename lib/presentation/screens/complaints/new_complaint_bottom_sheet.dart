@@ -394,7 +394,22 @@ class _NewComplaintBottomSheetState
       setState(() => _isSubmitting = true);
       try {
         final repo = ref.read(complaintsRepoProvider);
+<<<<<<< HEAD
         final media = await _uploadPickedFiles(repo);
+=======
+        final uploadedUrls = <String>[];
+        final attachments = <ComplaintAttachment>[];
+        for (final f in _pickedFiles) {
+          final uploaded = await repo.uploadMedia(f.path, f.name);
+          final url = (uploaded != null && uploaded.isNotEmpty) ? uploaded : f.path;
+          uploadedUrls.add(url);
+          attachments.add(ComplaintAttachment(
+            url: url,
+            type: _inferMimeType(f.name),
+            name: f.name,
+          ));
+        }
+>>>>>>> 290303e21a5620c054d22765993b51e54c78978a
 
         await repo.createComplaint(
           title: title,
@@ -411,8 +426,13 @@ class _NewComplaintBottomSheetState
           peopleAffected: _peopleAffectedController.text.trim().isNotEmpty
               ? _peopleAffectedController.text.trim()
               : null,
+<<<<<<< HEAD
           photos: media.photos,
           attachments: media.attachments,
+=======
+          photos: uploadedUrls,
+          attachments: attachments,
+>>>>>>> 290303e21a5620c054d22765993b51e54c78978a
         );
 
         if (mounted) {
@@ -483,7 +503,22 @@ class _NewComplaintBottomSheetState
       setState(() => _isSubmitting = true);
       try {
         final repo = ref.read(complaintsRepoProvider);
+<<<<<<< HEAD
         final media = await _uploadPickedFiles(repo);
+=======
+        final uploadedUrls = <String>[];
+        final attachments = <ComplaintAttachment>[];
+        for (final f in _pickedFiles) {
+          final uploaded = await repo.uploadMedia(f.path, f.name);
+          final url = (uploaded != null && uploaded.isNotEmpty) ? uploaded : f.path;
+          uploadedUrls.add(url);
+          attachments.add(ComplaintAttachment(
+            url: url,
+            type: _inferMimeType(f.name),
+            name: f.name,
+          ));
+        }
+>>>>>>> 290303e21a5620c054d22765993b51e54c78978a
 
         await repo.createPersonalRequest(
           reporterName: fullName,
@@ -491,8 +526,14 @@ class _NewComplaintBottomSheetState
           requestType: _selectedPersonalType,
           description: description,
           voterId: _selectedVoterId,
+<<<<<<< HEAD
           photos: media.photos,
           attachments: media.attachments,
+=======
+          addedByStaffId: _selectedStaffId,
+          photos: uploadedUrls,
+          attachments: attachments,
+>>>>>>> 290303e21a5620c054d22765993b51e54c78978a
         );
 
         if (mounted) {
@@ -517,6 +558,17 @@ class _NewComplaintBottomSheetState
         if (mounted) setState(() => _isSubmitting = false);
       }
     }
+  }
+
+  static String _inferMimeType(String fileName) {
+    final ext = fileName.split('.').last.toLowerCase();
+    if (['png'].contains(ext)) return 'image/png';
+    if (['webp'].contains(ext)) return 'image/webp';
+    if (['gif'].contains(ext)) return 'image/gif';
+    if (['mp4', 'mov', 'webm', '3gp', 'mkv'].contains(ext)) return 'video/mp4';
+    if (['mp3', 'wav', 'm4a', 'aac', 'ogg'].contains(ext)) return 'audio/mpeg';
+    if (ext == 'pdf') return 'application/pdf';
+    return 'image/jpeg';
   }
 
   void _showToast(String message, {bool isError = false}) {
@@ -906,9 +958,11 @@ class _NewComplaintBottomSheetState
                   child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF0284C7)),
                 ),
                 const SizedBox(width: 6),
-                Text(
-                  lang == 'mr' ? 'AI समस्येचे वर्गीकरण करत आहे...' : (lang == 'hi' ? 'AI समस्या का विश्लेषण कर रहा है...' : 'AI is analyzing issue details...'),
-                  style: const TextStyle(fontSize: 11, color: Color(0xFF0284C7), fontWeight: FontWeight.w500),
+                Expanded(
+                  child: Text(
+                    lang == 'mr' ? 'AI समस्येचे वर्गीकरण करत आहे...' : (lang == 'hi' ? 'AI समस्या का विश्लेषण कर रहा है...' : 'AI is analyzing issue details...'),
+                    style: const TextStyle(fontSize: 11, color: Color(0xFF0284C7), fontWeight: FontWeight.w500),
+                  ),
                 ),
               ],
             ),
@@ -921,9 +975,11 @@ class _NewComplaintBottomSheetState
               children: [
                 const Icon(Icons.warning_rounded, color: Color(0xFFDC2626), size: 14),
                 const SizedBox(width: 5),
-                Text(
-                  lang == 'mr' ? 'AI द्वारे उच्च तातडी आढळली' : (lang == 'hi' ? 'AI द्वारा उच्च प्राथमिकता पहचानी गई' : 'High Urgency Detected by AI'),
-                  style: const TextStyle(fontSize: 11.5, color: Color(0xFFDC2626), fontWeight: FontWeight.bold),
+                Expanded(
+                  child: Text(
+                    lang == 'mr' ? 'AI द्वारे उच्च तातडी आढळली' : (lang == 'hi' ? 'AI द्वारा उच्च प्राथमिकता पहचानी गई' : 'High Urgency Detected by AI'),
+                    style: const TextStyle(fontSize: 11.5, color: Color(0xFFDC2626), fontWeight: FontWeight.bold),
+                  ),
                 ),
               ],
             ),

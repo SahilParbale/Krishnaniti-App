@@ -13,7 +13,6 @@ import '../../providers/language_provider.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
-import '../../widgets/mobile_overview_card.dart';
 
 class DuplicateVotersScreen extends ConsumerStatefulWidget {
   const DuplicateVotersScreen({super.key});
@@ -269,82 +268,53 @@ class _DuplicateVotersScreenState extends ConsumerState<DuplicateVotersScreen> {
         onRefresh: _loadDuplicates,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Duplicate Voters Overview Card
-              MobileOverviewCard(
-                title: AppTranslations.pick(
-                  lang,
-                  en: 'Duplicate Voters Overview',
-                  mr: 'दुबार मतदार आढावा',
-                  hi: 'डुप्लिकेट मतदाता अवलोकन',
-                ),
-                count: _duplicateGroups.length,
-                lang: lang,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Search & Match Type Selector
-                    _buildSearchAndFilters(lang),
+              // Search & Match Type Selector
+              _buildSearchAndFilters(lang),
 
-                    const SizedBox(height: 14),
+              const SizedBox(height: 14),
 
-              // Controls Bar (Expand / Collapse All & Counts)
+              // Controls Bar (Expand / Collapse All & PDF)
               Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                alignment: WrapAlignment.spaceBetween,
+                spacing: 4,
+                runSpacing: 4,
+                alignment: WrapAlignment.end,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(
-                    AppTranslations.pick(
-                      lang,
-                      en: 'Total Groups: ${AppTranslations.formatDigits(_duplicateGroups.length, lang)}',
-                      mr: 'एकूण गट: ${AppTranslations.formatDigits(_duplicateGroups.length, lang)}',
-                      hi: 'कुल समूह: ${AppTranslations.formatDigits(_duplicateGroups.length, lang)}',
+                  TextButton.icon(
+                    onPressed: _expandAll,
+                    icon: const Icon(Icons.unfold_more, size: 16),
+                    label: Text(
+                      AppTranslations.pick(lang, en: 'Expand All', mr: 'सर्व उघडा', hi: 'सभी खोलें'),
+                      style: const TextStyle(fontSize: 12),
                     ),
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF475569)),
+                    style: TextButton.styleFrom(
+                      foregroundColor: const Color(0xFF0284C7),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    ),
                   ),
-                  Wrap(
-                    spacing: 4,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      TextButton.icon(
-                        onPressed: _expandAll,
-                        icon: const Icon(Icons.unfold_more, size: 16),
-                        label: Text(
-                          AppTranslations.pick(lang, en: 'Expand All', mr: 'सर्व उघडा', hi: 'सभी खोलें'),
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        style: TextButton.styleFrom(
-                          foregroundColor: const Color(0xFF0284C7),
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        ),
-                      ),
-                      TextButton.icon(
-                        onPressed: _collapseAll,
-                        icon: const Icon(Icons.unfold_less, size: 16),
-                        label: Text(
-                          AppTranslations.pick(lang, en: 'Collapse All', mr: 'सर्व बंद करा', hi: 'सभी बंद करें'),
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        style: TextButton.styleFrom(
-                          foregroundColor: const Color(0xFF64748B),
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        ),
-                      ),
-                      AppPdfButton.outlined(
-                        label: AppTranslations.getDownloadReport(lang),
-                        onPressed: () => DuplicateVotersReportGenerator.generateAndPrintReport(
-                          duplicateGroups: _duplicateGroups,
-                          totalAffectedVoters: totalAffected,
-                          lang: lang,
-                        ),
-                      ),
-                    ],
+                  TextButton.icon(
+                    onPressed: _collapseAll,
+                    icon: const Icon(Icons.unfold_less, size: 16),
+                    label: Text(
+                      AppTranslations.pick(lang, en: 'Collapse All', mr: 'सर्व बंद करा', hi: 'सभी बंद करें'),
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    style: TextButton.styleFrom(
+                      foregroundColor: const Color(0xFF64748B),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    ),
+                  ),
+                  AppPdfButton.outlined(
+                    label: AppTranslations.getDownloadReport(lang),
+                    onPressed: () => DuplicateVotersReportGenerator.generateAndPrintReport(
+                      duplicateGroups: _duplicateGroups,
+                      totalAffectedVoters: totalAffected,
+                      lang: lang,
+                    ),
                   ),
                 ],
               ),
@@ -376,9 +346,6 @@ class _DuplicateVotersScreenState extends ConsumerState<DuplicateVotersScreen> {
                   label: AppTranslations.pick(lang, en: 'groups', mr: 'गट', hi: 'समूह'),
                   isMarathi: lang == 'mr',
                 ),
-                  ],
-                ),
-              ),
 
               const SizedBox(height: 40),
             ],

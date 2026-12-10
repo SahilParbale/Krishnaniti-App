@@ -13,7 +13,6 @@ import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
-import '../../widgets/mobile_overview_card.dart';
 import 'ward_provision_report_generator.dart';
 
 /// WardProvisions Screen matching EXACTLY the web page:
@@ -1172,17 +1171,21 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Provisions Overview Card
-                    MobileOverviewCard(
-                      title: AppTranslations.pick(
-                        lang,
-                        en: 'Provisions Overview',
-                        mr: 'तरतूद आढावा',
-                        hi: 'प्रावधान अवलोकन',
+                    // Provisions Table matching WardProvisions.tsx lines 245-344
+                    Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.02),
+                            blurRadius: 4,
+                            offset: const Offset(0, 1),
+                          ),
+                        ],
                       ),
-                      count: _provisions.length,
-                      lang: lang,
-                      margin: const EdgeInsets.symmetric(horizontal: 12),
                       child: _provisions.isEmpty
                           ? Container(
                               padding: const EdgeInsets.symmetric(vertical: 40),

@@ -12,7 +12,6 @@ import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
-import '../../widgets/mobile_overview_card.dart';
 import 'scheme_detail_screen.dart';
 import 'scheme_report_generator.dart';
 import '../../widgets/app_dropdown.dart';
@@ -1049,59 +1048,39 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                 padding: EdgeInsets.all(16),
                 child: AppShimmerList(count: 6),
               )
-            : Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-                child: MobileOverviewCard(
-                  title: _activeTab == 'schemes'
-                      ? AppTranslations.pick(
-                          lang,
-                          en: 'Schemes Overview',
-                          mr: 'योजना आढावा',
-                          hi: 'योजना अवलोकन',
-                        )
-                      : AppTranslations.pick(
-                          lang,
-                          en: 'Applications Overview',
-                          mr: 'अर्ज आढावा',
-                          hi: 'आवेदन अवलोकन',
+            : Column(
+                children: [
+                  // 1) PRIMARY TABS: Schemes vs Applications
+                  Container(
+                    color: Colors.white,
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            _buildPrimaryTab(
+                              id: 'schemes',
+                              label: AppTranslations.pick(lang, en: 'Schemes', mr: 'शासकीय योजना', hi: 'सरकारी योजनाएं'),
+                              isActive: _activeTab == 'schemes',
+                            ),
+                            _buildPrimaryTab(
+                              id: 'applications',
+                              label: AppTranslations.pick(lang, en: 'Applications', mr: 'लाभार्थी व अर्ज', hi: 'लाभार्थी व आवेदन'),
+                              isActive: _activeTab == 'applications',
+                            ),
+                          ],
                         ),
-                  count: _activeTab == 'schemes'
-                      ? displayedSchemes.length
-                      : displayedApps.length,
-                  lang: lang,
-                  expandChild: true,
-                  child: Column(
-                    children: [
-                      // 1) PRIMARY TABS: Schemes vs Applications
-                      Row(
-                        children: [
-                          _buildPrimaryTab(
-                            id: 'schemes',
-                            label: AppTranslations.pick(lang, en: 'Schemes', mr: 'शासकीय योजना', hi: 'सरकारी योजनाएं'),
-                            count: _schemes.length,
-                            lang: lang,
-                            isActive: _activeTab == 'schemes',
-                          ),
-                          _buildPrimaryTab(
-                            id: 'applications',
-                            label: AppTranslations.pick(lang, en: 'Applications', mr: 'लाभार्थी व अर्ज', hi: 'लाभार्थी व आवेदन'),
-                            count: _applications.length,
-                            lang: lang,
-                            isActive: _activeTab == 'applications',
-                          ),
-                        ],
-                      ),
-                      const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-
-                      // 2) TAB CONTENT
-                      Expanded(
-                        child: _activeTab == 'schemes'
-                            ? _buildSchemesView(lang, displayedSchemes)
-                            : _buildApplicationsView(lang, displayedApps),
-                      ),
-                    ],
+                        const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+                      ],
+                    ),
                   ),
-                ),
+
+                  // 2) TAB CONTENT
+                  Expanded(
+                    child: _activeTab == 'schemes'
+                        ? _buildSchemesView(lang, displayedSchemes)
+                        : _buildApplicationsView(lang, displayedApps),
+                  ),
+                ],
               ),
         floatingActionButton: _activeTab == 'schemes'
             ? FloatingActionButton.extended(
@@ -1124,8 +1103,6 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
   Widget _buildPrimaryTab({
     required String id,
     required String label,
-    required int count,
-    required String lang,
     required bool isActive,
   }) {
     return Expanded(
@@ -1144,34 +1121,14 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
               ),
             ),
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
-                  color: isActive ? const Color(0xFF0284C7) : const Color(0xFF64748B),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: isActive ? const Color(0xFFE0F2FE) : const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  AppTranslations.formatDigits('$count', lang),
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.bold,
-                    color: isActive ? const Color(0xFF0284C7) : const Color(0xFF64748B),
-                  ),
-                ),
-              ),
-            ],
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 14.5,
+              fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
+              color: isActive ? const Color(0xFF0284C7) : const Color(0xFF64748B),
+            ),
           ),
         ),
       ),

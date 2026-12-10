@@ -11,7 +11,6 @@ import '../../navigation/app_drawer.dart';
 import '../../widgets/app_pdf_button.dart';
 import 'media_tracking_detail_screen.dart';
 import 'media_tracking_report_generator.dart';
-import '../../widgets/mobile_overview_card.dart';
 
 class MediaTrackingScreen extends ConsumerStatefulWidget {
   const MediaTrackingScreen({super.key});
@@ -360,46 +359,19 @@ class _MediaTrackingScreenState extends ConsumerState<MediaTrackingScreen> {
                       const SizedBox(height: 14),
                     ],
 
-                    // 5) MEDIA COVERAGE OVERVIEW CARD
-                    MobileOverviewCard(
-                      title: AppTranslations.pick(
-                        lang,
-                        en: 'Media Coverage Overview',
-                        mr: 'मीडिया ट्रॅकिंग आढावा',
-                        hi: 'मीडिया कवरेज अवलोकन',
-                      ),
-                      count: filtered.length,
+                    // 4) SENTIMENT FILTER TABS
+                    _buildSentimentTabs(
+                      total: totalCount,
+                      positive: positiveCount,
+                      negative: negativeCount,
                       lang: lang,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // SENTIMENT FILTER TABS
-                          _buildSentimentTabs(
-                            total: totalCount,
-                            positive: positiveCount,
-                            negative: negativeCount,
-                            lang: lang,
-                          ),
-                          const SizedBox(height: 12),
+                    ),
+                    const SizedBox(height: 12),
 
-                    // 6) RESULTS COUNT
+                    // 5) FILTER ACTIONS
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      mainAxisAlignment: MainAxisAlignment.end,
                       children: [
-                        Expanded(
-                          child: Text(
-                            lang == 'mr'
-                                ? 'एकूण ${AppTranslations.formatDigits(totalCount, lang)} पैकी ${AppTranslations.formatDigits(filtered.length, lang)} बातम्या दाखवत आहे'
-                                : (lang == 'hi'
-                                    ? 'कुल ${AppTranslations.formatDigits(totalCount, lang)} में से ${AppTranslations.formatDigits(filtered.length, lang)} समाचार दिखाए जा रहे हैं'
-                                    : 'Showing ${filtered.length} of $totalCount news mentions'),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                        ),
                         Row(
                           children: [
                             if (_searchCtrl.text.isNotEmpty)
@@ -494,9 +466,6 @@ class _MediaTrackingScreenState extends ConsumerState<MediaTrackingScreen> {
                       ...filtered.map((item) => _buildStreamCard(item, lang))
                     else
                       _buildTableView(filtered, lang),
-                        ],
-                      ),
-                    ),
 
                     const SizedBox(height: 24),
                   ],
@@ -982,37 +951,15 @@ class _MediaTrackingScreenState extends ConsumerState<MediaTrackingScreen> {
           borderRadius: BorderRadius.circular(8),
         ),
         alignment: Alignment.center,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.bold,
-                color: isSel ? Colors.white : const Color(0xFF475569),
-              ),
-            ),
-            const SizedBox(width: 4),
-            Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-              decoration: BoxDecoration(
-                color: isSel
-                    ? Colors.white.withValues(alpha: 0.25)
-                    : const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                AppTranslations.formatDigits(count, lang),
-                style: TextStyle(
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.bold,
-                  color: isSel ? Colors.white : const Color(0xFF475569),
-                ),
-              ),
-            ),
-          ],
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.bold,
+            color: isSel ? Colors.white : const Color(0xFF475569),
+          ),
         ),
       ),
     );

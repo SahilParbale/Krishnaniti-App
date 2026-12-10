@@ -1611,10 +1611,6 @@ class _WhatsAppCommunicationScreenState
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 10),
-
-                                  // KPI Summary Row
-                                  _buildKpiSummary(lang),
                                 ],
                               ),
                             ),

@@ -9,7 +9,7 @@ import '../../../data/models/complaint_model.dart';
 import '../../../data/repositories/complaints_repository.dart';
 import '../../../data/repositories/voters_repository.dart';
 import '../../../data/repositories/letters_repository.dart';
-import '../complaints/new_complaint_screen.dart';
+import '../complaints/new_complaint_bottom_sheet.dart';
 import '../../widgets/app_modal_sheet.dart';
 import '../../navigation/app_drawer.dart';
 import '../../providers/auth_provider.dart';
@@ -608,11 +608,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                           FittedBox(
                             fit: BoxFit.scaleDown,
                             child: ElevatedButton.icon(
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(builder: (_) => const NewComplaintScreen()),
-                                );
+                              onPressed: () async {
+                                final created = await NewComplaintBottomSheet.show(context);
+                                if (created == true && mounted) {
+                                  _loadDashboardData();
+                                }
                               },
                               icon: const Icon(Icons.add_rounded, size: 15),
                               label: Text(

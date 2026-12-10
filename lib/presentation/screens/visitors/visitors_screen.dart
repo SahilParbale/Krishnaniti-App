@@ -11,7 +11,6 @@ import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
-import '../../widgets/mobile_overview_card.dart';
 import 'visitor_detail_screen.dart';
 import 'visitor_report_generator.dart';
 import '../../widgets/app_dropdown.dart';
@@ -800,13 +799,6 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
     final lang = ref.watch(appLanguageProvider);
     final filtered = _filteredVisitors;
 
-    final todayCount = _allVisitors.where((v) => v.isToday).length;
-    final allCount = _allVisitors.length;
-    final complaintHelpCount = _allVisitors.where((v) {
-      final p = v.purpose.toLowerCase();
-      return p == 'complaint' || p == 'help' || p == 'donation';
-    }).length;
-
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Color(0xFF0284C7),
@@ -877,230 +869,219 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
             style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
           ),
         ),
-        body: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-          child: MobileOverviewCard(
-            title: AppTranslations.pick(
-              lang,
-              en: 'Visitors Overview',
-              mr: 'अभ्यागत आढावा',
-              hi: 'आगंतुक अवलोकन',
-            ),
-            count: filtered.length,
-            lang: lang,
-            expandChild: true,
-            trailing: AppPdfButton.icon(
-              tooltip: lang == 'mr' ? 'अहवाल डाउनलोड करा' : (lang == 'hi' ? 'रिपोर्ट डाउनलोड करें' : 'Download Report'),
-              onPressed: () {
-                VisitorReportGenerator.generateAndPrintListReport(
-                  visitors: filtered,
-                  filterTitle: 'Tab: $_activeTab | Purpose: $_selectedPurpose',
-                  lang: lang,
-                );
-              },
-            ),
-            child: Column(
-              children: [
-                // 1. Primary Navigation Tabs
-                Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: _buildPrimaryTab(
-                          label: AppTranslations.pick(lang, en: 'Today', mr: 'आजच्या भेटी', hi: 'आज की भेंट'),
-                          count: todayCount,
-                          lang: lang,
-                          isActive: _activeTab == 'today',
-                          icon: Icons.today_rounded,
-                          onTap: () => setState(() {
-                            _activeTab = 'today';
-                            _displayedLimit = 20;
-                          }),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: _buildPrimaryTab(
-                          label: lang == 'mr'
-                              ? 'सर्व नोंदी'
-                              : (lang == 'hi' ? 'सभी आगंतुक' : 'All Visitors'),
-                          count: allCount,
-                          lang: lang,
-                          isActive: _activeTab == 'all',
-                          icon: Icons.people_alt_rounded,
-                          onTap: () => setState(() {
-                            _activeTab = 'all';
-                            _displayedLimit = 20;
-                          }),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: _buildPrimaryTab(
-                          label: lang == 'mr'
-                              ? 'तक्रारी / मदत'
-                              : (lang == 'hi' ? 'शिकायतें / सहायता' : 'Grievances'),
-                          count: complaintHelpCount,
-                          lang: lang,
-                          isActive: _activeTab == 'complaints_help',
-                          icon: Icons.volunteer_activism_rounded,
-                          onTap: () => setState(() {
-                            _activeTab = 'complaints_help';
-                            _displayedLimit = 20;
-                          }),
-                        ),
-                      ),
-                    ],
-                  ),
+        body: Column(
+          children: [
+            // 1. Primary Navigation Tabs (matching Complaints & Requests format)
+            Container(
+              color: Colors.white,
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-
-                const SizedBox(height: 10),
-
-                // 2. Search & Area Filter Bar
-                Row(
+                child: Row(
                   children: [
+                    // Today Tab
                     Expanded(
-                      child: TextField(
-                        controller: _searchCtrl,
-                        onChanged: (_) => setState(() => _displayedLimit = 20),
-                        decoration: InputDecoration(
-                          hintText: AppTranslations.pick(
-                            lang,
-                            en: 'Search by name or mobile...',
-                            mr: 'नाव किंवा मोबाईल नंबर शोधा...',
-                            hi: 'नाम या मोबाइल नंबर से खोजें...',
-                          ),
-                          hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                          prefixIcon: const Icon(Icons.search, size: 18, color: Color(0xFF94A3B8)),
-                          suffixIcon: _searchCtrl.text.isNotEmpty
-                              ? IconButton(
-                                  icon: const Icon(Icons.clear, size: 16),
-                                  onPressed: () {
-                                    _searchCtrl.clear();
-                                    setState(() => _displayedLimit = 20);
-                                  },
-                                )
-                              : null,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                          filled: true,
-                          fillColor: const Color(0xFFF8FAFC),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                          ),
+                      child: _buildPrimaryTab(
+                        label: AppTranslations.pick(lang, en: 'Today', mr: 'आजच्या भेटी', hi: 'आज की भेंट'),
+                        isActive: _activeTab == 'today',
+                        icon: Icons.today_rounded,
+                        onTap: () => setState(() {
+                          _activeTab = 'today';
+                          _displayedLimit = 20;
+                        }),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    // All Visitors Tab
+                    Expanded(
+                      child: _buildPrimaryTab(
+                        label: lang == 'mr'
+                            ? 'सर्व नोंदी'
+                            : (lang == 'hi' ? 'सभी आगंतुक' : 'All Visitors'),
+                        isActive: _activeTab == 'all',
+                        icon: Icons.people_alt_rounded,
+                        onTap: () => setState(() {
+                          _activeTab = 'all';
+                          _displayedLimit = 20;
+                        }),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    // Complaints & Help Tab
+                    Expanded(
+                      child: _buildPrimaryTab(
+                        label: lang == 'mr'
+                            ? 'तक्रारी / मदत'
+                            : (lang == 'hi' ? 'शिकायतें / सहायता' : 'Grievances'),
+                        isActive: _activeTab == 'complaints_help',
+                        icon: Icons.volunteer_activism_rounded,
+                        onTap: () => setState(() {
+                          _activeTab = 'complaints_help';
+                          _displayedLimit = 20;
+                        }),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // 2. Search & Area Filter Bar
+            Container(
+              color: Colors.white,
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _searchCtrl,
+                      onChanged: (_) => setState(() => _displayedLimit = 20),
+                      decoration: InputDecoration(
+                        hintText: AppTranslations.pick(
+                          lang,
+                          en: 'Search by name or mobile...',
+                          mr: 'नाव किंवा मोबाईल नंबर शोधा...',
+                          hi: 'नाम या मोबाइल नंबर से खोजें...',
+                        ),
+                        hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                        prefixIcon: const Icon(Icons.search, size: 18, color: Color(0xFF94A3B8)),
+                        suffixIcon: _searchCtrl.text.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.clear, size: 16),
+                                onPressed: () {
+                                  _searchCtrl.clear();
+                                  setState(() => _displayedLimit = 20);
+                                },
+                              )
+                            : null,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        filled: true,
+                        fillColor: const Color(0xFFF8FAFC),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
                         ),
                       ),
                     ),
-                    if (_uniqueAreas.isNotEmpty) ...[
-                      const SizedBox(width: 8),
-                      AppDropdown<String>(
-                        title: AppTranslations.pick(lang, en: 'Filter by Area', mr: 'भाग निवडा', hi: 'क्षेत्र चुनें'),
-                        value: _selectedArea,
-                        height: 42,
-                        isExpanded: false,
-                        backgroundColor: _selectedArea == 'All' ? const Color(0xFFF8FAFC) : const Color(0xFFE0F2FE),
-                        borderColor: _selectedArea == 'All' ? const Color(0xFFCBD5E1) : const Color(0xFF0284C7),
-                        prefixIcon: Icon(
-                          Icons.location_on_outlined,
-                          size: 17,
-                          color: _selectedArea == 'All' ? const Color(0xFF64748B) : const Color(0xFF0284C7),
-                        ),
-                        items: [
-                          DropdownMenuItem(
-                            value: 'All',
-                            child: Text(lang == 'mr' ? 'सर्व भाग' : (lang == 'hi' ? 'सभी क्षेत्र' : 'All Areas')),
-                          ),
-                          ..._uniqueAreas.map((a) => DropdownMenuItem(
-                                value: a,
-                                child: Text(AppTranslations.getAreaName(a, lang)),
-                              )),
-                        ],
-                        onChanged: (val) {
-                          if (val != null) {
-                            setState(() {
-                              _selectedArea = val;
-                              _displayedLimit = 20;
-                            });
-                          }
-                        },
+                  ),
+                  if (_uniqueAreas.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    AppDropdown<String>(
+                      title: AppTranslations.pick(lang, en: 'Filter by Area', mr: 'भाग निवडा', hi: 'क्षेत्र चुनें'),
+                      value: _selectedArea,
+                      height: 42,
+                      isExpanded: false,
+                      backgroundColor: _selectedArea == 'All' ? const Color(0xFFF8FAFC) : const Color(0xFFE0F2FE),
+                      borderColor: _selectedArea == 'All' ? const Color(0xFFCBD5E1) : const Color(0xFF0284C7),
+                      prefixIcon: Icon(
+                        Icons.location_on_outlined,
+                        size: 17,
+                        color: _selectedArea == 'All' ? const Color(0xFF64748B) : const Color(0xFF0284C7),
                       ),
-                    ],
+                      items: [
+                        DropdownMenuItem(
+                          value: 'All',
+                          child: Text(lang == 'mr' ? 'सर्व भाग' : (lang == 'hi' ? 'सभी क्षेत्र' : 'All Areas')),
+                        ),
+                        ..._uniqueAreas.map((a) => DropdownMenuItem(
+                              value: a,
+                              child: Text(AppTranslations.getAreaName(a, lang)),
+                            )),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) {
+                          setState(() {
+                            _selectedArea = val;
+                            _displayedLimit = 20;
+                          });
+                        }
+                      },
+                    ),
                   ],
-                ),
-
-                const SizedBox(height: 10),
-                const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
-
-                // 3. Visitor List
-                Expanded(
-                  child: _isLoading
-                      ? const AppShimmerList(count: 6)
-                      : filtered.isEmpty
-                          ? Center(
-                              child: Padding(
-                                padding: const EdgeInsets.all(24),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(Icons.people_outline_rounded, size: 52, color: Color(0xFFCBD5E1)),
-                                    const SizedBox(height: 12),
-                                    Text(
-                                      lang == 'mr'
-                                          ? 'कोणत्याही भेटींच्या नोंदी आढळल्या नाहीत'
-                                          : (lang == 'hi' ? 'कोई आगंतुक रिकॉर्ड नहीं मिला' : 'No visitor records found'),
-                                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      lang == 'mr'
-                                          ? 'कार्यालयात येणाऱ्या नागरिकाची नोंद करण्यासाठी खालील "+ नवीन नोंद" वर टॅप करा.'
-                                          : (lang == 'hi'
-                                              ? 'कार्यालय में आने वाले नागरिक को दर्ज करने के लिए नीचे "+ नया आगंतुक" पर टैप करें।'
-                                              : 'Tap "+ Log Visitor" below to register a citizen visit or appointment.'),
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            )
-                          : RefreshIndicator(
-                              onRefresh: _fetchVisitors,
-                              child: ListView.builder(
-                                padding: const EdgeInsets.only(top: 10, bottom: 72),
-                                itemCount: _visibleVisitors.length +
-                                    (filtered.isNotEmpty ? 1 : 0),
-                                itemBuilder: (ctx, index) {
-                                  if (index == _visibleVisitors.length) {
-                                    return AppLoadMoreFooter(
-                                      currentCount: _visibleVisitors.length,
-                                      totalCount: filtered.length,
-                                      pageSize: 20,
-                                      onLoadMore: () {
-                                        setState(() => _displayedLimit += 20);
-                                      },
-                                      label: AppTranslations.pick(lang, en: 'visitors', mr: 'भेटी', hi: 'आगंतुक'),
-                                      isMarathi: lang == 'mr',
-                                    );
-                                  }
-                                  final visitor = _visibleVisitors[index];
-                                  return _buildVisitorCard(visitor, lang);
-                                },
-                              ),
-                            ),
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  AppPdfButton.icon(
+                    tooltip: lang == 'mr' ? 'अहवाल डाउनलोड करा' : (lang == 'hi' ? 'रिपोर्ट डाउनलोड करें' : 'Download Report'),
+                    onPressed: () {
+                      VisitorReportGenerator.generateAndPrintListReport(
+                        visitors: filtered,
+                        filterTitle: 'Tab: $_activeTab | Purpose: $_selectedPurpose',
+                        lang: lang,
+                      );
+                    },
+                  ),
+                ],
+              ),
             ),
-          ),
+
+            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+
+            // 3. Visitor List
+            Expanded(
+              child: _isLoading
+                  ? const AppShimmerList(count: 6)
+                  : filtered.isEmpty
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(32),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.people_outline_rounded, size: 52, color: Color(0xFFCBD5E1)),
+                                const SizedBox(height: 12),
+                                Text(
+                                  lang == 'mr'
+                                      ? 'कोणत्याही भेटींच्या नोंदी आढळल्या नाहीत'
+                                      : (lang == 'hi' ? 'कोई आगंतुक रिकॉर्ड नहीं मिला' : 'No visitor records found'),
+                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  lang == 'mr'
+                                      ? 'कार्यालयात येणाऱ्या नागरिकाची नोंद करण्यासाठी खालील "+ नवीन नोंद" वर टॅप करा.'
+                                      : (lang == 'hi'
+                                          ? 'कार्यालय में आने वाले नागरिक को दर्ज करने के लिए नीचे "+ नया आगंतुक" पर टैप करें।'
+                                          : 'Tap "+ Log Visitor" below to register a citizen visit or appointment.'),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      : RefreshIndicator(
+                          onRefresh: _fetchVisitors,
+                          child: ListView.builder(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                            itemCount: _visibleVisitors.length +
+                                (filtered.isNotEmpty ? 1 : 0),
+                            itemBuilder: (ctx, index) {
+                              if (index == _visibleVisitors.length) {
+                                return AppLoadMoreFooter(
+                                  currentCount: _visibleVisitors.length,
+                                  totalCount: filtered.length,
+                                  pageSize: 20,
+                                  onLoadMore: () {
+                                    setState(() => _displayedLimit += 20);
+                                  },
+                                  label: AppTranslations.pick(lang, en: 'visitors', mr: 'भेटी', hi: 'आगंतुक'),
+                                  isMarathi: lang == 'mr',
+                                );
+                              }
+                              final visitor = _visibleVisitors[index];
+                              return _buildVisitorCard(visitor, lang);
+                            },
+                          ),
+                        ),
+            ),
+          ],
         ),
       ),
     );
@@ -1108,8 +1089,6 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
 
   Widget _buildPrimaryTab({
     required String label,
-    required int count,
-    String lang = 'en',
     required bool isActive,
     required IconData icon,
     required VoidCallback onTap,
@@ -1138,7 +1117,7 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
             const SizedBox(width: 5),
             Flexible(
               child: Text(
-                '$label (${AppTranslations.formatDigits(count, lang)})',
+                label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(

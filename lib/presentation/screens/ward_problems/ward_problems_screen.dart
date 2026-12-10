@@ -13,7 +13,6 @@ import 'ward_problems_report_generator.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
-import '../../widgets/mobile_overview_card.dart';
 
 /// WardWiseProblem Screen matching EXACTLY the web page:
 /// Nagarsevak-Managment/src/pages/ward/WardWiseProblem.tsx
@@ -319,17 +318,22 @@ class _WardProblemsScreenState extends ConsumerState<WardProblemsScreen> {
                 child: ListView(
                   padding: const EdgeInsets.only(top: 10),
                   children: [
-                    // Ward Problems Overview Card
-                    MobileOverviewCard(
-                      title: AppTranslations.pick(
-                        lang,
-                        en: 'Ward Problems Overview',
-                        mr: 'प्रभाग समस्या आढावा',
-                        hi: 'वार्ड समस्या अवलोकन',
+                    // Search and Filters Card matching WardWiseProblem.tsx lines 358-472
+                    Container(
+                      margin: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.02),
+                            blurRadius: 4,
+                            offset: const Offset(0, 1),
+                          ),
+                        ],
                       ),
-                      count: filtered.length,
-                      lang: lang,
-                      margin: const EdgeInsets.fromLTRB(12, 6, 12, 12),
                       child: Column(
                         children: [
                           // 1) General Search Input

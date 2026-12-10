@@ -13,7 +13,6 @@ import '../../widgets/app_date_picker.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
-import '../../widgets/mobile_overview_card.dart';
 import 'ahwal_report_generator.dart';
 import 'work_detail_screen.dart';
 import 'work_report_generator.dart';
@@ -724,17 +723,9 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen> {
           child: ListView(
             padding: const EdgeInsets.only(top: 10),
             children: [
-                    // Work History Overview Card
-                    MobileOverviewCard(
-                      title: AppTranslations.pick(
-                        lang,
-                        en: 'Work History Overview',
-                        mr: 'कामांचा इतिहास आढावा',
-                        hi: 'कार्य इतिहास अवलोकन',
-                      ),
-                      count: filtered.length,
-                      lang: lang,
-                      margin: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                    // Action Bar matching WorkHistory.tsx
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
