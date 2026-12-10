@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/constants/app_config.dart';
 import '../../core/services/supabase_service.dart';
-import '../../core/services/delta_sync_cache.dart';
 import '../models/complaint_model.dart';
 import '../models/paginated_result.dart';
 import '../models/staff_model.dart';
@@ -11,9 +11,49 @@ import '../models/staff_model.dart';
 final complaintsRepoProvider = Provider((ref) => ComplaintsRepository());
 
 class ComplaintsRepository {
-  final SupabaseClient _client = SupabaseService.instance.client;
+  ComplaintsRepository({
+    SupabaseClient? client,
+    String? tenantIdOverride,
+  })  : _clientOverride = client,
+        _tenantIdOverride = tenantIdOverride;
 
-  String? get _tenantId => SupabaseService.instance.activeTenantId;
+  final SupabaseClient? _clientOverride;
+  final String? _tenantIdOverride;
+
+  static final RegExp _uuidPattern = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
+  SupabaseClient get _client => _clientOverride ?? SupabaseService.instance.client;
+
+  String? get _tenantId {
+    final raw = _tenantIdOverride ?? SupabaseService.instance.activeTenantId;
+    if (raw == null || raw.trim().isEmpty) return null;
+    return raw.trim();
+  }
+
+  String _resolveTenantIdForWrite() {
+    final direct = _tenantId;
+    if (direct != null && direct.isNotEmpty) return direct;
+    try {
+      final metaTenant = _client.auth.currentUser?.userMetadata?['tenant_id']?.toString().trim();
+      if (metaTenant != null && metaTenant.isNotEmpty) return metaTenant;
+    } catch (_) {}
+    return AppConfig.defaultTenantId;
+  }
+
+  static String? _cleanOptionalString(String? value) {
+    if (value == null) return null;
+    final trimmed = value.trim();
+    if (trimmed.isEmpty || trimmed.toLowerCase() == 'null') return null;
+    return trimmed;
+  }
+
+  static String? _cleanOptionalUuid(String? value) {
+    final cleaned = _cleanOptionalString(value);
+    if (cleaned == null) return null;
+    return _uuidPattern.hasMatch(cleaned) ? cleaned : null;
+  }
 
   String _getTableForId(String id) {
     if (id.startsWith('pr-')) return 'personal_requests';
@@ -30,26 +70,16 @@ class ComplaintsRepository {
   Future<List<ComplaintModel>> getComplaints({
     String? statusFilter,
     String? searchQuery,
-    int limit = 50,
+    int limit = 100,
   }) async {
     try {
-      final cacheKey = 'complaints_${_tenantId ?? 'default'}';
-      final canUseDelta = (statusFilter == null || statusFilter == 'All') &&
-          (searchQuery == null || searchQuery.trim().isEmpty);
-      final cached = canUseDelta
-          ? await DeltaSyncCache.load(cacheKey)
-          : (rows: <Map<String, dynamic>>[], lastSyncedAt: null);
-
       var query = _client.from('complaints').select('*');
 
       if (_tenantId != null) {
         query = query.eq('tenant_id', _tenantId!);
       }
-      if (canUseDelta && cached.lastSyncedAt != null && cached.rows.isNotEmpty) {
-        query = query.gt('updated_at', cached.lastSyncedAt!);
-      }
 
-      if (statusFilter != null && statusFilter != 'All') {
+      if (statusFilter != null && statusFilter != 'All' && statusFilter.isNotEmpty) {
         query = query.eq('status', statusFilter);
       }
 
@@ -73,20 +103,10 @@ class ComplaintsRepository {
     String? priorityFilter,
   }) async {
     try {
-      final cacheKey = 'complaints_${_tenantId ?? 'default'}';
-      final canUseDelta = (statusFilter == null || statusFilter == 'All') &&
-          (searchQuery == null || searchQuery.trim().isEmpty);
-      final cached = canUseDelta
-          ? await DeltaSyncCache.load(cacheKey)
-          : (rows: <Map<String, dynamic>>[], lastSyncedAt: null);
-
       var query = _client.from('complaints').select('*');
 
       if (_tenantId != null) {
         query = query.eq('tenant_id', _tenantId!);
-      }
-      if (canUseDelta && cached.lastSyncedAt != null && cached.rows.isNotEmpty) {
-        query = query.gt('updated_at', cached.lastSyncedAt!);
       }
 
       if (statusFilter != null && statusFilter != 'All' && statusFilter.isNotEmpty) {
@@ -103,7 +123,7 @@ class ComplaintsRepository {
 
       if (searchQuery != null && searchQuery.trim().isNotEmpty) {
         final q = searchQuery.trim();
-        query = query.or('title.ilike.%$q%,citizen_name.ilike.%$q%,contact_phone.ilike.%$q%,id.ilike.%$q%');
+        query = query.or('problem.ilike.%$q%,user_name.ilike.%$q%,user_id.ilike.%$q%,area.ilike.%$q%,location.ilike.%$q%');
       }
 
       final zeroBasedPage = page > 0 ? page - 1 : 0;
@@ -206,7 +226,7 @@ class ComplaintsRepository {
     var query = _client.from(table).update({
       'assigned_to': staffId,
       'status': 'Assigned',
-      'updated_at': DateTime.now().toIso8601String(),
+      if (table != 'complaints') 'updated_at': DateTime.now().toUtc().toIso8601String(),
     }).eq('id', actualId);
 
     if (_tenantId != null) {
@@ -276,7 +296,7 @@ class ComplaintsRepository {
     var updateQuery = _client.from(table).update({
       'status': status,
       'description_meta': meta,
-      'updated_at': timestamp,
+      if (table != 'complaints') 'updated_at': timestamp,
     }).eq('id', actualId);
 
     if (_tenantId != null) updateQuery = updateQuery.eq('tenant_id', _tenantId!);
@@ -353,7 +373,7 @@ class ComplaintsRepository {
 
     var updateQuery = _client.from(table).update({
       'description_meta': meta,
-      'updated_at': DateTime.now().toIso8601String(),
+      if (table != 'complaints') 'updated_at': DateTime.now().toUtc().toIso8601String(),
     }).eq('id', actualId);
 
     if (_tenantId != null) updateQuery = updateQuery.eq('tenant_id', _tenantId!);
@@ -393,7 +413,7 @@ class ComplaintsRepository {
 
     var updateQuery = _client.from(table).update({
       'description_meta': meta,
-      'updated_at': DateTime.now().toIso8601String(),
+      if (table != 'complaints') 'updated_at': DateTime.now().toUtc().toIso8601String(),
     }).eq('id', actualId);
 
     if (_tenantId != null) updateQuery = updateQuery.eq('tenant_id', _tenantId!);
@@ -412,14 +432,12 @@ class ComplaintsRepository {
     if (table == 'personal_requests' || table == 'area_problems') {
       updateData = {
         'description': problem,
-        'updated_at': DateTime.now().toIso8601String(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
       };
     } else {
       updateData = {
         'problem': problem,
-        'description': problem,
         'category': category,
-        'updated_at': DateTime.now().toIso8601String(),
       };
     }
 
@@ -440,22 +458,12 @@ class ComplaintsRepository {
   Future<String?> uploadMedia(String filePath, String fileName) async {
     try {
       final file = File(filePath);
-      final bytes = await file.readAsBytes();
-      final path = '${_tenantId ?? 'default'}/complaints/${DateTime.now().millisecondsSinceEpoch}_$fileName';
-
-      await _client.storage.from('documents').uploadBinary(
-            path,
-            bytes,
-            fileOptions: const FileOptions(upsert: true),
-          );
-
-      try {
-        final signed = await SupabaseService.instance.getSignedStorageUrl(path, bucket: 'documents');
-        if (signed.isNotEmpty) return signed;
-      } catch (_) {}
-
-      final publicUrl = _client.storage.from('documents').getPublicUrl(path);
-      return publicUrl;
+      if (!file.existsSync()) return null;
+      return await SupabaseService.instance.uploadFile(
+        bucket: 'documents',
+        module: 'complaints',
+        file: file,
+      );
     } catch (_) {
       return null;
     }
@@ -558,61 +566,63 @@ class ComplaintsRepository {
     List<String> photos = const [],
     List<ComplaintAttachment> attachments = const [],
   }) async {
-    final effectiveArea = (society != null && society.isNotEmpty)
-        ? (area != null && area.isNotEmpty ? '$society, $area' : society)
-        : area;
+    final cleanArea = _cleanOptionalString(area);
+    final cleanSociety = _cleanOptionalString(society);
+    final effectiveArea = cleanSociety != null
+        ? (cleanArea != null ? '$cleanSociety, $cleanArea' : cleanSociety)
+        : cleanArea;
 
-    final payload = {
-      'problem': description.isNotEmpty ? '$title\n$description' : title,
-      'category': category,
+    final cleanTitle = title.trim();
+    final cleanDescription = description.trim();
+    final cleanWard = _cleanOptionalString(ward);
+    final locationValue = cleanWard != null
+        ? (cleanWard.startsWith('Sector') || cleanWard.startsWith('Ward')
+            ? cleanWard
+            : 'Ward $cleanWard')
+        : effectiveArea;
+
+    final cleanCitizenName = _cleanOptionalString(citizenName);
+    final cleanCitizenMobile = _cleanOptionalString(citizenMobile);
+    final cleanVoterId = _cleanOptionalString(voterId);
+    final cleanStaffId = _cleanOptionalUuid(addedByStaffId);
+    final cleanPeopleAffected = _cleanOptionalString(peopleAffected);
+    final tenantId = _resolveTenantIdForWrite();
+
+    final firstImage = attachments
+        .where((a) => a.isImage && a.url.trim().isNotEmpty)
+        .map((a) => a.url.trim())
+        .firstOrNull ??
+        (photos.isNotEmpty ? photos.first : null);
+
+    // Payload aligned strictly with public.complaints columns in Supabase
+    final payload = <String, dynamic>{
+      'tenant_id': tenantId,
+      'problem': cleanDescription.isNotEmpty ? '$cleanTitle\n$cleanDescription' : cleanTitle,
+      'category': category.trim().isNotEmpty ? category.trim() : 'Other',
       'status': 'Pending',
-      'priority': priority ?? 'Medium',
-      'ward': ward,
-      'area': effectiveArea,
-      'location': ward != null ? (ward.startsWith('Sector') || ward.startsWith('Ward') ? ward : 'Ward $ward') : effectiveArea,
+      'priority': _cleanOptionalString(priority) ?? 'Medium',
+      if (locationValue != null) 'location': locationValue,
+      if (effectiveArea != null) 'area': effectiveArea,
       'source': 'Mobile App',
-      if (citizenName != null) 'user_name': citizenName,
-      if (citizenName != null) 'citizen_name': citizenName,
-      if (citizenMobile != null) 'citizen_mobile': citizenMobile,
-      if (voterId != null) 'voter_id': voterId,
-      if (addedByStaffId != null && addedByStaffId.isNotEmpty) 'added_by_staff_id': addedByStaffId,
-      if (photos.isNotEmpty) 'image_url': photos.first,
+      if (cleanCitizenName != null) 'user_name': cleanCitizenName,
+      if (cleanCitizenMobile != null) 'user_id': cleanCitizenMobile,
+      if (firstImage != null) 'image_url': firstImage,
       if (attachments.isNotEmpty) 'attachments': attachments.map((a) => a.toJson()).toList(),
+      if (cleanVoterId != null) 'voter_id': cleanVoterId,
+      if (cleanStaffId != null) 'added_by_staff_id': cleanStaffId,
       'description_meta': {
-        if (citizenName != null) 'submitter_name': citizenName,
-        if (citizenMobile != null) 'submitter_mobile': citizenMobile,
-        if (peopleAffected != null) 'people_affected': peopleAffected,
-        'original_title': title,
-        'original_description': description,
-        if (society != null) 'society': society,
+        if (cleanCitizenName != null) 'submitter_name': cleanCitizenName,
+        if (cleanCitizenMobile != null) 'submitter_mobile': cleanCitizenMobile,
+        if (cleanPeopleAffected != null) 'people_affected': cleanPeopleAffected,
+        'original_title': cleanTitle,
+        'original_description': cleanDescription,
+        if (cleanSociety != null) 'society': cleanSociety,
       },
-      'tenant_id': _tenantId,
-      'created_at': DateTime.now().toIso8601String(),
+      'created_at': DateTime.now().toUtc().toIso8601String(),
     };
 
-    try {
-      final res = await _client.from('complaints').insert(payload).select().single();
-      return ComplaintModel.fromJson(res);
-    } catch (_) {
-      // In offline / demo mode, return an in-memory ComplaintModel
-      return ComplaintModel(
-        id: 'REQ-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}',
-        title: title,
-        description: description,
-        category: category,
-        status: 'Pending',
-        ward: ward,
-        area: effectiveArea,
-        location: ward != null ? 'Ward $ward' : effectiveArea,
-        citizenName: citizenName,
-        citizenMobile: citizenMobile,
-        voterId: voterId,
-        addedByStaffId: addedByStaffId,
-        photos: photos,
-        attachments: attachments,
-        createdAt: DateTime.now(),
-      );
-    }
+    final res = await _client.from('complaints').insert(payload).select().single();
+    return ComplaintModel.fromJson(res);
   }
 
   Future<ComplaintModel> createPersonalRequest({
@@ -625,64 +635,29 @@ class ComplaintsRepository {
     List<String> photos = const [],
     List<ComplaintAttachment> attachments = const [],
   }) async {
-    final payload = {
-      'tenant_id': _tenantId,
+    final cleanVoterId = _cleanOptionalString(voterId);
+    final parsedVoterId = cleanVoterId != null ? int.tryParse(cleanVoterId) : null;
+    final cleanType = _cleanOptionalString(requestType) ?? 'Personal Help';
+
+    // Payload aligned strictly with public.personal_requests columns in Supabase
+    final payload = <String, dynamic>{
+      'tenant_id': _resolveTenantIdForWrite(),
       'user_id': 'Manual',
-      'reporter_name': reporterName,
+      'reporter_name': reporterName.trim(),
       'reporter_mobile': reporterMobile.trim(),
-      'request_type': requestType,
-      'category': requestType,
-      'description': description,
-      'problem': description,
+      'request_type': cleanType,
+      'category': cleanType,
+      'description': description.trim(),
       'status': 'Pending',
-      'priority': 'Medium',
-      'attachments': attachments.map((a) => a.toJson()).toList(),
-      'photos': photos,
-      if (voterId != null) 'voter_id': voterId,
-      if (addedByStaffId != null && addedByStaffId.isNotEmpty) 'added_by_staff_id': addedByStaffId,
-      'created_at': DateTime.now().toIso8601String(),
+      if (attachments.isNotEmpty) 'attachments': attachments.map((a) => a.toJson()).toList(),
+      if (parsedVoterId != null) 'voter_id': parsedVoterId,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
     };
 
-    try {
-      final res = await _client.from('personal_requests').insert(payload).select().single();
-      final map = Map<String, dynamic>.from(res);
-      map['id'] = 'pr-${map['id']}';
-      return ComplaintModel.fromJson(map);
-    } catch (_) {
-      // Fallback insert to complaints or generate offline ComplaintModel
-      try {
-        final fallbackPayload = {
-          'title': '$requestType - $reporterName',
-          'problem': description,
-          'description': description,
-          'category': requestType,
-          'status': 'Pending',
-          'citizen_name': reporterName,
-          'citizen_mobile': reporterMobile,
-          if (voterId != null) 'voter_id': voterId,
-          if (addedByStaffId != null && addedByStaffId.isNotEmpty) 'added_by_staff_id': addedByStaffId,
-          'tenant_id': _tenantId,
-          'created_at': DateTime.now().toIso8601String(),
-        };
-        final res = await _client.from('complaints').insert(fallbackPayload).select().single();
-        return ComplaintModel.fromJson(res);
-      } catch (_) {
-        return ComplaintModel(
-          id: 'PR-${DateTime.now().millisecondsSinceEpoch.toString().substring(8)}',
-          title: '$requestType Request',
-          description: description,
-          category: requestType,
-          status: 'Pending',
-          citizenName: reporterName,
-          citizenMobile: reporterMobile,
-          voterId: voterId,
-          addedByStaffId: addedByStaffId,
-          photos: photos,
-          attachments: attachments,
-          createdAt: DateTime.now(),
-        );
-      }
-    }
+    final res = await _client.from('personal_requests').insert(payload).select().single();
+    final map = Map<String, dynamic>.from(res);
+    map['id'] = 'pr-${map['id']}';
+    return ComplaintModel.fromJson(map);
   }
 
   Future<void> updateStatus(String complaintId, String newStatus) async {
@@ -691,7 +666,7 @@ class ComplaintsRepository {
 
     var updateQuery = _client.from(table).update({
       'status': newStatus,
-      'updated_at': DateTime.now().toIso8601String(),
+      if (table != 'complaints') 'updated_at': DateTime.now().toUtc().toIso8601String(),
     }).eq('id', actualId);
 
     if (_tenantId != null) updateQuery = updateQuery.eq('tenant_id', _tenantId!);
@@ -760,22 +735,33 @@ class ComplaintsRepository {
     String? assignedTo,
     List<String> photos = const [],
   }) async {
-    final payload = {
-      'title': title,
-      'problem': title,
-      'description': description,
-      'category': category.isEmpty ? 'SelfIdentified' : category,
+    final cleanTitle = title.trim();
+    final cleanDescription = description.trim();
+    final cleanCitizenName = _cleanOptionalString(citizenName);
+    final cleanCitizenMobile = _cleanOptionalString(citizenMobile);
+    final cleanVoterId = _cleanOptionalString(voterId);
+    final cleanAssignedTo = _cleanOptionalUuid(assignedTo);
+
+    final payload = <String, dynamic>{
+      'tenant_id': _resolveTenantIdForWrite(),
+      'problem': cleanDescription.isNotEmpty ? '$cleanTitle\n$cleanDescription' : cleanTitle,
+      'category': category.trim().isEmpty ? 'SelfIdentified' : category.trim(),
       'status': 'Pending',
-      'ward': 'Ward 12',
-      'area': area,
-      'location': location,
-      if (citizenName != null) 'citizen_name': citizenName,
-      if (citizenMobile != null) 'citizen_mobile': citizenMobile,
-      if (voterId != null) 'voter_id': voterId,
-      if (assignedTo != null) 'assigned_to': assignedTo,
-      'photos': photos,
-      'tenant_id': _tenantId,
-      'created_at': DateTime.now().toIso8601String(),
+      'source': 'Mobile App',
+      if (_cleanOptionalString(area) != null) 'area': area!.trim(),
+      'location': _cleanOptionalString(location) ?? 'Ward 12',
+      if (cleanCitizenName != null) 'user_name': cleanCitizenName,
+      if (cleanCitizenMobile != null) 'user_id': cleanCitizenMobile,
+      if (cleanVoterId != null) 'voter_id': cleanVoterId,
+      if (cleanAssignedTo != null) 'assigned_to': cleanAssignedTo,
+      if (photos.isNotEmpty) 'image_url': photos.first,
+      'description_meta': {
+        if (cleanCitizenName != null) 'submitter_name': cleanCitizenName,
+        if (cleanCitizenMobile != null) 'submitter_mobile': cleanCitizenMobile,
+        'original_title': cleanTitle,
+        'original_description': cleanDescription,
+      },
+      'created_at': DateTime.now().toUtc().toIso8601String(),
     };
     final res = await _client.from('complaints').insert(payload).select().single();
     return ComplaintModel.fromJson(res);

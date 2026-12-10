@@ -13,7 +13,6 @@ import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_date_picker.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
-import '../../widgets/mobile_overview_card.dart';
 import 'event_detail_screen.dart';
 import 'event_invite_modal.dart';
 import 'event_report_generator.dart';
@@ -760,48 +759,40 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                 color: const Color(0xFF0284C7),
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 80),
-                  child: MobileOverviewCard(
-                    title: AppTranslations.pick(
-                      lang,
-                      en: 'Events Overview',
-                      mr: 'कार्यक्रम आढावा',
-                      hi: 'कार्यक्रम अवलोकन',
-                    ),
-                    count: filtered.length,
-                    lang: lang,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Search and Filters Card
-                        _buildSearchAndFiltersCard(filtered, lang),
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Search and Filters Card
+                      _buildSearchAndFiltersCard(filtered, lang),
 
-                        const SizedBox(height: 16),
+                      const SizedBox(height: 16),
 
-                        // Events Content (Grid or Report Table)
-                        if (_viewMode == 'grid')
-                          _buildGridCardsView(_visibleEvents, lang)
-                        else
-                          _buildReportTableView(_visibleEvents, lang),
+                      // Events Content (Grid or Report Table)
+                      if (_viewMode == 'grid')
+                        _buildGridCardsView(_visibleEvents, lang)
+                      else
+                        _buildReportTableView(_visibleEvents, lang),
 
-                        if (!_isLoading && filtered.isNotEmpty)
-                          AppLoadMoreFooter(
-                            currentCount: _visibleEvents.length,
-                            totalCount: filtered.length,
-                            pageSize: 20,
-                            onLoadMore: () {
-                              setState(() => _displayedLimit += 20);
-                            },
-                            label: AppTranslations.pick(
-                              lang,
-                              en: 'events',
-                              mr: 'कार्यक्रम',
-                              hi: 'कार्यक्रम',
-                            ),
-                            isMarathi: lang == 'mr',
+                      if (!_isLoading && filtered.isNotEmpty)
+                        AppLoadMoreFooter(
+                          currentCount: _visibleEvents.length,
+                          totalCount: filtered.length,
+                          pageSize: 20,
+                          onLoadMore: () {
+                            setState(() => _displayedLimit += 20);
+                          },
+                          label: AppTranslations.pick(
+                            lang,
+                            en: 'events',
+                            mr: 'कार्यक्रम',
+                            hi: 'कार्यक्रम',
                           ),
-                      ],
-                    ),
+                          isMarathi: lang == 'mr',
+                        ),
+
+                      const SizedBox(height: 20),
+                    ],
                   ),
                 ),
               ),
@@ -970,7 +961,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
             child: Row(
               children: [
                 _buildCategoryChip(
-                  '${AppTranslations.getAll(lang)} (${AppTranslations.formatDigits(_allEvents.length, lang)})',
+                  AppTranslations.getAll(lang),
                   'all',
                 ),
                 const SizedBox(width: 6),

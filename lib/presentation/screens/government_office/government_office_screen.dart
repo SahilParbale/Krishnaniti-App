@@ -14,7 +14,6 @@ import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
-import '../../widgets/mobile_overview_card.dart';
 import 'gov_office_report_generator.dart';
 import 'government_office_detail_screen.dart';
 import 'file_tracker_tab_view.dart';
@@ -1121,28 +1120,10 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
                             onRefresh: _loadData,
                             child: SingleChildScrollView(
                               physics: const AlwaysScrollableScrollPhysics(),
-                              padding: const EdgeInsets.fromLTRB(12, 4, 12, 80),
-                              child: MobileOverviewCard(
-                                title: _activeTab == 'Offices'
-                                    ? AppTranslations.pick(
-                                        lang,
-                                        en: 'Offices Overview',
-                                        mr: 'कार्यालये आढावा',
-                                        hi: 'कार्यालय अवलोकन',
-                                      )
-                                    : AppTranslations.pick(
-                                        lang,
-                                        en: 'Employees Overview',
-                                        mr: 'कर्मचारी आढावा',
-                                        hi: 'कर्मचारी अवलोकन',
-                                      ),
-                                count: _activeTab == 'Offices'
-                                    ? displayedOffices.length
-                                    : displayedStaff.length,
-                                lang: lang,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
+                              padding: const EdgeInsets.only(bottom: 20),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
                                   // Search Bar & Action Buttons
                                   Padding(
                                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -1316,7 +1297,6 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
                                   ],
                                 ],
                               ),
-                            ),
                             ),
                           ),
                   ),
