@@ -17,7 +17,6 @@ import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
 import 'newspaper_clipping_detail_screen.dart';
 import 'newspaper_report_generator.dart';
-import '../../widgets/mobile_overview_card.dart';
 
 class NewspaperClippingsScreen extends ConsumerStatefulWidget {
   const NewspaperClippingsScreen({super.key});
@@ -738,52 +737,27 @@ class _NewspaperClippingsScreenState
                 onRefresh: _loadData,
                 color: const Color(0xFF0284C7),
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 80),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 14, vertical: 14),
                   children: [
-                    MobileOverviewCard(
-                      title: AppTranslations.pick(
-                        lang,
-                        en: 'Newspaper Overview',
-                        mr: 'वृत्तपत्र आढावा',
-                        hi: 'समाचार पत्र अवलोकन',
-                      ),
-                      count: filtered.length,
+                    // 1) SENTIMENT TABS (Positive vs Negative News)
+                    _buildSentimentTabs(
+                      positiveCount: positiveCount,
+                      negativeCount: negativeCount,
+                      totalCount: totalCount,
                       lang: lang,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // 1) SENTIMENT TABS (Positive vs Negative News)
-                          _buildSentimentTabs(
-                            positiveCount: positiveCount,
-                            negativeCount: negativeCount,
-                            totalCount: totalCount,
-                            lang: lang,
-                          ),
-                          const SizedBox(height: 14),
+                    ),
+                    const SizedBox(height: 14),
 
 
                     // 3) SEARCH & FILTER BAR
                     _buildFiltersBar(lang),
                     const SizedBox(height: 12),
 
-                    // 4) RESULTS BAR
+                    // 4) ACTIONS BAR
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      mainAxisAlignment: MainAxisAlignment.end,
                       children: [
-                        Expanded(
-                          child: Text(
-                            lang == 'mr'
-                                ? 'एकूण ${AppTranslations.formatDigits(totalCount, lang)} पैकी ${AppTranslations.formatDigits(filtered.length, lang)} बातम्या दाखवत आहे'
-                                : (lang == 'hi'
-                                    ? 'कुल ${AppTranslations.formatDigits(totalCount, lang)} में से ${AppTranslations.formatDigits(filtered.length, lang)} समाचार दिखाए जा रहे हैं'
-                                    : 'Showing ${filtered.length} of $totalCount clippings'),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                        ),
                         Row(
                           children: [
                             if (_filterDate.isNotEmpty)
@@ -874,9 +848,8 @@ class _NewspaperClippingsScreenState
                         isMarathi: lang == 'mr',
                       ),
                     ],
-                        ],
-                      ),
-                    ),
+
+                    const SizedBox(height: 80),
                   ],
                 ),
               ),
@@ -964,37 +937,15 @@ class _NewspaperClippingsScreenState
           borderRadius: BorderRadius.circular(8),
         ),
         alignment: Alignment.center,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: isSelected ? Colors.white : const Color(0xFF475569),
-              ),
-            ),
-            const SizedBox(width: 4),
-            Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? Colors.white.withValues(alpha: 0.25)
-                    : const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                AppTranslations.formatDigits(count, lang),
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  color: isSelected ? Colors.white : const Color(0xFF475569),
-                ),
-              ),
-            ),
-          ],
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+            color: isSelected ? Colors.white : const Color(0xFF475569),
+          ),
         ),
       ),
     );

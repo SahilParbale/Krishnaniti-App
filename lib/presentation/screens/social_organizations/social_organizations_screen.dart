@@ -15,7 +15,6 @@ import '../../widgets/app_shimmer_card.dart';
 import 'social_org_detail_screen.dart';
 import 'social_org_report_generator.dart';
 import '../../widgets/app_dropdown.dart';
-import '../../widgets/mobile_overview_card.dart';
 
 class SocialOrganizationsScreen extends ConsumerStatefulWidget {
   const SocialOrganizationsScreen({super.key});
@@ -1228,25 +1227,14 @@ class _SocialOrganizationsScreenState extends ConsumerState<SocialOrganizationsS
         onRefresh: _loadOrganizations,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 80),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Organizations Overview Card
-              MobileOverviewCard(
-                title: AppTranslations.pick(
-                  lang,
-                  en: 'Organizations Overview',
-                  mr: 'सामाजिक संस्था आढावा',
-                  hi: 'संगठन अवलोकन',
-                ),
-                count: _organizations.length,
-                lang: lang,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // 2. SEARCH & VIEW TOGGLE
-                    Row(
+              // ==========================================
+              // SEARCH & VIEW TOGGLE
+              // ==========================================
+              Row(
                 children: [
                   Expanded(
                     child: Container(
@@ -1498,11 +1486,8 @@ class _SocialOrganizationsScreenState extends ConsumerState<SocialOrganizationsS
                   isMarathi: lang == 'mr',
                 ),
               ],
-                  ],
-                ),
-              ),
 
-              const SizedBox(height: 60),
+              const SizedBox(height: 20),
             ],
           ),
         ),

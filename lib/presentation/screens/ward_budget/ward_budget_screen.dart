@@ -13,7 +13,6 @@ import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
-import '../../widgets/mobile_overview_card.dart';
 import 'ward_budget_detail_screen.dart';
 import 'ward_budget_report_generator.dart';
 
@@ -789,22 +788,10 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen> {
                         ),
                       ),
 
-                      // Ward Budget Overview Card
-                      MobileOverviewCard(
-                        title: AppTranslations.pick(
-                          lang,
-                          en: 'Ward Budget Overview',
-                          mr: 'प्रभाग अर्थसंकल्प आढावा',
-                          hi: 'वार्ड बजट अवलोकन',
-                        ),
-                        count: displayed.length,
-                        lang: lang,
-                        margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Search & Area Filter Bar
-                            Row(
+                      // Search & Area Filter Bar
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
                           children: [
                             // Search field
                             Expanded(
@@ -949,6 +936,7 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen> {
                             ),
                           ],
                         ),
+                      ),
                       const SizedBox(height: 14),
 
                       // Content Section
@@ -1000,9 +988,6 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen> {
                           isMarathi: lang == 'mr',
                         ),
                       ],
-                          ],
-                        ),
-                      ),
                     ],
                   ),
                 ),

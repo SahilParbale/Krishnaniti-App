@@ -14,7 +14,6 @@ import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_date_picker.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
-import '../../widgets/mobile_overview_card.dart';
 import 'gb_register_detail_screen.dart';
 import 'gb_register_report_generator.dart';
 
@@ -853,19 +852,10 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen> {
                 onRefresh: _loadData,
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 80),
-                  child: MobileOverviewCard(
-                    title: AppTranslations.pick(
-                      lang,
-                      en: 'GB Register Overview',
-                      mr: 'जीबी नोंदवही आढावा',
-                      hi: 'जीबी रजिस्टर अवलोकन',
-                    ),
-                    count: displayed.length,
-                    lang: lang,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
+                  padding: const EdgeInsets.only(bottom: 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       // Search bar & Filters
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -1121,18 +1111,11 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen> {
                           totalCount: displayed.length,
                           pageSize: 20,
                           onLoadMore: () => setState(() => _displayedLimit += 20),
-                          label: AppTranslations.pick(
-                            lang,
-                            en: 'entries',
-                            mr: 'नोंदी',
-                            hi: 'प्रविष्टियाँ',
-                          ),
-                          isMarathi: lang == 'mr',
+                          label: 'entries',
                         ),
                       ],
                     ],
                   ),
-                ),
                 ),
               ),
       ),

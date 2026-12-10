@@ -15,7 +15,6 @@ import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
 import 'housing_society_detail_screen.dart';
 import 'housing_society_report_generator.dart';
-import '../../widgets/mobile_overview_card.dart';
 
 class HousingSocietiesScreen extends ConsumerStatefulWidget {
   const HousingSocietiesScreen({super.key});
@@ -824,7 +823,6 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
   @override
   Widget build(BuildContext context) {
     final lang = ref.watch(appLanguageProvider);
-    final totalFormatted = AppTranslations.formatDigits(_societies.length, lang);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -913,45 +911,19 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
         onRefresh: _loadData,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 80),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Housing Societies Overview Card
-              MobileOverviewCard(
-                title: AppTranslations.pick(
-                  lang,
-                  en: 'Housing Societies Overview',
-                  mr: 'गृहनिर्माण संस्था आढावा',
-                  hi: 'आवासीय सोसायटी अवलोकन',
-                ),
-                count: _societies.length,
-                lang: lang,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Search & Filter Box
-                    _buildSearchAndFilters(lang),
+              // Search & Filter Box
+              _buildSearchAndFilters(lang),
 
               const SizedBox(height: 16),
 
-              // Mode Toggle & Result Count
+              // Mode Toggle & PDF
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Flexible(
-                    child: Text(
-                      AppTranslations.pick(
-                        lang,
-                        en: 'Total Societies: $totalFormatted',
-                        mr: 'एकूण सोसायट्या: $totalFormatted',
-                        hi: 'कुल सोसायटियां: $totalFormatted',
-                      ),
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF475569)),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
                   Container(
                     decoration: BoxDecoration(
                       color: Colors.white,
@@ -1073,11 +1045,8 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
                   isMarathi: lang == 'mr',
                 ),
               ],
-                  ],
-                ),
-              ),
 
-              const SizedBox(height: 60),
+              const SizedBox(height: 20),
             ],
           ),
         ),
