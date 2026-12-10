@@ -6,6 +6,7 @@ import 'lazy_screen_slider.dart';
 import 'curved_bottom_bar.dart';
 import 'radial_quick_access_menu.dart';
 import 'app_drawer.dart';
+import '../providers/auth_provider.dart';
 import '../providers/navigation_provider.dart';
 import '../providers/custom_navigation_provider.dart';
 import '../providers/language_provider.dart';
@@ -176,11 +177,11 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
 
   void _onTabChange(int index) {
     HapticFeedback.selectionClick();
-    if (index == 3) {
+    final customBottom = ref.read(customBottomBarProvider);
+    if (index == customBottom.length) {
       ref.read(activeScreenProvider.notifier).setScreen('profile_settings');
       return;
     }
-    final customBottom = ref.read(customBottomBarProvider);
     if (index >= 0 && index < customBottom.length) {
       final targetKey = customBottom[index];
       ref.read(activeScreenProvider.notifier).setScreen(targetKey);
@@ -325,6 +326,8 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
     });
 
     final screenKey = id == 'works' ? 'work_history' : (id == 'request' ? 'complaints' : id);
+    final user = ref.read(currentUserProvider);
+    if (!userHasModulePermission(user, screenKey)) return;
     ref.read(activeScreenProvider.notifier).setScreen(screenKey);
     if (screenKey == 'dashboard') {
       ref.read(mainTabIndexProvider.notifier).setTab(0);
@@ -333,7 +336,17 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
 
   @override
   Widget build(BuildContext context) {
-    final activeScreen = ref.watch(activeScreenProvider);
+    final user = ref.watch(currentUserProvider);
+    final rawActiveScreen = ref.watch(activeScreenProvider);
+    final activeScreen = userHasModulePermission(user, rawActiveScreen) ? rawActiveScreen : 'dashboard';
+    if (activeScreen != rawActiveScreen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ref.read(activeScreenProvider.notifier).resetToDashboard();
+          ref.read(mainTabIndexProvider.notifier).setTab(0);
+        }
+      });
+    }
     var index = screenKeys.indexOf(activeScreen);
     if (index == -1) index = 0;
 
@@ -341,20 +354,13 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
     final customBottomKeys = ref.watch(customBottomBarProvider);
     final customRadialKeys = ref.watch(customQuickActionsProvider);
 
-    // Build dynamic bottom bar items: 3 customizable + 1 fixed Profile
+    // Build dynamic bottom bar items: permitted customizable tabs + 1 fixed Profile
     final bottomItems = [
-      BottomBarItemData(
-        icon: getModuleConfig(customBottomKeys[0]).icon,
-        label: AppTranslations.getNavTitle(customBottomKeys[0], lang),
-      ),
-      BottomBarItemData(
-        icon: getModuleConfig(customBottomKeys[1]).icon,
-        label: AppTranslations.getNavTitle(customBottomKeys[1], lang),
-      ),
-      BottomBarItemData(
-        icon: getModuleConfig(customBottomKeys[2]).icon,
-        label: AppTranslations.getNavTitle(customBottomKeys[2], lang),
-      ),
+      for (final key in customBottomKeys)
+        BottomBarItemData(
+          icon: getModuleConfig(key).icon,
+          label: AppTranslations.getNavTitle(key, lang),
+        ),
       BottomBarItemData(
         icon: Icons.person_rounded,
         label: lang == 'mr' ? 'प्रोफाईल' : (lang == 'hi' ? 'प्रोफाइल' : 'Profile'),
@@ -362,26 +368,19 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
     ];
 
     // Compute active tab index in bottom bar
-    int bottomBarIndex = -1;
-    if (activeScreen == customBottomKeys[0]) {
-      bottomBarIndex = 0;
-    } else if (activeScreen == customBottomKeys[1]) {
-      bottomBarIndex = 1;
-    } else if (activeScreen == customBottomKeys[2]) {
-      bottomBarIndex = 2;
-    } else if (activeScreen == 'profile_settings' || activeScreen == 'bar_customization') {
-      bottomBarIndex = 3;
+    int bottomBarIndex = customBottomKeys.indexOf(activeScreen);
+    if (bottomBarIndex == -1 &&
+        (activeScreen == 'profile_settings' || activeScreen == 'bar_customization')) {
+      bottomBarIndex = customBottomKeys.length;
     }
 
-    // Build 5 dynamic radial items
+    // Build dynamic radial items (1..5 permitted modules)
     final radialConfigs = customRadialKeys.map((k) => getModuleConfig(k)).toList();
     final radialItems = RadialQuickAccessMenu.buildItemsFromConfigs(radialConfigs);
 
     final isGoingBack = ref.watch(isGoingBackProvider);
     final main4Screens = [
-      customBottomKeys[0],
-      customBottomKeys[1],
-      customBottomKeys[2],
+      ...customBottomKeys,
       'profile_settings',
     ];
 
@@ -465,58 +464,62 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
           Scaffold(
             key: _mainScaffoldKey,
             backgroundColor: const Color(0xFFF8FAFC),
-            extendBody: true,
+            extendBody: false,
             drawer: NagarsevakAppDrawer(
               onTabChange: _onTabChange,
             ),
             drawerEdgeDragWidth: 50.0,
             drawerEnableOpenDragGesture: true,
-            body: LazyScreenSlider(
-              index: index,
-              builders: _builders,
-              isGoingBack: isGoingBack,
-              onOpenDrawer: () {
-                if (!(_mainScaffoldKey.currentState?.isDrawerOpen ?? false)) {
-                  _mainScaffoldKey.currentState?.openDrawer();
-                }
-              },
-              onSwipeRight: () {
-                // Swipe Right (finger moves → from middle of screen):
-                // Linear navigation backward across main screens: Profile -> Letters -> Complaints -> Dashboard.
-                // NO loop scrolling from Dashboard to Profile Settings!
-                final idxIn4 = main4Screens.indexOf(activeScreen);
-                if (idxIn4 > 0) {
-                  final prevScreen = main4Screens[idxIn4 - 1];
-                  HapticFeedback.lightImpact();
-                  ref.read(activeScreenProvider.notifier).setScreen(prevScreen, isBack: true);
-                  if (prevScreen == 'dashboard') {
+            body: MediaQuery.removeViewPadding(
+              context: context,
+              removeBottom: true,
+              child: LazyScreenSlider(
+                index: index,
+                builders: _builders,
+                isGoingBack: isGoingBack,
+                onOpenDrawer: () {
+                  if (!(_mainScaffoldKey.currentState?.isDrawerOpen ?? false)) {
+                    _mainScaffoldKey.currentState?.openDrawer();
+                  }
+                },
+                onSwipeRight: () {
+                  // Swipe Right (finger moves → from middle of screen):
+                  // Linear navigation backward across main screens: Profile -> Letters -> Complaints -> Dashboard.
+                  // NO loop scrolling from Dashboard to Profile Settings!
+                  final idxIn4 = main4Screens.indexOf(activeScreen);
+                  if (idxIn4 > 0) {
+                    final prevScreen = main4Screens[idxIn4 - 1];
+                    HapticFeedback.lightImpact();
+                    ref.read(activeScreenProvider.notifier).setScreen(prevScreen, isBack: true);
+                    if (prevScreen == 'dashboard') {
+                      ref.read(mainTabIndexProvider.notifier).setTab(0);
+                    }
+                  } else if (idxIn4 == 0) {
+                    // At the Dashboard (root screen): do NOT navigate or loop to Profile Settings!
+                    return;
+                  } else if (activeScreen != 'dashboard') {
+                    // In any subpage, swiping right navigates back to Dashboard
+                    HapticFeedback.lightImpact();
+                    ref.read(activeScreenProvider.notifier).resetToDashboard();
                     ref.read(mainTabIndexProvider.notifier).setTab(0);
                   }
-                } else if (idxIn4 == 0) {
-                  // At the Dashboard (root screen): do NOT navigate or loop to Profile Settings!
-                  return;
-                } else if (activeScreen != 'dashboard') {
-                  // In any subpage, swiping right navigates back to Dashboard
-                  HapticFeedback.lightImpact();
-                  ref.read(activeScreenProvider.notifier).resetToDashboard();
-                  ref.read(mainTabIndexProvider.notifier).setTab(0);
-                }
-              },
-              onSwipeLeft: () {
-                // Swipe Left (finger moves ←):
-                // Linear navigation forward: Dashboard -> Complaints -> Letters -> Profile.
-                // NO loop scrolling from Profile Settings back to Dashboard!
-                final idxIn4 = main4Screens.indexOf(activeScreen);
-                if (idxIn4 != -1 && idxIn4 < main4Screens.length - 1) {
-                  final nextScreen = main4Screens[idxIn4 + 1];
-                  HapticFeedback.lightImpact();
-                  ref.read(activeScreenProvider.notifier).setScreen(nextScreen, isBack: false);
-                  if (nextScreen == 'dashboard') {
-                    ref.read(mainTabIndexProvider.notifier).setTab(0);
+                },
+                onSwipeLeft: () {
+                  // Swipe Left (finger moves ←):
+                  // Linear navigation forward: Dashboard -> Complaints -> Letters -> Profile.
+                  // NO loop scrolling from Profile Settings back to Dashboard!
+                  final idxIn4 = main4Screens.indexOf(activeScreen);
+                  if (idxIn4 != -1 && idxIn4 < main4Screens.length - 1) {
+                    final nextScreen = main4Screens[idxIn4 + 1];
+                    HapticFeedback.lightImpact();
+                    ref.read(activeScreenProvider.notifier).setScreen(nextScreen, isBack: false);
+                    if (nextScreen == 'dashboard') {
+                      ref.read(mainTabIndexProvider.notifier).setTab(0);
+                    }
                   }
-                }
-                // When at the last screen (profile_settings) or in a subpage, do NOT loop or redirect
-              },
+                  // When at the last screen (profile_settings) or in a subpage, do NOT loop or redirect
+                },
+              ),
             ),
             bottomNavigationBar: CurvedBottomBar(
               currentIndex: bottomBarIndex,

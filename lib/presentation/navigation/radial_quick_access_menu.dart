@@ -65,53 +65,37 @@ class RadialQuickAccessMenu extends ConsumerStatefulWidget {
   List<RadialMenuItem> get activeItems => customItems ?? items;
 
   static List<RadialMenuItem> buildItemsFromConfigs(List<NavItemConfig> configs) {
-    if (configs.length < 5) return items;
+    if (configs.isEmpty) return const [];
+    final capped = configs.take(5).toList();
+    final List<double> angles;
+    switch (capped.length) {
+      case 1:
+        angles = const [90.0];
+        break;
+      case 2:
+        angles = const [126.0, 54.0];
+        break;
+      case 3:
+        angles = const [144.0, 90.0, 36.0];
+        break;
+      case 4:
+        angles = const [156.0, 112.0, 68.0, 24.0];
+        break;
+      default:
+        angles = const [162.0, 126.0, 90.0, 54.0, 18.0];
+        break;
+    }
+
     return [
-      // 0: Left Arc (162 deg)
-      RadialMenuItem(
-        id: configs[0].key,
-        titleEn: configs[0].titleEn,
-        titleMr: configs[0].titleMr,
-        icon: configs[0].icon,
-        gradient: const [Color(0xFF0284C7), Color(0xFF0369A1)],
-        angleDeg: 162.0,
-      ),
-      // 1: Left Upper Arc (126 deg)
-      RadialMenuItem(
-        id: configs[1].key,
-        titleEn: configs[1].titleEn,
-        titleMr: configs[1].titleMr,
-        icon: configs[1].icon,
-        gradient: const [Color(0xFF0284C7), Color(0xFF0369A1)],
-        angleDeg: 126.0,
-      ),
-      // 2: Top Center Arc (90 deg)
-      RadialMenuItem(
-        id: configs[2].key,
-        titleEn: configs[2].titleEn,
-        titleMr: configs[2].titleMr,
-        icon: configs[2].icon,
-        gradient: const [Color(0xFF0284C7), Color(0xFF0369A1)],
-        angleDeg: 90.0,
-      ),
-      // 3: Right Upper Arc (54 deg)
-      RadialMenuItem(
-        id: configs[3].key,
-        titleEn: configs[3].titleEn,
-        titleMr: configs[3].titleMr,
-        icon: configs[3].icon,
-        gradient: const [Color(0xFF0284C7), Color(0xFF0369A1)],
-        angleDeg: 54.0,
-      ),
-      // 4: Right Arc (18 deg)
-      RadialMenuItem(
-        id: configs[4].key,
-        titleEn: configs[4].titleEn,
-        titleMr: configs[4].titleMr,
-        icon: configs[4].icon,
-        gradient: const [Color(0xFF0284C7), Color(0xFF0369A1)],
-        angleDeg: 18.0,
-      ),
+      for (int i = 0; i < capped.length; i++)
+        RadialMenuItem(
+          id: capped[i].key,
+          titleEn: capped[i].titleEn,
+          titleMr: capped[i].titleMr,
+          icon: capped[i].icon,
+          gradient: const [Color(0xFF0284C7), Color(0xFF0369A1)],
+          angleDeg: angles[i],
+        ),
     ];
   }
 

@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nagarsevak_mobile/data/models/user_model.dart';
+import 'package:nagarsevak_mobile/presentation/navigation/curved_bottom_bar.dart';
+import 'package:nagarsevak_mobile/presentation/navigation/main_scaffold.dart';
 import 'package:nagarsevak_mobile/presentation/providers/auth_provider.dart';
 import 'package:nagarsevak_mobile/presentation/providers/language_provider.dart';
+import 'package:nagarsevak_mobile/presentation/providers/navigation_provider.dart';
+import 'package:nagarsevak_mobile/presentation/screens/complaints/complaints_screen.dart';
 import 'package:nagarsevak_mobile/presentation/screens/complaints/new_complaint_bottom_sheet.dart';
 import 'package:nagarsevak_mobile/presentation/screens/diary/diary_screen.dart';
 import 'package:nagarsevak_mobile/presentation/screens/events/events_screen.dart';
@@ -11,6 +15,7 @@ import 'package:nagarsevak_mobile/presentation/screens/gallery/gallery_screen.da
 import 'package:nagarsevak_mobile/presentation/screens/gb_register/gb_register_screen.dart';
 import 'package:nagarsevak_mobile/presentation/screens/government_office/government_office_screen.dart';
 import 'package:nagarsevak_mobile/presentation/screens/housing_societies/housing_societies_screen.dart';
+import 'package:nagarsevak_mobile/presentation/screens/letters/letters_screen.dart';
 import 'package:nagarsevak_mobile/presentation/screens/letters/letter_type_manager_sheet.dart';
 import 'package:nagarsevak_mobile/presentation/screens/letters/new_letter_bottom_sheet.dart';
 import 'package:nagarsevak_mobile/presentation/screens/newspaper/newspaper_clippings_screen.dart';
@@ -289,6 +294,8 @@ void main() {
   });
 
   final fabScreens = <String, Widget Function()>{
+    'ComplaintsScreen': () => const ComplaintsScreen(),
+    'LettersScreen': () => const LettersScreen(),
     'VisitorsScreen': () => const VisitorsScreen(),
     'DiaryScreen': () => const DiaryScreen(),
     'GovernmentSchemesScreen': () => const GovernmentSchemesScreen(),
@@ -399,5 +406,87 @@ void main() {
     await tester.tap(assignCheckbox);
     await tester.pump();
     expect(tester.widget<Checkbox>(assignCheckbox).value, equals(!(initialVal ?? false)));
+  });
+
+  testWidgets(
+      'MainScaffold keeps inner screen Add FABs completely above CurvedBottomBar and tappable',
+      (WidgetTester tester) async {
+    setMobileViewport(tester);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 24);
+    tester.view.padding = const FakeViewPadding(bottom: 24);
+    addTearDown(() {
+      tester.view.resetViewPadding();
+      tester.view.resetPadding();
+    });
+
+    final container = ProviderContainer(
+      overrides: [
+        authStateProvider.overrideWith(_FakeAuthNotifier.new),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    // Start directly on complaints so DashboardScreen does not schedule Supabase realtime disconnect timers.
+    container.read(activeScreenProvider.notifier).setScreen('complaints');
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: MainScaffold(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump();
+
+    Future<void> verifyScreenFabAboveBar(String screenKey, String expectedLabel) async {
+      container.read(activeScreenProvider.notifier).setScreen(screenKey);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump();
+
+      final bottomBar = find.byType(CurvedBottomBar);
+      expect(bottomBar, findsOneWidget);
+      final barRect = tester.getRect(bottomBar);
+
+      final fab = find.widgetWithText(FloatingActionButton, expectedLabel);
+      expect(
+        fab,
+        findsOneWidget,
+        reason: '$screenKey inside MainScaffold should render visible "$expectedLabel" FAB',
+      );
+      final fabRect = tester.getRect(fab);
+      expect(
+        fabRect.bottom <= barRect.top,
+        isTrue,
+        reason: '$screenKey FAB ($fabRect) must sit completely above CurvedBottomBar ($barRect)',
+      );
+      expect(
+        fabRect.right <= 390.0 && fabRect.left >= 0.0,
+        isTrue,
+        reason: '$screenKey FAB ($fabRect) must be within horizontal screen bounds',
+      );
+
+      await tester.tap(fab);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(
+        find.byType(BottomSheet),
+        findsOneWidget,
+        reason: 'Tapping "$expectedLabel" inside MainScaffold should open its BottomSheet',
+      );
+
+      // Dismiss bottom sheet before switching screens
+      Navigator.of(tester.element(find.byType(BottomSheet))).pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+    }
+
+    await verifyScreenFabAboveBar('complaints', 'New Complaint');
+    await verifyScreenFabAboveBar('letters', 'New Letter');
+    await verifyScreenFabAboveBar('diary', 'New Task');
+    await verifyScreenFabAboveBar('visitors', 'Log Visitor');
   });
 }

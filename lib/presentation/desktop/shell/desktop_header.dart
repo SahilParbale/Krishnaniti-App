@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/custom_navigation_provider.dart';
 import '../../providers/navigation_provider.dart';
 import '../../providers/language_provider.dart';
 import '../common/desktop_responsive.dart';
@@ -21,6 +23,8 @@ class DesktopHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final activeKey = ref.watch(activeScreenProvider);
     final currentLang = ref.watch(appLanguageProvider);
+    final user = ref.watch(currentUserProvider);
+    final canAddComplaint = userHasModulePermission(user, 'complaints');
     final activeTitle = AppTranslations.getNavTitle(activeKey, currentLang);
     final now = DateTime.now();
     final String nowFormatted;
@@ -194,8 +198,8 @@ class DesktopHeader extends ConsumerWidget {
 
               SizedBox(width: r.isCompact ? 8 : 14),
 
-              // Action Button: + New Grievance
-              if (isVeryCompact)
+              // Action Button: + New Grievance (shown only if permitted)
+              if (canAddComplaint && isVeryCompact)
                 Tooltip(
                   message: currentLang == 'mr'
                       ? 'नवीन तक्रार'
@@ -212,7 +216,7 @@ class DesktopHeader extends ConsumerWidget {
                     ),
                   ),
                 )
-              else
+              else if (canAddComplaint)
                 ElevatedButton.icon(
                   onPressed: onNewComplaint,
                   icon: const Icon(Icons.add_rounded, size: 18),

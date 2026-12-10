@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nagarsevak_mobile/presentation/providers/auth_provider.dart';
+import 'package:nagarsevak_mobile/presentation/providers/custom_navigation_provider.dart';
 import 'package:nagarsevak_mobile/presentation/providers/navigation_provider.dart';
 import 'desktop_sidebar.dart';
 import 'desktop_command_palette.dart';
@@ -107,6 +109,9 @@ class _DesktopScaffoldState extends ConsumerState<DesktopScaffold> {
   }
 
   void _openNewComplaintModal() {
+    if (!userHasModulePermission(ref.read(currentUserProvider), 'complaints')) {
+      return;
+    }
     final r = DesktopResponsive.of(context);
     showDialog(
       context: context,
@@ -228,7 +233,15 @@ class _DesktopScaffoldState extends ConsumerState<DesktopScaffold> {
   @override
   Widget build(BuildContext context) {
     ref.watch(desktopLanguageProvider);
-    final activeKey = ref.watch(activeScreenProvider);
+    final user = ref.watch(currentUserProvider);
+    final rawActiveKey = ref.watch(activeScreenProvider);
+    final normalizedRaw = rawActiveKey == 'tasks' ? 'diary' : rawActiveKey;
+    final activeKey = userHasModulePermission(user, normalizedRaw) ? rawActiveKey : 'dashboard';
+    if (activeKey != rawActiveKey) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(activeScreenProvider.notifier).setScreen('dashboard');
+      });
+    }
     _visitedScreens.add(activeKey);
 
     int activeIndex = _screenKeyList.indexOf(activeKey);

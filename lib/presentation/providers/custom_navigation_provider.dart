@@ -326,7 +326,11 @@ bool userHasModulePermission(UserModel? user, String moduleKey) {
   if (!user.isStaff) return true;
 
   // Overview and system settings are always accessible
-  if (moduleKey == 'dashboard' || moduleKey == 'profile_settings') return true;
+  if (moduleKey == 'dashboard' ||
+      moduleKey == 'profile_settings' ||
+      moduleKey == 'bar_customization') {
+    return true;
+  }
 
   final perms = user.permissions;
   if (perms.isEmpty) return false;
@@ -441,6 +445,7 @@ class CustomBottomBarNotifier extends Notifier<List<String>> {
   }
 
   Future<void> _initSlots(UserModel? user) async {
+    if (!ref.mounted) return;
     final repo = ref.read(barCustomizationRepoProvider);
 
     // Load from tenant/user-scoped local storage cache first for instant UI
@@ -448,8 +453,8 @@ class CustomBottomBarNotifier extends Notifier<List<String>> {
       userId: user?.id,
       isStaff: user?.isStaff ?? false,
     );
-    if (ref.read(currentUserProvider)?.id != user?.id) return;
-    if (cached != null && cached.length == 3) {
+    if (!ref.mounted || ref.read(currentUserProvider)?.id != user?.id) return;
+    if (cached != null && cached.isNotEmpty && cached.length <= 3) {
       state = _sanitizeForUser(cached, user);
     }
 
@@ -458,45 +463,59 @@ class CustomBottomBarNotifier extends Notifier<List<String>> {
       userId: user?.id,
       isStaff: user?.isStaff ?? false,
     );
-    if (ref.read(currentUserProvider)?.id != user?.id) return;
-    if (dbResult.bottomSlots != null && dbResult.bottomSlots!.length == 3) {
+    if (!ref.mounted || ref.read(currentUserProvider)?.id != user?.id) return;
+    if (dbResult.bottomSlots != null && dbResult.bottomSlots!.isNotEmpty) {
       state = _sanitizeForUser(dbResult.bottomSlots!, user);
     }
   }
 
   List<String> _sanitizeForUser(List<String> rawSlots, UserModel? user) {
-    if (user == null || user.isAdmin) return List.from(rawSlots);
+    if (user == null || user.isAdmin || !user.isStaff) {
+      return rawSlots.take(3).toList();
+    }
     final permitted = kAllAvailableModules
         .where((m) => userHasModulePermission(user, m.key))
         .map((m) => m.key)
         .toList();
 
+    final maxSlots = permitted.length < 3 ? permitted.length : 3;
     final sanitized = <String>[];
-    for (int i = 0; i < 3; i++) {
-      if (i < rawSlots.length && (rawSlots[i] == 'dashboard' || permitted.contains(rawSlots[i]))) {
-        sanitized.add(rawSlots[i]);
-      } else {
-        // Fallback to first available permitted module not already chosen
-        final fallback = permitted.firstWhere(
-          (k) => !sanitized.contains(k),
-          orElse: () => 'dashboard',
-        );
-        sanitized.add(fallback);
+
+    // Keep valid, unique slots matching the user's permitted modules
+    for (final slot in rawSlots) {
+      if (sanitized.length >= maxSlots) break;
+      if (permitted.contains(slot) && !sanitized.contains(slot)) {
+        sanitized.add(slot);
       }
+    }
+
+    // Fill remaining permitted slots (never duplicating already-included modules)
+    for (final key in permitted) {
+      if (sanitized.length >= maxSlots) break;
+      if (!sanitized.contains(key)) {
+        sanitized.add(key);
+      }
+    }
+
+    if (sanitized.isEmpty) {
+      sanitized.add('dashboard');
     }
     return sanitized;
   }
 
   Future<void> setSlot(int slotIndex, String moduleKey) async {
-    if (slotIndex < 0 || slotIndex >= 3) return;
+    if (slotIndex < 0 || slotIndex >= state.length) return;
+    final user = ref.read(currentUserProvider);
+    if (!userHasModulePermission(user, moduleKey)) return;
+
     final updated = List<String>.from(state);
     updated[slotIndex] = moduleKey;
-    state = updated;
+    final sanitized = _sanitizeForUser(updated, user);
+    state = sanitized;
 
     final repo = ref.read(barCustomizationRepoProvider);
-    final user = ref.read(currentUserProvider);
     await repo.saveToDatabase(
-      bottomSlots: updated,
+      bottomSlots: sanitized,
       userId: user?.id,
       isStaff: user?.isStaff ?? false,
     );
@@ -540,6 +559,7 @@ class CustomQuickActionsNotifier extends Notifier<List<String>> {
   }
 
   Future<void> _initSlots(UserModel? user) async {
+    if (!ref.mounted) return;
     final repo = ref.read(barCustomizationRepoProvider);
 
     // Load from tenant/user-scoped local storage cache first
@@ -547,8 +567,8 @@ class CustomQuickActionsNotifier extends Notifier<List<String>> {
       userId: user?.id,
       isStaff: user?.isStaff ?? false,
     );
-    if (ref.read(currentUserProvider)?.id != user?.id) return;
-    if (cached != null && cached.length == 5) {
+    if (!ref.mounted || ref.read(currentUserProvider)?.id != user?.id) return;
+    if (cached != null && cached.isNotEmpty && cached.length <= 5) {
       state = _sanitizeForUser(cached, user);
     }
 
@@ -557,44 +577,59 @@ class CustomQuickActionsNotifier extends Notifier<List<String>> {
       userId: user?.id,
       isStaff: user?.isStaff ?? false,
     );
-    if (ref.read(currentUserProvider)?.id != user?.id) return;
-    if (dbResult.quickSlots != null && dbResult.quickSlots!.length == 5) {
+    if (!ref.mounted || ref.read(currentUserProvider)?.id != user?.id) return;
+    if (dbResult.quickSlots != null && dbResult.quickSlots!.isNotEmpty) {
       state = _sanitizeForUser(dbResult.quickSlots!, user);
     }
   }
 
   List<String> _sanitizeForUser(List<String> rawSlots, UserModel? user) {
-    if (user == null || user.isAdmin) return List.from(rawSlots);
-    final permitted = kAllAvailableModules
-        .where((m) => userHasModulePermission(user, m.key))
+    if (user == null || user.isAdmin || !user.isStaff) {
+      return rawSlots.take(5).toList();
+    }
+    // Quick access shows only the staff member's explicitly assigned modules
+    final permittedActions = kAllAvailableModules
+        .where((m) => m.key != 'dashboard' && userHasModulePermission(user, m.key))
         .map((m) => m.key)
         .toList();
 
+    if (permittedActions.isEmpty) {
+      return const ['dashboard'];
+    }
+
+    final maxSlots = permittedActions.length < 5 ? permittedActions.length : 5;
     final sanitized = <String>[];
-    for (int i = 0; i < 5; i++) {
-      if (i < rawSlots.length && permitted.contains(rawSlots[i])) {
-        sanitized.add(rawSlots[i]);
-      } else {
-        final fallback = permitted.firstWhere(
-          (k) => !sanitized.contains(k),
-          orElse: () => permitted.isNotEmpty ? permitted.first : 'dashboard',
-        );
-        sanitized.add(fallback);
+
+    for (final slot in rawSlots) {
+      if (sanitized.length >= maxSlots) break;
+      if (permittedActions.contains(slot) && !sanitized.contains(slot)) {
+        sanitized.add(slot);
       }
     }
+
+    for (final key in permittedActions) {
+      if (sanitized.length >= maxSlots) break;
+      if (!sanitized.contains(key)) {
+        sanitized.add(key);
+      }
+    }
+
     return sanitized;
   }
 
   Future<void> setSlot(int slotIndex, String moduleKey) async {
-    if (slotIndex < 0 || slotIndex >= 5) return;
+    if (slotIndex < 0 || slotIndex >= state.length) return;
+    final user = ref.read(currentUserProvider);
+    if (!userHasModulePermission(user, moduleKey)) return;
+
     final updated = List<String>.from(state);
     updated[slotIndex] = moduleKey;
-    state = updated;
+    final sanitized = _sanitizeForUser(updated, user);
+    state = sanitized;
 
     final repo = ref.read(barCustomizationRepoProvider);
-    final user = ref.read(currentUserProvider);
     await repo.saveToDatabase(
-      quickSlots: updated,
+      quickSlots: sanitized,
       userId: user?.id,
       isStaff: user?.isStaff ?? false,
     );

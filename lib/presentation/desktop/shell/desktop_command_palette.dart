@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../data/models/user_model.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/custom_navigation_provider.dart';
 import '../../providers/language_provider.dart';
 
 /// Desktop Command Palette triggered via Ctrl+K or search bar
-class DesktopCommandPalette extends StatefulWidget {
+class DesktopCommandPalette extends ConsumerStatefulWidget {
   final Function(String screenKey) onSelectScreen;
 
   const DesktopCommandPalette({super.key, required this.onSelectScreen});
@@ -18,7 +22,7 @@ class DesktopCommandPalette extends StatefulWidget {
   }
 
   @override
-  State<DesktopCommandPalette> createState() => _DesktopCommandPaletteState();
+  ConsumerState<DesktopCommandPalette> createState() => _DesktopCommandPaletteState();
 }
 
 class _CommandItem {
@@ -48,10 +52,11 @@ class _CommandItem {
       AppTranslations.pick(lang, en: categoryEn, mr: categoryMr, hi: categoryHi);
 }
 
-class _DesktopCommandPaletteState extends State<DesktopCommandPalette> {
+class _DesktopCommandPaletteState extends ConsumerState<DesktopCommandPalette> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _focusNode = FocusNode();
   int _selectedIndex = 0;
+  String _query = '';
 
   static const List<_CommandItem> _allItems = [
     // Daily Work
@@ -112,41 +117,51 @@ class _DesktopCommandPaletteState extends State<DesktopCommandPalette> {
     _CommandItem(key: 'clear_cache', title: 'Clear App Cache & Optimize', categoryEn: 'Settings', categoryMr: 'सेटिंग्ज', categoryHi: 'सेटिंग्स', icon: Icons.cleaning_services_outlined),
   ];
 
-  List<_CommandItem> _filteredItems = _allItems;
+  List<_CommandItem> _permittedItems(UserModel? user) {
+    return _allItems.where((item) {
+      if (item.key == 'whatsapp_bot') {
+        return userHasModulePermission(user, 'bot');
+      }
+      if (item.key == 'clear_cache') {
+        return user == null || user.isAdmin || !user.isStaff;
+      }
+      return userHasModulePermission(user, item.key);
+    }).toList();
+  }
 
-  @override
-  void initState() {
-    super.initState();
-    _filteredItems = _allItems;
-    _focusNode.requestFocus();
+  List<_CommandItem> _filterItems(List<_CommandItem> base, String query) {
+    if (query.trim().isEmpty) return base;
+    final q = AppTranslations.normalizeAsciiDigits(query).toLowerCase().trim();
+    return base.where((item) {
+      return item.title.toLowerCase().contains(q) ||
+          item.localizedTitle('mr').toLowerCase().contains(q) ||
+          item.localizedTitle('hi').toLowerCase().contains(q) ||
+          item.categoryEn.toLowerCase().contains(q) ||
+          item.categoryMr.toLowerCase().contains(q) ||
+          item.categoryHi.toLowerCase().contains(q) ||
+          item.key.toLowerCase().contains(q);
+    }).toList();
   }
 
   void _onQueryChanged(String query) {
     setState(() {
-      if (query.trim().isEmpty) {
-        _filteredItems = _allItems;
-      } else {
-        final q = AppTranslations.normalizeAsciiDigits(query).toLowerCase().trim();
-        _filteredItems = _allItems.where((item) {
-          return item.title.toLowerCase().contains(q) ||
-              item.localizedTitle('mr').toLowerCase().contains(q) ||
-              item.localizedTitle('hi').toLowerCase().contains(q) ||
-              item.categoryEn.toLowerCase().contains(q) ||
-              item.categoryMr.toLowerCase().contains(q) ||
-              item.categoryHi.toLowerCase().contains(q) ||
-              item.key.toLowerCase().contains(q);
-        }).toList();
-      }
+      _query = query;
       _selectedIndex = 0;
     });
   }
 
-  void _selectCurrent() {
-    if (_filteredItems.isNotEmpty && _selectedIndex < _filteredItems.length) {
-      final selected = _filteredItems[_selectedIndex];
+  void _selectCurrent(List<_CommandItem> visibleItems) {
+    if (visibleItems.isNotEmpty && _selectedIndex < visibleItems.length) {
+      final selected = visibleItems[_selectedIndex];
       Navigator.of(context).pop();
       widget.onSelectScreen(selected.key);
     }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.requestFocus();
   }
 
   @override
@@ -158,6 +173,9 @@ class _DesktopCommandPaletteState extends State<DesktopCommandPalette> {
 
   @override
   Widget build(BuildContext context) {
+    final user = ref.watch(currentUserProvider);
+    final permittedItems = _permittedItems(user);
+    final visibleItems = _filterItems(permittedItems, _query);
     return ValueListenableBuilder<String>(
       valueListenable: appLanguageValueNotifier,
       builder: (context, lang, _) {
@@ -182,9 +200,9 @@ class _DesktopCommandPaletteState extends State<DesktopCommandPalette> {
         final countLabel = AppTranslations.formatDigits(
           AppTranslations.pick(
             lang,
-            en: '${_allItems.length} Modules Integrated',
-            mr: '${_allItems.length} मॉड्युल्स समाविष्ट',
-            hi: '${_allItems.length} मॉड्यूल शामिल',
+            en: '${permittedItems.length} Modules Integrated',
+            mr: '${permittedItems.length} मॉड्युल्स समाविष्ट',
+            hi: '${permittedItems.length} मॉड्यूल शामिल',
           ),
           lang,
         );
@@ -226,7 +244,7 @@ class _DesktopCommandPaletteState extends State<DesktopCommandPalette> {
                             controller: _searchController,
                             focusNode: _focusNode,
                             onChanged: _onQueryChanged,
-                            onSubmitted: (_) => _selectCurrent(),
+                            onSubmitted: (_) => _selectCurrent(visibleItems),
                             style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
@@ -262,7 +280,7 @@ class _DesktopCommandPaletteState extends State<DesktopCommandPalette> {
 
                   // Filtered list
                   Flexible(
-                    child: _filteredItems.isEmpty
+                    child: visibleItems.isEmpty
                         ? Container(
                             padding: const EdgeInsets.all(40),
                             child: Column(
@@ -280,9 +298,9 @@ class _DesktopCommandPaletteState extends State<DesktopCommandPalette> {
                         : ListView.builder(
                             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
                             shrinkWrap: true,
-                            itemCount: _filteredItems.length,
+                            itemCount: visibleItems.length,
                             itemBuilder: (context, index) {
-                              final item = _filteredItems[index];
+                              final item = visibleItems[index];
                               final isSelected = index == _selectedIndex;
 
                               return InkWell(
@@ -359,10 +377,14 @@ class _DesktopCommandPaletteState extends State<DesktopCommandPalette> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          navHint,
-                          style: const TextStyle(fontSize: 11, color: AppColors.slate500),
+                        Expanded(
+                          child: Text(
+                            navHint,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11, color: AppColors.slate500),
+                          ),
                         ),
+                        const SizedBox(width: 12),
                         Text(
                           countLabel,
                           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.brand600),

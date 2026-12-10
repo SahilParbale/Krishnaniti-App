@@ -12,6 +12,8 @@ import '../../../data/repositories/letters_repository.dart';
 import '../complaints/new_complaint_screen.dart';
 import '../../widgets/app_modal_sheet.dart';
 import '../../navigation/app_drawer.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/custom_navigation_provider.dart';
 import '../../providers/navigation_provider.dart';
 import '../../providers/language_provider.dart';
 import '../../../core/localization/app_translations.dart';
@@ -99,6 +101,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   }
 
   void _openScreen(String key) {
+    final user = ref.read(currentUserProvider);
+    if (!userHasModulePermission(user, key)) return;
     HapticFeedback.selectionClick();
     ref.read(activeScreenProvider.notifier).pushScreen(key);
     if (key == 'dashboard') ref.read(mainTabIndexProvider.notifier).setTab(0);
@@ -195,6 +199,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   void _openModuleDetail(String title, String subtitle, String category, IconData icon, List<String> highlights) {
     final key = resolveScreenKey(title) ?? resolveScreenKey(category) ?? resolveScreenKey(subtitle);
     if (key != null) {
+      final user = ref.read(currentUserProvider);
+      if (!userHasModulePermission(user, key)) return;
       if (Navigator.of(context).canPop()) {
         Navigator.of(context).popUntil((route) => route.isFirst);
       }
@@ -392,31 +398,33 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                               ),
                             ),
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: ElevatedButton(
-                              onPressed: () {
-                                Navigator.pop(ctx);
-                                _openScreen('complaints');
-                              },
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF0284C7),
-                                foregroundColor: Colors.white,
-                                elevation: 0,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                padding: const EdgeInsets.symmetric(vertical: 13),
-                              ),
-                              child: Text(
-                                AppTranslations.pick(
-                                  lang,
-                                  en: 'Open in Requests',
-                                  mr: 'तक्रारींमध्ये उघडा',
-                                  hi: 'शिकायतों में खोलें',
+                          if (userHasModulePermission(modalRef.watch(currentUserProvider), 'complaints')) ...[
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: ElevatedButton(
+                                onPressed: () {
+                                  Navigator.pop(ctx);
+                                  _openScreen('complaints');
+                                },
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF0284C7),
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                  padding: const EdgeInsets.symmetric(vertical: 13),
                                 ),
-                                style: const TextStyle(fontWeight: FontWeight.w700),
+                                child: Text(
+                                  AppTranslations.pick(
+                                    lang,
+                                    en: 'Open in Requests',
+                                    mr: 'तक्रारींमध्ये उघडा',
+                                    hi: 'शिकायतों में खोलें',
+                                  ),
+                                  style: const TextStyle(fontWeight: FontWeight.w700),
+                                ),
                               ),
                             ),
-                          ),
+                          ],
                         ],
                       ),
                     ],
@@ -434,6 +442,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   Widget build(BuildContext context) {
     super.build(context);
     final lang = ref.watch(appLanguageProvider);
+    final user = ref.watch(currentUserProvider);
+    final canViewComplaints = userHasModulePermission(user, 'complaints');
+    final canViewVoters = userHasModulePermission(user, 'voters');
     final totalVal = _complaintStats['total'] ?? 0;
     final pendingVal = _complaintStats['pending'] ?? 0;
     final inProgressVal = _complaintStats['inProgress'] ?? 0;
@@ -592,35 +603,37 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                           ),
                         ),
 
-                        const SizedBox(width: 4),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: ElevatedButton.icon(
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(builder: (_) => const NewComplaintScreen()),
-                              );
-                            },
-                            icon: const Icon(Icons.add_rounded, size: 15),
-                            label: Text(
-                              AppTranslations.pick(
-                                lang,
-                                en: '+ New Request',
-                                mr: '+ नवीन तक्रार',
-                                hi: '+ नया अनुरोध',
+                        if (canViewComplaints) ...[
+                          const SizedBox(width: 4),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: ElevatedButton.icon(
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => const NewComplaintScreen()),
+                                );
+                              },
+                              icon: const Icon(Icons.add_rounded, size: 15),
+                              label: Text(
+                                AppTranslations.pick(
+                                  lang,
+                                  en: '+ New Request',
+                                  mr: '+ नवीन तक्रार',
+                                  hi: '+ नया अनुरोध',
+                                ),
+                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
                               ),
-                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF0284C7),
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
-                              elevation: 0,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF0284C7),
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                                elevation: 0,
+                              ),
                             ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
 
@@ -700,10 +713,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                             iconColor: const Color(0xFF0284C7),
                             badgeColor: const Color(0xFFE0F2FE),
                             borderColor: const Color(0xFFBAE6FD),
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              ref.read(activeScreenProvider.notifier).setScreen('voters');
-                            },
+                            onTap: canViewVoters
+                                ? () {
+                                    HapticFeedback.selectionClick();
+                                    ref.read(activeScreenProvider.notifier).setScreen('voters');
+                                  }
+                                : () {},
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -715,10 +730,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                             iconColor: const Color(0xFFDC2626),
                             badgeColor: const Color(0xFFFEF2F2),
                             borderColor: const Color(0xFFFECACA),
-                            onTap: () {
-                              setState(() => _activityFilter = 'pending');
-                              _openScreen('complaints');
-                            },
+                            onTap: canViewComplaints
+                                ? () {
+                                    setState(() => _activityFilter = 'pending');
+                                    _openScreen('complaints');
+                                  }
+                                : () {},
                           ),
                         ),
                       ],
@@ -734,7 +751,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                             iconColor: const Color(0xFFD97706),
                             badgeColor: const Color(0xFFFFFBEB),
                             borderColor: const Color(0xFFFDE68A),
-                            onTap: () => _openScreen('complaints'),
+                            onTap: canViewComplaints ? () => _openScreen('complaints') : () {},
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -746,7 +763,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                             iconColor: const Color(0xFF16A34A),
                             badgeColor: const Color(0xFFF0FDF4),
                             borderColor: const Color(0xFFBBF7D0),
-                            onTap: () => _openScreen('complaints'),
+                            onTap: canViewComplaints ? () => _openScreen('complaints') : () {},
                           ),
                         ),
                       ],
@@ -757,383 +774,456 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                     // ==========================================
                     // 4) QUICK ACTIONS ROW (tutorial-quick-actions)
                     // ==========================================
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            AppTranslations.pick(lang, en: 'Quick actions:', mr: 'त्वरित क्रिया:', hi: 'त्वरित कार्रवाई:'),
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF64748B),
+                    Builder(
+                      builder: (context) {
+                        final quickActionItems = <(String, Widget)>[
+                          (
+                            'voters',
+                            _QuickActionPill(
+                              icon: Icons.search_rounded,
+                              label: AppTranslations.pick(lang, en: 'Search Voter', mr: 'मतदार शोधा', hi: 'मतदाता खोजें'),
+                              onTap: () => _openScreen('voters'),
                             ),
                           ),
-                          const SizedBox(height: 8),
-                          SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: Row(
-                              children: [
-                                _QuickActionPill(
-                                  icon: Icons.search_rounded,
-                                  label: AppTranslations.pick(lang, en: 'Search Voter', mr: 'मतदार शोधा', hi: 'मतदाता खोजें'),
-                                  onTap: () {
-                                    HapticFeedback.selectionClick();
-                                    ref.read(activeScreenProvider.notifier).setScreen('voters');
-                                  },
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.groups_rounded,
-                                  label: AppTranslations.pick(lang, en: 'Staff / Team', mr: 'स्टाफ व्यवस्थापन', hi: 'कर्मचारी प्रबंधन'),
-                                  onTap: () => _openModuleDetail(
-                                    'My Team',
-                                    'Staff & coordinator team members',
-                                    'Political',
-                                    Icons.groups_rounded,
-                                    const [],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.campaign_outlined,
-                                  label: AppTranslations.pick(lang, en: 'Complaints', mr: 'तक्रारी पहा', hi: 'शिकायतें देखें'),
-                                  onTap: () => _openScreen('complaints'),
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.mark_email_unread_outlined,
-                                  label: AppTranslations.pick(
-                                    lang,
-                                    en: 'Letters (${AppTranslations.formatDigits(_lettersCount, lang)})',
-                                    mr: 'पत्र व्यवहार (${AppTranslations.formatDigits(_lettersCount, lang)})',
-                                    hi: 'पत्र व्यवहार (${AppTranslations.formatDigits(_lettersCount, lang)})',
-                                  ),
-                                  onTap: () => _openScreen('letters'),
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.event_note_outlined,
-                                  label: AppTranslations.pick(lang, en: 'Diary', mr: 'दैनंदिनी (डायरी)', hi: 'दैनिक डायरी'),
-                                  onTap: () => _openModuleDetail(
-                                    'Diary',
-                                    'Task management, daily visits and itinerary',
-                                    'Daily work',
-                                    Icons.check_box_outlined,
-                                    ['4 appointments today', 'Inspection at 4:00 PM', 'GB agenda prep'],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.badge_outlined,
-                                  label: AppTranslations.pick(lang, en: 'Visitor Log', mr: 'भेट देणारे नागरिक', hi: 'आगंतुक रजिस्टर'),
-                                  onTap: () => _openModuleDetail(
-                                    'Visitor Log',
-                                    'Track daily citizen visits & appointments',
-                                    'Daily work',
-                                    Icons.badge_outlined,
-                                    const [],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.map_outlined,
-                                  label: AppTranslations.pick(lang, en: 'Ward Map', mr: 'प्रभाग नकाशा', hi: 'वार्ड नक्शा'),
-                                  onTap: () => _openModuleDetail(
-                                    'Ward Map',
-                                    'Geographic boundaries, booths & civil works',
-                                    'Ward Info',
-                                    Icons.map_outlined,
-                                    const [],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.history_rounded,
-                                  label: AppTranslations.pick(lang, en: 'Work History', mr: 'विकास कामे इतिहास', hi: 'कार्य इतिहास'),
-                                  onTap: () => _openModuleDetail(
-                                    'Work History',
-                                    'Development works, grievances & welfare',
-                                    'Ward Info',
-                                    Icons.history_rounded,
-                                    const [],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.lightbulb_outline_rounded,
-                                  label: AppTranslations.pick(lang, en: 'Possible Improvements', mr: 'संभाव्य सुधारणा', hi: 'संभावित सुधार'),
-                                  onTap: () => _openModuleDetail(
-                                    'Possible Improvements',
-                                    'Propose and track future development works',
-                                    'Ward Info',
-                                    Icons.lightbulb_outline_rounded,
-                                    const [],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.currency_rupee_rounded,
-                                  label: AppTranslations.pick(lang, en: 'Ward Wise Provision', mr: 'प्रभाग तरतूद', hi: 'वार्ड प्रावधान'),
-                                  onTap: () => _openModuleDetail(
-                                    'Ward Wise Provision',
-                                    'Budget provisions and funding proposals',
-                                    'Ward Info',
-                                    Icons.currency_rupee_rounded,
-                                    const [],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.menu_book_outlined,
-                                  label: AppTranslations.pick(lang, en: 'GB Register', mr: 'जीबी रजिस्टर', hi: 'जीबी रजिस्टर'),
-                                  onTap: () => _openModuleDetail(
-                                    'GB Register',
-                                    'General Body motions and civic resolutions',
-                                    'Municipal',
-                                    Icons.menu_book_outlined,
-                                    const [],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.account_balance_wallet_outlined,
-                                  label: AppTranslations.pick(lang, en: 'Ward Budget', mr: 'प्रभाग अंदाजपत्रक', hi: 'वार्ड बजट'),
-                                  onTap: () => _openModuleDetail(
-                                    'Ward Budget',
-                                    'Track development funds & expenditure',
-                                    'Municipal',
-                                    Icons.account_balance_wallet_outlined,
-                                    const [],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.location_city_outlined,
-                                  label: AppTranslations.pick(lang, en: 'Government office', mr: 'शासकीय कार्यालये', hi: 'सरकारी कार्यालय'),
-                                  onTap: () => _openModuleDetail(
-                                    'Government office',
-                                    'Ward municipal offices & emergency directory',
-                                    'Municipal',
-                                    Icons.location_city_outlined,
-                                    const [],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.trending_up_rounded,
-                                  label: AppTranslations.pick(lang, en: 'Social Analytics', mr: 'सोशल मीडिया विश्लेषण', hi: 'सोशल मीडिया विश्लेषण'),
-                                  onTap: () => _openModuleDetail(
-                                    'Social Analytics',
-                                    'Social media engagement and public interaction',
-                                    'Media',
-                                    Icons.trending_up_rounded,
-                                    const [],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.newspaper_outlined,
-                                  label: AppTranslations.pick(lang, en: 'Newspaper Clipping', mr: 'वृत्तपत्र कात्रणे', hi: 'अखबार की कतरनें'),
-                                  onTap: () => _openModuleDetail(
-                                    'Newspaper Clipping',
-                                    'Print news coverage and press clippings',
-                                    'Media',
-                                    Icons.newspaper_outlined,
-                                    const [],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.language_rounded,
-                                  label: AppTranslations.pick(lang, en: 'Media Tracking', mr: 'मीडिया ट्रॅकिंग', hi: 'मीडिया ट्रैकिंग'),
-                                  onTap: () => _openModuleDetail(
-                                    'Media Tracking',
-                                    'Broadcast news channels and press monitors',
-                                    'Media',
-                                    Icons.language_rounded,
-                                    const [],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.auto_awesome_rounded,
-                                  label: AppTranslations.pick(lang, en: 'AI Content Studio', mr: 'एआय कंटेंट स्टुडिओ', hi: 'एआई कंटेंट स्टूडियो'),
-                                  onTap: () => _openModuleDetail(
-                                    'AI Content Studio',
-                                    'Social media post generation & PR copy',
-                                    'Media',
-                                    Icons.auto_awesome_rounded,
-                                    const [],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.event_available_rounded,
-                                  label: AppTranslations.pick(lang, en: 'Events & Invites', mr: 'कार्यक्रम व निमंत्रणे', hi: 'कार्यक्रम और निमंत्रण'),
-                                  onTap: () => _openModuleDetail(
-                                    'Events & Invites',
-                                    'Public programs, rallies & inauguration events',
-                                    'Programs',
-                                    Icons.event_available_rounded,
-                                    const [],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.photo_library_outlined,
-                                  label: AppTranslations.pick(lang, en: 'Gallery & Media', mr: 'गॅलरी आणि मीडिया', hi: 'गैलरी और मीडिया'),
-                                  onTap: () => _openModuleDetail(
-                                    'Gallery & Media',
-                                    'Event photos, project images & public press',
-                                    'Programs',
-                                    Icons.photo_library_outlined,
-                                    const [],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.bar_chart_rounded,
-                                  label: AppTranslations.pick(lang, en: 'Result Analysis', mr: 'निवडणूक निकाल विश्लेषण', hi: 'चुनाव परिणाम विश्लेषण'),
-                                  onTap: () => _openModuleDetail(
-                                    'Result Analysis',
-                                    'Past election results, booth margins & turnout',
-                                    'Programs',
-                                    Icons.bar_chart_rounded,
-                                    const [],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.group_add_outlined,
-                                  label: AppTranslations.pick(lang, en: 'Sadasya (Members)', mr: 'सदस्य व्यवस्थापन', hi: 'सदस्य प्रबंधन'),
-                                  onTap: () => _openModuleDetail(
-                                    'Sadasya (Members)',
-                                    'Active party cadre & booth coordinators',
-                                    'Political',
-                                    Icons.group_add_outlined,
-                                    const [],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.fact_check_outlined,
-                                  label: AppTranslations.pick(lang, en: 'Sample Surveys', mr: 'मतदार सर्वेक्षण', hi: 'मतदाता सर्वेक्षण'),
-                                  onTap: () => _openModuleDetail(
-                                    'Sample Surveys',
-                                    'Opinion polls, field surveys and voter sentiment data',
-                                    'Political',
-                                    Icons.fact_check_outlined,
-                                    const [],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.groups_2_outlined,
-                                  label: AppTranslations.pick(lang, en: 'Opposition Information', mr: 'विरोधी पक्ष माहिती', hi: 'विपक्षी जानकारी'),
-                                  onTap: () => _openModuleDetail(
-                                    'Opposition Information',
-                                    'Opposition candidate profiles & past records',
-                                    'Political',
-                                    Icons.groups_2_outlined,
-                                    const [],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.apartment_outlined,
-                                  label: AppTranslations.pick(lang, en: 'NGO & Mandals Info', mr: 'मंडळे आणि संस्था', hi: 'मंडल और गैर-सरकारी संगठन'),
-                                  onTap: () => _openModuleDetail(
-                                    'NGO & Mandals Info',
-                                    'Youth mandals, festival committees & NGOs',
-                                    'Political',
-                                    Icons.apartment_outlined,
-                                    const [],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.home_work_outlined,
-                                  label: AppTranslations.pick(lang, en: 'Societies', mr: 'गृहनिर्माण सोसायट्या', hi: 'हाउसिंग सोसायटियां'),
-                                  onTap: () => _openModuleDetail(
-                                    'Housing Societies',
-                                    'Apartments & resident welfare associations',
-                                    'Political',
-                                    Icons.home_work_outlined,
-                                    const [],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.warning_amber_rounded,
-                                  label: AppTranslations.pick(lang, en: 'Duplicates', mr: 'दुबार मतदार', hi: 'डुप्लीकेट मतदाता'),
-                                  onTap: () => _openModuleDetail(
-                                    'Duplicate Voters',
-                                    'Identify and filter duplicate entries',
-                                    'Political',
-                                    Icons.warning_amber_rounded,
-                                    const [],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.description_outlined,
-                                  label: AppTranslations.pick(lang, en: 'Voter Forms', mr: 'मतदार अर्ज (६, ७, ८)', hi: 'मतदाता फॉर्म (६, ७, ८)'),
-                                  onTap: () => _openModuleDetail(
-                                    'Voter Forms',
-                                    'Form 6, 7 & 8 electoral applications',
-                                    'Political',
-                                    Icons.description_outlined,
-                                    const [],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.assignment_ind_outlined,
-                                  label: AppTranslations.pick(lang, en: 'Karyakarta Work', mr: 'कार्यकर्ता कार्य', hi: 'कार्यकर्ता कार्य'),
-                                  onTap: () => _openModuleDetail(
-                                    'Karyakarta Work Management',
-                                    'Assign field tasks & track metrics',
-                                    'Political',
-                                    Icons.assignment_ind_outlined,
-                                    const [],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.sms_outlined,
-                                  label: AppTranslations.pick(lang, en: 'Send SMS', mr: 'एसएमएस पाठवा', hi: 'एसएमएस भेजें'),
-                                  onTap: () => _openModuleDetail(
-                                    'Send SMS',
-                                    'Send notifications & updates to voters',
-                                    'Public Communication',
-                                    Icons.sms_outlined,
-                                    const [],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _QuickActionPill(
-                                  icon: Icons.chat_rounded,
-                                  label: AppTranslations.pick(lang, en: 'WhatsApp', mr: 'व्हॉट्सअ‍ॅप संदेश', hi: 'व्हाट्सएप संदेश'),
-                                  onTap: () => _openModuleDetail(
-                                    'WhatsApp Message',
-                                    'Direct messaging & voter broadcast',
-                                    'Public Communication',
-                                    Icons.chat_rounded,
-                                    const [],
-                                  ),
-                                ),
-                              ],
+                          (
+                            'team',
+                            _QuickActionPill(
+                              icon: Icons.groups_rounded,
+                              label: AppTranslations.pick(lang, en: 'Staff / Team', mr: 'स्टाफ व्यवस्थापन', hi: 'कर्मचारी प्रबंधन'),
+                              onTap: () => _openModuleDetail(
+                                'My Team',
+                                'Staff & coordinator team members',
+                                'Political',
+                                Icons.groups_rounded,
+                                const [],
+                              ),
                             ),
                           ),
-                        ],
-                      ),
+                          (
+                            'complaints',
+                            _QuickActionPill(
+                              icon: Icons.campaign_outlined,
+                              label: AppTranslations.pick(lang, en: 'Complaints', mr: 'तक्रारी पहा', hi: 'शिकायतें देखें'),
+                              onTap: () => _openScreen('complaints'),
+                            ),
+                          ),
+                          (
+                            'letters',
+                            _QuickActionPill(
+                              icon: Icons.mark_email_unread_outlined,
+                              label: AppTranslations.pick(
+                                lang,
+                                en: 'Letters (${AppTranslations.formatDigits(_lettersCount, lang)})',
+                                mr: 'पत्र व्यवहार (${AppTranslations.formatDigits(_lettersCount, lang)})',
+                                hi: 'पत्र व्यवहार (${AppTranslations.formatDigits(_lettersCount, lang)})',
+                              ),
+                              onTap: () => _openScreen('letters'),
+                            ),
+                          ),
+                          (
+                            'diary',
+                            _QuickActionPill(
+                              icon: Icons.event_note_outlined,
+                              label: AppTranslations.pick(lang, en: 'Diary', mr: 'दैनंदिनी (डायरी)', hi: 'दैनिक डायरी'),
+                              onTap: () => _openModuleDetail(
+                                'Diary',
+                                'Task management, daily visits and itinerary',
+                                'Daily work',
+                                Icons.check_box_outlined,
+                                ['4 appointments today', 'Inspection at 4:00 PM', 'GB agenda prep'],
+                              ),
+                            ),
+                          ),
+                          (
+                            'visitors',
+                            _QuickActionPill(
+                              icon: Icons.badge_outlined,
+                              label: AppTranslations.pick(lang, en: 'Visitor Log', mr: 'भेट देणारे नागरिक', hi: 'आगंतुक रजिस्टर'),
+                              onTap: () => _openModuleDetail(
+                                'Visitor Log',
+                                'Track daily citizen visits & appointments',
+                                'Daily work',
+                                Icons.badge_outlined,
+                                const [],
+                              ),
+                            ),
+                          ),
+                          (
+                            'ward_map',
+                            _QuickActionPill(
+                              icon: Icons.map_outlined,
+                              label: AppTranslations.pick(lang, en: 'Ward Map', mr: 'प्रभाग नकाशा', hi: 'वार्ड नक्शा'),
+                              onTap: () => _openModuleDetail(
+                                'Ward Map',
+                                'Geographic boundaries, booths & civil works',
+                                'Ward Info',
+                                Icons.map_outlined,
+                                const [],
+                              ),
+                            ),
+                          ),
+                          (
+                            'work_history',
+                            _QuickActionPill(
+                              icon: Icons.history_rounded,
+                              label: AppTranslations.pick(lang, en: 'Work History', mr: 'विकास कामे इतिहास', hi: 'कार्य इतिहास'),
+                              onTap: () => _openModuleDetail(
+                                'Work History',
+                                'Development works, grievances & welfare',
+                                'Ward Info',
+                                Icons.history_rounded,
+                                const [],
+                              ),
+                            ),
+                          ),
+                          (
+                            'improvements',
+                            _QuickActionPill(
+                              icon: Icons.lightbulb_outline_rounded,
+                              label: AppTranslations.pick(lang, en: 'Possible Improvements', mr: 'संभाव्य सुधारणा', hi: 'संभावित सुधार'),
+                              onTap: () => _openModuleDetail(
+                                'Possible Improvements',
+                                'Propose and track future development works',
+                                'Ward Info',
+                                Icons.lightbulb_outline_rounded,
+                                const [],
+                              ),
+                            ),
+                          ),
+                          (
+                            'provisions',
+                            _QuickActionPill(
+                              icon: Icons.currency_rupee_rounded,
+                              label: AppTranslations.pick(lang, en: 'Ward Wise Provision', mr: 'प्रभाग तरतूद', hi: 'वार्ड प्रावधान'),
+                              onTap: () => _openModuleDetail(
+                                'Ward Wise Provision',
+                                'Budget provisions and funding proposals',
+                                'Ward Info',
+                                Icons.currency_rupee_rounded,
+                                const [],
+                              ),
+                            ),
+                          ),
+                          (
+                            'gb_register',
+                            _QuickActionPill(
+                              icon: Icons.menu_book_outlined,
+                              label: AppTranslations.pick(lang, en: 'GB Register', mr: 'जीबी रजिस्टर', hi: 'जीबी रजिस्टर'),
+                              onTap: () => _openModuleDetail(
+                                'GB Register',
+                                'General Body motions and civic resolutions',
+                                'Municipal',
+                                Icons.menu_book_outlined,
+                                const [],
+                              ),
+                            ),
+                          ),
+                          (
+                            'ward_budget',
+                            _QuickActionPill(
+                              icon: Icons.account_balance_wallet_outlined,
+                              label: AppTranslations.pick(lang, en: 'Ward Budget', mr: 'प्रभाग अंदाजपत्रक', hi: 'वार्ड बजट'),
+                              onTap: () => _openModuleDetail(
+                                'Ward Budget',
+                                'Track development funds & expenditure',
+                                'Municipal',
+                                Icons.account_balance_wallet_outlined,
+                                const [],
+                              ),
+                            ),
+                          ),
+                          (
+                            'gov_office',
+                            _QuickActionPill(
+                              icon: Icons.location_city_outlined,
+                              label: AppTranslations.pick(lang, en: 'Government office', mr: 'शासकीय कार्यालये', hi: 'सरकारी कार्यालय'),
+                              onTap: () => _openModuleDetail(
+                                'Government office',
+                                'Ward municipal offices & emergency directory',
+                                'Municipal',
+                                Icons.location_city_outlined,
+                                const [],
+                              ),
+                            ),
+                          ),
+                          (
+                            'social_analytics',
+                            _QuickActionPill(
+                              icon: Icons.trending_up_rounded,
+                              label: AppTranslations.pick(lang, en: 'Social Analytics', mr: 'सोशल मीडिया विश्लेषण', hi: 'सोशल मीडिया विश्लेषण'),
+                              onTap: () => _openModuleDetail(
+                                'Social Analytics',
+                                'Social media engagement and public interaction',
+                                'Media',
+                                Icons.trending_up_rounded,
+                                const [],
+                              ),
+                            ),
+                          ),
+                          (
+                            'newspaper',
+                            _QuickActionPill(
+                              icon: Icons.newspaper_outlined,
+                              label: AppTranslations.pick(lang, en: 'Newspaper Clipping', mr: 'वृत्तपत्र कात्रणे', hi: 'अखबार की कतरनें'),
+                              onTap: () => _openModuleDetail(
+                                'Newspaper Clipping',
+                                'Print news coverage and press clippings',
+                                'Media',
+                                Icons.newspaper_outlined,
+                                const [],
+                              ),
+                            ),
+                          ),
+                          (
+                            'media_tracking',
+                            _QuickActionPill(
+                              icon: Icons.language_rounded,
+                              label: AppTranslations.pick(lang, en: 'Media Tracking', mr: 'मीडिया ट्रॅकिंग', hi: 'मीडिया ट्रैकिंग'),
+                              onTap: () => _openModuleDetail(
+                                'Media Tracking',
+                                'Broadcast news channels and press monitors',
+                                'Media',
+                                Icons.language_rounded,
+                                const [],
+                              ),
+                            ),
+                          ),
+                          (
+                            'ai_content',
+                            _QuickActionPill(
+                              icon: Icons.auto_awesome_rounded,
+                              label: AppTranslations.pick(lang, en: 'AI Content Studio', mr: 'एआय कंटेंट स्टुडिओ', hi: 'एआई कंटेंट स्टूडियो'),
+                              onTap: () => _openModuleDetail(
+                                'AI Content Studio',
+                                'Social media post generation & PR copy',
+                                'Media',
+                                Icons.auto_awesome_rounded,
+                                const [],
+                              ),
+                            ),
+                          ),
+                          (
+                            'events',
+                            _QuickActionPill(
+                              icon: Icons.event_available_rounded,
+                              label: AppTranslations.pick(lang, en: 'Events & Invites', mr: 'कार्यक्रम व निमंत्रणे', hi: 'कार्यक्रम और निमंत्रण'),
+                              onTap: () => _openModuleDetail(
+                                'Events & Invites',
+                                'Public programs, rallies & inauguration events',
+                                'Programs',
+                                Icons.event_available_rounded,
+                                const [],
+                              ),
+                            ),
+                          ),
+                          (
+                            'gallery',
+                            _QuickActionPill(
+                              icon: Icons.photo_library_outlined,
+                              label: AppTranslations.pick(lang, en: 'Gallery & Media', mr: 'गॅलरी आणि मीडिया', hi: 'गैलरी और मीडिया'),
+                              onTap: () => _openModuleDetail(
+                                'Gallery & Media',
+                                'Event photos, project images & public press',
+                                'Programs',
+                                Icons.photo_library_outlined,
+                                const [],
+                              ),
+                            ),
+                          ),
+                          (
+                            'result_analysis',
+                            _QuickActionPill(
+                              icon: Icons.bar_chart_rounded,
+                              label: AppTranslations.pick(lang, en: 'Result Analysis', mr: 'निवडणूक निकाल विश्लेषण', hi: 'चुनाव परिणाम विश्लेषण'),
+                              onTap: () => _openModuleDetail(
+                                'Result Analysis',
+                                'Past election results, booth margins & turnout',
+                                'Programs',
+                                Icons.bar_chart_rounded,
+                                const [],
+                              ),
+                            ),
+                          ),
+                          (
+                            'sadasya',
+                            _QuickActionPill(
+                              icon: Icons.group_add_outlined,
+                              label: AppTranslations.pick(lang, en: 'Sadasya (Members)', mr: 'सदस्य व्यवस्थापन', hi: 'सदस्य प्रबंधन'),
+                              onTap: () => _openModuleDetail(
+                                'Sadasya (Members)',
+                                'Active party cadre & booth coordinators',
+                                'Political',
+                                Icons.group_add_outlined,
+                                const [],
+                              ),
+                            ),
+                          ),
+                          (
+                            'surveys',
+                            _QuickActionPill(
+                              icon: Icons.fact_check_outlined,
+                              label: AppTranslations.pick(lang, en: 'Sample Surveys', mr: 'मतदार सर्वेक्षण', hi: 'मतदाता सर्वेक्षण'),
+                              onTap: () => _openModuleDetail(
+                                'Sample Surveys',
+                                'Opinion polls, field surveys and voter sentiment data',
+                                'Political',
+                                Icons.fact_check_outlined,
+                                const [],
+                              ),
+                            ),
+                          ),
+                          (
+                            'opposition',
+                            _QuickActionPill(
+                              icon: Icons.groups_2_outlined,
+                              label: AppTranslations.pick(lang, en: 'Opposition Information', mr: 'विरोधी पक्ष माहिती', hi: 'विपक्षी जानकारी'),
+                              onTap: () => _openModuleDetail(
+                                'Opposition Information',
+                                'Opposition candidate profiles & past records',
+                                'Political',
+                                Icons.groups_2_outlined,
+                                const [],
+                              ),
+                            ),
+                          ),
+                          (
+                            'ngo_mandals',
+                            _QuickActionPill(
+                              icon: Icons.apartment_outlined,
+                              label: AppTranslations.pick(lang, en: 'NGO & Mandals Info', mr: 'मंडळे आणि संस्था', hi: 'मंडल और गैर-सरकारी संगठन'),
+                              onTap: () => _openModuleDetail(
+                                'NGO & Mandals Info',
+                                'Youth mandals, festival committees & NGOs',
+                                'Political',
+                                Icons.apartment_outlined,
+                                const [],
+                              ),
+                            ),
+                          ),
+                          (
+                            'housing_societies',
+                            _QuickActionPill(
+                              icon: Icons.home_work_outlined,
+                              label: AppTranslations.pick(lang, en: 'Societies', mr: 'गृहनिर्माण सोसायट्या', hi: 'हाउसिंग सोसायटियां'),
+                              onTap: () => _openModuleDetail(
+                                'Housing Societies',
+                                'Apartments & resident welfare associations',
+                                'Political',
+                                Icons.home_work_outlined,
+                                const [],
+                              ),
+                            ),
+                          ),
+                          (
+                            'duplicate_voters',
+                            _QuickActionPill(
+                              icon: Icons.warning_amber_rounded,
+                              label: AppTranslations.pick(lang, en: 'Duplicates', mr: 'दुबार मतदार', hi: 'डुप्लीकेट मतदाता'),
+                              onTap: () => _openModuleDetail(
+                                'Duplicate Voters',
+                                'Identify and filter duplicate entries',
+                                'Political',
+                                Icons.warning_amber_rounded,
+                                const [],
+                              ),
+                            ),
+                          ),
+                          (
+                            'voter_forms',
+                            _QuickActionPill(
+                              icon: Icons.description_outlined,
+                              label: AppTranslations.pick(lang, en: 'Voter Forms', mr: 'मतदार अर्ज (६, ७, ८)', hi: 'मतदाता फॉर्म (६, ७, ८)'),
+                              onTap: () => _openModuleDetail(
+                                'Voter Forms',
+                                'Form 6, 7 & 8 electoral applications',
+                                'Political',
+                                Icons.description_outlined,
+                                const [],
+                              ),
+                            ),
+                          ),
+                          (
+                            'karyakarta_work',
+                            _QuickActionPill(
+                              icon: Icons.assignment_ind_outlined,
+                              label: AppTranslations.pick(lang, en: 'Karyakarta Work', mr: 'कार्यकर्ता कार्य', hi: 'कार्यकर्ता कार्य'),
+                              onTap: () => _openModuleDetail(
+                                'Karyakarta Work Management',
+                                'Assign field tasks & track metrics',
+                                'Political',
+                                Icons.assignment_ind_outlined,
+                                const [],
+                              ),
+                            ),
+                          ),
+                          (
+                            'sms',
+                            _QuickActionPill(
+                              icon: Icons.sms_outlined,
+                              label: AppTranslations.pick(lang, en: 'Send SMS', mr: 'एसएमएस पाठवा', hi: 'एसएमएस भेजें'),
+                              onTap: () => _openModuleDetail(
+                                'Send SMS',
+                                'Send notifications & updates to voters',
+                                'Public Communication',
+                                Icons.sms_outlined,
+                                const [],
+                              ),
+                            ),
+                          ),
+                          (
+                            'whatsapp_message',
+                            _QuickActionPill(
+                              icon: Icons.chat_rounded,
+                              label: AppTranslations.pick(lang, en: 'WhatsApp', mr: 'व्हॉट्सअ‍ॅप संदेश', hi: 'व्हाट्सएप संदेश'),
+                              onTap: () => _openModuleDetail(
+                                'WhatsApp Message',
+                                'Direct messaging & voter broadcast',
+                                'Public Communication',
+                                Icons.chat_rounded,
+                                const [],
+                              ),
+                            ),
+                          ),
+                        ].where((e) => userHasModulePermission(user, e.$1)).toList();
+
+                        if (quickActionItems.isEmpty) {
+                          return const SizedBox.shrink();
+                        }
+
+                        return Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                AppTranslations.pick(lang, en: 'Quick actions:', mr: 'त्वरित क्रिया:', hi: 'त्वरित कार्रवाई:'),
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF64748B),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  children: [
+                                    for (int i = 0; i < quickActionItems.length; i++) ...[
+                                      if (i > 0) const SizedBox(width: 8),
+                                      quickActionItems[i].$2,
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
 
                     const SizedBox(height: 14),
@@ -1154,30 +1244,37 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(
-                                AppTranslations.pick(
-                                  lang,
-                                  en: 'Complaint Status Overview',
-                                  mr: 'तक्रार स्थिती',
-                                  hi: 'शिकायत स्थिति',
-                                ),
-                                style: const TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: Color(0xFF0F172A),
-                                ),
-                              ),
-                              InkWell(
-                                onTap: () => _openScreen('complaints'),
+                              Flexible(
                                 child: Text(
-                                  AppTranslations.pick(lang, en: 'View All', mr: 'सर्व पहा', hi: 'सभी देखें'),
+                                  AppTranslations.pick(
+                                    lang,
+                                    en: 'Complaint Status Overview',
+                                    mr: 'तक्रार स्थिती',
+                                    hi: 'शिकायत स्थिति',
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF0284C7),
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF0F172A),
                                   ),
                                 ),
                               ),
+                              if (canViewComplaints) ...[
+                                const SizedBox(width: 8),
+                                InkWell(
+                                  onTap: () => _openScreen('complaints'),
+                                  child: Text(
+                                    AppTranslations.pick(lang, en: 'View All', mr: 'सर्व पहा', hi: 'सभी देखें'),
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF0284C7),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                           const SizedBox(height: 14),
@@ -1315,34 +1412,42 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            runSpacing: 8,
                             children: [
-                              Text(
-                                AppTranslations.pick(lang, en: 'Live Activity', mr: 'अलीकडील घडामोडी', hi: 'हाल की गतिविधियां'),
-                                style: const TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: Color(0xFF0F172A),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFEE2E2),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: const Color(0xFFFECACA)),
-                                ),
-                                child: Text(
-                                  '${AppTranslations.formatDigits(pendingVal, lang)} ${AppTranslations.pick(lang, en: 'Pending', mr: 'प्रलंबित', hi: 'लंबित')}',
-                                  style: const TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFFDC2626),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    AppTranslations.pick(lang, en: 'Live Activity', mr: 'अलीकडील घडामोडी', hi: 'हाल की गतिविधियां'),
+                                    style: const TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF0F172A),
+                                    ),
                                   ),
-                                ),
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFEE2E2),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: const Color(0xFFFECACA)),
+                                    ),
+                                    child: Text(
+                                      '${AppTranslations.formatDigits(pendingVal, lang)} ${AppTranslations.pick(lang, en: 'Pending', mr: 'प्रलंबित', hi: 'लंबित')}',
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFFDC2626),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const Spacer(),
                               // All / Pending filter toggle
                               Container(
                                 padding: const EdgeInsets.all(2.5),
@@ -1351,6 +1456,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Row(
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
                                     _buildFilterTab(
                                       label: AppTranslations.pick(lang, en: 'All', mr: 'सर्व', hi: 'सभी'),
@@ -1496,23 +1602,25 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                               );
                             }),
 
-                          const SizedBox(height: 8),
-                          SizedBox(
-                            width: double.infinity,
-                            child: OutlinedButton(
-                              onPressed: () => _openScreen('complaints'),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: const Color(0xFF0284C7),
-                                side: const BorderSide(color: Color(0xFFCBD5E1)),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                padding: const EdgeInsets.symmetric(vertical: 9),
-                              ),
-                              child: Text(
-                                AppTranslations.pick(lang, en: 'View Full Log', mr: 'संपूर्ण यादी पहा', hi: 'पूरी सूची देखें'),
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                          if (canViewComplaints) ...[
+                            const SizedBox(height: 8),
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton(
+                                onPressed: () => _openScreen('complaints'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: const Color(0xFF0284C7),
+                                  side: const BorderSide(color: Color(0xFFCBD5E1)),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                  padding: const EdgeInsets.symmetric(vertical: 9),
+                                ),
+                                child: Text(
+                                  AppTranslations.pick(lang, en: 'View Full Log', mr: 'संपूर्ण यादी पहा', hi: 'पूरी सूची देखें'),
+                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                                ),
                               ),
                             ),
-                          ),
+                          ],
                         ],
                       ),
                     ),

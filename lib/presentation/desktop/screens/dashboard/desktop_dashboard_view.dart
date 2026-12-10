@@ -11,6 +11,8 @@ import 'package:nagarsevak_mobile/data/repositories/complaints_repository.dart';
 import 'package:nagarsevak_mobile/data/repositories/voters_repository.dart';
 import 'package:nagarsevak_mobile/data/repositories/letters_repository.dart';
 import 'package:nagarsevak_mobile/data/repositories/visitors_repository.dart';
+import 'package:nagarsevak_mobile/presentation/providers/auth_provider.dart';
+import 'package:nagarsevak_mobile/presentation/providers/custom_navigation_provider.dart';
 import 'package:nagarsevak_mobile/presentation/providers/navigation_provider.dart';
 import 'package:nagarsevak_mobile/presentation/providers/language_provider.dart';
 import 'package:nagarsevak_mobile/core/localization/app_translations.dart';
@@ -458,27 +460,29 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
                         AppTranslations.pick(activeLang, en: 'Close', mr: 'बंद करा', hi: 'बंद करें'),
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    ElevatedButton(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        ref.read(activeScreenProvider.notifier).setScreen('complaints');
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.brand600,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                      child: Text(
-                        AppTranslations.pick(
-                          activeLang,
-                          en: 'Open in Complaints',
-                          mr: 'तक्रारींमध्ये उघडा',
-                          hi: 'शिकायतों में खोलें',
+                    if (userHasModulePermission(ref.read(currentUserProvider), 'complaints')) ...[
+                      const SizedBox(width: 12),
+                      ElevatedButton(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          ref.read(activeScreenProvider.notifier).setScreen('complaints');
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.brand600,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        child: Text(
+                          AppTranslations.pick(
+                            activeLang,
+                            en: 'Open in Complaints',
+                            mr: 'तक्रारींमध्ये उघडा',
+                            hi: 'शिकायतों में खोलें',
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ],
@@ -538,6 +542,9 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
     final voters = _stats['voters'] ?? 0;
 
     final resolutionRate = total > 0 ? ((resolved / total) * 100).round() : 0;
+    final user = ref.watch(currentUserProvider);
+    final canViewVoters = userHasModulePermission(user, 'voters');
+    final canViewComplaints = userHasModulePermission(user, 'complaints');
 
     final pendingList = _recentActivity.where((a) => a.status.toLowerCase().contains('pending')).toList();
     final displayedActivity = _activityFilter == 'pending' ? pendingList : _recentActivity;
@@ -585,7 +592,7 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
                       accentBorder: const Color(0xFFBAE6FD),
                       accentBg: const Color(0xFFF0F9FF),
                       iconColor: const Color(0xFF0369A1),
-                      onTap: () => ref.read(activeScreenProvider.notifier).setScreen('voters'),
+                      onTap: canViewVoters ? () => ref.read(activeScreenProvider.notifier).setScreen('voters') : () {},
                     ),
                     _buildStatCard(
                       title: lang == 'mr' ? 'प्रलंबित तक्रारी' : (lang == 'hi' ? 'लंबित मुद्दे' : 'Pending Issues'),
@@ -595,7 +602,7 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
                       accentBorder: const Color(0xFFFECACA),
                       accentBg: const Color(0xFFFEF2F2),
                       iconColor: const Color(0xFFB91C1C),
-                      onTap: () => ref.read(activeScreenProvider.notifier).setScreen('complaints'),
+                      onTap: canViewComplaints ? () => ref.read(activeScreenProvider.notifier).setScreen('complaints') : () {},
                     ),
                     _buildStatCard(
                       title: lang == 'mr' ? 'काम चालू' : (lang == 'hi' ? 'कार्य प्रगति पर' : 'In Progress'),
@@ -605,7 +612,7 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
                       accentBorder: const Color(0xFFFDE68A),
                       accentBg: const Color(0xFFFFFBEB),
                       iconColor: const Color(0xFFB45309),
-                      onTap: () => ref.read(activeScreenProvider.notifier).setScreen('complaints'),
+                      onTap: canViewComplaints ? () => ref.read(activeScreenProvider.notifier).setScreen('complaints') : () {},
                     ),
                     _buildStatCard(
                       title: lang == 'mr' ? 'सोडवलेले' : (lang == 'hi' ? 'हल किया गया' : 'Resolved'),
@@ -615,7 +622,7 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
                       accentBorder: const Color(0xFFBBF7D0),
                       accentBg: const Color(0xFFF0FDF4),
                       iconColor: const Color(0xFF15803D),
-                      onTap: () => ref.read(activeScreenProvider.notifier).setScreen('complaints'),
+                      onTap: canViewComplaints ? () => ref.read(activeScreenProvider.notifier).setScreen('complaints') : () {},
                     ),
                   ],
                 ),
@@ -694,41 +701,69 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
             ],
           ),
         ),
-        const SizedBox(width: 16),
-        // New Request Button (Dashboard.tsx line 244)
-        ElevatedButton(
-          onPressed: _openNewRequestModal,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.brand600,
-            foregroundColor: Colors.white,
-            elevation: 0,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.add, size: 16, color: Colors.white),
-              const SizedBox(width: 8),
-              Text(
-                lang == 'mr'
-                    ? 'नवीन तक्रार'
-                    : (lang == 'hi' ? 'नई शिकायत' : 'New Request'),
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                  letterSpacing: -0.1,
+        if (userHasModulePermission(ref.watch(currentUserProvider), 'complaints')) ...[
+          const SizedBox(width: 16),
+          // New Request Button (Dashboard.tsx line 244)
+          ElevatedButton(
+            onPressed: _openNewRequestModal,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.brand600,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.add, size: 16, color: Colors.white),
+                const SizedBox(width: 8),
+                Text(
+                  lang == 'mr'
+                      ? 'नवीन तक्रार'
+                      : (lang == 'hi' ? 'नई शिकायत' : 'New Request'),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                    letterSpacing: -0.1,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ],
       ],
     );
   }
 
   Widget _buildQuickActionsCard(String lang) {
+    final user = ref.watch(currentUserProvider);
+    final actionWidgets = <Widget>[
+      if (userHasModulePermission(user, 'voters'))
+        _buildGhostActionBtn(
+          icon: Icons.search_rounded,
+          label: lang == 'mr' ? 'मतदार शोधा' : (lang == 'hi' ? 'मतदाता खोजें' : 'Search Voter'),
+          onTap: () => ref.read(activeScreenProvider.notifier).setScreen('voters'),
+        ),
+      if (userHasModulePermission(user, 'team'))
+        _buildGhostActionBtn(
+          icon: Icons.person_add_alt_1_rounded,
+          label: lang == 'mr' ? 'स्टाफ' : (lang == 'hi' ? 'कर्मचारी' : 'Staff'),
+          onTap: () => ref.read(activeScreenProvider.notifier).setScreen('team'),
+        ),
+      if (userHasModulePermission(user, 'complaints'))
+        _buildGhostActionBtn(
+          icon: Icons.campaign_outlined,
+          label: lang == 'mr' ? 'तक्रारी' : (lang == 'hi' ? 'शिकायतें' : 'Complaints'),
+          onTap: () => ref.read(activeScreenProvider.notifier).setScreen('complaints'),
+        ),
+    ];
+
+    if (actionWidgets.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
       decoration: BoxDecoration(
@@ -762,25 +797,9 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
             Wrap(
               spacing: 10,
               runSpacing: 8,
-              children: [
-              _buildGhostActionBtn(
-                icon: Icons.search_rounded,
-                label: lang == 'mr' ? 'मतदार शोधा' : (lang == 'hi' ? 'मतदाता खोजें' : 'Search Voter'),
-                onTap: () => ref.read(activeScreenProvider.notifier).setScreen('voters'),
-              ),
-              _buildGhostActionBtn(
-                icon: Icons.person_add_alt_1_rounded,
-                label: lang == 'mr' ? 'स्टाफ' : (lang == 'hi' ? 'कर्मचारी' : 'Staff'),
-                onTap: () => ref.read(activeScreenProvider.notifier).setScreen('team'),
-              ),
-              _buildGhostActionBtn(
-                icon: Icons.campaign_outlined,
-                label: lang == 'mr' ? 'तक्रारी' : (lang == 'hi' ? 'शिकायतें' : 'Complaints'),
-                onTap: () => ref.read(activeScreenProvider.notifier).setScreen('complaints'),
-              ),
-            ],
-          ),
-        ],
+              children: actionWidgets,
+            ),
+          ],
         ),
       ),
     );
@@ -995,17 +1014,18 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
                   color: AppColors.slate900,
                 ),
               ),
-              InkWell(
-                onTap: () => ref.read(activeScreenProvider.notifier).setScreen('complaints'),
-                child: Text(
-                  lang == 'mr' ? 'सर्व पहा' : (lang == 'hi' ? 'सभी देखें' : 'View All'),
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.brand700,
+              if (userHasModulePermission(ref.watch(currentUserProvider), 'complaints'))
+                InkWell(
+                  onTap: () => ref.read(activeScreenProvider.notifier).setScreen('complaints'),
+                  child: Text(
+                    lang == 'mr' ? 'सर्व पहा' : (lang == 'hi' ? 'सभी देखें' : 'View All'),
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.brand700,
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
 
@@ -1342,28 +1362,30 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
               },
             ),
 
-          const SizedBox(height: 16),
+          if (userHasModulePermission(ref.watch(currentUserProvider), 'complaints')) ...[
+            const SizedBox(height: 16),
 
-          // Bottom View Full Log Button (Dashboard.tsx lines 465-467)
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton(
-              onPressed: () => ref.read(activeScreenProvider.notifier).setScreen('complaints'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.slate700,
-                backgroundColor: Colors.white,
-                side: const BorderSide(color: AppColors.slate200),
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-              ),
-              child: Text(
-                lang == 'mr'
-                    ? 'संपूर्ण यादी पहा'
-                    : (lang == 'hi' ? 'पूरी सूची देखें' : 'View Full Log'),
+            // Bottom View Full Log Button (Dashboard.tsx lines 465-467)
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: () => ref.read(activeScreenProvider.notifier).setScreen('complaints'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.slate700,
+                  backgroundColor: Colors.white,
+                  side: const BorderSide(color: AppColors.slate200),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                ),
+                child: Text(
+                  lang == 'mr'
+                      ? 'संपूर्ण यादी पहा'
+                      : (lang == 'hi' ? 'पूरी सूची देखें' : 'View Full Log'),
+                ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );

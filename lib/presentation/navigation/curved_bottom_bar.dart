@@ -87,10 +87,16 @@ class _CurvedBottomBarState extends State<CurvedBottomBar> {
     return ValueListenableBuilder<String>(
       valueListenable: appLanguageValueNotifier,
       builder: (context, lang, _) {
-        final item0 = _getItem(0, lang);
-        final item1 = _getItem(1, lang);
-        final item2 = _getItem(2, lang);
-        final item3 = _getItem(3, lang);
+        final totalCount = widget.customItems != null
+            ? widget.customItems!.length.clamp(2, 4)
+            : 4;
+        final resolvedItems = List<BottomBarItemData>.generate(
+          totalCount,
+          (i) => _getItem(i, lang),
+        );
+        final leftCount = totalCount <= 3 ? 1 : 2;
+        final leftItems = resolvedItems.sublist(0, leftCount);
+        final rightItems = resolvedItems.sublist(leftCount);
 
         return SizedBox(
           height: totalHeight,
@@ -116,7 +122,7 @@ class _CurvedBottomBarState extends State<CurvedBottomBar> {
                 ),
               ),
 
-              // 2) Navigation Tab Items inside Floating Bar
+              // 2) Navigation Tab Items inside Floating Bar (balanced on both sides of center notch)
               Positioned(
                 left: kHorizontalMargin,
                 right: kHorizontalMargin,
@@ -126,42 +132,38 @@ class _CurvedBottomBarState extends State<CurvedBottomBar> {
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    // Tab 0
                     Expanded(
-                      child: _buildNavItem(
-                        index: 0,
-                        icon: item0.icon,
-                        label: item0.label,
-                      ),
-                    ),
-
-                    // Tab 1
-                    Expanded(
-                      child: _buildNavItem(
-                        index: 1,
-                        icon: item1.icon,
-                        label: item1.label,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          for (int i = 0; i < leftItems.length; i++)
+                            Expanded(
+                              child: _buildNavItem(
+                                index: i,
+                                icon: leftItems[i].icon,
+                                label: leftItems[i].label,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
 
                     // Center gap for the FAB
                     const SizedBox(width: 72),
 
-                    // Tab 2
                     Expanded(
-                      child: _buildNavItem(
-                        index: 2,
-                        icon: item2.icon,
-                        label: item2.label,
-                      ),
-                    ),
-
-                    // Tab 3: Fixed Profile / Settings
-                    Expanded(
-                      child: _buildNavItem(
-                        index: 3,
-                        icon: item3.icon,
-                        label: item3.label,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          for (int i = 0; i < rightItems.length; i++)
+                            Expanded(
+                              child: _buildNavItem(
+                                index: leftCount + i,
+                                icon: rightItems[i].icon,
+                                label: rightItems[i].label,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ],

@@ -126,6 +126,7 @@ class _BarCustomizationViewState extends ConsumerState<BarCustomizationView> {
     required String title,
     required String currentKey,
     required ValueChanged<String> onSelected,
+    bool excludeDashboard = false,
   }) {
     showModalBottomSheet(
       context: context,
@@ -136,7 +137,11 @@ class _BarCustomizationViewState extends ConsumerState<BarCustomizationView> {
         return StatefulBuilder(
           builder: (modalCtx, setModalState) {
             final lang = ref.watch(appLanguageProvider);
-            final permittedList = ref.watch(permittedModulesProvider);
+            final allPermitted = ref.watch(permittedModulesProvider);
+            final nonDashPermitted = allPermitted.where((m) => m.key != 'dashboard').toList();
+            final permittedList = (excludeDashboard && nonDashPermitted.isNotEmpty)
+                ? nonDashPermitted
+                : allPermitted;
             final filtered = permittedList.where((item) {
               if (query.isEmpty) return true;
               final q = AppTranslations.normalizeAsciiDigits(query).toLowerCase();
@@ -445,9 +450,9 @@ class _BarCustomizationViewState extends ConsumerState<BarCustomizationView> {
                     AppTranslations.formatDigits(
                       AppTranslations.pick(
                         lang,
-                        en: 'Bottom Navigation Bar (4 Tabs)',
-                        mr: 'बॉटम नेव्हिगेशन बार (4 पर्याय)',
-                        hi: 'बॉटम नेविगेशन बार (4 टैब)',
+                        en: 'Bottom Navigation Bar (${bottomSlots.length + 1} Tabs)',
+                        mr: 'बॉटम नेव्हिगेशन बार (${bottomSlots.length + 1} पर्याय)',
+                        hi: 'बॉटम नेविगेशन बार (${bottomSlots.length + 1} टैब)',
                       ),
                       lang,
                     ),
@@ -458,9 +463,15 @@ class _BarCustomizationViewState extends ConsumerState<BarCustomizationView> {
                     AppTranslations.formatDigits(
                       AppTranslations.pick(
                         lang,
-                        en: 'First 3 tabs are customizable. Tab 4 (Profile) is fixed.',
-                        mr: 'पहिले 3 टॅब बदला. चौथा प्रोफाईल पर्याय कायम निश्चित आहे.',
-                        hi: 'पहले 3 टैब बदले जा सकते हैं। टैब 4 (प्रोफ़ाइल) स्थायी है।',
+                        en: bottomSlots.length < 3
+                            ? 'Showing your ${bottomSlots.length} permitted tab(s). Last tab (Profile) is fixed.'
+                            : 'First 3 tabs are customizable. Tab 4 (Profile) is fixed.',
+                        mr: bottomSlots.length < 3
+                            ? 'तुमचे ${bottomSlots.length} परवानगी असलेले टॅब दिसत आहेत. शेवटचा प्रोफाईल पर्याय निश्चित आहे.'
+                            : 'पहिले 3 टॅब बदला. चौथा प्रोफाईल पर्याय कायम निश्चित आहे.',
+                        hi: bottomSlots.length < 3
+                            ? 'आपके ${bottomSlots.length} अनुमत टैब दिखाए जा रहे हैं। अंतिम टैब (प्रोफ़ाइल) स्थायी है।'
+                            : 'पहले 3 टैब बदले जा सकते हैं। टैब 4 (प्रोफ़ाइल) स्थायी है।',
                       ),
                       lang,
                     ),
@@ -509,16 +520,16 @@ class _BarCustomizationViewState extends ConsumerState<BarCustomizationView> {
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
             child: Column(
               children: [
-                for (int slotIdx = 0; slotIdx < 3; slotIdx++) ...[
+                for (int slotIdx = 0; slotIdx < bottomSlots.length; slotIdx++) ...[
                   _buildBottomBarSlotTile(
                     slotIndex: slotIdx,
                     moduleKey: bottomSlots[slotIdx],
                     lang: lang,
                   ),
-                  if (slotIdx < 2) const Divider(height: 1, indent: 46),
+                  if (slotIdx < bottomSlots.length - 1) const Divider(height: 1, indent: 46),
                 ],
                 const Divider(height: 1, indent: 46),
-                // Fixed Slot 4 (Profile)
+                // Fixed Last Slot (Profile)
                 ListTile(
                   dense: true,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -544,9 +555,9 @@ class _BarCustomizationViewState extends ConsumerState<BarCustomizationView> {
                     AppTranslations.formatDigits(
                       AppTranslations.pick(
                         lang,
-                        en: 'Tab 4 (Permanently Fixed)',
-                        mr: 'टॅब 4 (कायम निश्चित पर्याय)',
-                        hi: 'टैब 4 (स्थायी रूप से निश्चित)',
+                        en: 'Tab ${bottomSlots.length + 1} (Permanently Fixed)',
+                        mr: 'टॅब ${bottomSlots.length + 1} (कायम निश्चित पर्याय)',
+                        hi: 'टैब ${bottomSlots.length + 1} (स्थायी रूप से निश्चित)',
                       ),
                       lang,
                     ),
@@ -593,9 +604,9 @@ class _BarCustomizationViewState extends ConsumerState<BarCustomizationView> {
                     AppTranslations.formatDigits(
                       AppTranslations.pick(
                         lang,
-                        en: 'Radial Quick Access (5 Slots)',
-                        mr: 'द्रुत क्रिया मेनू (5 पर्याय)',
-                        hi: 'रेडियल त्वरित पहुँच (5 विकल्प)',
+                        en: 'Radial Quick Access (${quickSlots.length} ${quickSlots.length == 1 ? 'Slot' : 'Slots'})',
+                        mr: 'द्रुत क्रिया मेनू (${quickSlots.length} पर्याय)',
+                        hi: 'रेडियल त्वरित पहुँच (${quickSlots.length} विकल्प)',
                       ),
                       lang,
                     ),
@@ -606,9 +617,15 @@ class _BarCustomizationViewState extends ConsumerState<BarCustomizationView> {
                     AppTranslations.formatDigits(
                       AppTranslations.pick(
                         lang,
-                        en: 'The 5 gesture actions on the semicircular arc track.',
-                        mr: 'मध्यवर्ती बटण दाबून धरल्यावर किंवा ओढल्यावर दिसणारे 5 पर्याय.',
-                        hi: 'केंद्र बटन दबाकर रखने या स्वाइप करने पर दिखने वाले 5 त्वरित विकल्प।',
+                        en: quickSlots.length < 5
+                            ? 'Only your ${quickSlots.length} permitted gesture action(s) shown on the arc track.'
+                            : 'The 5 gesture actions on the semicircular arc track.',
+                        mr: quickSlots.length < 5
+                            ? 'चाप ट्रॅकवर केवळ आपल्याला परवानगी असलेले ${quickSlots.length} द्रुत पर्याय दिसतील.'
+                            : 'मध्यवर्ती बटण दाबून धरल्यावर किंवा ओढल्यावर दिसणारे 5 पर्याय.',
+                        hi: quickSlots.length < 5
+                            ? 'आर्क ट्रैक पर केवल आपके ${quickSlots.length} अनुमत त्वरित विकल्प दिखाई देंगे।'
+                            : 'केंद्र बटन दबाकर रखने या स्वाइप करने पर दिखने वाले 5 त्वरित विकल्प।',
                       ),
                       lang,
                     ),
@@ -657,13 +674,13 @@ class _BarCustomizationViewState extends ConsumerState<BarCustomizationView> {
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
             child: Column(
               children: [
-                for (int slotIdx = 0; slotIdx < 5; slotIdx++) ...[
+                for (int slotIdx = 0; slotIdx < quickSlots.length; slotIdx++) ...[
                   _buildQuickActionSlotTile(
                     slotIndex: slotIdx,
                     moduleKey: quickSlots[slotIdx],
                     lang: lang,
                   ),
-                  if (slotIdx < 4) const Divider(height: 1, indent: 46),
+                  if (slotIdx < quickSlots.length - 1) const Divider(height: 1, indent: 46),
                 ],
               ],
             ),
@@ -686,17 +703,20 @@ class _BarCustomizationViewState extends ConsumerState<BarCustomizationView> {
               children: [
                 const Icon(Icons.cloud_done_rounded, size: 16, color: Color(0xFF16A34A)),
                 const SizedBox(width: 6),
-                Text(
-                  AppTranslations.pick(
-                    lang,
-                    en: 'Saved to Supabase Database (Auto Sync)',
-                    mr: 'क्लाउड डेटाबेसशी थेट जोडलेले (Supabase DB)',
-                    hi: 'सुपरबेस डेटाबेस में स्वचालित रूप से सहेजा गया',
-                  ),
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF15803D),
+                Flexible(
+                  child: Text(
+                    AppTranslations.pick(
+                      lang,
+                      en: 'Saved to Supabase Database (Auto Sync)',
+                      mr: 'क्लाउड डेटाबेसशी थेट जोडलेले (Supabase DB)',
+                      hi: 'सुपरबेस डेटाबेस में स्वचालित रूप से सहेजा गया',
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF15803D),
+                    ),
                   ),
                 ),
               ],
@@ -904,6 +924,7 @@ class _BarCustomizationViewState extends ConsumerState<BarCustomizationView> {
                 ),
               );
             },
+            excludeDashboard: true,
           );
         },
         icon: const Icon(Icons.edit_rounded, size: 12),
