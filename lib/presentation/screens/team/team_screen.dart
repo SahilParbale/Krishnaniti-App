@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/constants/staff_permissions.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/team_model.dart';
 import '../../../data/repositories/team_repository.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/tenant_provider.dart';
 import '../../navigation/app_drawer.dart';
@@ -14,6 +16,7 @@ import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
+import 'team_access_control_sheet.dart';
 import 'team_member_profile_screen.dart';
 import 'team_report_generator.dart';
 import '../../widgets/app_dropdown.dart';
@@ -309,56 +312,15 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
         .join(', ');
     final keywordsCtrl = TextEditingController(text: manualKeywordsInit);
 
-    final allPermissions = [
-      {'id': 'complaints', 'label': AppTranslations.pick(lang, en: 'Complaints & Requests', mr: 'तक्रारी व विनंत्या', hi: 'शिकायतें और अनुरोध')},
-      {'id': 'letters', 'label': AppTranslations.pick(lang, en: 'Letters & Applications', mr: 'पत्रव्यवहार व अर्ज', hi: 'पत्र और आवेदन')},
-      {'id': 'tasks', 'label': AppTranslations.pick(lang, en: 'Task Management', mr: 'कामे व कार्ये', hi: 'कार्य प्रबंधन')},
-      {'id': 'visitors', 'label': AppTranslations.pick(lang, en: 'Visitor Log', mr: 'अभ्यागत नोंद', hi: 'आगंतुक रजिस्टर')},
-      {'id': 'schemes', 'label': AppTranslations.pick(lang, en: 'Government Schemes', mr: 'शासकीय योजना', hi: 'सरकारी योजनाएं')},
-      {'id': 'ward_problems', 'label': AppTranslations.pick(lang, en: 'Ward Problems', mr: 'प्रभाग समस्या', hi: 'वार्ड समस्याएं')},
-      {'id': 'ward_info', 'label': AppTranslations.pick(lang, en: 'Ward Map', mr: 'प्रभाग नकाशा', hi: 'वार्ड मानचित्र')},
-      {'id': 'work_history', 'label': AppTranslations.pick(lang, en: 'Work History', mr: 'कामांचा इतिहास', hi: 'कार्य इतिहास')},
-      {'id': 'improvements', 'label': AppTranslations.pick(lang, en: 'Ward Improvements', mr: 'प्रभाग सुधारणा', hi: 'वार्ड सुधार')},
-      {'id': 'provision', 'label': AppTranslations.pick(lang, en: 'Ward Provision', mr: 'प्रभाग तरतूद', hi: 'वार्ड प्रावधान')},
-      {'id': 'gb_register', 'label': AppTranslations.pick(lang, en: 'GB Register / Diary', mr: 'जीबी रजिस्टर', hi: 'जीबी रजिस्टर / डायरी')},
-      {'id': 'budget', 'label': AppTranslations.pick(lang, en: 'Ward Budget', mr: 'प्रभाग अंदाजपत्रक', hi: 'वार्ड बजट')},
-      {'id': 'gov_office', 'label': AppTranslations.pick(lang, en: 'Government Offices', mr: 'शासकीय कार्यालये', hi: 'सरकारी कार्यालय')},
-      {'id': 'social', 'label': AppTranslations.pick(lang, en: 'Social Media Analytics', mr: 'सोशल मीडिया ॲनालिटिक्स', hi: 'सोशल मीडिया एनालिटिक्स')},
-      {'id': 'newspaper', 'label': AppTranslations.pick(lang, en: 'Newspaper Clippings', mr: 'वर्तमानपत्र कात्रणे', hi: 'समाचार पत्र कतरनें')},
-      {'id': 'media_tracking', 'label': AppTranslations.pick(lang, en: 'Media Tracking', mr: 'मीडिया ट्रॅकिंग', hi: 'मीडिया ट्रैकिंग')},
-      {'id': 'bot', 'label': AppTranslations.pick(lang, en: 'WhatsApp Bot', mr: 'व्हॉट्सॲप बॉट', hi: 'व्हाट्सएप बॉट')},
-      {'id': 'ai_content', 'label': AppTranslations.pick(lang, en: 'AI Content Studio', mr: 'एआय कंटेंट स्टुडिओ', hi: 'एआई कंटेंट स्टूडियो')},
-      {'id': 'events', 'label': AppTranslations.pick(lang, en: 'Events & Invites', mr: 'कार्यक्रम व निमंत्रणे', hi: 'कार्यक्रम और निमंत्रण')},
-      {'id': 'gallery', 'label': AppTranslations.pick(lang, en: 'Media Gallery', mr: 'फोटो गॅलरी', hi: 'मीडिया गैलरी')},
-      {'id': 'results', 'label': AppTranslations.pick(lang, en: 'Election Results', mr: 'निवडणूक निकाल', hi: 'चुनाव परिणाम')},
-      {'id': 'sadasya', 'label': AppTranslations.pick(lang, en: 'Party Members (Sadasya)', mr: 'पक्ष सदस्य', hi: 'पार्टी सदस्य')},
-      {'id': 'surveys', 'label': AppTranslations.pick(lang, en: 'Surveys', mr: 'जनमत चाचण्या', hi: 'सर्वेक्षण')},
-      {'id': 'voters', 'label': AppTranslations.pick(lang, en: 'Voter Search', mr: 'मतदार यादी शोध', hi: 'मतदाता खोज')},
-      {'id': 'social_organizations', 'label': AppTranslations.pick(lang, en: 'NGO & Mandals Info', mr: 'मंडळ व संस्था', hi: 'एनजीओ व मंडल जानकारी')},
-      {'id': 'housing_societies', 'label': AppTranslations.pick(lang, en: 'Society Chairmans & Voters', mr: 'सोसायटी अध्यक्ष व मतदार', hi: 'सोसायटी अध्यक्ष व मतदाता')},
-      {'id': 'voter_forms', 'label': AppTranslations.pick(lang, en: 'Voter Forms', mr: 'मतदार अर्ज', hi: 'मतदाता फॉर्म')},
-      {'id': 'karyakarta_work', 'label': AppTranslations.pick(lang, en: 'Karyakarta Work Management', mr: 'कार्यकर्ता काम व्यवस्थापन', hi: 'कार्यकर्ता कार्य प्रबंधन')},
-      {'id': 'opposition', 'label': AppTranslations.pick(lang, en: 'Opposition Info', mr: 'विरोधी पक्ष माहिती', hi: 'विपक्ष जानकारी')},
-      {'id': 'staff', 'label': AppTranslations.pick(lang, en: 'Staff Management', mr: 'संघ व्यवस्थापन', hi: 'टीम प्रबंधन')},
-      {'id': 'public_comm', 'label': AppTranslations.pick(lang, en: 'Public Communication (All)', mr: 'जनसंपर्क (सर्व)', hi: 'जनसंपर्क (सभी)')},
-      {'id': 'sms', 'label': AppTranslations.pick(lang, en: 'Send SMS', mr: 'SMS पाठवा', hi: 'SMS भेजें')},
-      {'id': 'whatsapp', 'label': AppTranslations.pick(lang, en: 'WhatsApp Message', mr: 'व्हॉट्सॲप संदेश', hi: 'व्हाट्सएप संदेश')},
-      {'id': 'voice_call', 'label': AppTranslations.pick(lang, en: 'Voice Call', mr: 'व्हॉइस कॉल', hi: 'वॉइस कॉल')},
-      {'id': 'ai_voice_call', 'label': AppTranslations.pick(lang, en: 'AI Voice Call', mr: 'AI व्हॉइस कॉल', hi: 'AI वॉइस कॉल')},
-      {'id': 'conference_room', 'label': AppTranslations.pick(lang, en: 'Conference Room', mr: 'कॉन्फरन्स रूम', hi: 'कॉन्फ्रेंस रूम')},
-      {'id': 'whatsapp_call', 'label': AppTranslations.pick(lang, en: 'WhatsApp Call', mr: 'व्हॉट्सॲप कॉल', hi: 'व्हाट्सएप कॉल')},
-      {'id': 'analysis', 'label': AppTranslations.pick(lang, en: 'Analysis Strategy', mr: 'विश्लेषण धोरण', hi: 'विश्लेषण रणनीति')},
-      {'id': 'profile_settings', 'label': AppTranslations.pick(lang, en: 'Profile Settings', mr: 'प्रोफाइल सेटिंग्ज', hi: 'प्रोफाइल सेटिंग्स')},
-    ];
-    final availablePermissions = tenantState.featureAccessReady
-        ? allPermissions.where((p) => tenantState.hasFeature(p['id']!)).toList()
-        : allPermissions;
+    final availablePermissions = getAvailableStaffPermissions(lang, tenantState);
 
     List<String> selectedPermissions = memberToEdit?.permissions != null
-        ? List<String>.from(memberToEdit!.permissions!)
-        : ['complaints', 'letters', 'tasks', 'visitors', 'ward_problems']
-            .where((id) => availablePermissions.any((p) => p['id'] == id))
-            .toList();
+        ? sanitizeSelectedStaffPermissions(memberToEdit!.permissions, tenantState)
+        : sanitizeSelectedStaffPermissions(
+            const ['complaints', 'letters', 'tasks', 'visitors', 'ward_problems'],
+            tenantState,
+          );
+    String permSearch = '';
 
     final partyWingsOptions = [
       (val: 'युवक आघाडी', en: 'Youth Wing', mr: 'युवक आघाडी', hi: 'युवा मोर्चा'),
@@ -796,88 +758,115 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
 
                       // Permissions (Access Control)
                       fieldLabel(AppTranslations.pick(lang, en: 'Permissions (Access Control)', mr: 'परवानग्या व अधिकार (Access Control)', hi: 'अनुमतियाँ और अधिकार (Access Control)')),
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      Builder(
+                        builder: (context) {
+                          final allSelected = availablePermissions.isNotEmpty &&
+                              availablePermissions.every((p) => selectedPermissions.contains(p.id));
+                          final filteredPermissions = permSearch.trim().isEmpty
+                              ? availablePermissions
+                              : availablePermissions.where((p) {
+                                  final q = permSearch.trim().toLowerCase();
+                                  return p.label.toLowerCase().contains(q) || p.id.toLowerCase().contains(q);
+                                }).toList();
+                          return Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Expanded(
-                                  child: Text(
-                                    '${AppTranslations.formatDigits('${selectedPermissions.length}', lang)} / ${AppTranslations.formatDigits('${availablePermissions.length}', lang)} ${AppTranslations.pick(lang, en: 'selected', mr: 'अधिकार निवडले', hi: 'चयनित')}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        '${AppTranslations.formatDigits('${selectedPermissions.length}', lang)} / ${AppTranslations.formatDigits('${availablePermissions.length}', lang)} ${AppTranslations.pick(lang, en: 'selected', mr: 'अधिकार निवडले', hi: 'चयनित')}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    TextButton(
+                                      onPressed: () {
+                                        setModalState(() {
+                                          if (allSelected) {
+                                            selectedPermissions.clear();
+                                          } else {
+                                            selectedPermissions = availablePermissions.map((p) => p.id).toList();
+                                          }
+                                        });
+                                      },
+                                      style: TextButton.styleFrom(
+                                        visualDensity: VisualDensity.compact,
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        minimumSize: Size.zero,
+                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                      child: Text(
+                                        allSelected
+                                            ? AppTranslations.pick(lang, en: 'Deselect All', mr: 'सर्व काढा', hi: 'सभी हटाएँ')
+                                            : AppTranslations.pick(lang, en: 'Select All', mr: 'सर्व निवडा', hi: 'सभी चुनें'),
+                                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                TextField(
+                                  onChanged: (val) => setModalState(() => permSearch = val),
+                                  decoration: inputDec(
+                                    hintText: AppTranslations.pick(
+                                      lang,
+                                      en: 'Search features to add or remove...',
+                                      mr: 'वैशिष्ट्ये शोधा...',
+                                      hi: 'फ़ीचर खोजें...',
+                                    ),
+                                    prefixIcon: const Icon(Icons.search_rounded, size: 17, color: Color(0xFF94A3B8)),
                                   ),
                                 ),
-                                const SizedBox(width: 8),
-                                TextButton(
-                                  onPressed: () {
-                                    setModalState(() {
-                                      if (selectedPermissions.length == availablePermissions.length) {
-                                        selectedPermissions.clear();
-                                      } else {
-                                        selectedPermissions = availablePermissions.map((p) => p['id']!).toList();
-                                      }
-                                    });
-                                  },
-                                  style: TextButton.styleFrom(
-                                    visualDensity: VisualDensity.compact,
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                    minimumSize: Size.zero,
-                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                  ),
-                                  child: Text(
-                                    selectedPermissions.length == availablePermissions.length
-                                        ? AppTranslations.pick(lang, en: 'Deselect All', mr: 'सर्व काढा', hi: 'सभी हटाएँ')
-                                        : AppTranslations.pick(lang, en: 'Select All', mr: 'सर्व निवडा', hi: 'सभी चुनें'),
-                                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+                                const Divider(height: 12, color: Color(0xFFE2E8F0)),
+                                SizedBox(
+                                  height: 180,
+                                  child: Material(
+                                    type: MaterialType.transparency,
+                                    child: ListView.builder(
+                                      shrinkWrap: true,
+                                      itemCount: filteredPermissions.length,
+                                      itemBuilder: (context, idx) {
+                                        final perm = filteredPermissions[idx];
+                                        final permId = perm.id;
+                                        final isChecked = selectedPermissions.contains(permId);
+                                        return CheckboxListTile(
+                                          dense: true,
+                                          visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
+                                          contentPadding: EdgeInsets.zero,
+                                          activeColor: const Color(0xFF0284C7),
+                                          title: Text(perm.label, style: const TextStyle(fontSize: 12.5)),
+                                          value: isChecked,
+                                          onChanged: (val) {
+                                            setModalState(() {
+                                              if (val == true) {
+                                                if (!selectedPermissions.contains(permId)) {
+                                                  selectedPermissions.add(permId);
+                                                }
+                                              } else {
+                                                selectedPermissions.remove(permId);
+                                              }
+                                            });
+                                          },
+                                        );
+                                      },
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
-                            const Divider(height: 8, color: Color(0xFFE2E8F0)),
-                            SizedBox(
-                              height: 180,
-                              child: Material(
-                                type: MaterialType.transparency,
-                                child: ListView.builder(
-                                  shrinkWrap: true,
-                                  itemCount: availablePermissions.length,
-                                  itemBuilder: (context, idx) {
-                                    final perm = availablePermissions[idx];
-                                    final permId = perm['id']!;
-                                    final isChecked = selectedPermissions.contains(permId);
-                                    return CheckboxListTile(
-                                      dense: true,
-                                      visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
-                                      contentPadding: EdgeInsets.zero,
-                                      activeColor: const Color(0xFF0284C7),
-                                      title: Text(perm['label']!, style: const TextStyle(fontSize: 12.5)),
-                                      value: isChecked,
-                                      onChanged: (val) {
-                                        setModalState(() {
-                                          if (val == true) {
-                                            selectedPermissions.add(permId);
-                                          } else {
-                                            selectedPermissions.remove(permId);
-                                          }
-                                        });
-                                      },
-                                    );
-                                  },
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                          );
+                        },
                       ),
                       const SizedBox(height: 16),
 
@@ -895,7 +884,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                             Checkbox(
                               value: canAssignWork,
                               activeColor: const Color(0xFF0284C7),
-                              onChanged: (val) => setModalState(() => canAssignWork = val ?? true),
+                              onChanged: (val) => setModalState(() => canAssignWork = val ?? false),
                             ),
                             const SizedBox(width: 4),
                             Expanded(
@@ -1086,9 +1075,10 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                                         return;
                                       }
 
-                                      final validPermissions = tenantState.featureAccessReady
-                                          ? selectedPermissions.where((p) => tenantState.hasFeature(p)).toList()
-                                          : selectedPermissions;
+                                      final validPermissions = sanitizeSelectedStaffPermissions(
+                                        selectedPermissions,
+                                        tenantState,
+                                      );
                                       final manualKw = keywordsCtrl.text
                                           .split(',')
                                           .map((e) => e.trim())
@@ -1125,7 +1115,11 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                                         final messenger = ScaffoldMessenger.of(context);
                                         final repo = ref.read(teamRepoProvider);
                                         if (memberToEdit != null) {
-                                          await repo.updateTeamMember(member);
+                                          final updated = await repo.updateTeamMember(member);
+                                          ref.read(authStateProvider.notifier).syncMemberPermissionsIfSelf(
+                                                updated.id,
+                                                updated.permissions ?? validPermissions,
+                                              );
                                         } else {
                                           await repo.createStaffUser(
                                             member: member,
@@ -1758,9 +1752,61 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
               const SizedBox(height: 8),
 
               // Quick Action Buttons
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
+                  InkWell(
+                    onTap: () => _showAccessControlSheet(member),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: (member.permissions ?? const []).isNotEmpty
+                            ? const Color(0xFFF0F9FF)
+                            : const Color(0xFFFEF2F2),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: (member.permissions ?? const []).isNotEmpty
+                              ? const Color(0xFFBAE6FD)
+                              : const Color(0xFFFECACA),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.admin_panel_settings_outlined,
+                            size: 14,
+                            color: (member.permissions ?? const []).isNotEmpty
+                                ? const Color(0xFF0284C7)
+                                : const Color(0xFFDC2626),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            AppTranslations.formatDigits(
+                              AppTranslations.pick(
+                                lang,
+                                en: 'Access (${(member.permissions ?? const []).length})',
+                                mr: 'अधिकार (${(member.permissions ?? const []).length})',
+                                hi: 'एक्सेस (${(member.permissions ?? const []).length})',
+                              ),
+                              lang,
+                            ),
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: (member.permissions ?? const []).isNotEmpty
+                                  ? const Color(0xFF0369A1)
+                                  : const Color(0xFFDC2626),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.assignment_add, size: 14, color: Color(0xFF0284C7)),
                     label: Text(
@@ -1779,7 +1825,6 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                       ).then((res) { if (res == true) _loadTeam(showLoading: false); });
                     },
                   ),
-                  const SizedBox(width: 6),
                   ElevatedButton.icon(
                     icon: const Icon(Icons.send_rounded, size: 13, color: Colors.white),
                     label: Text(
@@ -1794,7 +1839,6 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                     ),
                     onPressed: () => _messageOnWhatsApp(member, lang),
                   ),
-                  const SizedBox(width: 6),
                   IconButton(
                     icon: const Icon(Icons.phone, size: 18, color: Color(0xFF0284C7)),
                     tooltip: AppTranslations.pick(lang, en: 'Call', mr: 'कॉल करा', hi: 'कॉल करें'),
@@ -1806,6 +1850,17 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  void _showAccessControlSheet(TeamMemberModel member) {
+    showTeamAccessControlSheet(
+      context: context,
+      ref: ref,
+      member: member,
+      onSaved: (_) {
+        if (mounted) _loadTeam(showLoading: false);
+      },
     );
   }
 
@@ -1907,6 +1962,16 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        IconButton(
+                          icon: const Icon(Icons.admin_panel_settings_outlined, size: 17, color: Color(0xFF0284C7)),
+                          tooltip: AppTranslations.pick(lang, en: 'Manage Access', mr: 'अधिकार बदला', hi: 'एक्सेस संपादित करें'),
+                          onPressed: () => _showAccessControlSheet(m),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.edit_outlined, size: 17, color: Color(0xFF475569)),
+                          tooltip: AppTranslations.pick(lang, en: 'Edit Member', mr: 'माहिती सुधारा', hi: 'जानकारी संपादित करें'),
+                          onPressed: () => _showMemberModal(memberToEdit: m),
+                        ),
                         IconButton(
                           icon: const Icon(Icons.phone, size: 16, color: Color(0xFF0284C7)),
                           onPressed: () => _callMember(m),

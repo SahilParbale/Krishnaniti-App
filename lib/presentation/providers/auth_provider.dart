@@ -96,6 +96,16 @@ class AuthNotifier extends Notifier<AsyncValue<UserModel?>> {
     }
   }
 
+  /// Updates in-memory permissions immediately if the signed-in user matches [memberId].
+  void syncMemberPermissionsIfSelf(String memberId, List<String> permissions) {
+    final current = state.asData?.value;
+    if (current != null && current.id == memberId) {
+      state = AsyncValue.data(
+        current.copyWith(permissions: List<String>.from(permissions)),
+      );
+    }
+  }
+
   Future<void> signOut() async {
     _cleanupStaffChannel();
     final repo = ref.read(authRepositoryProvider);

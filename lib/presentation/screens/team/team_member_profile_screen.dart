@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/constants/staff_permissions.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/team_model.dart';
 import '../../../data/repositories/team_repository.dart';
 import '../../providers/language_provider.dart';
+import 'team_access_control_sheet.dart';
 import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_date_picker.dart';
 import '../../widgets/app_dropdown.dart';
@@ -509,6 +511,10 @@ class _TeamMemberProfileScreenState extends ConsumerState<TeamMemberProfileScree
           _buildQuickActionBar(lang),
           const SizedBox(height: 14),
 
+          // Access Control & Features Card (view & edit feature permissions)
+          _buildAccessControlCard(lang),
+          const SizedBox(height: 14),
+
           // Auto-Assign Keywords Card
           _buildKeywordsCard(lang),
           const SizedBox(height: 14),
@@ -694,6 +700,124 @@ class _TeamMemberProfileScreenState extends ConsumerState<TeamMemberProfileScree
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildAccessControlCard(String lang) {
+    final perms = _member.permissions ?? const <String>[];
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Row(
+                  children: [
+                    const Icon(Icons.admin_panel_settings_outlined, size: 17, color: Color(0xFF0284C7)),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        AppTranslations.pick(
+                          lang,
+                          en: 'Feature Access Control',
+                          mr: 'वैशिष्ट्य अधिकार नियंत्रण',
+                          hi: 'फ़ीचर एक्सेस नियंत्रण',
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              TextButton.icon(
+                onPressed: _showEditAccessSheet,
+                icon: const Icon(Icons.edit_outlined, size: 14, color: Color(0xFF0284C7)),
+                label: Text(
+                  AppTranslations.pick(lang, en: 'Edit Access', mr: 'अधिकार बदला', hi: 'एक्सेस बदलें'),
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
+                ),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (perms.isEmpty)
+            Text(
+              AppTranslations.pick(
+                lang,
+                en: 'No module access assigned. Tap Edit Access to grant permissions.',
+                mr: 'कोणतेही विभाग अधिकार नाहीत. अधिकार देण्यासाठी "अधिकार बदला" दाबा.',
+                hi: 'कोई मॉड्यूल एक्सेस नहीं है। अनुमति देने के लिए "एक्सेस बदलें" दबाएं।',
+              ),
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+            )
+          else
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: perms.map((permId) {
+                return Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF0F9FF),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFBAE6FD)),
+                  ),
+                  child: Text(
+                    resolveStaffPermissionLabel(permId, lang),
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF0369A1)),
+                  ),
+                );
+              }).toList(),
+            ),
+          if (_member.canAssignWork) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF9C3),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: const Color(0xFFFEF08A)),
+              ),
+              child: Text(
+                AppTranslations.pick(
+                  lang,
+                  en: 'Can delegate / assign work to other staff',
+                  mr: 'इतर कर्मचाऱ्यांना काम सोपवण्याचे अधिकार',
+                  hi: 'अन्य कर्मचारियों को कार्य सौंपने की अनुमति',
+                ),
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF854D0E)),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _showEditAccessSheet() {
+    showTeamAccessControlSheet(
+      context: context,
+      ref: ref,
+      member: _member,
+      onSaved: (updated) {
+        if (mounted) setState(() => _member = updated);
+      },
     );
   }
 

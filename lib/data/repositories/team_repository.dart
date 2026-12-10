@@ -221,12 +221,36 @@ class TeamRepository {
     final payload = member.toJson()
       ..remove('id')
       ..remove('created_at');
+    final effectiveTenantId =
+        (member.tenantId != null && member.tenantId!.isNotEmpty)
+            ? member.tenantId
+            : _tenantId;
     var query = _client.from('staff').update(payload).eq('id', member.id);
-    if (_tenantId != null && _tenantId!.isNotEmpty) {
-      query = query.eq('tenant_id', _tenantId!);
+    if (effectiveTenantId != null && effectiveTenantId.isNotEmpty) {
+      query = query.eq('tenant_id', effectiveTenantId);
     }
     final response = await query.select().single();
-    return TeamMemberModel.fromJson(response);
+    return TeamMemberModel.fromJson(Map<String, dynamic>.from(response));
+  }
+
+  /// Updates only the feature access permissions and delegation capability for a staff member.
+  Future<TeamMemberModel> updateMemberAccess({
+    required String memberId,
+    required List<String> permissions,
+    required bool canAssignWork,
+    String? tenantId,
+  }) async {
+    final effectiveTenantId =
+        (tenantId != null && tenantId.isNotEmpty) ? tenantId : _tenantId;
+    var query = _client.from('staff').update({
+      'permissions': permissions,
+      'can_assign_work': canAssignWork,
+    }).eq('id', memberId);
+    if (effectiveTenantId != null && effectiveTenantId.isNotEmpty) {
+      query = query.eq('tenant_id', effectiveTenantId);
+    }
+    final response = await query.select().single();
+    return TeamMemberModel.fromJson(Map<String, dynamic>.from(response));
   }
 
   Future<void> deleteTeamMember(String id) async {
