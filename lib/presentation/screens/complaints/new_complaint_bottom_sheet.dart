@@ -301,9 +301,9 @@ class _NewComplaintBottomSheetState
       return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
     }
     if (lower.endsWith('.txt')) return 'text/plain';
-    if (lower.endsWith('.mp4')) return 'video/mp4';
+    if (lower.endsWith('.mp4') || lower.endsWith('.webm') || lower.endsWith('.3gp') || lower.endsWith('.mkv')) return 'video/mp4';
     if (lower.endsWith('.mov')) return 'video/quicktime';
-    if (lower.endsWith('.mp3')) return 'audio/mpeg';
+    if (lower.endsWith('.mp3') || lower.endsWith('.wav') || lower.endsWith('.aac') || lower.endsWith('.ogg')) return 'audio/mpeg';
     if (lower.endsWith('.m4a')) return 'audio/mp4';
     return 'image/jpeg';
   }
@@ -394,22 +394,7 @@ class _NewComplaintBottomSheetState
       setState(() => _isSubmitting = true);
       try {
         final repo = ref.read(complaintsRepoProvider);
-<<<<<<< HEAD
         final media = await _uploadPickedFiles(repo);
-=======
-        final uploadedUrls = <String>[];
-        final attachments = <ComplaintAttachment>[];
-        for (final f in _pickedFiles) {
-          final uploaded = await repo.uploadMedia(f.path, f.name);
-          final url = (uploaded != null && uploaded.isNotEmpty) ? uploaded : f.path;
-          uploadedUrls.add(url);
-          attachments.add(ComplaintAttachment(
-            url: url,
-            type: _inferMimeType(f.name),
-            name: f.name,
-          ));
-        }
->>>>>>> 290303e21a5620c054d22765993b51e54c78978a
 
         await repo.createComplaint(
           title: title,
@@ -426,13 +411,8 @@ class _NewComplaintBottomSheetState
           peopleAffected: _peopleAffectedController.text.trim().isNotEmpty
               ? _peopleAffectedController.text.trim()
               : null,
-<<<<<<< HEAD
           photos: media.photos,
           attachments: media.attachments,
-=======
-          photos: uploadedUrls,
-          attachments: attachments,
->>>>>>> 290303e21a5620c054d22765993b51e54c78978a
         );
 
         if (mounted) {
@@ -503,22 +483,7 @@ class _NewComplaintBottomSheetState
       setState(() => _isSubmitting = true);
       try {
         final repo = ref.read(complaintsRepoProvider);
-<<<<<<< HEAD
         final media = await _uploadPickedFiles(repo);
-=======
-        final uploadedUrls = <String>[];
-        final attachments = <ComplaintAttachment>[];
-        for (final f in _pickedFiles) {
-          final uploaded = await repo.uploadMedia(f.path, f.name);
-          final url = (uploaded != null && uploaded.isNotEmpty) ? uploaded : f.path;
-          uploadedUrls.add(url);
-          attachments.add(ComplaintAttachment(
-            url: url,
-            type: _inferMimeType(f.name),
-            name: f.name,
-          ));
-        }
->>>>>>> 290303e21a5620c054d22765993b51e54c78978a
 
         await repo.createPersonalRequest(
           reporterName: fullName,
@@ -526,14 +491,8 @@ class _NewComplaintBottomSheetState
           requestType: _selectedPersonalType,
           description: description,
           voterId: _selectedVoterId,
-<<<<<<< HEAD
           photos: media.photos,
           attachments: media.attachments,
-=======
-          addedByStaffId: _selectedStaffId,
-          photos: uploadedUrls,
-          attachments: attachments,
->>>>>>> 290303e21a5620c054d22765993b51e54c78978a
         );
 
         if (mounted) {
@@ -558,17 +517,6 @@ class _NewComplaintBottomSheetState
         if (mounted) setState(() => _isSubmitting = false);
       }
     }
-  }
-
-  static String _inferMimeType(String fileName) {
-    final ext = fileName.split('.').last.toLowerCase();
-    if (['png'].contains(ext)) return 'image/png';
-    if (['webp'].contains(ext)) return 'image/webp';
-    if (['gif'].contains(ext)) return 'image/gif';
-    if (['mp4', 'mov', 'webm', '3gp', 'mkv'].contains(ext)) return 'video/mp4';
-    if (['mp3', 'wav', 'm4a', 'aac', 'ogg'].contains(ext)) return 'audio/mpeg';
-    if (ext == 'pdf') return 'application/pdf';
-    return 'image/jpeg';
   }
 
   void _showToast(String message, {bool isError = false}) {

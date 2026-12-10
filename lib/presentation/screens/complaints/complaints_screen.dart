@@ -205,13 +205,13 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-<<<<<<< HEAD
     ref.listen<int>(complaintsRefreshProvider, (prev, next) {
       if (prev != next && mounted) {
-=======
+        _fetchComplaints(showLoading: false);
+      }
+    });
     ref.listen<String>(activeScreenProvider, (prev, next) {
-      if (next == 'complaints' && prev != 'complaints') {
->>>>>>> 290303e21a5620c054d22765993b51e54c78978a
+      if (next == 'complaints' && prev != 'complaints' && mounted) {
         _fetchComplaints(showLoading: false);
       }
     });
