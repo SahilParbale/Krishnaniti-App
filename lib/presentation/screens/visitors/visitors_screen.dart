@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../data/models/visitor_model.dart';
 import '../../../data/models/voter_model.dart';
 import '../../../data/repositories/visitors_repository.dart';
 import '../../../data/repositories/voters_repository.dart';
 import '../../navigation/app_drawer.dart';
+import '../../widgets/app_date_picker.dart';
 import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
@@ -31,7 +33,8 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
   String _activeTab = 'today';
 
   String _selectedPurpose = 'All';
-  String _selectedArea = 'All';
+  String _areaQuery = '';
+  String _dateQuery = '';
 
   final TextEditingController _searchCtrl = TextEditingController();
   bool _isLoading = true;
@@ -78,7 +81,48 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
     return list;
   }
 
+  List<String> get _uniqueDates {
+    final seen = <String, DateTime>{};
+    for (final v in _allVisitors) {
+      final d = v.visitDate;
+      final key = DateFormat('MMM d, yyyy').format(d);
+      seen.putIfAbsent(key, () => DateTime(d.year, d.month, d.day));
+    }
+    final list = seen.keys.toList();
+    list.sort((a, b) {
+      final da = seen[a] ?? DateTime(1970);
+      final db = seen[b] ?? DateTime(1970);
+      return db.compareTo(da);
+    });
+    return list;
+  }
+
+  bool get _hasActiveFilters =>
+      _searchCtrl.text.trim().isNotEmpty ||
+      _areaQuery.trim().isNotEmpty ||
+      _dateQuery.trim().isNotEmpty ||
+      _selectedPurpose != 'All';
+
+  void _clearAllFilters() {
+    _searchCtrl.clear();
+    setState(() {
+      _areaQuery = '';
+      _dateQuery = '';
+      _selectedPurpose = 'All';
+      _displayedLimit = 20;
+    });
+  }
+
+  String _formatDateSearchDisplay(String rawDate, String lang) {
+    final parsed = DateFormat('MMM d, yyyy').tryParse(rawDate);
+    if (parsed != null) {
+      return AppTranslations.formatDate(parsed, lang, pattern: 'MMM d, yyyy');
+    }
+    return AppTranslations.formatDigits(rawDate, lang);
+  }
+
   List<VisitorModel> get _filteredVisitors {
+    final lang = ref.read(appLanguageProvider);
     final query = AppTranslations.normalizeAsciiDigits(_searchCtrl.text.trim()).toLowerCase();
 
     return _allVisitors.where((v) {
@@ -90,24 +134,67 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
         if (p != 'complaint' && p != 'help' && p != 'donation') return false;
       }
 
-      // Search Query (name or mobile)
+      // Search Query (name, mobile, area, reference, notes)
       if (query.isNotEmpty) {
-        final nameMatch = v.name.toLowerCase().contains(query);
-        final mobileMatch = v.mobile.contains(query);
-        final areaMatch = v.area?.toLowerCase().contains(query) ?? false;
-        final refMatch = v.reference?.toLowerCase().contains(query) ?? false;
-        if (!nameMatch && !mobileMatch && !areaMatch && !refMatch) return false;
+        final nameLocalized = DynamicTranslationService.getCachedTranslation(
+          v.name,
+          lang,
+          isName: true,
+        );
+        final nameMatch = AppTranslations.normalizeAsciiDigits(v.name).toLowerCase().contains(query) ||
+            (nameLocalized != null &&
+                AppTranslations.normalizeAsciiDigits(nameLocalized).toLowerCase().contains(query));
+        final mobileMatch = AppTranslations.normalizeAsciiDigits(v.mobile).contains(query);
+        final areaMatch = v.area != null &&
+            AppTranslations.normalizeAsciiDigits(v.area!).toLowerCase().contains(query);
+        final refMatch = v.reference != null &&
+            AppTranslations.normalizeAsciiDigits(v.reference!).toLowerCase().contains(query);
+        final remarksMatch = v.remarks != null &&
+            AppTranslations.normalizeAsciiDigits(v.remarks!).toLowerCase().contains(query);
+        if (!nameMatch && !mobileMatch && !areaMatch && !refMatch && !remarksMatch) return false;
       }
 
       // Purpose Filter
-      if (_selectedPurpose != 'All' && v.purpose.toLowerCase() != _selectedPurpose.toLowerCase()) {
-        return false;
+      if (_selectedPurpose != 'All') {
+        final pLower = v.purpose.toLowerCase();
+        if (_selectedPurpose == 'Greeting') {
+          if (pLower != 'greeting' && pLower != 'invitation') return false;
+        } else if (pLower != _selectedPurpose.toLowerCase()) {
+          return false;
+        }
       }
 
-      // Area Filter
-      if (_selectedArea != 'All') {
-        final a = v.area ?? '';
-        if (!a.toLowerCase().contains(_selectedArea.toLowerCase())) return false;
+      // Area Filter (matching Web VisitorLog.tsx areaSearch)
+      if (_areaQuery.trim().isNotEmpty) {
+        final aq = AppTranslations.normalizeAsciiDigits(_areaQuery.trim()).toLowerCase();
+        final rawArea = v.area != null
+            ? AppTranslations.normalizeAsciiDigits(v.area!).toLowerCase()
+            : '';
+        final locArea = v.area != null
+            ? AppTranslations.normalizeAsciiDigits(AppTranslations.getAreaName(v.area!, lang)).toLowerCase()
+            : '';
+        if (v.area == null || (!rawArea.contains(aq) && !locArea.contains(aq))) {
+          return false;
+        }
+      }
+
+      // Date Filter (matching Web VisitorLog.tsx dateSearch)
+      if (_dateQuery.trim().isNotEmpty) {
+        final d = v.visitDate;
+        final dq = AppTranslations.normalizeAsciiDigits(_dateQuery.trim()).toLowerCase();
+        final candidates = [
+          DateFormat('MMM d, yyyy').format(d),
+          DateFormat('dd MMM yyyy').format(d),
+          DateFormat('dd/MM/yyyy').format(d),
+          DateFormat('yyyy-MM-dd').format(d),
+          AppTranslations.formatDate(d, lang, pattern: 'MMM d, yyyy'),
+          AppTranslations.formatDate(d, lang, pattern: 'dd MMM yyyy'),
+          AppTranslations.formatDate(d, lang, pattern: 'dd/MM/yyyy'),
+        ];
+        final matchesDate = candidates.any(
+          (c) => AppTranslations.normalizeAsciiDigits(c).toLowerCase().contains(dq),
+        );
+        if (!matchesDate) return false;
       }
 
       return true;
@@ -930,93 +1017,172 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
               ),
             ),
 
-            // 2. Search & Area Filter Bar
+            // 2. Search, Area, Date & Purpose Filter Bar (matching Web VisitorLog.tsx)
             Container(
               color: Colors.white,
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _searchCtrl,
-                      onChanged: (_) => setState(() => _displayedLimit = 20),
-                      decoration: InputDecoration(
-                        hintText: AppTranslations.pick(
-                          lang,
-                          en: 'Search by name or mobile...',
-                          mr: 'नाव किंवा मोबाईल नंबर शोधा...',
-                          hi: 'नाम या मोबाइल नंबर से खोजें...',
-                        ),
-                        hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                        prefixIcon: const Icon(Icons.search, size: 18, color: Color(0xFF94A3B8)),
-                        suffixIcon: _searchCtrl.text.isNotEmpty
-                            ? IconButton(
-                                icon: const Icon(Icons.clear, size: 16),
-                                onPressed: () {
-                                  _searchCtrl.clear();
-                                  setState(() => _displayedLimit = 20);
-                                },
-                              )
-                            : null,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                        filled: true,
-                        fillColor: const Color(0xFFF8FAFC),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SizedBox(
+                          height: 40,
+                          child: TextField(
+                            controller: _searchCtrl,
+                            onChanged: (_) => setState(() => _displayedLimit = 20),
+                            style: const TextStyle(fontSize: 13),
+                            decoration: InputDecoration(
+                              hintText: AppTranslations.pick(
+                                lang,
+                                en: 'Search by name, mobile, notes...',
+                                mr: 'नाव, मोबाईल किंवा नोंदी शोधा...',
+                                hi: 'नाम, मोबाइल या नोट्स से खोजें...',
+                              ),
+                              hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
+                              prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF94A3B8)),
+                              suffixIcon: _searchCtrl.text.isNotEmpty
+                                  ? IconButton(
+                                      icon: const Icon(Icons.close_rounded, size: 16, color: Color(0xFF64748B)),
+                                      padding: EdgeInsets.zero,
+                                      onPressed: () {
+                                        _searchCtrl.clear();
+                                        setState(() => _displayedLimit = 20);
+                                      },
+                                    )
+                                  : null,
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              filled: true,
+                              fillColor: const Color(0xFFF8FAFC),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: const BorderSide(color: Color(0xFF0284C7)),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 8),
+                      AppPdfButton.icon(
+                        tooltip: lang == 'mr' ? 'अहवाल डाउनलोड करा' : (lang == 'hi' ? 'रिपोर्ट डाउनलोड करें' : 'Download Report'),
+                        onPressed: () {
+                          VisitorReportGenerator.generateAndPrintListReport(
+                            visitors: filtered,
+                            filterTitle: 'Tab: $_activeTab | Purpose: $_selectedPurpose',
+                            lang: lang,
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _VisitorCompactFilterButton(
+                          icon: Icons.location_on_outlined,
+                          label: _areaQuery.isNotEmpty
+                              ? AppTranslations.getAreaName(_areaQuery, lang)
+                              : AppTranslations.pick(lang, en: 'Filter by Area', mr: 'भाग निवडा', hi: 'क्षेत्र चुनें'),
+                          isActive: _areaQuery.isNotEmpty,
+                          onTap: () => _openAreaFilterSheet(context, lang),
+                          onClear: _areaQuery.isNotEmpty
+                              ? () => setState(() {
+                                    _areaQuery = '';
+                                    _displayedLimit = 20;
+                                  })
+                              : null,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _VisitorCompactFilterButton(
+                          icon: Icons.calendar_today_outlined,
+                          label: _dateQuery.isNotEmpty
+                              ? _formatDateSearchDisplay(_dateQuery, lang)
+                              : AppTranslations.pick(lang, en: 'Filter by Date', mr: 'दिनांक निवडा', hi: 'तिथि चुनें'),
+                          isActive: _dateQuery.isNotEmpty,
+                          onTap: () => _openDateFilterSheet(context, lang),
+                          onClear: _dateQuery.isNotEmpty
+                              ? () => setState(() {
+                                    _dateQuery = '';
+                                    _displayedLimit = 20;
+                                  })
+                              : null,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final code in const ['All', 'Complaint', 'Meeting', 'Greeting', 'Donation', 'Help', 'Other']) ...[
+                          if (code != 'All') const SizedBox(width: 6),
+                          _VisitorPurposeChip(
+                            label: code == 'All'
+                                ? AppTranslations.t('common.all', lang: lang)
+                                : _localizedPurpose(code, lang),
+                            isSelected: _selectedPurpose == code,
+                            onTap: () => setState(() {
+                              _selectedPurpose = code;
+                              _displayedLimit = 20;
+                            }),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                  if (_uniqueAreas.isNotEmpty) ...[
-                    const SizedBox(width: 8),
-                    AppDropdown<String>(
-                      title: AppTranslations.pick(lang, en: 'Filter by Area', mr: 'भाग निवडा', hi: 'क्षेत्र चुनें'),
-                      value: _selectedArea,
-                      height: 42,
-                      isExpanded: false,
-                      backgroundColor: _selectedArea == 'All' ? const Color(0xFFF8FAFC) : const Color(0xFFE0F2FE),
-                      borderColor: _selectedArea == 'All' ? const Color(0xFFCBD5E1) : const Color(0xFF0284C7),
-                      prefixIcon: Icon(
-                        Icons.location_on_outlined,
-                        size: 17,
-                        color: _selectedArea == 'All' ? const Color(0xFF64748B) : const Color(0xFF0284C7),
+                  if (_areaQuery.isNotEmpty || _dateQuery.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          if (_areaQuery.isNotEmpty)
+                            _buildActiveFilterChip(
+                              label: '${AppTranslations.pick(lang, en: 'Area: ', mr: 'भाग: ', hi: 'क्षेत्र: ')}${AppTranslations.getAreaName(_areaQuery, lang)}',
+                              onDelete: () => setState(() {
+                                _areaQuery = '';
+                                _displayedLimit = 20;
+                              }),
+                            ),
+                          if (_dateQuery.isNotEmpty) ...[
+                            if (_areaQuery.isNotEmpty) const SizedBox(width: 6),
+                            _buildActiveFilterChip(
+                              label: '${AppTranslations.pick(lang, en: 'Date: ', mr: 'तारीख: ', hi: 'तिथि: ')}${_formatDateSearchDisplay(_dateQuery, lang)}',
+                              onDelete: () => setState(() {
+                                _dateQuery = '';
+                                _displayedLimit = 20;
+                              }),
+                            ),
+                          ],
+                          const SizedBox(width: 8),
+                          GestureDetector(
+                            onTap: _clearAllFilters,
+                            child: Text(
+                              AppTranslations.pick(lang, en: 'Clear all', mr: 'सर्व साफ करा', hi: 'सभी साफ़ करें'),
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFFDC2626),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      items: [
-                        DropdownMenuItem(
-                          value: 'All',
-                          child: Text(lang == 'mr' ? 'सर्व भाग' : (lang == 'hi' ? 'सभी क्षेत्र' : 'All Areas')),
-                        ),
-                        ..._uniqueAreas.map((a) => DropdownMenuItem(
-                              value: a,
-                              child: Text(AppTranslations.getAreaName(a, lang)),
-                            )),
-                      ],
-                      onChanged: (val) {
-                        if (val != null) {
-                          setState(() {
-                            _selectedArea = val;
-                            _displayedLimit = 20;
-                          });
-                        }
-                      },
                     ),
                   ],
-                  const SizedBox(width: 8),
-                  AppPdfButton.icon(
-                    tooltip: lang == 'mr' ? 'अहवाल डाउनलोड करा' : (lang == 'hi' ? 'रिपोर्ट डाउनलोड करें' : 'Download Report'),
-                    onPressed: () {
-                      VisitorReportGenerator.generateAndPrintListReport(
-                        visitors: filtered,
-                        filterTitle: 'Tab: $_activeTab | Purpose: $_selectedPurpose',
-                        lang: lang,
-                      );
-                    },
-                  ),
                 ],
               ),
             ),
@@ -1052,6 +1218,27 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
                                 ),
+                                if (_hasActiveFilters) ...[
+                                  const SizedBox(height: 12),
+                                  OutlinedButton.icon(
+                                    onPressed: _clearAllFilters,
+                                    icon: const Icon(Icons.filter_alt_off_rounded, size: 16),
+                                    label: Text(
+                                      AppTranslations.pick(
+                                        lang,
+                                        en: 'Clear Filters',
+                                        mr: 'फिल्टर साफ करा',
+                                        hi: 'फ़िल्टर साफ़ करें',
+                                      ),
+                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                    ),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: const Color(0xFF0284C7),
+                                      side: const BorderSide(color: Color(0xFF0284C7)),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                           ),
@@ -1083,6 +1270,149 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildActiveFilterChip({
+    required String label,
+    required VoidCallback onDelete,
+  }) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(8, 3, 4, 3),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFCBD5E1)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+          ),
+          const SizedBox(width: 4),
+          GestureDetector(
+            onTap: onDelete,
+            child: const Icon(Icons.cancel_rounded, size: 14, color: Color(0xFF64748B)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openAreaFilterSheet(BuildContext context, String lang) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black54,
+      builder: (ctx) => _VisitorSearchFilterSheet(
+        lang: lang,
+        icon: Icons.location_on_rounded,
+        itemIcon: Icons.location_on_outlined,
+        title: AppTranslations.pick(lang, en: 'Filter by Area', mr: 'भाग निवडा', hi: 'क्षेत्र चुनें'),
+        hintText: AppTranslations.pick(lang, en: 'Search area...', mr: 'भाग शोधा...', hi: 'क्षेत्र खोजें...'),
+        allLabel: AppTranslations.getAllAreas(lang),
+        emptyLabel: AppTranslations.pick(
+          lang,
+          en: 'No areas found',
+          mr: 'कोणतेही क्षेत्र सापडले नाही',
+          hi: 'कोई क्षेत्र नहीं मिला',
+        ),
+        initialValue: _areaQuery,
+        options: _uniqueAreas,
+        optionDisplay: (area) => AppTranslations.getAreaName(area, lang),
+        optionMatcher: (area, q) {
+          final raw = AppTranslations.normalizeAsciiDigits(area).toLowerCase();
+          final loc = AppTranslations.normalizeAsciiDigits(
+            AppTranslations.getAreaName(area, lang),
+          ).toLowerCase();
+          return raw.contains(q) || loc.contains(q);
+        },
+        onSelect: (selected) {
+          Navigator.pop(ctx);
+          setState(() {
+            _areaQuery = selected ?? '';
+            _displayedLimit = 20;
+          });
+        },
+      ),
+    );
+  }
+
+  Future<void> _pickCustomFilterDate(BuildContext context) async {
+    final picked = await showThemedDatePicker(
+      context: context,
+      initialDate: DateTime.now(),
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2035),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _dateQuery = DateFormat('MMM d, yyyy').format(picked);
+        _displayedLimit = 20;
+      });
+    }
+  }
+
+  void _openDateFilterSheet(BuildContext context, String lang) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black54,
+      builder: (ctx) => _VisitorSearchFilterSheet(
+        lang: lang,
+        icon: Icons.calendar_today_rounded,
+        itemIcon: Icons.calendar_today_outlined,
+        title: AppTranslations.pick(lang, en: 'Filter by Date', mr: 'दिनांक निवडा', hi: 'तिथि के अनुसार फ़िल्टर करें'),
+        hintText: AppTranslations.pick(lang, en: 'Search date (e.g. Dec 2026)...', mr: 'तारीख शोधा...', hi: 'तिथि खोजें...'),
+        allLabel: AppTranslations.pick(
+          lang,
+          en: 'All Dates (Clear Date Filter)',
+          mr: 'सर्व तारखा (फिल्टर काढा)',
+          hi: 'सभी तिथियां (फ़िल्टर हटाएं)',
+        ),
+        emptyLabel: AppTranslations.pick(
+          lang,
+          en: 'No dates found',
+          mr: 'कोणतीही तारीख सापडली नाही',
+          hi: 'कोई तिथि नहीं मिली',
+        ),
+        initialValue: _dateQuery,
+        options: _uniqueDates,
+        optionDisplay: (key) => _formatDateSearchDisplay(key, lang),
+        optionMatcher: (key, q) {
+          if (AppTranslations.normalizeAsciiDigits(key).toLowerCase().contains(q)) {
+            return true;
+          }
+          final parsed = DateFormat('MMM d, yyyy').tryParse(key);
+          if (parsed != null) {
+            final loc1 = AppTranslations.normalizeAsciiDigits(
+              AppTranslations.formatDate(parsed, lang, pattern: 'MMM d, yyyy'),
+            ).toLowerCase();
+            final loc2 = AppTranslations.normalizeAsciiDigits(
+              AppTranslations.formatDate(parsed, lang, pattern: 'dd MMM yyyy'),
+            ).toLowerCase();
+            return loc1.contains(q) || loc2.contains(q);
+          }
+          return false;
+        },
+        onPickCalendar: () async {
+          Navigator.pop(ctx);
+          await _pickCustomFilterDate(context);
+        },
+        onSelect: (selected) {
+          Navigator.pop(ctx);
+          setState(() {
+            _dateQuery = selected ?? '';
+            _displayedLimit = 20;
+          });
+        },
       ),
     );
   }
@@ -1414,6 +1744,367 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _VisitorCompactFilterButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool isActive;
+  final VoidCallback onTap;
+  final VoidCallback? onClear;
+
+  const _VisitorCompactFilterButton({
+    required this.icon,
+    required this.label,
+    required this.isActive,
+    required this.onTap,
+    this.onClear,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: isActive ? const Color(0xFFE0F2FE) : const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isActive ? const Color(0xFF0284C7) : const Color(0xFFE2E8F0),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 16, color: const Color(0xFF0284C7)),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+                  color: isActive ? const Color(0xFF0F172A) : const Color(0xFF64748B),
+                ),
+              ),
+            ),
+            if (onClear != null)
+              GestureDetector(
+                onTap: onClear,
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 3),
+                  child: Icon(Icons.close_rounded, size: 15, color: Color(0xFF64748B)),
+                ),
+              ),
+            const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: Color(0xFF0284C7)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _VisitorPurposeChip extends StatelessWidget {
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _VisitorPurposeChip({
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xFF0284C7) : const Color(0xFFF1F5F9),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected ? const Color(0xFF0284C7) : const Color(0xFFE2E8F0),
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+            color: isSelected ? Colors.white : const Color(0xFF475569),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _VisitorSearchFilterSheet extends StatefulWidget {
+  final String lang;
+  final IconData icon;
+  final IconData itemIcon;
+  final String title;
+  final String hintText;
+  final String allLabel;
+  final String emptyLabel;
+  final String initialValue;
+  final List<String> options;
+  final String Function(String option) optionDisplay;
+  final bool Function(String option, String query) optionMatcher;
+  final VoidCallback? onPickCalendar;
+  final ValueChanged<String?> onSelect;
+
+  const _VisitorSearchFilterSheet({
+    required this.lang,
+    required this.icon,
+    required this.itemIcon,
+    required this.title,
+    required this.hintText,
+    required this.allLabel,
+    required this.emptyLabel,
+    required this.initialValue,
+    required this.options,
+    required this.optionDisplay,
+    required this.optionMatcher,
+    this.onPickCalendar,
+    required this.onSelect,
+  });
+
+  @override
+  State<_VisitorSearchFilterSheet> createState() => _VisitorSearchFilterSheetState();
+}
+
+class _VisitorSearchFilterSheetState extends State<_VisitorSearchFilterSheet> {
+  late final TextEditingController _searchCtrl = TextEditingController(text: widget.initialValue);
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = widget.lang;
+    final q = AppTranslations.normalizeAsciiDigits(_searchCtrl.text.trim()).toLowerCase();
+    final matches = q.isEmpty
+        ? widget.options
+        : widget.options.where((o) => widget.optionMatcher(o, q)).toList();
+
+    return Material(
+      color: Colors.white,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.72),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Center(
+              child: Container(
+                width: 44,
+                height: 5,
+                margin: const EdgeInsets.only(top: 10, bottom: 6),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 12, 10),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE0F2FE),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(widget.icon, color: const Color(0xFF0284C7), size: 20),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      widget.title,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+            ),
+            if (widget.onPickCalendar != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: InkWell(
+                  onTap: widget.onPickCalendar,
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0F9FF),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFBAE6FD)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.calendar_month_rounded, size: 18, color: Color(0xFF0284C7)),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            AppTranslations.pick(
+                              lang,
+                              en: 'Pick any date from calendar',
+                              mr: 'कॅलेंडरमधून तारीख निवडा',
+                              hi: 'कैलेंडर से कोई भी तिथि चुनें',
+                            ),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF0284C7),
+                            ),
+                          ),
+                        ),
+                        const Icon(Icons.chevron_right_rounded, size: 20, color: Color(0xFF0284C7)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: TextField(
+                controller: _searchCtrl,
+                onChanged: (_) => setState(() {}),
+                onSubmitted: (val) {
+                  final clean = val.trim();
+                  widget.onSelect(clean.isEmpty ? null : clean);
+                },
+                style: const TextStyle(fontSize: 13.5),
+                decoration: InputDecoration(
+                  hintText: widget.hintText,
+                  prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF94A3B8)),
+                  suffixIcon: _searchCtrl.text.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.clear_rounded, size: 16),
+                          onPressed: () {
+                            _searchCtrl.clear();
+                            setState(() {});
+                          },
+                        )
+                      : null,
+                  filled: true,
+                  fillColor: const Color(0xFFF8FAFC),
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                  ),
+                ),
+              ),
+            ),
+            const Divider(height: 1, color: Color(0xFFE2E8F0)),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                padding: EdgeInsets.fromLTRB(12, 8, 12, MediaQuery.of(context).viewInsets.bottom + 16),
+                children: [
+                  ListTile(
+                    dense: true,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    leading: Icon(
+                      Icons.all_inclusive_rounded,
+                      size: 18,
+                      color: widget.initialValue.isEmpty ? const Color(0xFF0284C7) : const Color(0xFF64748B),
+                    ),
+                    title: Text(
+                      widget.allLabel,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: widget.initialValue.isEmpty ? FontWeight.w700 : FontWeight.w500,
+                        color: widget.initialValue.isEmpty ? const Color(0xFF0284C7) : const Color(0xFF1E293B),
+                      ),
+                    ),
+                    trailing: widget.initialValue.isEmpty
+                        ? const Icon(Icons.check_rounded, color: Color(0xFF0284C7), size: 18)
+                        : null,
+                    onTap: () => widget.onSelect(null),
+                  ),
+                  if (_searchCtrl.text.trim().isNotEmpty)
+                    ListTile(
+                      dense: true,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      leading: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF0284C7)),
+                      title: Text(
+                        '${AppTranslations.pick(lang, en: 'Filter by:', mr: 'नुसार गाळा:', hi: 'फ़िल्टर करें:')} "${_searchCtrl.text.trim()}"',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF0284C7),
+                        ),
+                      ),
+                      onTap: () => widget.onSelect(_searchCtrl.text.trim()),
+                    ),
+                  const Divider(height: 8, thickness: 0.5, color: Color(0xFFE2E8F0)),
+                  if (matches.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Center(
+                        child: Text(
+                          widget.emptyLabel,
+                          style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                        ),
+                      ),
+                    )
+                  else
+                    ...matches.map((item) {
+                      final isSelected = widget.initialValue == item;
+                      return ListTile(
+                        dense: true,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        leading: Icon(
+                          widget.itemIcon,
+                          size: 18,
+                          color: isSelected ? const Color(0xFF0284C7) : const Color(0xFF64748B),
+                        ),
+                        title: Text(
+                          widget.optionDisplay(item),
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                            color: isSelected ? const Color(0xFF0284C7) : const Color(0xFF1E293B),
+                          ),
+                        ),
+                        trailing: isSelected
+                            ? const Icon(Icons.check_rounded, color: Color(0xFF0284C7), size: 18)
+                            : null,
+                        onTap: () => widget.onSelect(item),
+                      );
+                    }),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

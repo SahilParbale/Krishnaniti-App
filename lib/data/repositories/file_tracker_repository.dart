@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/services/supabase_service.dart';
@@ -16,6 +17,32 @@ class FileTrackerRepository {
   // ─────────────────────────────────────────────────────────────
   // Fetch All File Trackers (Table: work_trackers)
   // ─────────────────────────────────────────────────────────────
+  @visibleForTesting
+  static List<WorkTrackerModel> filterFileTrackers(
+    List<WorkTrackerModel> items, {
+    String? status,
+    String? search,
+  }) {
+    var list = items;
+    if (status != null && status != 'All' && status.trim().isNotEmpty) {
+      final st = status.trim().toLowerCase();
+      list = list
+          .where((item) => item.currentStatus.trim().toLowerCase() == st)
+          .toList();
+    }
+    if (search != null && search.trim().isNotEmpty) {
+      final term = search.trim().toLowerCase();
+      list = list.where((item) {
+        return item.title.toLowerCase().contains(term) ||
+            item.subject.toLowerCase().contains(term) ||
+            item.inwardNumber.toLowerCase().contains(term) ||
+            item.outwardNumber.toLowerCase().contains(term) ||
+            item.department.toLowerCase().contains(term);
+      }).toList();
+    }
+    return list;
+  }
+
   Future<List<WorkTrackerModel>> getFileTrackers({
     String? status,
     String? search,
@@ -25,10 +52,6 @@ class FileTrackerRepository {
 
       if (_tenantId != null && _tenantId!.isNotEmpty) {
         query = query.eq('tenant_id', _tenantId!);
-      }
-
-      if (status != null && status != 'All' && status.isNotEmpty) {
-        query = query.eq('current_status', status);
       }
 
       final cacheKey = 'file_tracker_${_tenantId ?? 'default'}';
@@ -45,18 +68,7 @@ class FileTrackerRepository {
           .map((item) => WorkTrackerModel.fromJson(item as Map<String, dynamic>))
           .toList();
 
-      if (search != null && search.trim().isNotEmpty) {
-        final term = search.trim().toLowerCase();
-        return list.where((item) {
-          return item.title.toLowerCase().contains(term) ||
-              item.subject.toLowerCase().contains(term) ||
-              item.inwardNumber.toLowerCase().contains(term) ||
-              item.outwardNumber.toLowerCase().contains(term) ||
-              item.department.toLowerCase().contains(term);
-        }).toList();
-      }
-
-      return list;
+      return filterFileTrackers(list, status: status, search: search);
     } catch (_) {
       return [];
     }

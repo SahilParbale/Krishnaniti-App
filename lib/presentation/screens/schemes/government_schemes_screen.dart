@@ -163,7 +163,8 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
 
   // Filtered Schemes Logic matching Nagarsevak-Managment SchemeList.tsx
   List<SchemeModel> get _filteredSchemes {
-    final query = _searchCtrl.text.trim().toLowerCase();
+    final lang = ref.read(appLanguageProvider);
+    final query = AppTranslations.normalizeAsciiDigits(_searchCtrl.text.trim()).toLowerCase();
 
     return _schemes.where((s) {
       // 1. Smart Matcher filter
@@ -173,11 +174,16 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
 
       // 2. Search query
       if (query.isNotEmpty) {
-        final nameMatch = s.name.toLowerCase().contains(query);
-        final descMatch = s.description.toLowerCase().contains(query);
-        final benMatch = s.benefits.toLowerCase().contains(query);
-        final eligMatch = s.eligibility.toLowerCase().contains(query);
-        final catMatch = s.category.toLowerCase().contains(query);
+        final nameMatch = AppTranslations.normalizeAsciiDigits(s.name).toLowerCase().contains(query) ||
+            AppTranslations.normalizeAsciiDigits(s.localizedNameFor(lang)).toLowerCase().contains(query);
+        final descMatch = AppTranslations.normalizeAsciiDigits(s.description).toLowerCase().contains(query) ||
+            AppTranslations.normalizeAsciiDigits(s.localizedDescriptionFor(lang)).toLowerCase().contains(query);
+        final benMatch = AppTranslations.normalizeAsciiDigits(s.benefits).toLowerCase().contains(query) ||
+            AppTranslations.normalizeAsciiDigits(s.localizedBenefitsFor(lang)).toLowerCase().contains(query);
+        final eligMatch = AppTranslations.normalizeAsciiDigits(s.eligibility).toLowerCase().contains(query) ||
+            AppTranslations.normalizeAsciiDigits(s.localizedEligibilityFor(lang)).toLowerCase().contains(query);
+        final catMatch = s.category.toLowerCase().contains(query) ||
+            _categoryLabel(s.category, lang).toLowerCase().contains(query);
         if (!nameMatch && !descMatch && !benMatch && !eligMatch && !catMatch) {
           return false;
         }
@@ -207,9 +213,10 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
     }).toList();
   }
 
-  // Filtered Applications Logic
+  // Filtered Applications Logic matching Nagarsevak-Managment SchemeBeneficiaryList.tsx
   List<SchemeApplicationModel> get _filteredApplications {
-    final query = _appSearchCtrl.text.trim().toLowerCase();
+    final lang = ref.read(appLanguageProvider);
+    final query = AppTranslations.normalizeAsciiDigits(_appSearchCtrl.text.trim()).toLowerCase();
 
     return _applications.where((app) {
       if (_applicationStatusFilter != 'All') {
@@ -219,10 +226,21 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
       }
 
       if (query.isNotEmpty) {
-        final nameMatch = app.applicantName.toLowerCase().contains(query);
-        final mobileMatch = app.mobile.contains(query);
-        final addressMatch = app.address.toLowerCase().contains(query);
-        final schemeMatch = app.schemeName?.toLowerCase().contains(query) ?? false;
+        final nameLoc = DynamicTranslationService.getCachedTranslation(
+          app.applicantName,
+          lang,
+          isName: true,
+        );
+        final schemeLoc = app.schemeName != null
+            ? DynamicTranslationService.getCachedTranslation(app.schemeName!, lang)
+            : null;
+        final nameMatch = AppTranslations.normalizeAsciiDigits(app.applicantName).toLowerCase().contains(query) ||
+            (nameLoc != null && AppTranslations.normalizeAsciiDigits(nameLoc).toLowerCase().contains(query));
+        final mobileMatch = AppTranslations.normalizeAsciiDigits(app.mobile).contains(query);
+        final addressMatch = AppTranslations.normalizeAsciiDigits(app.address).toLowerCase().contains(query);
+        final schemeMatch = (app.schemeName != null &&
+                AppTranslations.normalizeAsciiDigits(app.schemeName!).toLowerCase().contains(query)) ||
+            (schemeLoc != null && AppTranslations.normalizeAsciiDigits(schemeLoc).toLowerCase().contains(query));
         if (!nameMatch && !mobileMatch && !addressMatch && !schemeMatch) {
           return false;
         }
@@ -1050,27 +1068,32 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
               )
             : Column(
                 children: [
-                  // 1) PRIMARY TABS: Schemes vs Applications
+                  // 1) PRIMARY TABS: Segmented Pill Control matching LettersScreen
                   Container(
                     color: Colors.white,
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            _buildPrimaryTab(
-                              id: 'schemes',
-                              label: AppTranslations.pick(lang, en: 'Schemes', mr: 'शासकीय योजना', hi: 'सरकारी योजनाएं'),
-                              isActive: _activeTab == 'schemes',
-                            ),
-                            _buildPrimaryTab(
-                              id: 'applications',
-                              label: AppTranslations.pick(lang, en: 'Applications', mr: 'लाभार्थी व अर्ज', hi: 'लाभार्थी व आवेदन'),
-                              isActive: _activeTab == 'applications',
-                            ),
-                          ],
-                        ),
-                        const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-                      ],
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          _buildPrimaryTab(
+                            id: 'schemes',
+                            icon: Icons.account_balance_rounded,
+                            label: AppTranslations.pick(lang, en: 'Schemes', mr: 'शासकीय योजना', hi: 'सरकारी योजनाएं'),
+                            isActive: _activeTab == 'schemes',
+                          ),
+                          _buildPrimaryTab(
+                            id: 'applications',
+                            icon: Icons.assignment_ind_rounded,
+                            label: AppTranslations.pick(lang, en: 'Applications', mr: 'लाभार्थी व अर्ज', hi: 'लाभार्थी व आवेदन'),
+                            isActive: _activeTab == 'applications',
+                          ),
+                        ],
+                      ),
                     ),
                   ),
 
@@ -1086,12 +1109,12 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
             ? FloatingActionButton.extended(
                 backgroundColor: const Color(0xFF0284C7),
                 foregroundColor: Colors.white,
-                elevation: 3,
+                elevation: 4,
                 onPressed: _showAddSchemeSheet,
-                icon: const Icon(Icons.add_rounded, size: 22),
+                icon: const Icon(Icons.add_rounded, size: 20),
                 label: Text(
                   AppTranslations.pick(lang, en: 'Add Scheme', mr: 'नवीन योजना', hi: 'नई योजना'),
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
                 ),
               )
             : null,
@@ -1099,9 +1122,10 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
     );
   }
 
-  // Primary Tab Bar item
+  // Primary Segmented Tab Bar item matching LettersScreen
   Widget _buildPrimaryTab({
     required String id,
+    required IconData icon,
     required String label,
     required bool isActive,
   }) {
@@ -1109,28 +1133,159 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
       child: InkWell(
         onTap: () => setState(() {
           _activeTab = id;
-          _schemesLimit = 20; _appsLimit = 20;
+          _schemesLimit = 20;
+          _appsLimit = 20;
         }),
+        borderRadius: BorderRadius.circular(9),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 14),
+          padding: const EdgeInsets.symmetric(vertical: 9),
           decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: isActive ? const Color(0xFF0284C7) : Colors.transparent,
-                width: 2.5,
-              ),
-            ),
+            color: isActive ? Colors.white : Colors.transparent,
+            borderRadius: BorderRadius.circular(9),
+            boxShadow: isActive
+                ? const [
+                    BoxShadow(
+                      color: Color(0x0A000000),
+                      blurRadius: 4,
+                      offset: Offset(0, 1),
+                    ),
+                  ]
+                : null,
           ),
           alignment: Alignment.center,
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 14.5,
-              fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
-              color: isActive ? const Color(0xFF0284C7) : const Color(0xFF64748B),
-            ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: isActive ? const Color(0xFF0284C7) : const Color(0xFF64748B),
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
+                    color: isActive ? const Color(0xFF0284C7) : const Color(0xFF64748B),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildSearchField({
+    required TextEditingController controller,
+    required String hintText,
+    required VoidCallback onChanged,
+    required VoidCallback onClear,
+  }) {
+    return Container(
+      height: 40,
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: TextField(
+        controller: controller,
+        onChanged: (_) => onChanged(),
+        style: const TextStyle(fontSize: 13),
+        decoration: InputDecoration(
+          hintText: hintText,
+          hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12.5),
+          prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF94A3B8), size: 18),
+          suffixIcon: controller.text.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 16, color: Color(0xFF64748B)),
+                  padding: EdgeInsets.zero,
+                  onPressed: onClear,
+                )
+              : null,
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(vertical: 9),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActiveFilterChip({
+    required String label,
+    required VoidCallback onDelete,
+  }) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(8, 3, 4, 3),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFCBD5E1)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+          ),
+          const SizedBox(width: 4),
+          GestureDetector(
+            onTap: onDelete,
+            child: const Icon(Icons.cancel_rounded, size: 14, color: Color(0xFF64748B)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyListState({
+    required String lang,
+    required IconData icon,
+    required String message,
+    required bool hasActiveFilters,
+    required VoidCallback onResetFilters,
+  }) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: const BoxDecoration(
+              color: Color(0xFFF1F5F9),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 36, color: const Color(0xFF94A3B8)),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            message,
+            style: const TextStyle(color: Color(0xFF64748B), fontSize: 14, fontWeight: FontWeight.w600),
+          ),
+          if (hasActiveFilters) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: onResetFilters,
+              icon: const Icon(Icons.filter_alt_off_rounded, size: 16),
+              label: Text(
+                AppTranslations.pick(lang, en: 'Reset All Filters', mr: 'सर्व फिल्टर्स रीसेट करा', hi: 'सभी फ़िल्टर रीसेट करें'),
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF0284C7),
+                side: const BorderSide(color: Color(0xFF0284C7)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -1139,58 +1294,35 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
   // SCHEMES TAB VIEW
   // -------------------------------------------------------------
   Widget _buildSchemesView(String lang, List<SchemeModel> displayedSchemes) {
+    final hasActiveFilters =
+        _selectedCategory != 'All' || _matchedSchemeIds != null || _searchCtrl.text.trim().isNotEmpty;
+
     return Column(
       children: [
-        // Search & Smart Filter bar
+        // Search & Smart Filter bar matching LettersScreen
         Container(
           color: Colors.white,
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Search field + Actions
+              // Row 1: Search field + Smart Matcher + PDF
               Row(
                 children: [
                   Expanded(
-                    child: Container(
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(12),
+                    child: _buildSearchField(
+                      controller: _searchCtrl,
+                      hintText: AppTranslations.pick(
+                        lang,
+                        en: 'Search schemes, benefits, eligibility...',
+                        mr: 'योजना, लाभ किंवा पात्रता शोधा...',
+                        hi: 'योजना, लाभ या पात्रता खोजें...',
                       ),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.search_rounded, color: Color(0xFF94A3B8), size: 20),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: TextField(
-                              controller: _searchCtrl,
-                              onChanged: (_) => setState(() => _schemesLimit = 20),
-                              style: const TextStyle(fontSize: 14, color: Color(0xFF0F172A)),
-                              decoration: InputDecoration(
-                                hintText: AppTranslations.pick(
-                                  lang,
-                                  en: 'Search schemes, benefits, eligibility...',
-                                  mr: 'योजना, लाभ किंवा पात्रता शोधा...',
-                                  hi: 'योजना, लाभ या पात्रता खोजें...',
-                                ),
-                                hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                                border: InputBorder.none,
-                                isDense: true,
-                                contentPadding: EdgeInsets.zero,
-                              ),
-                            ),
-                          ),
-                          if (_searchCtrl.text.isNotEmpty)
-                            GestureDetector(
-                              onTap: () {
-                                _searchCtrl.clear();
-                                setState(() => _schemesLimit = 20);
-                              },
-                              child: const Icon(Icons.cancel, color: Color(0xFF94A3B8), size: 18),
-                            ),
-                        ],
-                      ),
+                      onChanged: () => setState(() => _schemesLimit = 20),
+                      onClear: () {
+                        _searchCtrl.clear();
+                        setState(() => _schemesLimit = 20);
+                      },
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -1200,18 +1332,20 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                       onTap: _showSmartMatcherModal,
                       borderRadius: BorderRadius.circular(10),
                       child: Container(
-                        height: 44,
+                        height: 40,
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF0F9FF),
+                          color: _matchedSchemeIds != null ? const Color(0xFFE0F2FE) : const Color(0xFFF8FAFC),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFFBAE6FD)),
+                          border: Border.all(
+                            color: _matchedSchemeIds != null ? const Color(0xFF0284C7) : const Color(0xFFE2E8F0),
+                          ),
                         ),
-                        child: const Icon(Icons.auto_awesome_rounded, size: 20, color: Color(0xFF0284C7)),
+                        child: const Icon(Icons.auto_awesome_rounded, size: 19, color: Color(0xFF0284C7)),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 8),
                   AppPdfButton.icon(
                     tooltip: AppTranslations.pick(lang, en: 'Download Report', mr: 'अहवाल डाउनलोड करा', hi: 'रिपोर्ट डाउनलोड करें'),
                     onPressed: () {
@@ -1226,9 +1360,9 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                 ],
               ),
 
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
 
-              // Categories Horizontal Scroll
+              // Row 2: Categories Horizontal Scroll
               SizedBox(
                 height: 36,
                 child: ListView.separated(
@@ -1243,28 +1377,29 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                         ? cat['labelMr'] as String
                         : (lang == 'hi' ? cat['labelHi'] as String : cat['labelEn'] as String);
 
-                    return GestureDetector(
+                    return InkWell(
                       onTap: () => setState(() {
                         _selectedCategory = catId;
-                        _schemesLimit = 20; _appsLimit = 20;
+                        _schemesLimit = 20;
+                        _appsLimit = 20;
                       }),
+                      borderRadius: BorderRadius.circular(10),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
-                          color: isSel ? const Color(0xFF0284C7) : Colors.white,
-                          borderRadius: BorderRadius.circular(20),
+                          color: isSel ? const Color(0xFFE0F2FE) : const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: isSel ? const Color(0xFF0284C7) : const Color(0xFFCBD5E1),
-                            width: 1.2,
+                            color: isSel ? const Color(0xFF0284C7) : const Color(0xFFE2E8F0),
                           ),
                         ),
                         child: Center(
                           child: Text(
                             label,
                             style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
-                              color: isSel ? Colors.white : const Color(0xFF334155),
+                              fontSize: 12,
+                              fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
+                              color: isSel ? const Color(0xFF0284C7) : const Color(0xFF475569),
                             ),
                           ),
                         ),
@@ -1274,45 +1409,44 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                 ),
               ),
 
-              // Matched filter reset banner (if Smart Matcher is active)
-              if (_matchedSchemeIds != null) ...[
+              // Active Filter Chips / Clear All Row matching LettersScreen
+              if (_selectedCategory != 'All' || _matchedSchemeIds != null) ...[
                 const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF0FDF4),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFBBF7D0)),
-                  ),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.auto_awesome_rounded, color: Color(0xFF16A34A), size: 16),
-                          const SizedBox(width: 6),
-                          Text(
-                            AppTranslations.formatDigits(
-                              AppTranslations.pick(
-                                lang,
-                                en: 'Smart Filter Active (${displayedSchemes.length} schemes)',
-                                mr: 'मॅचर फिल्टर सक्रिय (${displayedSchemes.length} योजना)',
-                                hi: 'स्मार्ट फ़िल्टर सक्रिय (${displayedSchemes.length} योजनाएं)',
-                              ),
-                              lang,
-                            ),
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF16A34A)),
-                          ),
-                        ],
-                      ),
+                      if (_selectedCategory != 'All')
+                        _buildActiveFilterChip(
+                          label: '${AppTranslations.pick(lang, en: 'Category: ', mr: 'श्रेणी: ', hi: 'श्रेणी: ')}${_categoryLabel(_selectedCategory, lang)}',
+                          onDelete: () => setState(() {
+                            _selectedCategory = 'All';
+                            _schemesLimit = 20;
+                          }),
+                        ),
+                      if (_matchedSchemeIds != null) ...[
+                        if (_selectedCategory != 'All') const SizedBox(width: 6),
+                        _buildActiveFilterChip(
+                          label: AppTranslations.pick(lang, en: 'Smart Filter Active', mr: 'मॅचर फिल्टर सक्रिय', hi: 'स्मार्ट फ़िल्टर सक्रिय'),
+                          onDelete: () => setState(() {
+                            _matchedSchemeIds = null;
+                            _schemesLimit = 20;
+                          }),
+                        ),
+                      ],
+                      const SizedBox(width: 8),
                       GestureDetector(
-                        onTap: () => setState(() {
-                          _matchedSchemeIds = null;
-                          _schemesLimit = 20; _appsLimit = 20;
-                        }),
+                        onTap: () {
+                          _searchCtrl.clear();
+                          setState(() {
+                            _selectedCategory = 'All';
+                            _matchedSchemeIds = null;
+                            _schemesLimit = 20;
+                          });
+                        },
                         child: Text(
-                          AppTranslations.pick(lang, en: 'Reset', mr: 'रीसेट', hi: 'रीसेट'),
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFFDC2626)),
+                          AppTranslations.pick(lang, en: 'Clear all', mr: 'सर्व साफ करा', hi: 'सभी साफ़ करें'),
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFDC2626)),
                         ),
                       ),
                     ],
@@ -1328,60 +1462,52 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
         // Schemes List
         Expanded(
           child: displayedSchemes.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.account_balance_outlined, size: 54, color: Color(0xFF94A3B8)),
-                      const SizedBox(height: 12),
-                      Text(
-                        AppTranslations.pick(
-                          lang,
-                          en: 'No schemes match your filter',
-                          mr: 'कोणतीही योजना आढळली नाही',
-                          hi: 'फ़िल्टर से मेल खाती कोई योजना नहीं मिली',
-                        ),
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
-                      ),
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: () {
-                          _searchCtrl.clear();
-                          setState(() {
-                            _selectedCategory = 'All';
-                            _matchedSchemeIds = null;
-                            _schemesLimit = 20; _appsLimit = 20;
-                          });
-                        },
-                        child: Text(
-                          AppTranslations.pick(lang, en: 'Reset All Filters', mr: 'सर्व फिल्टर्स रीसेट करा', hi: 'सभी फ़िल्टर रीसेट करें'),
-                        ),
-                      ),
-                    ],
+              ? _buildEmptyListState(
+                  lang: lang,
+                  icon: Icons.account_balance_outlined,
+                  message: AppTranslations.pick(
+                    lang,
+                    en: 'No schemes match your filter',
+                    mr: 'कोणतीही योजना आढळली नाही',
+                    hi: 'फ़िल्टर से मेल खाती कोई योजना नहीं मिली',
                   ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: _visibleSchemes.length + (displayedSchemes.isNotEmpty ? 1 : 0),
-                  itemBuilder: (ctx, idx) {
-                    if (idx == _visibleSchemes.length) {
-                      return AppLoadMoreFooter(
-                        currentCount: _visibleSchemes.length,
-                        totalCount: displayedSchemes.length,
-                        pageSize: 20,
-                        onLoadMore: () {
-                          setState(() => _schemesLimit += 20);
-                        },
-                        label: AppTranslations.pick(lang, en: 'schemes', mr: 'योजना', hi: 'योजनाएं'),
-                        isMarathi: lang == 'mr',
-                      );
-                    }
-                    final scheme = _visibleSchemes[idx];
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _buildSchemeCard(lang, scheme),
-                    );
+                  hasActiveFilters: hasActiveFilters,
+                  onResetFilters: () {
+                    _searchCtrl.clear();
+                    setState(() {
+                      _selectedCategory = 'All';
+                      _matchedSchemeIds = null;
+                      _schemesLimit = 20;
+                      _appsLimit = 20;
+                    });
                   },
+                )
+              : RefreshIndicator(
+                  onRefresh: _loadData,
+                  color: const Color(0xFF0284C7),
+                  child: ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 80),
+                    itemCount: _visibleSchemes.length + (displayedSchemes.isNotEmpty ? 1 : 0),
+                    itemBuilder: (ctx, idx) {
+                      if (idx == _visibleSchemes.length) {
+                        return AppLoadMoreFooter(
+                          currentCount: _visibleSchemes.length,
+                          totalCount: displayedSchemes.length,
+                          pageSize: 20,
+                          onLoadMore: () {
+                            setState(() => _schemesLimit += 20);
+                          },
+                          label: AppTranslations.pick(lang, en: 'schemes', mr: 'योजना', hi: 'योजनाएं'),
+                          isMarathi: lang == 'mr',
+                        );
+                      }
+                      final scheme = _visibleSchemes[idx];
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _buildSchemeCard(lang, scheme),
+                      );
+                    },
+                  ),
                 ),
         ),
       ],
@@ -1389,202 +1515,250 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
   }
 
   Widget _buildSchemeCard(String lang, SchemeModel scheme) {
-    return InkWell(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => SchemeDetailScreen(
-              scheme: scheme,
-              onSchemeUpdated: _loadData,
-            ),
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x04000000),
+            blurRadius: 6,
+            offset: Offset(0, 2),
           ),
-        );
-      },
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Top row: Icon + Category Badge + Action Arrow
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: scheme.bgColor,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: scheme.color.withValues(alpha: 0.3)),
-                  ),
-                  child: Icon(scheme.icon, color: scheme.color, size: 24),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: scheme.color.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: AppTranslatedText(
-                          _categoryLabel(scheme.category, lang).toUpperCase(),
-                          targetLanguage: lang,
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                            color: scheme.color,
-                          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Left Accent Color Bar matching LetterCard
+              Container(width: 4.5, color: scheme.color),
+
+              Expanded(
+                child: InkWell(
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => SchemeDetailScreen(
+                          scheme: scheme,
+                          onSchemeUpdated: _loadData,
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      AppTranslatedText(
-                        scheme.localizedNameFor(lang),
-                        targetLanguage: lang,
-                        style: const TextStyle(
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF0F172A),
-                          height: 1.25,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Color(0xFF94A3B8)),
-              ],
-            ),
-
-            const SizedBox(height: 10),
-
-            // Description
-            AppTranslatedText(
-              scheme.localizedDescriptionFor(lang),
-              targetLanguage: lang,
-              style: const TextStyle(
-                fontSize: 12.5,
-                color: Color(0xFF64748B),
-                height: 1.4,
-              ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-
-            const SizedBox(height: 12),
-
-            // Benefits highlight pill
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF0FDF4),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFFDCFCE7)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.stars_rounded, color: Color(0xFF16A34A), size: 16),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: AppTranslatedText(
-                      scheme.localizedBenefitsFor(lang),
-                      targetLanguage: lang,
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF15803D)),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 12),
-            const Divider(height: 1, color: Color(0xFFF1F5F9)),
-            const SizedBox(height: 10),
-
-            // Card Action Buttons
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF64748B),
-                    side: const BorderSide(color: Color(0xFFCBD5E1)),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                  onPressed: () {
-                    SchemeReportGenerator.generateAndPrintSingleSchemeFlyer(
-                      scheme: scheme,
-                      isMarathi: lang == 'mr',
-                      lang: lang,
                     );
                   },
-                  icon: const Icon(Icons.download_rounded, size: 15),
-                  label: Text(AppTranslations.pick(lang, en: 'Flyer', mr: 'पत्रक', hi: 'विवरणिका'), style: const TextStyle(fontSize: 12)),
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0284C7),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    minimumSize: Size.zero,
-                    elevation: 0,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                  onPressed: () {
-                    showModalBottomSheet(
-                      context: context,
-                      isScrollControlled: true,
-                      backgroundColor: Colors.transparent,
-                      builder: (_) => SchemeApplicationSheet(
-                        scheme: scheme,
-                        onApplied: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                AppTranslations.pick(
-                                  lang,
-                                  en: 'Application submitted successfully',
-                                  mr: 'अर्ज यशस्वीरित्या सादर झाला',
-                                  hi: 'आवेदन सफलतापूर्वक जमा हो गया',
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Top Row: Category Pill & Scheme Icon Badge
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Flexible(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: scheme.color.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: AppTranslatedText(
+                                  _categoryLabel(scheme.category, lang),
+                                  targetLanguage: lang,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: scheme.color,
+                                  ),
                                 ),
                               ),
-                              backgroundColor: const Color(0xFF16A34A),
                             ),
-                          );
-                          _loadData();
-                        },
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.assignment_ind_rounded, size: 15),
-                  label: Text(AppTranslations.pick(lang, en: 'Apply', mr: 'अर्ज करा', hi: 'आवेदन करें'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.all(5),
+                              decoration: BoxDecoration(
+                                color: scheme.bgColor,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Icon(scheme.icon, color: scheme.color, size: 16),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 8),
+
+                        // Scheme Title
+                        AppTranslatedText(
+                          scheme.localizedNameFor(lang),
+                          targetLanguage: lang,
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF0F172A),
+                            height: 1.25,
+                          ),
+                        ),
+
+                        const SizedBox(height: 6),
+
+                        // Description
+                        AppTranslatedText(
+                          scheme.localizedDescriptionFor(lang),
+                          targetLanguage: lang,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: Color(0xFF64748B),
+                            height: 1.35,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+
+                        const SizedBox(height: 8),
+
+                        // Benefits line
+                        Row(
+                          children: [
+                            const Icon(Icons.stars_rounded, size: 14, color: Color(0xFF16A34A)),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: AppTranslatedText(
+                                scheme.localizedBenefitsFor(lang),
+                                targetLanguage: lang,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF15803D),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 10),
+                        const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
+                        const SizedBox(height: 8),
+
+                        // Footer Row matching LetterCard
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            InkWell(
+                              onTap: () {
+                                SchemeReportGenerator.generateAndPrintSingleSchemeFlyer(
+                                  scheme: scheme,
+                                  isMarathi: lang == 'mr',
+                                  lang: lang,
+                                );
+                              },
+                              borderRadius: BorderRadius.circular(6),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF8FAFC),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.download_rounded, size: 13, color: Color(0xFF64748B)),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      AppTranslations.pick(lang, en: 'Flyer', mr: 'पत्रक', hi: 'विवरणिका'),
+                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF475569)),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                InkWell(
+                                  onTap: () {
+                                    showModalBottomSheet(
+                                      context: context,
+                                      isScrollControlled: true,
+                                      backgroundColor: Colors.transparent,
+                                      builder: (_) => SchemeApplicationSheet(
+                                        scheme: scheme,
+                                        onApplied: () {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                AppTranslations.pick(
+                                                  lang,
+                                                  en: 'Application submitted successfully',
+                                                  mr: 'अर्ज यशस्वीरित्या सादर झाला',
+                                                  hi: 'आवेदन सफलतापूर्वक जमा हो गया',
+                                                ),
+                                              ),
+                                              backgroundColor: const Color(0xFF16A34A),
+                                            ),
+                                          );
+                                          _loadData();
+                                        },
+                                      ),
+                                    );
+                                  },
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF0284C7),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.assignment_ind_rounded, size: 13, color: Colors.white),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          AppTranslations.pick(lang, en: 'Apply', mr: 'अर्ज करा', hi: 'आवेदन करें'),
+                                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF8FAFC),
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        AppTranslations.getDetails(lang),
+                                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF0284C7)),
+                                      ),
+                                      const SizedBox(width: 2),
+                                      const Icon(Icons.chevron_right_rounded, size: 13, color: Color(0xFF0284C7)),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1593,54 +1767,48 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
   // -------------------------------------------------------------
   // APPLICATIONS / BENEFICIARIES TAB VIEW
   // -------------------------------------------------------------
+  Color _appLeftBorderColor(String status) {
+    switch (status.toLowerCase()) {
+      case 'approved':
+        return const Color(0xFF16A34A);
+      case 'rejected':
+        return const Color(0xFFDC2626);
+      case 'pending':
+        return const Color(0xFFEAB308);
+      default:
+        return const Color(0xFFCBD5E1);
+    }
+  }
+
   Widget _buildApplicationsView(String lang, List<SchemeApplicationModel> displayedApps) {
+    final hasActiveFilters = _applicationStatusFilter != 'All' || _appSearchCtrl.text.trim().isNotEmpty;
+
     return Column(
       children: [
-        // Applications Search & Status Filter
+        // Applications Search & Status Filter matching LettersScreen
         Container(
           color: Colors.white,
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Search + Actions
+              // Row 1: Search + PDF Report
               Row(
                 children: [
                   Expanded(
-                    child: Container(
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(12),
+                    child: _buildSearchField(
+                      controller: _appSearchCtrl,
+                      hintText: AppTranslations.pick(
+                        lang,
+                        en: 'Search applicant name, mobile, address...',
+                        mr: 'नागरिक किंवा मोबाईल शोधा...',
+                        hi: 'आवेदक या मोबाइल खोजें...',
                       ),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.search_rounded, color: Color(0xFF94A3B8), size: 20),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: TextField(
-                              controller: _appSearchCtrl,
-                              onChanged: (_) => setState(() => _appsLimit = 20),
-                              style: const TextStyle(fontSize: 14, color: Color(0xFF0F172A)),
-                              decoration: InputDecoration(
-                                hintText: AppTranslations.pick(lang, en: 'Search applicant name, mobile, address...', mr: 'नागरिक किंवा मोबाईल शोधा...', hi: 'आवेदक या मोबाइल खोजें...'),
-                                hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                                border: InputBorder.none,
-                                isDense: true,
-                                contentPadding: EdgeInsets.zero,
-                              ),
-                            ),
-                          ),
-                          if (_appSearchCtrl.text.isNotEmpty)
-                            GestureDetector(
-                              onTap: () {
-                                _appSearchCtrl.clear();
-                                setState(() => _appsLimit = 20);
-                              },
-                              child: const Icon(Icons.cancel, color: Color(0xFF94A3B8), size: 18),
-                            ),
-                        ],
-                      ),
+                      onChanged: () => setState(() => _appsLimit = 20),
+                      onClear: () {
+                        _appSearchCtrl.clear();
+                        setState(() => _appsLimit = 20);
+                      },
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -1657,20 +1825,52 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                 ],
               ),
 
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
 
-              // Status Filter Pills
+              // Row 2: Status Filter Pills (no counts, Letters-themed)
               Row(
                 children: [
-                  _buildStatusPill('All', AppTranslations.pick(lang, en: 'All', mr: 'सर्व', hi: 'सभी'), _applications.length, lang),
+                  _buildStatusPill('All', AppTranslations.pick(lang, en: 'All', mr: 'सर्व', hi: 'सभी')),
                   const SizedBox(width: 8),
-                  _buildStatusPill('Pending', AppTranslations.getStatus('Pending', lang), _applications.where((a) => a.isPending).length, lang),
+                  _buildStatusPill('Pending', AppTranslations.getStatus('Pending', lang)),
                   const SizedBox(width: 8),
-                  _buildStatusPill('Approved', AppTranslations.getStatus('Approved', lang), _applications.where((a) => a.isApproved).length, lang),
+                  _buildStatusPill('Approved', AppTranslations.getStatus('Approved', lang)),
                   const SizedBox(width: 8),
-                  _buildStatusPill('Rejected', AppTranslations.getStatus('Rejected', lang), _applications.where((a) => a.isRejected).length, lang),
+                  _buildStatusPill('Rejected', AppTranslations.getStatus('Rejected', lang)),
                 ],
               ),
+
+              if (_applicationStatusFilter != 'All') ...[
+                const SizedBox(height: 8),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _buildActiveFilterChip(
+                        label: '${AppTranslations.pick(lang, en: 'Status: ', mr: 'स्थिती: ', hi: 'स्थिति: ')}${AppTranslations.getStatus(_applicationStatusFilter, lang)}',
+                        onDelete: () => setState(() {
+                          _applicationStatusFilter = 'All';
+                          _appsLimit = 20;
+                        }),
+                      ),
+                      const SizedBox(width: 8),
+                      GestureDetector(
+                        onTap: () {
+                          _appSearchCtrl.clear();
+                          setState(() {
+                            _applicationStatusFilter = 'All';
+                            _appsLimit = 20;
+                          });
+                        },
+                        child: Text(
+                          AppTranslations.pick(lang, en: 'Clear all', mr: 'सर्व साफ करा', hi: 'सभी साफ़ करें'),
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFDC2626)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -1680,72 +1880,80 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
         // Applications List
         Expanded(
           child: displayedApps.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.assignment_outlined, size: 54, color: Color(0xFF94A3B8)),
-                      const SizedBox(height: 12),
-                      Text(
-                        AppTranslations.pick(lang, en: 'No applications found', mr: 'कोणतेही अर्ज आढळले नाहीत', hi: 'कोई आवेदन नहीं मिला'),
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
-                      ),
-                    ],
-                  ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: _visibleApplications.length + (displayedApps.isNotEmpty ? 1 : 0),
-                  itemBuilder: (ctx, idx) {
-                    if (idx == _visibleApplications.length) {
-                      return AppLoadMoreFooter(
-                        currentCount: _visibleApplications.length,
-                        totalCount: displayedApps.length,
-                        pageSize: 20,
-                        onLoadMore: () {
-                          setState(() => _appsLimit += 20);
-                        },
-                        label: AppTranslations.pick(lang, en: 'applications', mr: 'अर्ज', hi: 'आवेदन'),
-                        isMarathi: lang == 'mr',
-                      );
-                    }
-                    final app = _visibleApplications[idx];
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _buildApplicationCard(lang, app),
-                    );
+              ? _buildEmptyListState(
+                  lang: lang,
+                  icon: Icons.assignment_outlined,
+                  message: AppTranslations.pick(lang, en: 'No applications found', mr: 'कोणतेही अर्ज आढळले नाहीत', hi: 'कोई आवेदन नहीं मिला'),
+                  hasActiveFilters: hasActiveFilters,
+                  onResetFilters: () {
+                    _appSearchCtrl.clear();
+                    setState(() {
+                      _applicationStatusFilter = 'All';
+                      _appsLimit = 20;
+                    });
                   },
+                )
+              : RefreshIndicator(
+                  onRefresh: _loadData,
+                  color: const Color(0xFF0284C7),
+                  child: ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+                    itemCount: _visibleApplications.length + (displayedApps.isNotEmpty ? 1 : 0),
+                    itemBuilder: (ctx, idx) {
+                      if (idx == _visibleApplications.length) {
+                        return AppLoadMoreFooter(
+                          currentCount: _visibleApplications.length,
+                          totalCount: displayedApps.length,
+                          pageSize: 20,
+                          onLoadMore: () {
+                            setState(() => _appsLimit += 20);
+                          },
+                          label: AppTranslations.pick(lang, en: 'applications', mr: 'अर्ज', hi: 'आवेदन'),
+                          isMarathi: lang == 'mr',
+                        );
+                      }
+                      final app = _visibleApplications[idx];
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _buildApplicationCard(lang, app),
+                      );
+                    },
+                  ),
                 ),
         ),
       ],
     );
   }
 
-  Widget _buildStatusPill(String id, String label, int count, String lang) {
+  Widget _buildStatusPill(String id, String label) {
     final isSel = _applicationStatusFilter.toLowerCase() == id.toLowerCase();
     return Expanded(
-      child: GestureDetector(
+      child: InkWell(
         onTap: () => setState(() {
           _applicationStatusFilter = id;
-          _schemesLimit = 20; _appsLimit = 20;
+          _schemesLimit = 20;
+          _appsLimit = 20;
         }),
+        borderRadius: BorderRadius.circular(10),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 7),
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 4),
           decoration: BoxDecoration(
-            color: isSel ? const Color(0xFF0284C7) : Colors.white,
+            color: isSel ? const Color(0xFFE0F2FE) : const Color(0xFFF8FAFC),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: isSel ? const Color(0xFF0284C7) : const Color(0xFFCBD5E1),
-              width: 1.2,
+              color: isSel ? const Color(0xFF0284C7) : const Color(0xFFE2E8F0),
             ),
           ),
           child: Center(
             child: Text(
-              AppTranslations.formatDigits('$label ($count)', lang),
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 11.5,
-                fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
-                color: isSel ? Colors.white : const Color(0xFF334155),
+                fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
+                color: isSel ? const Color(0xFF0284C7) : const Color(0xFF475569),
               ),
             ),
           ),
@@ -1762,222 +1970,282 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
+        boxShadow: const [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
+            color: Color(0x04000000),
+            blurRadius: 6,
+            offset: Offset(0, 2),
           ),
         ],
       ),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Applicant Name & Status Badge
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.start,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // Left Accent Color Bar matching LetterCard
+              Container(width: 4.5, color: _appLeftBorderColor(app.status)),
+
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AppTranslatedText(
-                      app.applicantName,
-                      isName: true,
-                      targetLanguage: lang,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF0F172A),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Top Row: Scheme Tag Pill & Status Badge
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFE0F2FE),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: AppTranslatedText(
+                                app.schemeName ?? schemeFallback,
+                                targetLanguage: lang,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF0369A1),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: app.statusBgColor,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              AppTranslations.getStatus(app.status, lang),
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                color: app.statusColor,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 3),
-                    AppTranslatedText(
-                      app.schemeName ?? schemeFallback,
-                      targetLanguage: lang,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF0284C7),
+
+                      const SizedBox(height: 8),
+
+                      // Applicant Name
+                      AppTranslatedText(
+                        app.applicantName,
+                        isName: true,
+                        targetLanguage: lang,
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0F172A),
+                          height: 1.25,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: app.statusBgColor,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  AppTranslations.getStatus(app.status, lang).toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: app.statusColor,
+
+                      const SizedBox(height: 6),
+
+                      // Mobile & Address
+                      Row(
+                        children: [
+                          const Icon(Icons.phone_outlined, size: 13.5, color: Color(0xFF64748B)),
+                          const SizedBox(width: 4),
+                          Text(
+                            AppTranslations.formatDigits(app.mobile, lang),
+                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                          ),
+                          if (app.address.trim().isNotEmpty) ...[
+                            const SizedBox(width: 10),
+                            const Icon(Icons.location_on_outlined, size: 13, color: Color(0xFF94A3B8)),
+                            const SizedBox(width: 2),
+                            Expanded(
+                              child: AppTranslatedText(
+                                app.address,
+                                targetLanguage: lang,
+                                style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+
+                      if (app.benefit != null && app.benefit!.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF0FDF4),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFDCFCE7)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.stars_rounded, color: Color(0xFF16A34A), size: 14),
+                              const SizedBox(width: 5),
+                              Text(
+                                AppTranslations.pick(lang, en: 'Benefit:', mr: 'लाभ:', hi: 'लाभ:'),
+                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: AppTranslatedText(
+                                  app.benefit!,
+                                  targetLanguage: lang,
+                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+
+                      if (app.rejectionReason != null && app.rejectionReason!.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFFECACA)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.error_outline_rounded, color: Color(0xFFDC2626), size: 14),
+                              const SizedBox(width: 5),
+                              Text(
+                                AppTranslations.pick(lang, en: 'Reason:', mr: 'कारण:', hi: 'कारण:'),
+                                style: const TextStyle(fontSize: 11.5, color: Color(0xFFB91C1C), fontWeight: FontWeight.w600),
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: AppTranslatedText(
+                                  app.rejectionReason!,
+                                  targetLanguage: lang,
+                                  style: const TextStyle(fontSize: 11.5, color: Color(0xFFB91C1C)),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+
+                      const SizedBox(height: 10),
+                      const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
+                      const SizedBox(height: 8),
+
+                      // Footer Row matching LetterCard
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              InkWell(
+                                onTap: () => _makePhoneCall(app.mobile),
+                                borderRadius: BorderRadius.circular(6),
+                                child: Container(
+                                  padding: const EdgeInsets.all(5),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF8FAFC),
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                                  ),
+                                  child: const Icon(Icons.call_rounded, size: 14, color: Color(0xFF0284C7)),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              InkWell(
+                                onTap: () => _openWhatsApp(app.mobile, app.applicantName, app.schemeName),
+                                borderRadius: BorderRadius.circular(6),
+                                child: Container(
+                                  padding: const EdgeInsets.all(5),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFECFDF5),
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: const Color(0xFF6EE7B7)),
+                                  ),
+                                  child: const Icon(Icons.chat_rounded, size: 14, color: Color(0xFF059669)),
+                                ),
+                              ),
+                            ],
+                          ),
+                          Flexible(
+                            child: Wrap(
+                              alignment: WrapAlignment.end,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 6,
+                              runSpacing: 4,
+                              children: [
+                                InkWell(
+                                  onTap: () => _deleteApplication(app.id),
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFEF2F2),
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(color: const Color(0xFFFECACA)),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.delete_outline_rounded, size: 13, color: Color(0xFFDC2626)),
+                                        const SizedBox(width: 3),
+                                        Text(
+                                          AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएँ'),
+                                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFFDC2626)),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                InkWell(
+                                  onTap: () => _showApplicationStatusSheet(app),
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF8FAFC),
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          AppTranslations.pick(lang, en: 'Update Status', mr: 'स्थिती बदला', hi: 'स्थिति बदलें'),
+                                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF0284C7)),
+                                        ),
+                                        const SizedBox(width: 2),
+                                        const Icon(Icons.chevron_right_rounded, size: 13, color: Color(0xFF0284C7)),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ),
             ],
           ),
-
-          const SizedBox(height: 10),
-
-          // Address & Mobile
-          Row(
-            children: [
-              const Icon(Icons.location_on_outlined, size: 15, color: Color(0xFF64748B)),
-              const SizedBox(width: 4),
-              Expanded(
-                child: AppTranslatedText(
-                  app.address,
-                  targetLanguage: lang,
-                  style: const TextStyle(fontSize: 12.5, color: Color(0xFF475569)),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 6),
-
-          Row(
-            children: [
-              const Icon(Icons.phone_outlined, size: 15, color: Color(0xFF64748B)),
-              const SizedBox(width: 4),
-              Text(
-                AppTranslations.formatDigits(app.mobile, lang),
-                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-              ),
-              const Spacer(),
-              // Quick Call
-              InkWell(
-                onTap: () => _makePhoneCall(app.mobile),
-                borderRadius: BorderRadius.circular(8),
-                child: Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(Icons.call_rounded, size: 16, color: Color(0xFF0284C7)),
-                ),
-              ),
-              const SizedBox(width: 6),
-              // Quick WhatsApp
-              InkWell(
-                onTap: () => _openWhatsApp(app.mobile, app.applicantName, app.schemeName),
-                borderRadius: BorderRadius.circular(8),
-                child: Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFDCFCE7),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(Icons.chat_bubble_outline_rounded, size: 16, color: Color(0xFF16A34A)),
-                ),
-              ),
-            ],
-          ),
-
-          if (app.benefit != null && app.benefit!.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF0FDF4),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFFDCFCE7)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.stars_rounded, color: Color(0xFF16A34A), size: 15),
-                  const SizedBox(width: 6),
-                  Text(
-                    AppTranslations.pick(lang, en: 'Benefit:', mr: 'लाभ:', hi: 'लाभ:'),
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
-                  ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: AppTranslatedText(
-                      app.benefit!,
-                      targetLanguage: lang,
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-
-          if (app.rejectionReason != null && app.rejectionReason!.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFEF2F2),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFFFECACA)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.error_outline_rounded, color: Color(0xFFDC2626), size: 15),
-                  const SizedBox(width: 6),
-                  Text(
-                    AppTranslations.pick(lang, en: 'Reason:', mr: 'कारण:', hi: 'कारण:'),
-                    style: const TextStyle(fontSize: 12, color: Color(0xFFB91C1C), fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: AppTranslatedText(
-                      app.rejectionReason!,
-                      targetLanguage: lang,
-                      style: const TextStyle(fontSize: 12, color: Color(0xFFB91C1C)),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-
-          const SizedBox(height: 12),
-          const Divider(height: 1, color: Color(0xFFF1F5F9)),
-          const SizedBox(height: 8),
-
-          // Action row
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: const Color(0xFFDC2626)),
-                onPressed: () => _deleteApplication(app.id),
-                icon: const Icon(Icons.delete_outline_rounded, size: 16),
-                label: Text(AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएँ'), style: const TextStyle(fontSize: 12)),
-              ),
-              const SizedBox(width: 8),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0284C7),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                  minimumSize: Size.zero,
-                  elevation: 0,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                ),
-                onPressed: () => _showApplicationStatusSheet(app),
-                icon: const Icon(Icons.edit_note_rounded, size: 16),
-                label: Text(AppTranslations.pick(lang, en: 'Update Status', mr: 'स्थिती बदला', hi: 'स्थिति बदलें'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-              ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }

@@ -60,6 +60,81 @@ class VotersRepository {
     };
   }
 
+  PostgrestFilterBuilder<List<Map<String, dynamic>>> _applyVoterFilters(
+    PostgrestFilterBuilder<List<Map<String, dynamic>>> dbQuery, {
+    String? query,
+    String? boothFilter,
+    String? favourFilter,
+    String? genderFilter,
+    String? ageRangeFilter,
+    String? addressFilter,
+    String? houseNoFilter,
+    String? casteFilter,
+    bool isFriendOnly = false,
+  }) {
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
+      dbQuery = dbQuery.eq('tenant_id', _tenantId!);
+    }
+
+    if (boothFilter != null && boothFilter.isNotEmpty && boothFilter != 'All') {
+      final b = boothFilter.trim();
+      dbQuery = dbQuery.or('part_no.eq.$b,part_no.ilike.%$b%');
+    }
+
+    if (favourFilter != null && favourFilter.isNotEmpty && favourFilter != 'All') {
+      final fLower = favourFilter.trim().toLowerCase();
+      if (fLower == 'swing' || fLower == 'doubtful') {
+        dbQuery = dbQuery.or('favour.eq.Swing,favour.eq.Doubtful');
+      } else {
+        dbQuery = dbQuery.eq('favour', favourFilter);
+      }
+    }
+
+    if (genderFilter != null && genderFilter.isNotEmpty && genderFilter != 'All') {
+      dbQuery = dbQuery.eq('gender', genderFilter);
+    }
+
+    if (isFriendOnly) {
+      dbQuery = dbQuery.eq('is_friend_relative', true);
+    }
+
+    if (ageRangeFilter != null && ageRangeFilter.isNotEmpty && ageRangeFilter != 'All') {
+      if (ageRangeFilter == '18-25') {
+        dbQuery = dbQuery.gte('age', 18).lte('age', 25);
+      } else if (ageRangeFilter == '26-40') {
+        dbQuery = dbQuery.gte('age', 26).lte('age', 40);
+      } else if (ageRangeFilter == '41-60') {
+        dbQuery = dbQuery.gte('age', 41).lte('age', 60);
+      } else if (ageRangeFilter == '60+') {
+        dbQuery = dbQuery.gt('age', 60);
+      }
+    }
+
+    if (addressFilter != null && addressFilter.trim().isNotEmpty && addressFilter != 'All') {
+      final a = addressFilter.trim();
+      dbQuery = dbQuery.or('address_english.ilike.%$a%,address_marathi.ilike.%$a%');
+    }
+
+    if (houseNoFilter != null && houseNoFilter.trim().isNotEmpty && houseNoFilter != 'All') {
+      final h = AppTranslations.normalizeAsciiDigits(houseNoFilter.trim());
+      dbQuery = dbQuery.or('house_no.eq.$h,house_no.ilike.%$h%');
+    }
+
+    if (casteFilter != null && casteFilter.trim().isNotEmpty && casteFilter != 'All') {
+      final c = casteFilter.trim();
+      dbQuery = dbQuery.ilike('caste', '%$c%');
+    }
+
+    if (query != null && query.trim().isNotEmpty) {
+      final q = query.trim();
+      dbQuery = dbQuery.or(
+        'name_marathi.ilike.%$q%,name_english.ilike.%$q%,epic_no.ilike.%$q%,mobile.ilike.%$q%,address_english.ilike.%$q%,address_marathi.ilike.%$q%',
+      );
+    }
+
+    return dbQuery;
+  }
+
   Future<List<VoterModel>> getVoters({
     int page = 0,
     int pageSize = 30,
@@ -71,46 +146,15 @@ class VotersRepository {
     bool isFriendOnly = false,
   }) async {
     try {
-      var dbQuery = _client.from('voters').select('*');
-
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        dbQuery = dbQuery.eq('tenant_id', _tenantId!);
-      }
-
-      if (boothFilter != null && boothFilter.isNotEmpty && boothFilter != 'All') {
-        dbQuery = dbQuery.or('part_no.eq.$boothFilter,part_no.ilike.%$boothFilter%');
-      }
-
-      if (favourFilter != null && favourFilter.isNotEmpty && favourFilter != 'All') {
-        dbQuery = dbQuery.eq('favour', favourFilter);
-      }
-
-      if (genderFilter != null && genderFilter.isNotEmpty && genderFilter != 'All') {
-        dbQuery = dbQuery.eq('gender', genderFilter);
-      }
-
-      if (isFriendOnly) {
-        dbQuery = dbQuery.eq('is_friend_relative', true);
-      }
-
-      if (ageRangeFilter != null && ageRangeFilter.isNotEmpty && ageRangeFilter != 'All') {
-        if (ageRangeFilter == '18-25') {
-          dbQuery = dbQuery.gte('age', 18).lte('age', 25);
-        } else if (ageRangeFilter == '26-40') {
-          dbQuery = dbQuery.gte('age', 26).lte('age', 40);
-        } else if (ageRangeFilter == '41-60') {
-          dbQuery = dbQuery.gte('age', 41).lte('age', 60);
-        } else if (ageRangeFilter == '60+') {
-          dbQuery = dbQuery.gt('age', 60);
-        }
-      }
-
-      if (query != null && query.trim().isNotEmpty) {
-        final q = query.trim();
-        dbQuery = dbQuery.or(
-          'name_marathi.ilike.%$q%,name_english.ilike.%$q%,epic_no.ilike.%$q%,mobile.ilike.%$q%',
-        );
-      }
+      final dbQuery = _applyVoterFilters(
+        _client.from('voters').select('*'),
+        query: query,
+        boothFilter: boothFilter,
+        favourFilter: favourFilter,
+        genderFilter: genderFilter,
+        ageRangeFilter: ageRangeFilter,
+        isFriendOnly: isFriendOnly,
+      );
 
       final start = page * pageSize;
       final end = start + pageSize - 1;
@@ -141,58 +185,18 @@ class VotersRepository {
     bool isFriendOnly = false,
   }) async {
     try {
-      var dbQuery = _client.from('voters').select('*');
-
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        dbQuery = dbQuery.eq('tenant_id', _tenantId!);
-      }
-
-      if (boothFilter != null && boothFilter.isNotEmpty && boothFilter != 'All') {
-        dbQuery = dbQuery.or('part_no.eq.$boothFilter,part_no.ilike.%$boothFilter%');
-      }
-
-      if (favourFilter != null && favourFilter.isNotEmpty && favourFilter != 'All') {
-        dbQuery = dbQuery.eq('favour', favourFilter);
-      }
-
-      if (genderFilter != null && genderFilter.isNotEmpty && genderFilter != 'All') {
-        dbQuery = dbQuery.eq('gender', genderFilter);
-      }
-
-      if (isFriendOnly) {
-        dbQuery = dbQuery.eq('is_friend_relative', true);
-      }
-
-      if (ageRangeFilter != null && ageRangeFilter.isNotEmpty && ageRangeFilter != 'All') {
-        if (ageRangeFilter == '18-25') {
-          dbQuery = dbQuery.gte('age', 18).lte('age', 25);
-        } else if (ageRangeFilter == '26-40') {
-          dbQuery = dbQuery.gte('age', 26).lte('age', 40);
-        } else if (ageRangeFilter == '41-60') {
-          dbQuery = dbQuery.gte('age', 41).lte('age', 60);
-        } else if (ageRangeFilter == '60+') {
-          dbQuery = dbQuery.gt('age', 60);
-        }
-      }
-
-      if (addressFilter != null && addressFilter.trim().isNotEmpty && addressFilter != 'All') {
-        dbQuery = dbQuery.ilike('address', '%${addressFilter.trim()}%');
-      }
-
-      if (houseNoFilter != null && houseNoFilter.trim().isNotEmpty && houseNoFilter != 'All') {
-        dbQuery = dbQuery.or('house_no.eq.${houseNoFilter.trim()},house_no.ilike.%${houseNoFilter.trim()}%');
-      }
-
-      if (casteFilter != null && casteFilter.trim().isNotEmpty && casteFilter != 'All') {
-        dbQuery = dbQuery.ilike('caste', '%${casteFilter.trim()}%');
-      }
-
-      if (query != null && query.trim().isNotEmpty) {
-        final q = query.trim();
-        dbQuery = dbQuery.or(
-          'name_marathi.ilike.%$q%,name_english.ilike.%$q%,epic_no.ilike.%$q%,mobile.ilike.%$q%',
-        );
-      }
+      final dbQuery = _applyVoterFilters(
+        _client.from('voters').select('*'),
+        query: query,
+        boothFilter: boothFilter,
+        favourFilter: favourFilter,
+        genderFilter: genderFilter,
+        ageRangeFilter: ageRangeFilter,
+        addressFilter: addressFilter,
+        houseNoFilter: houseNoFilter,
+        casteFilter: casteFilter,
+        isFriendOnly: isFriendOnly,
+      );
 
       final zeroBasedPage = page > 0 ? page - 1 : 0;
       final start = zeroBasedPage * pageSize;
@@ -305,7 +309,7 @@ class VotersRepository {
         if (f == 'favourable') fav++;
         if (f == 'against') against++;
         if (f == 'neutral') neutral++;
-        if (f == 'swing') swing++;
+        if (f == 'swing' || f == 'doubtful') swing++;
         if (item['is_friend_relative'] == true) friends++;
         final b = (item['part_no'] ?? item['booth'])?.toString();
         if (b != null && b.isNotEmpty) booths.add(b);

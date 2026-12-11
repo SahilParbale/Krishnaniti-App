@@ -3,20 +3,24 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_config.dart';
 import '../../../core/services/supabase_service.dart';
+import '../../../core/services/ward_setup_service.dart';
 import '../../../data/models/complaint_model.dart';
 import '../../../data/repositories/complaints_repository.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/navigation_provider.dart';
+import '../../providers/tenant_provider.dart';
+import 'complaint_form_constants.dart';
 import 'new_complaint_bottom_sheet.dart';
 import 'complaint_detail_screen.dart';
 import '../../navigation/app_drawer.dart';
-import '../../widgets/app_dropdown.dart';
+import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
@@ -38,13 +42,18 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
   bool get wantKeepAlive => true;
 
   // Primary Tabs matching Nagarsevak-Managment: 'Complaints' | 'Personal Help'
-  String _activeTab = 'Complaints'; 
+  String _activeTab = 'Complaints';
 
   // Status Filter: 'All', 'Pending', 'Assigned', 'InProgress', 'Resolved'
   String _selectedStatus = 'All';
 
-  // Area / Ward Filter
-  String _selectedArea = 'All';
+  // Hierarchical / Searchable Area Filter matching Web AreaSearchFilter.tsx
+  String _areaQuery = '';
+  String? _selectedSector;
+  String? _selectedSociety;
+
+  // Date Filter matching Web ComplaintList.tsx ('yyyy-MM-dd' or free text)
+  String _dateQuery = '';
 
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
@@ -133,33 +142,113 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
     }
   }
 
-  // Get active dataset based on selected Tab
+  // Get active dataset matching Web ComplaintList.tsx lines 376-382
   List<ComplaintModel> get _currentList {
-    return _activeTab == 'Complaints' ? _areaComplaints : _personalRequests;
+    if (_activeTab == 'Complaints') {
+      return _areaComplaints.where((c) {
+        final t = c.category.trim().toLowerCase();
+        return t != 'personal help' && t != 'help' && t != 'selfidentified';
+      }).toList();
+    }
+    final helpFromComplaints = _areaComplaints.where((c) {
+      final t = c.category.trim().toLowerCase();
+      return t == 'personal help' || t == 'help';
+    });
+    final merged = <ComplaintModel>[..._personalRequests, ...helpFromComplaints];
+    merged.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return merged;
   }
 
-  // Filtered complaints based on search, area, and status filter
+  static String _stripSerialNumber(String value) {
+    return value.replaceFirst(RegExp(r'^\d+\s*-\s*'), '').trim();
+  }
+
+  bool get _hasActiveFilters =>
+      _selectedStatus != 'All' ||
+      _areaQuery.isNotEmpty ||
+      _selectedSector != null ||
+      _selectedSociety != null ||
+      _dateQuery.isNotEmpty ||
+      _searchQuery.isNotEmpty;
+
+  void _clearAllFilters() {
+    _searchController.clear();
+    setState(() {
+      _selectedStatus = 'All';
+      _areaQuery = '';
+      _selectedSector = null;
+      _selectedSociety = null;
+      _dateQuery = '';
+      _searchQuery = '';
+      _displayedLimit = 20;
+    });
+  }
+
+  bool _matchesAreaFilter(ComplaintModel c) {
+    final areaLower = (c.area ?? '').toLowerCase();
+    final locationLower = (c.location ?? '').toLowerCase();
+
+    if (_selectedSociety != null && _selectedSociety!.isNotEmpty) {
+      final cleanSoc = _stripSerialNumber(_selectedSociety!).toLowerCase();
+      final rawSoc = _selectedSociety!.toLowerCase();
+      final socMatch = areaLower.contains(cleanSoc) ||
+          areaLower.contains(rawSoc) ||
+          locationLower.contains(cleanSoc) ||
+          locationLower.contains(rawSoc);
+      if (_selectedSector != null && _selectedSector!.isNotEmpty) {
+        final secLower = _selectedSector!.toLowerCase();
+        final secMatch = locationLower.contains(secLower) || areaLower.contains(secLower);
+        return socMatch && secMatch;
+      }
+      return socMatch;
+    }
+
+    if (_selectedSector != null && _selectedSector!.isNotEmpty) {
+      final secLower = _selectedSector!.toLowerCase();
+      return locationLower.contains(secLower) || areaLower.contains(secLower);
+    }
+
+    if (_areaQuery.trim().isNotEmpty) {
+      final q = _areaQuery.trim().toLowerCase();
+      return areaLower.contains(q) || locationLower.contains(q);
+    }
+
+    return true;
+  }
+
+  bool _matchesDateFilter(ComplaintModel c, String lang) {
+    if (_dateQuery.trim().isEmpty) return true;
+    final isoDay = DateFormat('yyyy-MM-dd').format(c.createdAt);
+    final q = _dateQuery.trim();
+    if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(q)) {
+      return isoDay == q;
+    }
+    final normQ = AppTranslations.normalizeAsciiDigits(q).toLowerCase();
+    final enDisplay = DateFormat('MMM d, yyyy').format(c.createdAt).toLowerCase();
+    final locDisplay = AppTranslations.normalizeAsciiDigits(
+      AppTranslations.formatDate(c.createdAt, lang, pattern: 'MMM d, yyyy'),
+    ).toLowerCase();
+    return enDisplay.contains(normQ) || locDisplay.contains(normQ) || isoDay.contains(normQ);
+  }
+
+  // Filtered complaints matching Web ComplaintList.tsx lines 328-385
   List<ComplaintModel> get _filteredComplaints {
+    final lang = ref.read(appLanguageProvider);
     return _currentList.where((c) {
-      // 1. Status Filter
+      // 1. Strict Status Filter (matching Web line 373)
       if (_selectedStatus != 'All') {
-        if (_selectedStatus == 'InProgress') {
-          if (c.status.toLowerCase() != 'inprogress' && c.status.toLowerCase() != 'assigned') {
-            return false;
-          }
-        } else if (c.status.toLowerCase() != _selectedStatus.toLowerCase()) {
+        if (c.status.toLowerCase() != _selectedStatus.toLowerCase()) {
           return false;
         }
       }
 
-      // 2. Area Filter
-      if (_selectedArea != 'All') {
-        final matchesArea = (c.area != null && c.area!.toLowerCase().contains(_selectedArea.toLowerCase())) ||
-            (c.location != null && c.location!.toLowerCase().contains(_selectedArea.toLowerCase()));
-        if (!matchesArea) return false;
-      }
+      // 2. Area / Sector / Society Filter
+      if (!_matchesAreaFilter(c)) return false;
 
-      // 3. Search Query
+      // 3. Date Filter
+      if (!_matchesDateFilter(c, lang)) return false;
+
+      // 4. General Search Query
       if (_searchQuery.isNotEmpty) {
         final q = AppTranslations.normalizeAsciiDigits(_searchQuery).toLowerCase();
         final matchesQuery = c.id.toLowerCase().contains(q) ||
@@ -168,7 +257,8 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
             c.category.toLowerCase().contains(q) ||
             (c.citizenName != null && c.citizenName!.toLowerCase().contains(q)) ||
             (c.citizenMobile != null && AppTranslations.normalizeAsciiDigits(c.citizenMobile!).contains(q)) ||
-            (c.area != null && c.area!.toLowerCase().contains(q));
+            (c.area != null && c.area!.toLowerCase().contains(q)) ||
+            (c.location != null && c.location!.toLowerCase().contains(q));
         if (!matchesQuery) return false;
       }
 
@@ -179,15 +269,543 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
   List<ComplaintModel> get _visibleComplaints =>
       _filteredComplaints.take(_displayedLimit).toList();
 
-  // Available unique areas for dropdown
-  List<String> get _availableAreas {
-    final areas = <String>{'All'};
+  // Unique areas for non-Mamit tenants
+  List<String> get _uniqueNonEmptyAreas {
+    final areas = <String>{};
     for (final c in _currentList) {
       if (c.area != null && c.area!.trim().isNotEmpty) {
         areas.add(c.area!.trim());
+      } else if (c.location != null && c.location!.trim().isNotEmpty) {
+        areas.add(c.location!.trim());
       }
     }
-    return areas.toList();
+    final sorted = areas.toList()..sort();
+    return sorted;
+  }
+
+  // Unique Dates matching Web ComplaintList.tsx line 318
+  List<String> get _uniqueDates {
+    final dates = <String>{};
+    for (final c in _currentList) {
+      dates.add(DateFormat('yyyy-MM-dd').format(c.createdAt));
+    }
+    final sorted = dates.toList()..sort((a, b) => b.compareTo(a));
+    return sorted;
+  }
+
+  String _activeAreaLabel(String lang) {
+    if (_selectedSociety != null && _selectedSociety!.isNotEmpty) {
+      return _selectedSociety!;
+    }
+    if (_selectedSector != null && _selectedSector!.isNotEmpty) {
+      return AppTranslations.getAreaName(_selectedSector!, lang);
+    }
+    if (_areaQuery.trim().isNotEmpty) {
+      return _areaQuery.trim();
+    }
+    return AppTranslations.pick(lang, en: 'All Areas', mr: 'सर्व भाग', hi: 'सभी क्षेत्र');
+  }
+
+  String _activeDateLabel(String lang) {
+    if (_dateQuery.trim().isEmpty) {
+      return AppTranslations.pick(lang, en: 'Filter by Date', mr: 'दिनांक निवडा', hi: 'तिथि चुनें');
+    }
+    final parsed = DateTime.tryParse(_dateQuery.trim());
+    if (parsed != null) {
+      return AppTranslations.formatDate(parsed, lang, pattern: 'MMM d, yyyy');
+    }
+    return AppTranslations.formatDigits(_dateQuery.trim(), lang);
+  }
+
+  void _openAreaFilterSheet(String lang) {
+    final tenantName = ref.read(tenantProvider).tenant?.name ?? '';
+    final wardSetup = ref.read(wardSetupProvider);
+    final hasCustomSocieties = wardSetup.wardSocieties.isNotEmpty;
+    final isMamit = tenantName.toLowerCase().contains('mamit') ||
+        tenantName.isEmpty ||
+        hasCustomSocieties;
+
+    final List<String> sectors = hasCustomSocieties
+        ? wardSetup.wardNumbers
+        : kWardsList;
+    final Map<String, List<String>> societiesBySector = hasCustomSocieties
+        ? wardSetup.wardSocieties
+        : kSocietiesByWard;
+    final nonMamitAreas = <String>{..._uniqueNonEmptyAreas, ...wardSetup.wardAreas}.toList()..sort();
+
+    final searchCtrl = TextEditingController(
+      text: (_selectedSector == null && _selectedSociety == null) ? _areaQuery : '',
+    );
+    String? tempSector = _selectedSector;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final q = searchCtrl.text.trim().toLowerCase();
+          return Material(
+            color: Colors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            clipBehavior: Clip.antiAlias,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.78),
+              child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppModalHeader(
+                  icon: Icons.location_on_rounded,
+                  title: AppTranslations.pick(
+                    lang,
+                    en: 'Search Area / Ward',
+                    mr: 'भाग / प्रभाग निवडा',
+                    hi: 'क्षेत्र / वार्ड चुनें',
+                  ),
+                  subtitle: AppTranslations.pick(
+                    lang,
+                    en: isMamit ? 'Filter by sector or housing society' : 'Filter requests by area',
+                    mr: isMamit ? 'प्रभाग किंवा सोसायटीनुसार गाळा' : 'भागानुसार तक्रारी गाळा',
+                    hi: isMamit ? 'सेक्टर या सोसायटी के अनुसार फ़िल्टर करें' : 'क्षेत्र के अनुसार फ़िल्टर करें',
+                  ),
+                  onClose: () => Navigator.pop(ctx),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                  child: TextField(
+                    controller: searchCtrl,
+                    onChanged: (_) => setSheetState(() {}),
+                    decoration: appInputDecoration(
+                      hint: AppTranslations.pick(
+                        lang,
+                        en: 'Search Area / Ward...',
+                        mr: 'भाग / प्रभाग / सोसायटी शोधा...',
+                        hi: 'क्षेत्र / वार्ड / सोसायटी खोजें...',
+                      ),
+                      prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF64748B)),
+                      suffixIcon: searchCtrl.text.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.close_rounded, size: 16),
+                              onPressed: () {
+                                searchCtrl.clear();
+                                setSheetState(() {});
+                              },
+                            )
+                          : null,
+                    ),
+                  ),
+                ),
+                // Clear / All Areas option
+                ListTile(
+                  dense: true,
+                  leading: Icon(
+                    Icons.public_rounded,
+                    size: 18,
+                    color: (_selectedSector == null && _selectedSociety == null && _areaQuery.isEmpty)
+                        ? const Color(0xFF0284C7)
+                        : const Color(0xFF64748B),
+                  ),
+                  title: Text(
+                    AppTranslations.pick(lang, en: 'All Areas', mr: 'सर्व भाग', hi: 'सभी क्षेत्र'),
+                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                  ),
+                  trailing: (_selectedSector == null && _selectedSociety == null && _areaQuery.isEmpty)
+                      ? const Icon(Icons.check_rounded, size: 18, color: Color(0xFF0284C7))
+                      : null,
+                  onTap: () {
+                    setState(() {
+                      _areaQuery = '';
+                      _selectedSector = null;
+                      _selectedSociety = null;
+                      _displayedLimit = 20;
+                    });
+                    Navigator.pop(ctx);
+                  },
+                ),
+                const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                Flexible(
+                  child: !isMamit
+                      ? ListView(
+                          shrinkWrap: true,
+                          padding: const EdgeInsets.only(bottom: 16),
+                          children: [
+                            if (q.isNotEmpty)
+                              ListTile(
+                                dense: true,
+                                leading: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF0284C7)),
+                                title: Text(
+                                  '${AppTranslations.pick(lang, en: 'Search:', mr: 'शोधा:', hi: 'खोजें:')} "${searchCtrl.text.trim()}"',
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF0284C7)),
+                                ),
+                                onTap: () {
+                                  setState(() {
+                                    _areaQuery = searchCtrl.text.trim();
+                                    _selectedSector = null;
+                                    _selectedSociety = null;
+                                    _displayedLimit = 20;
+                                  });
+                                  Navigator.pop(ctx);
+                                },
+                              ),
+                            ...nonMamitAreas
+                                .where((a) => q.isEmpty || a.toLowerCase().contains(q) || AppTranslations.getAreaName(a, lang).toLowerCase().contains(q))
+                                .map((area) => ListTile(
+                                      dense: true,
+                                      title: Text(
+                                        AppTranslations.getAreaName(area, lang),
+                                        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500),
+                                      ),
+                                      trailing: _areaQuery == area
+                                          ? const Icon(Icons.check_rounded, size: 18, color: Color(0xFF0284C7))
+                                          : null,
+                                      onTap: () {
+                                        setState(() {
+                                          _areaQuery = area;
+                                          _selectedSector = null;
+                                          _selectedSociety = null;
+                                          _displayedLimit = 20;
+                                        });
+                                        Navigator.pop(ctx);
+                                      },
+                                    )),
+                          ],
+                        )
+                      : tempSector != null
+                          // Level 2: Sector Selected -> Show Back to All Sectors + Entire Sector + Societies
+                          ? Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  color: const Color(0xFFF8FAFC),
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  child: Row(
+                                    children: [
+                                      InkWell(
+                                        onTap: () => setSheetState(() => tempSector = null),
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              const Icon(Icons.arrow_back_rounded, size: 16, color: Color(0xFF0284C7)),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                AppTranslations.pick(lang, en: 'All Sectors', mr: 'सर्व प्रभाग', hi: 'सभी सेक्टर'),
+                                                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF0284C7)),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          AppTranslations.getAreaName(tempSector!, lang),
+                                          textAlign: TextAlign.right,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                                ListTile(
+                                  dense: true,
+                                  tileColor: _selectedSector == tempSector && _selectedSociety == null
+                                      ? const Color(0xFFF0F9FF)
+                                      : null,
+                                  title: Text(
+                                    AppTranslations.pick(
+                                      lang,
+                                      en: 'All ${tempSector!} (Entire Sector)',
+                                      mr: 'संपूर्ण ${AppTranslations.getAreaName(tempSector!, lang)}',
+                                      hi: 'संपूर्ण ${AppTranslations.getAreaName(tempSector!, lang)}',
+                                    ),
+                                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Color(0xFF0369A1)),
+                                  ),
+                                  trailing: (_selectedSector == tempSector && _selectedSociety == null)
+                                      ? const Icon(Icons.check_rounded, size: 18, color: Color(0xFF0284C7))
+                                      : null,
+                                  onTap: () {
+                                    setState(() {
+                                      _selectedSector = tempSector;
+                                      _selectedSociety = null;
+                                      _areaQuery = tempSector!;
+                                      _displayedLimit = 20;
+                                    });
+                                    Navigator.pop(ctx);
+                                  },
+                                ),
+                                const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                                Flexible(
+                                  child: ListView(
+                                    shrinkWrap: true,
+                                    padding: const EdgeInsets.only(bottom: 16),
+                                    children: (societiesBySector[tempSector] ?? const <String>[])
+                                        .asMap()
+                                        .entries
+                                        .map((e) => (
+                                              indexed: formatIndexedSocietyName(e.key + 1, e.value, lang),
+                                              raw: e.value,
+                                            ))
+                                        .where((s) =>
+                                            q.isEmpty ||
+                                            s.indexed.toLowerCase().contains(q) ||
+                                            s.raw.toLowerCase().contains(q))
+                                        .map((s) {
+                                      final isSel = _selectedSociety == s.indexed || _selectedSociety == s.raw;
+                                      return ListTile(
+                                        dense: true,
+                                        title: Text(
+                                          s.indexed,
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
+                                            color: isSel ? const Color(0xFF0284C7) : const Color(0xFF334155),
+                                          ),
+                                        ),
+                                        trailing: isSel
+                                            ? const Icon(Icons.check_rounded, size: 18, color: Color(0xFF0284C7))
+                                            : null,
+                                        onTap: () {
+                                          setState(() {
+                                            _selectedSector = tempSector;
+                                            _selectedSociety = s.indexed;
+                                            _areaQuery = s.indexed;
+                                            _displayedLimit = 20;
+                                          });
+                                          Navigator.pop(ctx);
+                                        },
+                                      );
+                                    }).toList(),
+                                  ),
+                                ),
+                              ],
+                            )
+                          // Level 1: Show Sectors + Free-Text Apply
+                          : ListView(
+                              shrinkWrap: true,
+                              padding: const EdgeInsets.only(bottom: 16),
+                              children: [
+                                if (q.isNotEmpty)
+                                  ListTile(
+                                    dense: true,
+                                    leading: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF0284C7)),
+                                    title: Text(
+                                      '${AppTranslations.pick(lang, en: 'Filter by:', mr: 'नुसार गाळा:', hi: 'फ़िल्टर करें:')} "${searchCtrl.text.trim()}"',
+                                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF0284C7)),
+                                    ),
+                                    onTap: () {
+                                      setState(() {
+                                        _areaQuery = searchCtrl.text.trim();
+                                        _selectedSector = null;
+                                        _selectedSociety = null;
+                                        _displayedLimit = 20;
+                                      });
+                                      Navigator.pop(ctx);
+                                    },
+                                  ),
+                                ...sectors
+                                    .where((sec) =>
+                                        q.isEmpty ||
+                                        sec.toLowerCase().contains(q) ||
+                                        AppTranslations.getAreaName(sec, lang).toLowerCase().contains(q))
+                                    .map((sector) {
+                                  final hasSocieties = (societiesBySector[sector]?.isNotEmpty ?? false);
+                                  final isSel = _selectedSector == sector && _selectedSociety == null;
+                                  return ListTile(
+                                    dense: true,
+                                    title: Text(
+                                      AppTranslations.getAreaName(sector, lang),
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
+                                        color: isSel ? const Color(0xFF0284C7) : const Color(0xFF0F172A),
+                                      ),
+                                    ),
+                                    trailing: hasSocieties
+                                        ? const Icon(Icons.chevron_right_rounded, size: 18, color: Color(0xFF94A3B8))
+                                        : (isSel ? const Icon(Icons.check_rounded, size: 18, color: Color(0xFF0284C7)) : null),
+                                    onTap: () {
+                                      if (hasSocieties) {
+                                        searchCtrl.clear();
+                                        setSheetState(() => tempSector = sector);
+                                      } else {
+                                        setState(() {
+                                          _selectedSector = sector;
+                                          _selectedSociety = null;
+                                          _areaQuery = sector;
+                                          _displayedLimit = 20;
+                                        });
+                                        Navigator.pop(ctx);
+                                      }
+                                    },
+                                  );
+                                }),
+                              ],
+                            ),
+                ),
+              ],
+            ),
+            ),
+          );
+        },
+      ),
+    ).whenComplete(searchCtrl.dispose);
+  }
+
+  void _openDateFilterSheet(String lang) {
+    final dates = _uniqueDates;
+    final searchCtrl = TextEditingController(
+      text: RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(_dateQuery) ? '' : _dateQuery,
+    );
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final q = AppTranslations.normalizeAsciiDigits(searchCtrl.text.trim()).toLowerCase();
+          return Material(
+            color: Colors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            clipBehavior: Clip.antiAlias,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.7),
+              child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppModalHeader(
+                  icon: Icons.calendar_month_rounded,
+                  title: AppTranslations.pick(
+                    lang,
+                    en: 'Filter by Date',
+                    mr: 'दिनांकानुसार गाळा',
+                    hi: 'तिथि के अनुसार फ़िल्टर करें',
+                  ),
+                  subtitle: AppTranslations.pick(
+                    lang,
+                    en: 'Select a date from recorded requests',
+                    mr: 'नोंदवलेल्या तक्रारींची तारीख निवडा',
+                    hi: 'दर्ज शिकायतों की तिथि चुनें',
+                  ),
+                  onClose: () => Navigator.pop(ctx),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                  child: TextField(
+                    controller: searchCtrl,
+                    onChanged: (_) => setSheetState(() {}),
+                    decoration: appInputDecoration(
+                      hint: AppTranslations.pick(
+                        lang,
+                        en: 'Filter by Date (e.g. Dec 10, 2026)...',
+                        mr: 'तारीख शोधा...',
+                        hi: 'तिथि खोजें...',
+                      ),
+                      prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF64748B)),
+                      suffixIcon: searchCtrl.text.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.close_rounded, size: 16),
+                              onPressed: () {
+                                searchCtrl.clear();
+                                setSheetState(() {});
+                              },
+                            )
+                          : null,
+                    ),
+                  ),
+                ),
+                ListTile(
+                  dense: true,
+                  leading: Icon(
+                    Icons.date_range_rounded,
+                    size: 18,
+                    color: _dateQuery.isEmpty ? const Color(0xFF0284C7) : const Color(0xFF64748B),
+                  ),
+                  title: Text(
+                    AppTranslations.pick(lang, en: 'All Dates', mr: 'सर्व तारखा', hi: 'सभी तिथियां'),
+                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                  ),
+                  trailing: _dateQuery.isEmpty
+                      ? const Icon(Icons.check_rounded, size: 18, color: Color(0xFF0284C7))
+                      : null,
+                  onTap: () {
+                    setState(() {
+                      _dateQuery = '';
+                      _displayedLimit = 20;
+                    });
+                    Navigator.pop(ctx);
+                  },
+                ),
+                const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                Flexible(
+                  child: dates.isEmpty
+                      ? Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            AppTranslations.pick(
+                              lang,
+                              en: 'No dates available',
+                              mr: 'कोणत्याही तारखा उपलब्ध नाहीत',
+                              hi: 'कोई तिथि उपलब्ध नहीं है',
+                            ),
+                            style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                          ),
+                        )
+                      : ListView(
+                          shrinkWrap: true,
+                          padding: const EdgeInsets.only(bottom: 16),
+                          children: dates.where((iso) {
+                            if (q.isEmpty) return true;
+                            final dt = DateTime.tryParse(iso);
+                            if (dt == null) return iso.contains(q);
+                            final enDisp = DateFormat('MMM d, yyyy').format(dt).toLowerCase();
+                            final locDisp = AppTranslations.normalizeAsciiDigits(
+                              AppTranslations.formatDate(dt, lang, pattern: 'MMM d, yyyy'),
+                            ).toLowerCase();
+                            return enDisp.contains(q) || locDisp.contains(q) || iso.contains(q);
+                          }).map((iso) {
+                            final dt = DateTime.tryParse(iso);
+                            final label = dt != null
+                                ? AppTranslations.formatDate(dt, lang, pattern: 'MMM d, yyyy')
+                                : AppTranslations.formatDigits(iso, lang);
+                            final isSel = _dateQuery == iso;
+                            return ListTile(
+                              dense: true,
+                              title: Text(
+                                label,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
+                                  color: isSel ? const Color(0xFF0284C7) : const Color(0xFF0F172A),
+                                ),
+                              ),
+                              trailing: isSel
+                                  ? const Icon(Icons.check_rounded, size: 18, color: Color(0xFF0284C7))
+                                  : null,
+                              onTap: () {
+                                setState(() {
+                                  _dateQuery = iso;
+                                  _displayedLimit = 20;
+                                });
+                                Navigator.pop(ctx);
+                              },
+                            );
+                          }).toList(),
+                        ),
+                ),
+              ],
+            ),
+            ),
+          );
+        },
+      ),
+    ).whenComplete(searchCtrl.dispose);
   }
 
   // Open Full Complaint Details Page matching ComplaintDetail.tsx
@@ -334,119 +952,129 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
               ),
             ),
 
-            // 2. Search and Area Filter Bar
+            // 2. Search, Area, Date & PDF Filter Bar (matching Web ComplaintList.tsx)
             Container(
               color: Colors.white,
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: Row(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: Column(
                 children: [
-                  // Search Box
-                  Expanded(
-                    child: Container(
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      child: TextField(
-                        controller: _searchController,
-                        onChanged: (val) => setState(() {
-                          _searchQuery = val.trim();
-                          _displayedLimit = 20;
-                        }),
-                        style: const TextStyle(fontSize: 13.5, color: Color(0xFF0F172A)),
-                        decoration: InputDecoration(
-                          hintText: AppTranslations.pick(
-                            lang,
-                            en: 'Search title, citizen, phone...',
-                            mr: 'तक्रार, नागरिक किंवा फोन शोधा...',
-                            hi: 'शिकायत, नागरिक या फोन खोजें...',
+                  Row(
+                    children: [
+                      // General Search Box
+                      Expanded(
+                        child: Container(
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
                           ),
-                          hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
-                          prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF94A3B8), size: 19),
-                          suffixIcon: _searchQuery.isNotEmpty
-                              ? IconButton(
-                                  icon: const Icon(Icons.close_rounded, size: 16, color: Color(0xFF64748B)),
-                                  onPressed: () {
-                                    _searchController.clear();
-                                    setState(() {
-                                      _searchQuery = '';
-                                      _displayedLimit = 20;
-                                    });
-                                  },
-                                )
-                              : null,
-                          border: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                          child: TextField(
+                            controller: _searchController,
+                            onChanged: (val) => setState(() {
+                              _searchQuery = val.trim();
+                              _displayedLimit = 20;
+                            }),
+                            style: const TextStyle(fontSize: 13.5, color: Color(0xFF0F172A)),
+                            decoration: InputDecoration(
+                              hintText: AppTranslations.pick(
+                                lang,
+                                en: 'Search title, citizen, phone...',
+                                mr: 'तक्रार, नागरिक किंवा फोन शोधा...',
+                                hi: 'शिकायत, नागरिक या फोन खोजें...',
+                              ),
+                              hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+                              prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF94A3B8), size: 19),
+                              suffixIcon: _searchQuery.isNotEmpty
+                                  ? IconButton(
+                                      icon: const Icon(Icons.close_rounded, size: 16, color: Color(0xFF64748B)),
+                                      onPressed: () {
+                                        _searchController.clear();
+                                        setState(() {
+                                          _searchQuery = '';
+                                          _displayedLimit = 20;
+                                        });
+                                      },
+                                    )
+                                  : null,
+                              border: InputBorder.none,
+                              contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
+                      const SizedBox(width: 8),
 
-                  // Area Filter Dropdown (Themed Component)
-                  AppDropdown<String>(
-                    title: AppTranslations.pick(lang, en: 'Filter by Area', mr: 'भाग निवडा', hi: 'क्षेत्र चुनें'),
-                    value: _selectedArea,
-                    height: 42,
-                    isExpanded: false,
-                    backgroundColor: _selectedArea == 'All' ? const Color(0xFFF8FAFC) : const Color(0xFFE0F2FE),
-                    borderColor: _selectedArea == 'All' ? const Color(0xFFCBD5E1) : const Color(0xFF0284C7),
-                    prefixIcon: Icon(
-                      Icons.location_on_outlined,
-                      size: 17,
-                      color: _selectedArea == 'All' ? const Color(0xFF64748B) : const Color(0xFF0284C7),
-                    ),
-                    items: _availableAreas.map((area) {
-                      return DropdownMenuItem<String>(
-                        value: area,
-                        child: Text(area == 'All'
-                            ? AppTranslations.pick(lang, en: 'All Areas', mr: 'सर्व भाग', hi: 'सभी क्षेत्र')
-                            : AppTranslations.getAreaName(area, lang)),
-                      );
-                    }).toList(),
-                    onChanged: (val) {
-                      if (val != null) {
-                        setState(() {
-                          _selectedArea = val;
-                          _displayedLimit = 20;
-                        });
-                      }
-                    },
+                      // Download Complaints PDF Report Button
+                      AppPdfButton.icon(
+                        tooltip: AppTranslations.getDownloadReport(lang),
+                        onPressed: () {
+                          ComplaintReportGenerator.generateAndPrintReport(
+                            complaints: filtered,
+                            statusFilter: _selectedStatus != 'All' ? _selectedStatus : null,
+                            areaFilter: _areaQuery.isNotEmpty ? _areaQuery : _selectedSector,
+                            title: _activeTab == 'Complaints'
+                                ? AppTranslations.pick(
+                                    lang,
+                                    en: 'Citizen Grievance & Complaints Register',
+                                    mr: 'नागरी तक्रारी व अडचणी रजिस्टर',
+                                    hi: 'नागरिक शिकायत रजिस्टर',
+                                  )
+                                : AppTranslations.pick(
+                                    lang,
+                                    en: 'Personal Assistance Requests Register',
+                                    mr: 'वैयक्तिक मदत व विनंत्या रजिस्टर',
+                                    hi: 'व्यक्तिगत सहायता अनुरोध रजिस्टर',
+                                  ),
+                            lang: lang,
+                          );
+                        },
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(height: 8),
 
-                  // Download Complaints PDF Report Button
-                  AppPdfButton.icon(
-                    tooltip: AppTranslations.getDownloadReport(lang),
-                    onPressed: () {
-                      ComplaintReportGenerator.generateAndPrintReport(
-                        complaints: filtered,
-                        statusFilter: _selectedStatus != 'All' ? _selectedStatus : null,
-                        areaFilter: _selectedArea != 'All' ? _selectedArea : null,
-                        title: _activeTab == 'Complaints'
-                            ? AppTranslations.pick(
-                                lang,
-                                en: 'Citizen Grievance & Complaints Register',
-                                mr: 'नागरी तक्रारी व अडचणी रजिस्टर',
-                                hi: 'नागरिक शिकायत रजिस्टर',
-                              )
-                            : AppTranslations.pick(
-                                lang,
-                                en: 'Personal Assistance Requests Register',
-                                mr: 'वैयक्तिक मदत व विनंत्या रजिस्टर',
-                                hi: 'व्यक्तिगत सहायता अनुरोध रजिस्टर',
-                              ),
-                        lang: lang,
-                      );
-                    },
+                  // Row 2: Hierarchical Area Search Filter + Date Filter (Web parity)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _CompactFilterButton(
+                          icon: Icons.location_on_outlined,
+                          label: _activeAreaLabel(lang),
+                          isActive: _areaQuery.isNotEmpty || _selectedSector != null || _selectedSociety != null,
+                          onTap: () => _openAreaFilterSheet(lang),
+                          onClear: (_areaQuery.isNotEmpty || _selectedSector != null || _selectedSociety != null)
+                              ? () => setState(() {
+                                    _areaQuery = '';
+                                    _selectedSector = null;
+                                    _selectedSociety = null;
+                                    _displayedLimit = 20;
+                                  })
+                              : null,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _CompactFilterButton(
+                          icon: Icons.calendar_today_outlined,
+                          label: _activeDateLabel(lang),
+                          isActive: _dateQuery.isNotEmpty,
+                          onTap: () => _openDateFilterSheet(lang),
+                          onClear: _dateQuery.isNotEmpty
+                              ? () => setState(() {
+                                    _dateQuery = '';
+                                    _displayedLimit = 20;
+                                  })
+                              : null,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
 
-            // 4. Horizontal Status Filter Pills
+            // 4. Horizontal Status Filter Pills (matching Web ComplaintList.tsx lines 645-647)
             Container(
               width: double.infinity,
               color: Colors.white,
@@ -485,17 +1113,17 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
                           _displayedLimit = 20;
                         }),
                       ),
+                      const SizedBox(width: 8),
+                      _FilterPill(
+                        label: AppTranslations.getStatus('inprogress', lang),
+                        color: const Color(0xFFD97706),
+                        isSelected: _selectedStatus == 'InProgress',
+                        onTap: () => setState(() {
+                          _selectedStatus = 'InProgress';
+                          _displayedLimit = 20;
+                        }),
+                      ),
                     ],
-                    const SizedBox(width: 8),
-                    _FilterPill(
-                      label: AppTranslations.getStatus('inprogress', lang),
-                      color: const Color(0xFFD97706),
-                      isSelected: _selectedStatus == 'InProgress',
-                      onTap: () => setState(() {
-                        _selectedStatus = 'InProgress';
-                        _displayedLimit = 20;
-                      }),
-                    ),
                     const SizedBox(width: 8),
                     _FilterPill(
                       label: AppTranslations.getStatus('resolved', lang),
@@ -556,7 +1184,31 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
                                 style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
                               ),
                               const SizedBox(height: 14),
-                              ElevatedButton.icon(
+                              Wrap(
+                                spacing: 10,
+                                runSpacing: 8,
+                                alignment: WrapAlignment.center,
+                                children: [
+                                  if (_hasActiveFilters)
+                                    OutlinedButton.icon(
+                                      onPressed: _clearAllFilters,
+                                      icon: const Icon(Icons.filter_alt_off_rounded, size: 17),
+                                      label: Text(
+                                        AppTranslations.pick(
+                                          lang,
+                                          en: 'Clear Filters',
+                                          mr: 'फिल्टर काढा',
+                                          hi: 'फ़िल्टर हटाएं',
+                                        ),
+                                        style: const TextStyle(fontWeight: FontWeight.w600),
+                                      ),
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: const Color(0xFF0284C7),
+                                        side: const BorderSide(color: Color(0xFFBAE6FD)),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                      ),
+                                    ),
+                                  ElevatedButton.icon(
                                 onPressed: () async {
                                   final created = await NewComplaintBottomSheet.show(
                                     context,
@@ -583,12 +1235,14 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
                                         ),
                                   style: const TextStyle(fontWeight: FontWeight.w700),
                                 ),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF0284C7),
-                                  foregroundColor: Colors.white,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFF0284C7),
+                                    foregroundColor: Colors.white,
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                  ),
                                 ),
-                              ),
+                              ],
+                            ),
                             ],
                           ),
                         )
@@ -655,6 +1309,74 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
 // ---------------------------------------------------------------------------
 // SUB-COMPONENTS
 // ---------------------------------------------------------------------------
+
+/// Compact Searchable Filter Trigger Button (Area / Date)
+class _CompactFilterButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool isActive;
+  final VoidCallback onTap;
+  final VoidCallback? onClear;
+
+  const _CompactFilterButton({
+    required this.icon,
+    required this.label,
+    required this.isActive,
+    required this.onTap,
+    this.onClear,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: isActive ? const Color(0xFFE0F2FE) : const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isActive ? const Color(0xFF0284C7) : const Color(0xFFE2E8F0),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: isActive ? const Color(0xFF0284C7) : const Color(0xFF64748B),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+                  color: isActive ? const Color(0xFF0369A1) : const Color(0xFF475569),
+                ),
+              ),
+            ),
+            if (onClear != null)
+              GestureDetector(
+                onTap: onClear,
+                child: const Padding(
+                  padding: EdgeInsets.only(left: 4),
+                  child: Icon(Icons.close_rounded, size: 15, color: Color(0xFF0369A1)),
+                ),
+              )
+            else
+              const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: Color(0xFF64748B)),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// Top Navigation Tab Button (Area Complaints vs Personal Help)
 class _TabButton extends StatelessWidget {
@@ -1094,15 +1816,19 @@ class _ComplaintCard extends StatelessWidget {
                       children: [
                         const Icon(Icons.calendar_today_rounded, size: 12, color: Color(0xFF94A3B8)),
                         const SizedBox(width: 4),
-                        Text(
-                          AppTranslations.formatDateTime(complaint.createdAt, lang, datePattern: 'MMM d'),
-                          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                        Flexible(
+                          child: Text(
+                            AppTranslations.formatDateTime(complaint.createdAt, lang, datePattern: 'MMM d'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                          ),
                         ),
                         if (complaint.area != null && complaint.area!.trim().isNotEmpty) ...[
                           const SizedBox(width: 8),
                           const Icon(Icons.location_on_outlined, size: 13, color: Color(0xFF94A3B8)),
                           const SizedBox(width: 2),
-                          Flexible(
+                          Expanded(
                             child: Builder(
                               builder: (_) {
                                 final rawArea = complaint.area!.trim();

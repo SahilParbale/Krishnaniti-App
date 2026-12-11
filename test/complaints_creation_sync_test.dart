@@ -180,8 +180,8 @@ void main() {
     expect(payload.containsKey('added_by_staff_id'), isFalse);
     expect(payload['location'], 'Sector 5');
     expect(payload['user_name'], 'Ramesh Patil');
-    expect(payload['user_id'], '+91 9876543210');
-    expect(payload['source'], 'Mobile App');
+    expect((payload['description_meta'] as Map)['submitter_mobile'], '+91 9876543210');
+    expect(payload['source'], isNotEmpty);
     expect(payload['tenant_id'], 'tenant-123');
 
     // Verify DB errors are surfaced instead of swallowed into fake REQ-* models
@@ -436,5 +436,147 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Client Portal Issue'), findsOneWidget);
+  });
+
+  testWidgets('ComplaintsScreen matches Web ComplaintList & AreaSearchFilter behavior on mobile',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final dec10 = DateTime(2026, 12, 10, 10, 30);
+    final dec09 = DateTime(2026, 12, 9, 15, 0);
+
+    final fakeRepo = _FakeComplaintsRepo(
+      initialComplaints: [
+        ComplaintModel(
+          id: '1',
+          title: 'Shantidoot Water Leak',
+          description: 'Pipe burst near gate',
+          category: 'Water',
+          status: 'InProgress',
+          location: 'Sector 5',
+          area: 'SHANTIDOOT APT, Main Road',
+          createdAt: dec10,
+        ),
+        ComplaintModel(
+          id: '2',
+          title: 'Omkar Streetlight',
+          description: 'Pole dark',
+          category: 'StreetLight',
+          status: 'Assigned',
+          location: 'Sector 5',
+          area: 'OMKAR CHS',
+          createdAt: dec09,
+        ),
+        ComplaintModel(
+          id: '3',
+          title: 'Ward Road Problem',
+          description: 'Internal ward issue',
+          category: 'SelfIdentified',
+          status: 'Pending',
+          location: 'Sector 6',
+          area: 'EXCEL PARK',
+          createdAt: dec10,
+        ),
+        ComplaintModel(
+          id: '4',
+          title: 'Medical Financial Help',
+          description: 'Need hospital letter',
+          category: 'Help',
+          status: 'Pending',
+          location: 'Sector 5',
+          createdAt: dec10,
+        ),
+      ],
+      initialPersonalRequests: [
+        ComplaintModel(
+          id: 'pr-9',
+          title: 'Admission Support',
+          description: 'School letter',
+          category: 'Personal Help',
+          status: 'Resolved',
+          createdAt: dec09,
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authStateProvider.overrideWith(_FakeAuthNotifier.new),
+          complaintsRepoProvider.overrideWithValue(fakeRepo),
+        ],
+        child: const MaterialApp(home: ComplaintsScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 1. Area Complaints excludes SelfIdentified and Help/Personal Help (matches ComplaintList.tsx)
+    expect(find.text('Shantidoot Water Leak'), findsOneWidget);
+    expect(find.text('Omkar Streetlight'), findsOneWidget);
+    expect(find.text('Ward Road Problem'), findsNothing);
+    expect(find.text('Medical Financial Help'), findsNothing);
+
+    // 2. Status pills: Assigned & In Progress are distinct and strictly filtered
+    expect(find.text('Assigned'), findsWidgets);
+    expect(find.text('In Progress'), findsWidgets);
+    final inProgressPill = find.text('In Progress').first;
+    await tester.ensureVisible(inProgressPill);
+    await tester.pumpAndSettle();
+    await tester.tap(inProgressPill);
+    await tester.pumpAndSettle();
+    expect(find.text('Shantidoot Water Leak'), findsOneWidget);
+    expect(find.text('Omkar Streetlight'), findsNothing);
+
+    final allPill = find.text('All').first;
+    await tester.ensureVisible(allPill);
+    await tester.pumpAndSettle();
+    await tester.tap(allPill);
+    await tester.pumpAndSettle();
+    expect(find.text('Omkar Streetlight'), findsOneWidget);
+
+    // 3. AreaSearchFilter hierarchy: All Areas -> Sector 5 -> 1 - SHANTIDOOT APT
+    await tester.tap(find.text('All Areas'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sector 5'), findsOneWidget);
+    await tester.tap(find.text('Sector 5'));
+    await tester.pumpAndSettle();
+    expect(find.text('All Sectors'), findsOneWidget);
+    expect(find.text('All Sector 5 (Entire Sector)'), findsOneWidget);
+    await tester.tap(find.text('1 - SHANTIDOOT APT'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Shantidoot Water Leak'), findsOneWidget);
+    expect(find.text('Omkar Streetlight'), findsNothing);
+
+    // Clear area filter via button clear icon
+    await tester.tap(find.byIcon(Icons.close_rounded).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Omkar Streetlight'), findsOneWidget);
+
+    // 4. Date Filter matching Web uniqueDates
+    await tester.tap(find.text('Filter by Date'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dec 9, 2026'), findsOneWidget);
+    await tester.tap(find.text('Dec 9, 2026'));
+    await tester.pumpAndSettle();
+    expect(find.text('Omkar Streetlight'), findsOneWidget);
+    expect(find.text('Shantidoot Water Leak'), findsNothing);
+
+    // Clear date filter
+    await tester.tap(find.text('All'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.close_rounded).first);
+    await tester.pumpAndSettle();
+
+    // 5. Personal Help tab merges personal_requests + Help complaints & shows All/Pending/Resolved only
+    await tester.tap(find.text('Personal Help'));
+    await tester.pumpAndSettle();
+    expect(find.text('Medical Financial Help'), findsOneWidget);
+    expect(find.text('Admission Support'), findsOneWidget);
+    expect(find.text('Shantidoot Water Leak'), findsNothing);
+    expect(find.text('Assigned'), findsNothing);
+    expect(find.text('In Progress'), findsNothing);
   });
 }

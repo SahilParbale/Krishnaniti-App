@@ -335,10 +335,13 @@ class _PossibleImprovementsScreenState extends ConsumerState<PossibleImprovement
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            AppFieldLabel(
-                              label: AppTranslations.t('improvements.form_desc', lang: lang),
-                              isRequired: true,
+                            Expanded(
+                              child: AppFieldLabel(
+                                label: AppTranslations.t('improvements.form_desc', lang: lang),
+                                isRequired: true,
+                              ),
                             ),
+                            const SizedBox(width: 8),
                             TextButton.icon(
                               onPressed: isGeneratingAI || titleCtrl.text.trim().isEmpty
                                   ? null

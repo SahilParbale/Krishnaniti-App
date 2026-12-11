@@ -272,7 +272,7 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView> {
                       }
 
                       final validPermissions = sanitizeSelectedStaffPermissions(selectedPermissions, tenantState);
-                      if (validPermissions.isEmpty) {
+                      if (item == null && validPermissions.isEmpty) {
                         setModalState(() {
                           formError = AppTranslations.pick(
                             lang,

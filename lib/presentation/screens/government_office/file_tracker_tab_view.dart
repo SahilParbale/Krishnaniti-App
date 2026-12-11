@@ -33,9 +33,23 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
     'Pending',
     'In Progress',
     'Approved',
-    'Rejected',
     'Completed',
+    'Delayed',
+    'Rejected',
   ];
+
+  String _getStatusLabel(String status, String lang) {
+    if (status == 'All') return AppTranslations.getAll(lang);
+    if (status.toLowerCase() == 'delayed') {
+      return AppTranslations.pick(
+        lang,
+        en: 'Delayed',
+        mr: 'विलंबित',
+        hi: 'विलंबित',
+      );
+    }
+    return AppTranslations.getStatus(status, lang);
+  }
 
   @override
   void initState() {
@@ -79,6 +93,8 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
         return const Color(0xFF16A34A);
       case 'completed':
         return const Color(0xFF059669);
+      case 'delayed':
+        return const Color(0xFFEA580C);
       case 'rejected':
         return const Color(0xFFDC2626);
       default:
@@ -97,6 +113,8 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
         return const Color(0xFFDCFCE7);
       case 'completed':
         return const Color(0xFFD1FAE5);
+      case 'delayed':
+        return const Color(0xFFFFF7ED);
       case 'rejected':
         return const Color(0xFFFEE2E2);
       default:
@@ -328,7 +346,7 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
                               .map(
                                 (s) => DropdownMenuItem(
                                   value: s,
-                                  child: Text(AppTranslations.getStatus(s, lang)),
+                                  child: Text(_getStatusLabel(s, lang)),
                                 ),
                               )
                               .toList(),
@@ -1129,9 +1147,7 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
                   itemBuilder: (ctx, i) {
                     final s = _statuses[i];
                     final isSel = _selectedStatus == s;
-                    final labelText = s == 'All'
-                        ? AppTranslations.getAll(lang)
-                        : AppTranslations.getStatus(s, lang);
+                    final labelText = _getStatusLabel(s, lang);
                     return ChoiceChip(
                       label: Text(
                         labelText,

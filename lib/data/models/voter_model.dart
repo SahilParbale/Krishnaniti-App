@@ -77,6 +77,7 @@ class VoterModel {
       case 'neutral':
         return 'तटस्थ';
       case 'swing':
+      case 'doubtful':
         return 'अनिश्चित';
       default:
         return 'नोंद नाही';
@@ -92,6 +93,7 @@ class VoterModel {
       case 'neutral':
         return lang == 'mr' ? 'तटस्थ' : (lang == 'hi' ? 'तटस्थ' : 'Neutral');
       case 'swing':
+      case 'doubtful':
         return lang == 'mr' ? 'अनिश्चित' : (lang == 'hi' ? 'अनिश्चित' : 'Undecided');
       default:
         return lang == 'mr' ? 'नोंद नाही' : (lang == 'hi' ? 'दर्ज नहीं' : 'Not Tagged');

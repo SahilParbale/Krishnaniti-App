@@ -26,6 +26,9 @@ class VotersScreen extends ConsumerStatefulWidget {
 
 class _VotersScreenState extends ConsumerState<VotersScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
+  final TextEditingController _addressFilterCtrl = TextEditingController();
+  final TextEditingController _houseNoFilterCtrl = TextEditingController();
+  final TextEditingController _casteFilterCtrl = TextEditingController();
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   bool _isLoading = true;
@@ -54,7 +57,16 @@ class _VotersScreenState extends ConsumerState<VotersScreen> {
   @override
   void dispose() {
     _searchCtrl.dispose();
+    _addressFilterCtrl.dispose();
+    _houseNoFilterCtrl.dispose();
+    _casteFilterCtrl.dispose();
     super.dispose();
+  }
+
+  String? _trimmedOrNull(TextEditingController ctrl, {bool normalizeDigits = false}) {
+    final raw = ctrl.text.trim();
+    if (raw.isEmpty) return null;
+    return normalizeDigits ? AppTranslations.normalizeAsciiDigits(raw) : raw;
   }
 
   Future<void> _loadVoters({bool showLoading = true}) async {
@@ -69,6 +81,9 @@ class _VotersScreenState extends ConsumerState<VotersScreen> {
       favourFilter: _selectedFavour != 'All' ? _selectedFavour : null,
       genderFilter: _selectedGender != 'All' ? _selectedGender : null,
       ageRangeFilter: _selectedAgeRange != 'All' ? _selectedAgeRange : null,
+      addressFilter: _trimmedOrNull(_addressFilterCtrl),
+      houseNoFilter: _trimmedOrNull(_houseNoFilterCtrl, normalizeDigits: true),
+      casteFilter: _trimmedOrNull(_casteFilterCtrl),
       isFriendOnly: _friendsOnly,
     );
     final stats = await repo.getVotersStats();
@@ -99,6 +114,9 @@ class _VotersScreenState extends ConsumerState<VotersScreen> {
       favourFilter: _selectedFavour != 'All' ? _selectedFavour : null,
       genderFilter: _selectedGender != 'All' ? _selectedGender : null,
       ageRangeFilter: _selectedAgeRange != 'All' ? _selectedAgeRange : null,
+      addressFilter: _trimmedOrNull(_addressFilterCtrl),
+      houseNoFilter: _trimmedOrNull(_houseNoFilterCtrl, normalizeDigits: true),
+      casteFilter: _trimmedOrNull(_casteFilterCtrl),
       isFriendOnly: _friendsOnly,
     );
 
@@ -404,6 +422,41 @@ class _VotersScreenState extends ConsumerState<VotersScreen> {
     );
   }
 
+  Widget _sheetFilterInput({
+    required TextEditingController controller,
+    required String hint,
+    required IconData icon,
+    required VoidCallback onClear,
+  }) {
+    return TextField(
+      controller: controller,
+      onChanged: (_) => setState(() {}),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
+        prefixIcon: Icon(icon, size: 18, color: const Color(0xFF64748B)),
+        suffixIcon: controller.text.isNotEmpty
+            ? IconButton(
+                icon: const Icon(Icons.clear, size: 16),
+                onPressed: onClear,
+              )
+            : null,
+        isDense: true,
+        filled: true,
+        fillColor: const Color(0xFFF8FAFC),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        ),
+      ),
+    );
+  }
+
   void _showFilterSheet(String lang) {
     showModalBottomSheet(
       context: context,
@@ -412,155 +465,239 @@ class _VotersScreenState extends ConsumerState<VotersScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
           return Container(
-            padding: const EdgeInsets.all(22),
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(ctx).size.height * 0.85,
+            ),
+            padding: EdgeInsets.fromLTRB(
+              22,
+              22,
+              22,
+              MediaQuery.of(ctx).viewInsets.bottom + 22,
+            ),
             decoration: const BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      AppTranslations.pick(lang, en: 'Filters', mr: 'फिल्टर', hi: 'फ़िल्टर'),
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            child: Material(
+              color: Colors.transparent,
+              child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        AppTranslations.pick(lang, en: 'Filters', mr: 'फिल्टर', hi: 'फ़िल्टर'),
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          _addressFilterCtrl.clear();
+                          _houseNoFilterCtrl.clear();
+                          _casteFilterCtrl.clear();
+                          setState(() {
+                            _selectedBooth = 'All';
+                            _selectedFavour = 'All';
+                            _selectedGender = 'All';
+                            _selectedAgeRange = 'All';
+                            _friendsOnly = false;
+                            _currentPage = 1;
+                          });
+                          Navigator.pop(ctx);
+                          _loadVoters();
+                        },
+                        child: Text(AppTranslations.pick(lang, en: 'Reset', mr: 'रीसेट करा', hi: 'रीसेट करें')),
+                      ),
+                    ],
+                  ),
+                  const Divider(),
+                  const SizedBox(height: 8),
+
+                  // Gender
+                  Text(
+                    AppTranslations.pick(lang, en: 'Gender', mr: 'लिंग', hi: 'लिंग'),
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    children: [
+                      {'key': 'All', 'label': AppTranslations.getAll(lang)},
+                      {'key': 'M', 'label': AppTranslations.getGender('M', lang)},
+                      {'key': 'F', 'label': AppTranslations.getGender('F', lang)},
+                      {'key': 'O', 'label': AppTranslations.getGender('O', lang)},
+                    ].map((g) {
+                      final sel = _selectedGender == g['key'];
+                      return ChoiceChip(
+                        label: Text(g['label']!),
+                        selected: sel,
+                        onSelected: (_) {
+                          setModalState(() => _selectedGender = g['key']!);
+                          setState(() => _selectedGender = g['key']!);
+                        },
+                        selectedColor: const Color(0xFF0284C7),
+                        labelStyle: TextStyle(color: sel ? Colors.white : Colors.black87, fontSize: 12),
+                      );
+                    }).toList(),
+                  ),
+
+                  const SizedBox(height: 14),
+
+                  // Age Brackets
+                  Text(
+                    AppTranslations.pick(lang, en: 'Age Range', mr: 'वयोगट', hi: 'आयु वर्ग'),
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    children: [
+                      {'key': 'All', 'label': AppTranslations.getAll(lang)},
+                      {
+                        'key': '18-25',
+                        'label': AppTranslations.pick(lang, en: '18-25 (Youth)', mr: '१८-२५ (युवा)', hi: '१८-२५ (युवा)'),
+                      },
+                      {
+                        'key': '26-40',
+                        'label': AppTranslations.formatDigits('26-40', lang),
+                      },
+                      {
+                        'key': '41-60',
+                        'label': AppTranslations.formatDigits('41-60', lang),
+                      },
+                      {
+                        'key': '60+',
+                        'label': AppTranslations.pick(lang, en: '60+ (Senior)', mr: '६०+ (ज्येष्ठ)', hi: '६०+ (वरिष्ठ)'),
+                      },
+                    ].map((a) {
+                      final sel = _selectedAgeRange == a['key'];
+                      return ChoiceChip(
+                        label: Text(a['label']!),
+                        selected: sel,
+                        onSelected: (_) {
+                          setModalState(() => _selectedAgeRange = a['key']!);
+                          setState(() => _selectedAgeRange = a['key']!);
+                        },
+                        selectedColor: const Color(0xFF0284C7),
+                        labelStyle: TextStyle(color: sel ? Colors.white : Colors.black87, fontSize: 12),
+                      );
+                    }).toList(),
+                  ),
+
+                  const SizedBox(height: 14),
+
+                  // Address, House No & Caste Filters matching Web VoterList.tsx
+                  Text(
+                    AppTranslations.pick(lang, en: 'Address / Area', mr: 'पत्ता / परिसर', hi: 'पता / क्षेत्र'),
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 6),
+                  _sheetFilterInput(
+                    controller: _addressFilterCtrl,
+                    hint: AppTranslations.pick(lang, en: 'Filter by address...', mr: 'पत्त्यानुसार शोधा...', hi: 'पते से खोजें...'),
+                    icon: Icons.location_on_outlined,
+                    onClear: () {
+                      _addressFilterCtrl.clear();
+                      setModalState(() {});
+                    },
+                  ),
+                  const SizedBox(height: 12),
+
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppTranslations.pick(lang, en: 'House No', mr: 'घर क्र.', hi: 'मकान नं.'),
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 6),
+                            _sheetFilterInput(
+                              controller: _houseNoFilterCtrl,
+                              hint: AppTranslations.pick(lang, en: 'House no...', mr: 'घर क्र...', hi: 'मकान नं...'),
+                              icon: Icons.home_outlined,
+                              onClear: () {
+                                _houseNoFilterCtrl.clear();
+                                setModalState(() {});
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppTranslations.pick(lang, en: 'Caste', mr: 'जात', hi: 'जाति'),
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 6),
+                            _sheetFilterInput(
+                              controller: _casteFilterCtrl,
+                              hint: AppTranslations.pick(lang, en: 'Filter caste...', mr: 'जात शोधा...', hi: 'जाति खोजें...'),
+                              icon: Icons.filter_alt_outlined,
+                              onClear: () {
+                                _casteFilterCtrl.clear();
+                                setModalState(() {});
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 14),
+
+                  // Friends only toggle
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      AppTranslations.pick(
+                        lang,
+                        en: 'Only Friends & Relatives',
+                        mr: 'फक्त मित्र आणि नातेवाईक',
+                        hi: 'केवल मित्र और रिश्तेदार',
+                      ),
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
                     ),
-                    TextButton(
+                    value: _friendsOnly,
+                    activeColor: const Color(0xFF0284C7),
+                    onChanged: (val) {
+                      setModalState(() => _friendsOnly = val);
+                      setState(() => _friendsOnly = val);
+                    },
+                  ),
+
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
                       onPressed: () {
-                        setState(() {
-                          _selectedBooth = 'All';
-                          _selectedFavour = 'All';
-                          _selectedGender = 'All';
-                          _selectedAgeRange = 'All';
-                          _friendsOnly = false;
-                          _currentPage = 1;
-                        });
+                        setState(() => _currentPage = 1);
                         Navigator.pop(ctx);
                         _loadVoters();
                       },
-                      child: Text(AppTranslations.pick(lang, en: 'Reset', mr: 'रीसेट करा', hi: 'रीसेट करें')),
-                    ),
-                  ],
-                ),
-                const Divider(),
-                const SizedBox(height: 8),
-
-                // Gender
-                Text(
-                  AppTranslations.pick(lang, en: 'Gender', mr: 'लिंग', hi: 'लिंग'),
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    {'key': 'All', 'label': AppTranslations.getAll(lang)},
-                    {'key': 'M', 'label': AppTranslations.getGender('M', lang)},
-                    {'key': 'F', 'label': AppTranslations.getGender('F', lang)},
-                  ].map((g) {
-                    final sel = _selectedGender == g['key'];
-                    return ChoiceChip(
-                      label: Text(g['label']!),
-                      selected: sel,
-                      onSelected: (_) {
-                        setModalState(() => _selectedGender = g['key']!);
-                        setState(() => _selectedGender = g['key']!);
-                      },
-                      selectedColor: const Color(0xFF0284C7),
-                      labelStyle: TextStyle(color: sel ? Colors.white : Colors.black87, fontSize: 12),
-                    );
-                  }).toList(),
-                ),
-
-                const SizedBox(height: 14),
-
-                // Age Brackets
-                Text(
-                  AppTranslations.pick(lang, en: 'Age Range', mr: 'वयोगट', hi: 'आयु वर्ग'),
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    {'key': 'All', 'label': AppTranslations.getAll(lang)},
-                    {
-                      'key': '18-25',
-                      'label': AppTranslations.pick(lang, en: '18-25 (Youth)', mr: '१८-२५ (युवा)', hi: '१८-२५ (युवा)'),
-                    },
-                    {
-                      'key': '26-40',
-                      'label': AppTranslations.formatDigits('26-40', lang),
-                    },
-                    {
-                      'key': '41-60',
-                      'label': AppTranslations.formatDigits('41-60', lang),
-                    },
-                    {
-                      'key': '60+',
-                      'label': AppTranslations.pick(lang, en: '60+ (Senior)', mr: '६०+ (ज्येष्ठ)', hi: '६०+ (वरिष्ठ)'),
-                    },
-                  ].map((a) {
-                    final sel = _selectedAgeRange == a['key'];
-                    return ChoiceChip(
-                      label: Text(a['label']!),
-                      selected: sel,
-                      onSelected: (_) {
-                        setModalState(() => _selectedAgeRange = a['key']!);
-                        setState(() => _selectedAgeRange = a['key']!);
-                      },
-                      selectedColor: const Color(0xFF0284C7),
-                      labelStyle: TextStyle(color: sel ? Colors.white : Colors.black87, fontSize: 12),
-                    );
-                  }).toList(),
-                ),
-
-                const SizedBox(height: 14),
-
-                // Friends only toggle
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    AppTranslations.pick(
-                      lang,
-                      en: 'Only Friends & Relatives',
-                      mr: 'फक्त मित्र आणि नातेवाईक',
-                      hi: 'केवल मित्र और रिश्तेदार',
-                    ),
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                  ),
-                  value: _friendsOnly,
-                  activeColor: const Color(0xFF0284C7),
-                  onChanged: (val) {
-                    setModalState(() => _friendsOnly = val);
-                    setState(() => _friendsOnly = val);
-                  },
-                ),
-
-                const SizedBox(height: 18),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      setState(() => _currentPage = 1);
-                      Navigator.pop(ctx);
-                      _loadVoters();
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF0284C7),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                    child: Text(
-                      AppTranslations.pick(lang, en: 'Apply Filters', mr: 'फिल्टर लागू करा', hi: 'फ़िल्टर लागू करें'),
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0284C7),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      child: Text(
+                        AppTranslations.pick(lang, en: 'Apply Filters', mr: 'फिल्टर लागू करा', hi: 'फ़िल्टर लागू करें'),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
+            ),
             ),
           );
         },
@@ -1517,7 +1654,12 @@ class _VotersScreenState extends ConsumerState<VotersScreen> {
             icon: Icon(
               Icons.tune_rounded,
               size: 20,
-              color: (_selectedGender != 'All' || _selectedAgeRange != 'All' || _friendsOnly)
+              color: (_selectedGender != 'All' ||
+                      _selectedAgeRange != 'All' ||
+                      _friendsOnly ||
+                      _addressFilterCtrl.text.isNotEmpty ||
+                      _houseNoFilterCtrl.text.isNotEmpty ||
+                      _casteFilterCtrl.text.isNotEmpty)
                   ? const Color(0xFF0284C7)
                   : Colors.grey.shade600,
             ),
@@ -1682,6 +1824,7 @@ class _VotersScreenState extends ConsumerState<VotersScreen> {
         favourBg = const Color(0xFFE0F2FE);
         break;
       case 'swing':
+      case 'doubtful':
         favourColor = const Color(0xFFD97706);
         favourBg = const Color(0xFFFEF3C7);
         break;
@@ -2303,12 +2446,16 @@ class _VotersScreenState extends ConsumerState<VotersScreen> {
           OutlinedButton(
             onPressed: () {
               _searchCtrl.clear();
+              _addressFilterCtrl.clear();
+              _houseNoFilterCtrl.clear();
+              _casteFilterCtrl.clear();
               setState(() {
                 _selectedBooth = 'All';
                 _selectedFavour = 'All';
                 _selectedGender = 'All';
                 _selectedAgeRange = 'All';
                 _friendsOnly = false;
+                _currentPage = 1;
               });
               _loadVoters();
             },

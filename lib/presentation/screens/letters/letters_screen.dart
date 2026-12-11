@@ -106,15 +106,23 @@ class _LettersScreenState extends ConsumerState<LettersScreen>
     return entries;
   }
 
-  // Helper: Get Unique Dates with Counts matching Nagarsevak-Managment getDateSuggestions
+  // Helper: Get Unique Dates sorted newest-first matching Nagarsevak-Managment getDateSuggestions
   List<MapEntry<String, int>> get _dateSuggestions {
     final stats = <String, int>{};
+    final parsedDates = <String, DateTime>{};
     for (final r in _currentList) {
       final d = _getLetterDate(r);
       final dateStr = DateFormat('MMM d, yyyy').format(d);
       stats[dateStr] = (stats[dateStr] ?? 0) + 1;
+      parsedDates.putIfAbsent(dateStr, () => DateTime(d.year, d.month, d.day));
     }
-    return stats.entries.toList();
+    final entries = stats.entries.toList();
+    entries.sort((a, b) {
+      final da = parsedDates[a.key] ?? DateTime(1970);
+      final db = parsedDates[b.key] ?? DateTime(1970);
+      return db.compareTo(da);
+    });
+    return entries;
   }
 
   List<LetterModel> get _filteredLetters {
@@ -139,6 +147,7 @@ class _LettersScreenState extends ConsumerState<LettersScreen>
         }
         final areaLocalized = l.area != null ? AppTranslations.getAreaName(l.area!, lang) : null;
         final titleLocalized = DynamicTranslationService.getCachedTranslation(l.title, lang);
+        final subjectLocalized = DynamicTranslationService.getCachedTranslation(l.subject, lang);
         final citizenLocalized = DynamicTranslationService.getCachedTranslation(
           l.citizenName,
           lang,
@@ -146,9 +155,14 @@ class _LettersScreenState extends ConsumerState<LettersScreen>
         );
 
         final matches = AppTranslations.normalizeAsciiDigits(l.id).toLowerCase().contains(q) ||
+            (l.userId != null &&
+                AppTranslations.normalizeAsciiDigits(l.userId!).toLowerCase().contains(q)) ||
             AppTranslations.normalizeAsciiDigits(l.title).toLowerCase().contains(q) ||
             (titleLocalized != null &&
                 AppTranslations.normalizeAsciiDigits(titleLocalized).toLowerCase().contains(q)) ||
+            AppTranslations.normalizeAsciiDigits(l.subject).toLowerCase().contains(q) ||
+            (subjectLocalized != null &&
+                AppTranslations.normalizeAsciiDigits(subjectLocalized).toLowerCase().contains(q)) ||
             AppTranslations.normalizeAsciiDigits(l.citizenName).toLowerCase().contains(q) ||
             (citizenLocalized != null &&
                 AppTranslations.normalizeAsciiDigits(citizenLocalized).toLowerCase().contains(q)) ||
@@ -643,7 +657,10 @@ class _LettersScreenState extends ConsumerState<LettersScreen>
                                   GestureDetector(
                                     onTap: () {
                                       _areaController.clear();
-                                      setState(() => _areaSearch = '');
+                                      setState(() {
+                                        _areaSearch = '';
+                                        _displayedLimit = 20;
+                                      });
                                     },
                                     child: const Padding(
                                       padding: EdgeInsets.symmetric(horizontal: 4),
@@ -703,7 +720,10 @@ class _LettersScreenState extends ConsumerState<LettersScreen>
                                   GestureDetector(
                                     onTap: () {
                                       _dateController.clear();
-                                      setState(() => _dateSearch = '');
+                                      setState(() {
+                                        _dateSearch = '';
+                                        _displayedLimit = 20;
+                                      });
                                     },
                                     child: const Padding(
                                       padding: EdgeInsets.symmetric(horizontal: 4),
@@ -734,7 +754,10 @@ class _LettersScreenState extends ConsumerState<LettersScreen>
                               lang: lang,
                               onDelete: () {
                                 _areaController.clear();
-                                setState(() => _areaSearch = '');
+                                setState(() {
+                                  _areaSearch = '';
+                                  _displayedLimit = 20;
+                                });
                               },
                             ),
                           if (_dateSearch.isNotEmpty) ...[
@@ -744,7 +767,10 @@ class _LettersScreenState extends ConsumerState<LettersScreen>
                               lang: lang,
                               onDelete: () {
                                 _dateController.clear();
-                                setState(() => _dateSearch = '');
+                                setState(() {
+                                  _dateSearch = '';
+                                  _displayedLimit = 20;
+                                });
                               },
                             ),
                           ],
@@ -908,6 +934,7 @@ class _LettersScreenState extends ConsumerState<LettersScreen>
       _dateController.text = formatted;
       setState(() {
         _dateSearch = formatted;
+        _displayedLimit = 20;
       });
     }
   }
@@ -941,6 +968,7 @@ class _LettersScreenState extends ConsumerState<LettersScreen>
           _areaController.text = selected ?? '';
           setState(() {
             _areaSearch = selected ?? '';
+            _displayedLimit = 20;
           });
         },
       ),
@@ -967,6 +995,7 @@ class _LettersScreenState extends ConsumerState<LettersScreen>
           _dateController.text = selected ?? '';
           setState(() {
             _dateSearch = selected ?? '';
+            _displayedLimit = 20;
           });
         },
       ),
@@ -1381,7 +1410,6 @@ class _LettersAreaPickerSheetState extends State<_LettersAreaPickerSheet> {
     return Container(
       constraints: BoxConstraints(maxHeight: maxSheetHeight),
       decoration: const BoxDecoration(
-        color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         boxShadow: [
           BoxShadow(
@@ -1391,7 +1419,11 @@ class _LettersAreaPickerSheetState extends State<_LettersAreaPickerSheet> {
           ),
         ],
       ),
-      child: Column(
+      child: Material(
+        color: Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           // Drag handle
@@ -1445,7 +1477,12 @@ class _LettersAreaPickerSheetState extends State<_LettersAreaPickerSheet> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${AppTranslations.formatDigits(widget.areas.length, lang)} ${AppTranslations.pick(lang, en: 'areas available', mr: 'क्षेत्रे उपलब्ध', hi: 'क्षेत्र उपलब्ध')}',
+                        AppTranslations.pick(
+                          lang,
+                          en: 'Select or search an area',
+                          mr: 'भाग निवडा किंवा शोधा',
+                          hi: 'क्षेत्र चुनें या खोजें',
+                        ),
                         style: const TextStyle(
                           fontSize: 11.5,
                           color: Color(0xFF64748B),
@@ -1469,6 +1506,10 @@ class _LettersAreaPickerSheetState extends State<_LettersAreaPickerSheet> {
             child: TextField(
               controller: _searchCtrl,
               onChanged: _filter,
+              onSubmitted: (val) {
+                final clean = val.trim();
+                widget.onSelect(clean.isEmpty ? null : clean);
+              },
               style: const TextStyle(fontSize: 13.5),
               decoration: InputDecoration(
                 hintText: AppTranslations.pick(
@@ -1559,6 +1600,34 @@ class _LettersAreaPickerSheetState extends State<_LettersAreaPickerSheet> {
 
                 const Divider(height: 8, thickness: 0.5, color: Color(0xFFE2E8F0)),
 
+                if (_searchCtrl.text.trim().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: InkWell(
+                      onTap: () => widget.onSelect(_searchCtrl.text.trim()),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.search_rounded, size: 18, color: Color(0xFF0284C7)),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                '${AppTranslations.pick(lang, en: 'Filter by:', mr: 'नुसार गाळा:', hi: 'फ़िल्टर करें:')} "${_searchCtrl.text.trim()}"',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF0284C7),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+
                 if (_filteredAreas.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(24),
@@ -1613,21 +1682,6 @@ class _LettersAreaPickerSheetState extends State<_LettersAreaPickerSheet> {
                                         style: itemStyle,
                                       ),
                               ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFE0F2FE),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Text(
-                                  AppTranslations.formatDigits(item.value, lang),
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF0284C7),
-                                  ),
-                                ),
-                              ),
                               if (isSelected) ...[
                                 const SizedBox(width: 8),
                                 const Icon(Icons.check_rounded, color: Color(0xFF0284C7), size: 18),
@@ -1642,6 +1696,7 @@ class _LettersAreaPickerSheetState extends State<_LettersAreaPickerSheet> {
             ),
           ),
         ],
+        ),
       ),
     );
   }
@@ -1729,7 +1784,6 @@ class _LettersDateFilterSheetState extends State<_LettersDateFilterSheet> {
     return Container(
       constraints: BoxConstraints(maxHeight: maxSheetHeight),
       decoration: const BoxDecoration(
-        color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         boxShadow: [
           BoxShadow(
@@ -1739,7 +1793,11 @@ class _LettersDateFilterSheetState extends State<_LettersDateFilterSheet> {
           ),
         ],
       ),
-      child: Column(
+      child: Material(
+        color: Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           // Drag handle
@@ -1793,7 +1851,12 @@ class _LettersDateFilterSheetState extends State<_LettersDateFilterSheet> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${AppTranslations.formatDigits(widget.dates.length, lang)} ${AppTranslations.pick(lang, en: 'letter dates recorded', mr: 'तारखा नोंदवलेल्या', hi: 'पत्र तिथियां दर्ज')}',
+                        AppTranslations.pick(
+                          lang,
+                          en: 'Select a date or pick from calendar',
+                          mr: 'तारीख निवडा किंवा कॅलेंडर वापरा',
+                          hi: 'तिथि चुनें या कैलेंडर का उपयोग करें',
+                        ),
                         style: const TextStyle(
                           fontSize: 11.5,
                           color: Color(0xFF64748B),
@@ -1856,6 +1919,10 @@ class _LettersDateFilterSheetState extends State<_LettersDateFilterSheet> {
             child: TextField(
               controller: _searchCtrl,
               onChanged: _filter,
+              onSubmitted: (val) {
+                final clean = val.trim();
+                widget.onSelect(clean.isEmpty ? null : clean);
+              },
               style: const TextStyle(fontSize: 13.5),
               decoration: InputDecoration(
                 hintText: AppTranslations.pick(
@@ -1946,6 +2013,34 @@ class _LettersDateFilterSheetState extends State<_LettersDateFilterSheet> {
 
                 const Divider(height: 8, thickness: 0.5, color: Color(0xFFE2E8F0)),
 
+                if (_searchCtrl.text.trim().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: InkWell(
+                      onTap: () => widget.onSelect(_searchCtrl.text.trim()),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.search_rounded, size: 18, color: Color(0xFF0284C7)),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                '${AppTranslations.pick(lang, en: 'Filter by:', mr: 'नुसार गाळा:', hi: 'फ़िल्टर करें:')} "${_searchCtrl.text.trim()}"',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF0284C7),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+
                 if (_filteredDates.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(24),
@@ -1995,21 +2090,6 @@ class _LettersDateFilterSheetState extends State<_LettersDateFilterSheet> {
                                   ),
                                 ),
                               ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFE0F2FE),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Text(
-                                  '${AppTranslations.formatDigits(item.value, lang)} ${AppTranslations.pick(lang, en: 'letters', mr: 'पत्रे', hi: 'पत्र')}',
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF0284C7),
-                                  ),
-                                ),
-                              ),
                               if (isSelected) ...[
                                 const SizedBox(width: 8),
                                 const Icon(Icons.check_rounded, color: Color(0xFF0284C7), size: 18),
@@ -2024,6 +2104,7 @@ class _LettersDateFilterSheetState extends State<_LettersDateFilterSheet> {
             ),
           ),
         ],
+        ),
       ),
     );
   }

@@ -166,14 +166,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     expect(find.text('Edit Staff Details'), findsOneWidget);
+    await tester.ensureVisible(find.text('Select All'));
     await tester.tap(find.text('Select All'));
     await tester.pump();
     expect(find.text('Clear All'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Clear All'));
     await tester.tap(find.text('Clear All'));
     await tester.pump();
     expect(find.text('0/39'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Save Changes'));
     await tester.tap(find.text('Save Changes'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));

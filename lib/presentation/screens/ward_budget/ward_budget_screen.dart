@@ -37,7 +37,7 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen> {
   List<WardBudgetModel> get _visibleBudgets =>
       _filteredBudgets.take(_displayedLimit).toList();
 
-  final List<String> _years = ['2024-2025', '2023-2024', 'All'];
+  final List<String> _years = ['2024-2025', '2023-2024', '2022-2023', 'All'];
 
   @override
   void initState() {

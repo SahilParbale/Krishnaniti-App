@@ -97,7 +97,16 @@ class TeamRepository {
           final matchMobile = m.mobile.contains(q);
           final matchRole = m.role.toLowerCase().contains(q);
           final matchArea = (m.area?.toLowerCase().contains(q) ?? false);
-          return matchName || matchMobile || matchRole || matchArea;
+          final matchWing = (m.partyWing?.toLowerCase().contains(q) ?? false);
+          final matchSociety = (m.societyName?.toLowerCase().contains(q) ?? false);
+          final matchKeywords = m.keywords.any((k) => k.toLowerCase().contains(q));
+          return matchName ||
+              matchMobile ||
+              matchRole ||
+              matchArea ||
+              matchWing ||
+              matchSociety ||
+              matchKeywords;
         }).toList();
       }
 
