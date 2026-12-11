@@ -95,6 +95,11 @@ class HousingSocietyModel {
   }
 
   factory HousingSocietyModel.fromJson(Map<String, dynamic> json) {
+    int parseInt(dynamic raw) {
+      if (raw is num) return raw.toInt();
+      return int.tryParse(raw?.toString() ?? '') ?? 0;
+    }
+
     return HousingSocietyModel(
       id: json['id']?.toString() ?? '',
       tenantId: json['tenant_id']?.toString(),
@@ -105,8 +110,8 @@ class HousingSocietyModel {
       chairmanMobile: json['chairman_mobile']?.toString() ?? '',
       secretaryName: json['secretary_name']?.toString() ?? '',
       secretaryMobile: json['secretary_mobile']?.toString() ?? '',
-      voterCount: int.tryParse(json['voter_count']?.toString() ?? '') ?? 0,
-      favourableVoterCount: int.tryParse(json['favourable_voter_count']?.toString() ?? '') ?? 0,
+      voterCount: parseInt(json['voter_count']),
+      favourableVoterCount: parseInt(json['favourable_voter_count']),
       area: json['area']?.toString() ?? '',
       address: json['address']?.toString() ?? '',
       notes: json['notes']?.toString() ?? '',

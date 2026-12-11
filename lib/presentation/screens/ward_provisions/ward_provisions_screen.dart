@@ -983,47 +983,45 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen> {
                       child: Row(
                         children: [
                           // FY Selector
-                          AppDropdown<String>(
-                            title: AppTranslations.pick(
-                              lang,
-                              en: 'Select Financial Year',
-                              mr: 'आर्थिक वर्ष निवडा',
-                              hi: 'वित्तीय वर्ष चुनें',
+                          Expanded(
+                            child: AppDropdown<String>(
+                              title: AppTranslations.pick(
+                                lang,
+                                en: 'Select Financial Year',
+                                mr: 'आर्थिक वर्ष निवडा',
+                                hi: 'वित्तीय वर्ष चुनें',
+                              ),
+                              value: _year,
+                              height: 40,
+                              isExpanded: true,
+                              prefixIcon: const Icon(Icons.calendar_today_outlined, size: 14, color: Color(0xFF0284C7)),
+                              items: [
+                                DropdownMenuItem(value: '2024-2025', child: Text(AppTranslations.pick(lang, en: 'FY 2024-2025', mr: 'आर्थिक वर्ष २०२४-२०२५', hi: 'वित्त वर्ष २०२४-२०२५'))),
+                                DropdownMenuItem(value: '2023-2024', child: Text(AppTranslations.pick(lang, en: 'FY 2023-2024', mr: 'आर्थिक वर्ष २०२३-२०२४', hi: 'वित्त वर्ष २०२३-२०२४'))),
+                              ],
+                              onChanged: (val) {
+                                if (val != null) {
+                                  setState(() {
+                                    _year = val;
+                                    _displayedLimit = 20;
+                                  });
+                                  _loadProvisions();
+                                }
+                              },
                             ),
-                            value: _year,
-                            height: 40,
-                            isExpanded: false,
-                            prefixIcon: const Icon(Icons.calendar_today_outlined, size: 14, color: Color(0xFF0284C7)),
-                            items: [
-                              DropdownMenuItem(value: '2024-2025', child: Text(AppTranslations.pick(lang, en: 'FY 2024-2025', mr: 'आर्थिक वर्ष २०२४-२०२५', hi: 'वित्त वर्ष २०२४-२०२५'))),
-                              DropdownMenuItem(value: '2023-2024', child: Text(AppTranslations.pick(lang, en: 'FY 2023-2024', mr: 'आर्थिक वर्ष २०२३-२०२४', hi: 'वित्त वर्ष २०२३-२०२४'))),
-                            ],
-                            onChanged: (val) {
-                              if (val != null) {
-                                setState(() {
-                                  _year = val;
-                                  _displayedLimit = 20;
-                                });
-                                _loadProvisions();
-                              }
-                            },
                           ),
                           const SizedBox(width: 8),
 
                           // Download Report
-                          Expanded(
-                            child: AppPdfButton(
-                              label: AppTranslations.getDownloadReport(lang),
-                              style: AppPdfButtonStyle.tonal,
-                              tooltip: AppTranslations.getDownloadReport(lang),
-                              onPressed: () {
-                                WardProvisionReportGenerator.generateAndPrintProvisionReport(
-                                  provisions: _provisions,
-                                  year: _year,
-                                  lang: lang,
-                                );
-                              },
-                            ),
+                          AppPdfButton.icon(
+                            tooltip: AppTranslations.getDownloadReport(lang),
+                            onPressed: () {
+                              WardProvisionReportGenerator.generateAndPrintProvisionReport(
+                                provisions: _provisions,
+                                year: _year,
+                                lang: lang,
+                              );
+                            },
                           ),
                         ],
                       ),

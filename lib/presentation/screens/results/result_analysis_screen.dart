@@ -745,8 +745,8 @@ class _ResultAnalysisScreenState extends ConsumerState<ResultAnalysisScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                AppPdfButton.outlined(
-                  label: AppTranslations.getDownloadReport(lang),
+                AppPdfButton.icon(
+                  tooltip: AppTranslations.getDownloadReport(lang),
                   onPressed: () => _exportPdfReport(lang),
                 ),
               ],

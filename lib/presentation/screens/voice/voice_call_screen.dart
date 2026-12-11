@@ -262,17 +262,17 @@ class _VoiceCallScreenState extends ConsumerState<VoiceCallScreen> with SingleTi
         ),
         actions: [
           if (_callHistory.isNotEmpty) ...[
-            AppPdfButton(
-              label: AppTranslations.pick(lang, en: 'Reports', mr: 'अहवाल', hi: 'रिपोर्ट'),
-              tooltip: AppTranslations.getDownloadReport(lang),
-              style: AppPdfButtonStyle.outlined,
-              onPressed: () {
-                CommunicationHistoryReportGenerator.generateAndPrintReport(
-                  logs: _callHistory,
-                  title: 'Public Voice Call History & Broadcast Report',
-                  lang: lang,
-                );
-              },
+            Center(
+              child: AppPdfButton.icon(
+                tooltip: AppTranslations.getDownloadReport(lang),
+                onPressed: () {
+                  CommunicationHistoryReportGenerator.generateAndPrintReport(
+                    logs: _callHistory,
+                    title: 'Public Voice Call History & Broadcast Report',
+                    lang: lang,
+                  );
+                },
+              ),
             ),
             const SizedBox(width: 8),
           ],

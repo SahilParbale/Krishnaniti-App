@@ -574,8 +574,8 @@ class _SmsCommunicationScreenState extends ConsumerState<SmsCommunicationScreen>
                   ),
                 ),
                 const SizedBox(width: 8),
-                AppPdfButton.outlined(
-                  label: AppTranslations.pick(lang, en: 'Report', mr: 'अहवाल', hi: 'रिपोर्ट'),
+                AppPdfButton.icon(
+                  tooltip: AppTranslations.getDownloadReport(lang),
                   onPressed: _generatePdfReport,
                 ),
               ],

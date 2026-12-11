@@ -66,24 +66,42 @@ class HousingSocietyRepository {
   }) async {
     final effectiveArea = area ?? areaFilter;
     try {
-      var dbQuery = _client.from('housing_societies').select('*');
-
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        dbQuery = dbQuery.eq('tenant_id', _tenantId!);
+      Future<List<Map<String, dynamic>>> fetchFromRemote() async {
+        var dbQuery = _client.from('housing_societies').select('*');
+        if (_tenantId != null && _tenantId!.isNotEmpty) {
+          dbQuery = dbQuery.eq('tenant_id', _tenantId!);
+        }
+        try {
+          final res = await dbQuery.order('created_at', ascending: false);
+          return (res as List<dynamic>)
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+        } catch (_) {
+          final res = await dbQuery;
+          return (res as List<dynamic>)
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+        }
       }
 
-      final response = await DeltaSyncCache.sync(_cacheKey, (lastSyncedAt) async {
-        var q = dbQuery;
-        if (lastSyncedAt != null) {
-          q = q.gt('updated_at', lastSyncedAt);
-        }
-        final res = await q.order('created_at', ascending: false);
-        return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      });
+      List<Map<String, dynamic>> rawRows;
+      try {
+        final remoteRows = await fetchFromRemote();
+        await DeltaSyncCache.clear(_cacheKey);
+        rawRows = await DeltaSyncCache.mergeAndSave(_cacheKey, const [], remoteRows);
+      } catch (_) {
+        final cached = await DeltaSyncCache.load(_cacheKey);
+        rawRows = cached.rows;
+      }
 
-      var list = (response as List<dynamic>)
-          .map((item) => HousingSocietyModel.fromJson(item as Map<String, dynamic>))
-          .toList();
+      var list = <HousingSocietyModel>[];
+      for (final item in rawRows) {
+        try {
+          list.add(HousingSocietyModel.fromJson(Map<String, dynamic>.from(item)));
+        } catch (_) {}
+      }
 
       if (effectiveArea != null &&
           effectiveArea.trim().isNotEmpty &&

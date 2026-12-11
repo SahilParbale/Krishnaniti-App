@@ -807,8 +807,7 @@ class _WhatsAppCallingScreenState extends ConsumerState<WhatsAppCallingScreen>
               ),
               Row(
                 children: [
-                  AppPdfButton.outlined(
-                    label: AppTranslations.pick(lang, en: 'Reports', mr: 'अहवाल', hi: 'रिपोर्ट'),
+                  AppPdfButton.icon(
                     tooltip: AppTranslations.getDownloadReport(lang),
                     isLoading: _isExportingPdf,
                     onPressed: _exportPdfReport,

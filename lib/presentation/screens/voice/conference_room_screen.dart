@@ -1932,8 +1932,7 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        AppPdfButton.outlined(
-                          label: AppTranslations.pick(lang, en: 'Reports', mr: 'अहवाल', hi: 'रिपोर्ट'),
+                        AppPdfButton.icon(
                           tooltip: AppTranslations.getDownloadReport(lang),
                           onPressed: () => ConferenceMeetingReportGenerator.generateAndPrintMeetingReport(
                             meetings: list,

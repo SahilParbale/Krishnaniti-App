@@ -352,18 +352,18 @@ class _AiVoiceCallScreenState extends ConsumerState<AiVoiceCallScreen>
         ),
         actions: [
           if (_aiCallLogs.isNotEmpty) ...[
-            AppPdfButton(
-              label: AppTranslations.pick(lang, en: 'Reports', mr: 'अहवाल', hi: 'रिपोर्ट'),
-              tooltip: AppTranslations.getDownloadReport(lang),
-              style: AppPdfButtonStyle.outlined,
-              onPressed: () {
-                CommunicationHistoryReportGenerator.generateAndPrintReport(
-                  logs: _aiCallLogs,
-                  title: 'AI Voice Call History & Citizen Feedback',
-                  subtitle: 'Automated AI Voice Call Broadcast Register - Prabhag 12',
-                  lang: lang,
-                );
-              },
+            Center(
+              child: AppPdfButton.icon(
+                tooltip: AppTranslations.getDownloadReport(lang),
+                onPressed: () {
+                  CommunicationHistoryReportGenerator.generateAndPrintReport(
+                    logs: _aiCallLogs,
+                    title: 'AI Voice Call History & Citizen Feedback',
+                    subtitle: 'Automated AI Voice Call Broadcast Register - Prabhag 12',
+                    lang: lang,
+                  );
+                },
+              ),
             ),
             const SizedBox(width: 8),
           ],

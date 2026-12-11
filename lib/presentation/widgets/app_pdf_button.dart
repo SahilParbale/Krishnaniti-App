@@ -77,28 +77,32 @@ class AppPdfButton extends ConsumerWidget {
         : (AppTranslations.tr(tooltip!, lang: lang) ?? tooltip!);
 
     if (style == AppPdfButtonStyle.iconOnly) {
-      final button = InkWell(
-        onTap: isLoading ? null : onPressed,
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          width: isCompact ? 36 : 42,
-          height: isCompact ? 36 : 42,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppColors.brandBorder),
-            boxShadow: const [
-              BoxShadow(color: Color(0x0A000000), blurRadius: 4, offset: Offset(0, 1)),
-            ],
+      final isDisabled = onPressed == null && !isLoading;
+      final button = Opacity(
+        opacity: isDisabled ? 0.45 : 1.0,
+        child: InkWell(
+          onTap: isLoading ? null : onPressed,
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            width: isCompact ? 36 : 42,
+            height: isCompact ? 36 : 42,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.brandBorder),
+              boxShadow: const [
+                BoxShadow(color: Color(0x0A000000), blurRadius: 4, offset: Offset(0, 1)),
+              ],
+            ),
+            alignment: Alignment.center,
+            child: isLoading
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.brandPrimary),
+                  )
+                : Icon(icon, size: isCompact ? 18 : 20, color: AppColors.brandPrimary),
           ),
-          alignment: Alignment.center,
-          child: isLoading
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.brandPrimary),
-                )
-              : Icon(icon, size: isCompact ? 18 : 20, color: AppColors.brandPrimary),
         ),
       );
 

@@ -7,6 +7,7 @@ import '../../../data/repositories/file_tracker_repository.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_load_more_footer.dart';
+import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_shimmer_card.dart';
 import 'gov_office_report_generator.dart';
 
@@ -1102,9 +1103,8 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  IconButton(
+                  AppPdfButton.icon(
                     tooltip: AppTranslations.getDownloadReport(lang),
-                    icon: const Icon(Icons.picture_as_pdf_rounded, color: Color(0xFF0284C7)),
                     onPressed: _trackers.isEmpty
                         ? null
                         : () => GovOfficeReportGenerator.generateAndPrintFileTrackerReport(
@@ -1113,7 +1113,7 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
                               lang: lang,
                             ),
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 8),
                   ElevatedButton.icon(
                     onPressed: () => _showAddEditModal(),
                     icon: const Icon(Icons.add_rounded, size: 18),

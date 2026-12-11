@@ -1033,33 +1033,58 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
           const SizedBox(height: 12),
 
           // PDF Generation Action Bar (Themed Components)
-          Row(
-            children: [
-              Expanded(
-                child: AppPdfButton(
-                  label: AppTranslations.pick(lang, en: 'Print MR', mr: 'मराठी PDF', hi: 'मराठी PDF'),
-                  style: AppPdfButtonStyle.primary,
-                  onPressed: () => _generateAndPrintPDF('mr'),
+          if (MediaQuery.of(context).size.width >= 768)
+            Row(
+              children: [
+                Expanded(
+                  child: AppPdfButton(
+                    label: AppTranslations.pick(lang, en: 'Print MR', mr: 'मराठी PDF', hi: 'मराठी PDF'),
+                    style: AppPdfButtonStyle.primary,
+                    onPressed: () => _generateAndPrintPDF('mr'),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: AppPdfButton(
-                  label: AppTranslations.pick(lang, en: 'Print HI', mr: 'हिंदी PDF', hi: 'हिंदी PDF'),
-                  style: AppPdfButtonStyle.outlined,
-                  onPressed: () => _generateAndPrintPDF('hi'),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: AppPdfButton(
+                    label: AppTranslations.pick(lang, en: 'Print HI', mr: 'हिंदी PDF', hi: 'हिंदी PDF'),
+                    style: AppPdfButtonStyle.outlined,
+                    onPressed: () => _generateAndPrintPDF('hi'),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: AppPdfButton(
-                  label: AppTranslations.pick(lang, en: 'Print EN', mr: 'इंग्रजी PDF', hi: 'अंग्रेज़ी PDF'),
-                  style: AppPdfButtonStyle.outlined,
-                  onPressed: () => _generateAndPrintPDF('en'),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: AppPdfButton(
+                    label: AppTranslations.pick(lang, en: 'Print EN', mr: 'इंग्रजी PDF', hi: 'अंग्रेज़ी PDF'),
+                    style: AppPdfButtonStyle.outlined,
+                    onPressed: () => _generateAndPrintPDF('en'),
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            )
+          else
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    AppTranslations.pick(
+                      lang,
+                      en: 'Download PDF (${_previewLang == "mr" ? "Marathi" : (_previewLang == "hi" ? "Hindi" : "English")})',
+                      mr: 'PDF डाउनलोड करा (${_previewLang == "mr" ? "मराठी" : (_previewLang == "hi" ? "हिंदी" : "इंग्रजी")})',
+                      hi: 'PDF डाउनलोड करें (${_previewLang == "mr" ? "मराठी" : (_previewLang == "hi" ? "हिंदी" : "अंग्रेज़ी")})',
+                    ),
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF475569),
+                    ),
+                  ),
+                ),
+                AppPdfButton.icon(
+                  tooltip: AppTranslations.getDownloadReport(lang),
+                  onPressed: () => _generateAndPrintPDF(_previewLang),
+                ),
+              ],
+            ),
 
           const SizedBox(height: 14),
 

@@ -1,9 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../common/desktop_overview_card.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/translation_service.dart';
-import '../../../../core/theme/app_colors.dart';
 import '../../../../data/models/housing_society_model.dart';
 import '../../../../data/repositories/housing_society_repository.dart';
 import '../../../providers/language_provider.dart';
@@ -12,6 +13,7 @@ import '../../../screens/housing_societies/housing_society_report_generator.dart
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
 import '../../common/desktop_modal_dialog.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class DesktopHousingSocietiesView extends ConsumerStatefulWidget {
   const DesktopHousingSocietiesView({super.key});
@@ -27,6 +29,8 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
   String _selectedArea = 'All';
   String _statusFilter = 'all';
   List<String> _availableAreas = ['All'];
+  String? _copiedId;
+  Timer? _copyTimer;
   int _displayedLimit = 20;
 
   List<HousingSocietyModel> get _visibleSocieties =>
@@ -36,6 +40,35 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
   void initState() {
     super.initState();
     _fetchSocieties();
+  }
+
+  @override
+  void dispose() {
+    _copyTimer?.cancel();
+    super.dispose();
+  }
+
+  void _copyToClipboard(String text, String id, String lang) {
+    Clipboard.setData(ClipboardData(text: text));
+    _copyTimer?.cancel();
+    setState(() => _copiedId = id);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          AppTranslations.pick(
+            lang,
+            en: 'Mobile number copied!',
+            mr: 'मोबाईल नंबर कॉपी केला!',
+            hi: 'मोबाइल नंबर कॉपी किया गया!',
+          ),
+        ),
+        backgroundColor: const Color(0xFF16A34A),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+    _copyTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _copiedId = null);
+    });
   }
 
   Future<void> _fetchSocieties() async {
@@ -828,15 +861,15 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
             children: [
               Row(
                 children: [
-                  const Icon(Icons.home_work_outlined, size: 26, color: Color(0xFF0369A1)),
+                  const Icon(Icons.home_outlined, size: 28, color: Color(0xFF0284C7)),
                   const SizedBox(width: 10),
                   Flexible(
                     child: Text(
                       AppTranslations.pick(
                         lang,
-                        en: 'Housing Societies',
-                        mr: 'गृहनिर्माण सोसायट्या',
-                        hi: 'हाउसिंग सोसायटियां',
+                        en: 'Housing Societies Chairman & Voter Registry',
+                        mr: 'सोसायटी, अध्यक्ष-सचिव व मतदार माहिती',
+                        hi: 'हाउसिंग सोसायटी अध्यक्ष, सचिव एवं मतदाता रजिस्ट्री',
                       ),
                       style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF0F172A), letterSpacing: -0.5),
                     ),
@@ -865,11 +898,11 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
               Text(
                 AppTranslations.pick(
                   lang,
-                  en: 'Co-operative housing societies, chairpersons, secretaries and voter outreach',
-                  mr: 'सहकारी गृहनिर्माण संस्था, चेअरमन, सेक्रेटरी आणि मतदार संपर्क',
-                  hi: 'सहकारी आवास समितियां, अध्यक्ष, सचिव और मतदाता संपर्क',
+                  en: 'Track housing society executives, contact details, total voter count, and favourable support metric',
+                  mr: 'सहकारी गृहनिर्माण सोसायट्यांचे चेअरमन, सेक्रेटरी संपर्क आणि मतदार संख्यांचे विश्लेषण',
+                  hi: 'सहकारी आवास समितियों के अध्यक्ष, सचिव संपर्क, कुल मतदाता संख्या और समर्थन विश्लेषण',
                 ),
-                style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                style: const TextStyle(fontSize: 13, color: Color(0xFF64748B), fontWeight: FontWeight.w500),
               ),
             ],
           ),
@@ -879,7 +912,7 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
         // Actions Row matching HousingSocieties.tsx
         Row(
           children: [
-            // Download Report
+            // Download PDF
             OutlinedButton.icon(
               onPressed: () {
                 HousingSocietyReportGenerator.generateAndPrintReport(
@@ -888,19 +921,24 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
                   lang: lang,
                 );
               },
-              icon: const Icon(Icons.download_rounded, size: 16, color: Color(0xFF0284C7)),
+              icon: const Icon(Icons.description_outlined, size: 16, color: Color(0xFF0369A1)),
               label: Text(
-                AppTranslations.getDownloadReport(lang),
-                style: const TextStyle(color: Color(0xFF0284C7), fontWeight: FontWeight.w600, fontSize: 14),
+                AppTranslations.pick(
+                  lang,
+                  en: 'Download PDF',
+                  mr: 'पीडीएफ डाउनलोड करा',
+                  hi: 'पीडीएफ डाउनलोड करें',
+                ),
+                style: const TextStyle(color: Color(0xFF0369A1), fontWeight: FontWeight.w700, fontSize: 13.5),
               ),
               style: OutlinedButton.styleFrom(
                 backgroundColor: const Color(0xFFF0F9FF),
                 side: const BorderSide(color: Color(0xFFBAE6FD)),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
 
             // Add Button
             ElevatedButton(
@@ -908,8 +946,8 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF0284C7),
                 foregroundColor: Colors.white,
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                elevation: 1,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               child: Row(
@@ -920,13 +958,13 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
                   Text(
                     AppTranslations.pick(
                       lang,
-                      en: 'Register Society',
-                      mr: 'सोसायटी नोंदवा',
-                      hi: 'सोसायटी पंजीकृत करें',
+                      en: 'Register New Society',
+                      mr: 'नवीन सोसायटी नोंदवा',
+                      hi: 'नई सोसायटी पंजीकृत करें',
                     ),
                     style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
                       color: Colors.white,
                       letterSpacing: -0.1,
                     ),
@@ -941,91 +979,112 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
   }
 
   Widget _buildStatsRow(int totalSoc, int totalVoters, int favVoters, int avgSupport, String lang) {
-    return Row(
-      children: [
-        Expanded(
-          child: _buildMetricCard(
-            AppTranslations.pick(lang, en: 'Total Societies', mr: 'एकूण सोसायट्या', hi: 'कुल सोसायटियाँ'),
-            AppTranslations.formatDigits(totalSoc, lang),
-            Icons.apartment_rounded,
-            const Color(0xFF4F46E5),
-            const Color(0xFFEEF2FF),
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: _buildMetricCard(
-            AppTranslations.pick(lang, en: 'Total Voters', mr: 'एकूण मतदार', hi: 'कुल मतदाता'),
-            AppTranslations.formatDigits(totalVoters, lang),
-            Icons.people_alt_outlined,
-            const Color(0xFF0284C7),
-            const Color(0xFFF0F9FF),
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: _buildMetricCard(
-            AppTranslations.pick(lang, en: 'Favourable Voters', mr: 'अनुकूल मतदार', hi: 'अनुकूल मतदाता'),
-            AppTranslations.formatDigits(favVoters, lang),
-            Icons.how_to_reg_rounded,
-            const Color(0xFF16A34A),
-            const Color(0xFFF0FDF4),
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: _buildMetricCard(
-            AppTranslations.pick(lang, en: 'Support Rate', mr: 'समर्थन प्रमाण', hi: 'समर्थन दर'),
-            AppTranslations.formatDigits('$avgSupport%', lang),
-            Icons.pie_chart_outline_rounded,
-            const Color(0xFF9333EA),
-            const Color(0xFFFAF5FF),
-          ),
-        ),
-      ],
-    );
-  }
+    final cards = [
+      _SocietyStatData(
+        label: AppTranslations.pick(lang, en: 'Total Societies', mr: 'एकूण सोसायट्या', hi: 'कुल सोसायटियाँ'),
+        value: AppTranslations.formatDigits(totalSoc, lang),
+        icon: Icons.apartment_rounded,
+        iconBg: const Color(0xFFEEF2FF),
+        iconColor: const Color(0xFF4F46E5),
+        labelColor: const Color(0xFF94A3B8),
+        valueColor: const Color(0xFF1E293B),
+      ),
+      _SocietyStatData(
+        label: AppTranslations.pick(lang, en: 'Total Voters', mr: 'एकूण मतदार', hi: 'कुल मतदाता'),
+        value: AppTranslations.formatDigits(totalVoters, lang),
+        icon: Icons.groups_rounded,
+        iconBg: const Color(0xFFEFF6FF),
+        iconColor: const Color(0xFF2563EB),
+        labelColor: const Color(0xFF60A5FA),
+        valueColor: const Color(0xFF1E40AF),
+      ),
+      _SocietyStatData(
+        label: AppTranslations.pick(lang, en: 'Favourable Voters', mr: 'फेवर मतदार', hi: 'अनुकूल मतदाता'),
+        value: AppTranslations.formatDigits(favVoters, lang),
+        icon: Icons.check_circle_outline_rounded,
+        iconBg: const Color(0xFFECFDF5),
+        iconColor: const Color(0xFF059669),
+        labelColor: const Color(0xFF34D399),
+        valueColor: const Color(0xFF065F46),
+      ),
+      _SocietyStatData(
+        label: AppTranslations.pick(lang, en: 'Support Rating', mr: 'अंदाजे पाठिंबा', hi: 'अनुमानित समर्थन'),
+        value: AppTranslations.formatDigits('$avgSupport%', lang),
+        icon: Icons.trending_up_rounded,
+        iconBg: const Color(0xFFF0F9FF),
+        iconColor: const Color(0xFF0284C7),
+        labelColor: const Color(0xFF38BDF8),
+        valueColor: const Color(0xFF075985),
+      ),
+    ];
 
-  Widget _buildMetricCard(String title, String value, IconData icon, Color color, Color bg) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: const [BoxShadow(color: Color(0x04000000), blurRadius: 4, offset: Offset(0, 1))],
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13, color: Color(0xFF64748B), fontWeight: FontWeight.w600),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = constraints.maxWidth < 760 ? 2 : 4;
+        final cardWidth = (constraints.maxWidth - (cols - 1) * 16) / cols;
+
+        return Wrap(
+          spacing: 16,
+          runSpacing: 16,
+          children: cards.map((c) {
+            return SizedBox(
+              width: cardWidth,
+              child: Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  boxShadow: const [BoxShadow(color: Color(0x04000000), blurRadius: 4, offset: Offset(0, 1))],
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: c.iconBg,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(c.icon, size: 24, color: c.iconColor),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            c.label.toUpperCase(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.6,
+                              color: c.labelColor,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            c.value,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w900,
+                              color: c.valueColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
-            child: Icon(icon, color: color, size: 24),
-          ),
-        ],
-      ),
+              ),
+            );
+          }).toList(),
+        );
+      },
     );
   }
 
@@ -1034,9 +1093,10 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
       children: [
         Expanded(
           child: Container(
+            height: 44,
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(12),
               border: Border.all(color: const Color(0xFFE2E8F0)),
             ),
             child: TextField(
@@ -1047,32 +1107,36 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
               decoration: InputDecoration(
                 hintText: AppTranslations.pick(
                   lang,
-                  en: 'Search society by name, chairman or secretary...',
-                  mr: 'सोसायटीचे नाव, चेअरमन किंवा सेक्रेटरी शोधा...',
-                  hi: 'सोसायटी, चेयरमैन या सचिव के नाम से खोजें...',
+                  en: 'Search by society, chairman, secretary, area...',
+                  mr: 'सोसायटीचे नाव, अध्यक्ष, सचिव किंवा परिसर याद्वारे शोधा...',
+                  hi: 'सोसायटी, चेयरमैन, सचिव या क्षेत्र द्वारा खोजें...',
                 ),
-                hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                hintStyle: const TextStyle(fontSize: 13.5, color: Color(0xFF94A3B8)),
                 prefixIcon: const Icon(Icons.search, size: 18, color: Color(0xFF94A3B8)),
                 border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
               ),
             ),
           ),
         ),
-        const SizedBox(width: 14),
+        const SizedBox(width: 12),
 
         // Area Filter
         AppDropdown<String>(
           value: _availableAreas.contains(_selectedArea) ? _selectedArea : 'All',
-          height: 40,
-          width: 170,
+          height: 44,
+          width: 190,
           prefixIcon: const Icon(Icons.location_on_outlined, size: 16, color: Color(0xFF94A3B8)),
           backgroundColor: Colors.white,
           borderColor: const Color(0xFFE2E8F0),
           items: _availableAreas.map((a) {
             return DropdownMenuItem(
               value: a,
-              child: Text(a == 'All' ? AppTranslations.getAllAreas(lang) : AppTranslations.getAreaName(a, lang)),
+              child: Text(
+                a == 'All' ? AppTranslations.getAllAreas(lang) : AppTranslations.getAreaName(a, lang),
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              ),
             );
           }).toList(),
           onChanged: (val) {
@@ -1084,28 +1148,37 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
             }
           },
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 10),
 
         // Status Filter
         AppDropdown<String>(
           value: _statusFilter,
-          height: 40,
-          width: 150,
+          height: 44,
+          width: 145,
           prefixIcon: const Icon(Icons.check_circle_outline, size: 16, color: Color(0xFF94A3B8)),
           backgroundColor: Colors.white,
           borderColor: const Color(0xFFE2E8F0),
           items: [
             DropdownMenuItem(
               value: 'all',
-              child: Text(AppTranslations.pick(lang, en: 'All Status', mr: 'सर्व स्थिती', hi: 'सभी स्थिति')),
+              child: Text(
+                AppTranslations.pick(lang, en: 'All Status', mr: 'सर्व स्थिती', hi: 'सभी स्थिति'),
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              ),
             ),
             DropdownMenuItem(
               value: 'Active',
-              child: Text(AppTranslations.pick(lang, en: 'Active', mr: 'सक्रिय', hi: 'सक्रिय')),
+              child: Text(
+                AppTranslations.pick(lang, en: 'Active', mr: 'सक्रिय', hi: 'सक्रिय'),
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              ),
             ),
             DropdownMenuItem(
               value: 'Inactive',
-              child: Text(AppTranslations.pick(lang, en: 'Inactive', mr: 'निष्क्रिय', hi: 'निष्क्रिय')),
+              child: Text(
+                AppTranslations.pick(lang, en: 'Inactive', mr: 'निष्क्रिय', hi: 'निष्क्रिय'),
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              ),
             ),
           ],
           onChanged: (val) {
@@ -1128,7 +1201,7 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
         padding: const EdgeInsets.all(48),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(color: const Color(0xFFE2E8F0)),
         ),
         child: Column(
@@ -1138,11 +1211,11 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
             Text(
               AppTranslations.pick(
                 lang,
-                en: 'No housing societies found',
-                mr: 'कोणत्याही गृहनिर्माण सोसायट्या आढळल्या नाहीत',
-                hi: 'कोई हाउसिंग सोसायटी नहीं मिली',
+                en: 'No housing societies found.',
+                mr: 'कोणतीही सोसायटी सापडली नाही.',
+                hi: 'कोई हाउसिंग सोसायटी नहीं मिली।',
               ),
-              style: const TextStyle(color: Color(0xFF64748B), fontWeight: FontWeight.w500),
+              style: const TextStyle(color: Color(0xFF64748B), fontWeight: FontWeight.w600),
             ),
           ],
         ),
@@ -1151,7 +1224,7 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth < 650 ? 2 : 3;
+        final crossAxisCount = constraints.maxWidth < 680 ? 1 : (constraints.maxWidth < 1050 ? 2 : 3);
         final cardWidth = (constraints.maxWidth - (crossAxisCount - 1) * 20) / crossAxisCount;
 
         return Wrap(
@@ -1161,230 +1234,489 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
             final pctStr = AppTranslations.formatDigits('${item.supportPercentage}%', lang);
             final favStr = AppTranslations.formatDigits(item.favourableVoterCount, lang);
             final totalStr = AppTranslations.formatDigits(item.voterCount, lang);
-            final otherStr = AppTranslations.formatDigits(item.otherVotersCount, lang);
-            final hasArea = item.area.trim().isNotEmpty;
+            final isActive = item.status.toLowerCase() != 'inactive';
+            final chairCopied = _copiedId == '${item.id}-c';
+            final secCopied = _copiedId == '${item.id}-s';
 
             return SizedBox(
               width: cardWidth,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(20),
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => HousingSocietyDetailScreen(society: item)),
-                  ).then((_) => _fetchSocieties());
-                },
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                    boxShadow: const [BoxShadow(color: Color(0x04000000), blurRadius: 4, offset: Offset(0, 1))],
-                  ),
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  boxShadow: const [BoxShadow(color: Color(0x06000000), blurRadius: 6, offset: Offset(0, 2))],
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Card Header matching HousingSocieties.tsx lines 500-532
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Color(0xFFEEF2FF), Colors.white],
+                        ),
+                        border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9))),
+                      ),
+                      child: Row(
                         children: [
-                          if (hasArea)
-                            Flexible(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(color: const Color(0xFFF0F9FF), borderRadius: BorderRadius.circular(4)),
-                                child: AppTranslatedText(
-                                  AppTranslations.getAreaName(item.area.trim(), lang),
-                                  targetLanguage: lang,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
-                                ),
+                          Expanded(
+                            child: InkWell(
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => HousingSocietyDetailScreen(society: item)),
+                                ).then((_) => _fetchSocieties());
+                              },
+                              borderRadius: BorderRadius.circular(8),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 40,
+                                    height: 40,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFEEF2FF),
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(color: Colors.white),
+                                    ),
+                                    child: const Icon(Icons.home_outlined, size: 20, color: Color(0xFF4F46E5)),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        AppTranslatedText(
+                                          item.displayNameFor(lang),
+                                          targetLanguage: lang,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.bold,
+                                            color: Color(0xFF1E293B),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          AppTranslations.pick(
+                                            lang,
+                                            en: 'CO-OPERATIVE HOUSING SOCIETY',
+                                            mr: 'सहकारी गृहनिर्माण संस्था',
+                                            hi: 'सहकारी आवास समिति',
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: 0.5,
+                                            color: Color(0xFF94A3B8),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ),
-                            )
-                          else
-                            const SizedBox.shrink(),
-                          const SizedBox(width: 8),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          IconButton(
+                            icon: const Icon(Icons.edit_outlined, size: 16, color: Color(0xFF64748B)),
+                            tooltip: AppTranslations.pick(lang, en: 'Edit', mr: 'संपादन', hi: 'संपादित करें'),
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => _showAddEditModal(item: item),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFDC2626)),
+                            tooltip: AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएं'),
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => _showDeleteConfirm(item),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // Card Body matching HousingSocieties.tsx lines 535-641
+                    Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Chairman / Secretary Contacts Block
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(color: const Color(0xFFDCFCE7), borderRadius: BorderRadius.circular(100)),
-                            child: Text(
-                              AppTranslations.pick(
-                                lang,
-                                en: '$pctStr Favourable',
-                                mr: '$pctStr अनुकूल',
-                                hi: '$pctStr अनुकूल',
-                              ),
-                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: const Color(0xFFF1F5F9)),
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Title
-                      AppTranslatedText(
-                        item.displayNameFor(lang),
-                        targetLanguage: lang,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
-                      ),
-                      if (item.address.trim().isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        AppTranslatedText(
-                          item.address.trim(),
-                          targetLanguage: lang,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
-                        ),
-                      ],
-                      const SizedBox(height: 10),
-
-                      // Chairman
-                      Row(
-                        children: [
-                          const Icon(Icons.person_outline_rounded, size: 14, color: Color(0xFF64748B)),
-                          const SizedBox(width: 4),
-                          Text(
-                            AppTranslations.pick(lang, en: 'Chairman: ', mr: 'चेअरमन: ', hi: 'चेयरमैन: '),
-                            style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
-                          ),
-                          Flexible(
-                            child: item.chairmanName.trim().isNotEmpty
-                                ? AppTranslatedText(
-                                    item.chairmanName,
-                                    isName: true,
-                                    targetLanguage: lang,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
-                                  )
-                                : Text(
-                                    AppTranslations.pick(lang, en: 'Not recorded', mr: 'नोंद नाही', hi: 'दर्ज नहीं'),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
-                                  ),
-                          ),
-                          if (item.chairmanMobile.isNotEmpty) ...[
-                            const SizedBox(width: 6),
-                            Text(
-                              '(${AppTranslations.formatDigits(item.chairmanMobile, lang)})',
-                              style: const TextStyle(fontSize: 11, color: Color(0xFF16A34A)),
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-
-                      // Secretary
-                      Row(
-                        children: [
-                          const Icon(Icons.badge_outlined, size: 14, color: Color(0xFF64748B)),
-                          const SizedBox(width: 4),
-                          Text(
-                            AppTranslations.pick(lang, en: 'Secretary: ', mr: 'सेक्रेटरी: ', hi: 'सचिव: '),
-                            style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
-                          ),
-                          Flexible(
-                            child: item.secretaryName.trim().isNotEmpty
-                                ? AppTranslatedText(
-                                    item.secretaryName,
-                                    isName: true,
-                                    targetLanguage: lang,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
-                                  )
-                                : Text(
-                                    AppTranslations.pick(lang, en: 'Not recorded', mr: 'नोंद नाही', hi: 'दर्ज नहीं'),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
-                                  ),
-                          ),
-                          if (item.secretaryMobile.isNotEmpty) ...[
-                            const SizedBox(width: 6),
-                            Text(
-                              '(${AppTranslations.formatDigits(item.secretaryMobile, lang)})',
-                              style: const TextStyle(fontSize: 11, color: Color(0xFF16A34A)),
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-
-                      // Voter progress
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            AppTranslations.pick(
-                              lang,
-                              en: 'Voters: $favStr / $totalStr',
-                              mr: 'मतदार: $favStr / $totalStr',
-                              hi: 'मतदाता: $favStr / $totalStr',
-                            ),
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
-                          ),
-                          Text(
-                            AppTranslations.pick(
-                              lang,
-                              en: 'Other: $otherStr',
-                              mr: 'इतर: $otherStr',
-                              hi: 'अन्य: $otherStr',
-                            ),
-                            style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(100),
-                        child: LinearProgressIndicator(
-                          value: item.voterCount > 0 ? (item.favourableVoterCount / item.voterCount).clamp(0.0, 1.0) : 0,
-                          backgroundColor: const Color(0xFFF1F5F9),
-                          valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF16A34A)),
-                          minHeight: 6,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Bottom Action Buttons
-                      Container(
-                        padding: const EdgeInsets.only(top: 8),
-                        decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFF1F5F9)))),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              item.status == 'Active'
-                                  ? AppTranslations.pick(lang, en: 'Active Society', mr: 'सक्रिय सोसायटी', hi: 'सक्रिय सोसायटी')
-                                  : AppTranslations.pick(lang, en: 'Inactive', mr: 'निष्क्रिय', hi: 'निष्क्रिय'),
-                              style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                            ),
-                            Row(
+                            child: Column(
                               children: [
-                                IconButton(
-                                  icon: const Icon(Icons.edit_outlined, size: 16),
-                                  tooltip: AppTranslations.pick(lang, en: 'Edit', mr: 'संपादित करा', hi: 'संपादित करें'),
-                                  onPressed: () => _showAddEditModal(item: item),
+                                // Chairman row
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            AppTranslations.pick(lang, en: 'CHAIRMAN', mr: 'चेअरमन', hi: 'चेयरमैन'),
+                                            style: const TextStyle(
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.w800,
+                                              letterSpacing: 0.6,
+                                              color: Color(0xFF94A3B8),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 1),
+                                          item.chairmanName.trim().isNotEmpty
+                                              ? AppTranslatedText(
+                                                  item.chairmanName,
+                                                  isName: true,
+                                                  targetLanguage: lang,
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    fontSize: 12.5,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: Color(0xFF334155),
+                                                  ),
+                                                )
+                                              : const Text(
+                                                  '-',
+                                                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF94A3B8)),
+                                                ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    if (item.chairmanMobile.trim().isNotEmpty)
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          InkWell(
+                                            onTap: () async {
+                                              final uri = Uri(scheme: 'tel', path: item.chairmanMobile.trim());
+                                              if (await canLaunchUrl(uri)) await launchUrl(uri);
+                                            },
+                                            child: Text(
+                                              AppTranslations.formatDigits(item.chairmanMobile.trim(), lang),
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontFamily: 'monospace',
+                                                fontWeight: FontWeight.bold,
+                                                color: Color(0xFF4F46E5),
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          InkWell(
+                                            onTap: () => _copyToClipboard(item.chairmanMobile.trim(), '${item.id}-c', lang),
+                                            borderRadius: BorderRadius.circular(4),
+                                            child: Padding(
+                                              padding: const EdgeInsets.all(2),
+                                              child: Icon(
+                                                chairCopied ? Icons.check_rounded : Icons.copy_rounded,
+                                                size: 13,
+                                                color: chairCopied ? const Color(0xFF10B981) : const Color(0xFF94A3B8),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      )
+                                    else
+                                      const Text('-', style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+                                  ],
                                 ),
-                                IconButton(
-                                  icon: const Icon(Icons.delete_outline, size: 16, color: Color(0xFFDC2626)),
-                                  tooltip: AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएं'),
-                                  onPressed: () => _showDeleteConfirm(item),
+                                const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 8),
+                                  child: Divider(height: 1, color: Color(0xFFE2E8F0)),
+                                ),
+                                // Secretary row
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            AppTranslations.pick(lang, en: 'SECRETARY', mr: 'सेक्रेटरी', hi: 'सचिव'),
+                                            style: const TextStyle(
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.w800,
+                                              letterSpacing: 0.6,
+                                              color: Color(0xFF94A3B8),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 1),
+                                          item.secretaryName.trim().isNotEmpty
+                                              ? AppTranslatedText(
+                                                  item.secretaryName,
+                                                  isName: true,
+                                                  targetLanguage: lang,
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    fontSize: 12.5,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: Color(0xFF334155),
+                                                  ),
+                                                )
+                                              : const Text(
+                                                  '-',
+                                                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF94A3B8)),
+                                                ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    if (item.secretaryMobile.trim().isNotEmpty)
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          InkWell(
+                                            onTap: () async {
+                                              final uri = Uri(scheme: 'tel', path: item.secretaryMobile.trim());
+                                              if (await canLaunchUrl(uri)) await launchUrl(uri);
+                                            },
+                                            child: Text(
+                                              AppTranslations.formatDigits(item.secretaryMobile.trim(), lang),
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontFamily: 'monospace',
+                                                fontWeight: FontWeight.bold,
+                                                color: Color(0xFF4F46E5),
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          InkWell(
+                                            onTap: () => _copyToClipboard(item.secretaryMobile.trim(), '${item.id}-s', lang),
+                                            borderRadius: BorderRadius.circular(4),
+                                            child: Padding(
+                                              padding: const EdgeInsets.all(2),
+                                              child: Icon(
+                                                secCopied ? Icons.check_rounded : Icons.copy_rounded,
+                                                size: 13,
+                                                color: secCopied ? const Color(0xFF10B981) : const Color(0xFF94A3B8),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      )
+                                    else
+                                      const Text('-', style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+                                  ],
                                 ),
                               ],
                             ),
+                          ),
+                          const SizedBox(height: 14),
+
+                          // Voter Progress Bar & Counts Block
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEEF2FF).withValues(alpha: 0.35),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: const Color(0xFFE0E7FF).withValues(alpha: 0.7)),
+                            ),
+                            child: Column(
+                              children: [
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      AppTranslations.pick(lang, en: 'Total Voters', mr: 'एकूण मतदार', hi: 'कुल मतदाता'),
+                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                                    ),
+                                    Text(
+                                      totalStr,
+                                      style: const TextStyle(
+                                        fontSize: 13.5,
+                                        fontFamily: 'monospace',
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF1E293B),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        const Icon(Icons.check_circle_outline_rounded, size: 14, color: Color(0xFF10B981)),
+                                        const SizedBox(width: 5),
+                                        Text(
+                                          AppTranslations.pick(lang, en: 'Favourable Support', mr: 'फेवर मतदार', hi: 'अनुकूल समर्थन'),
+                                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF047857)),
+                                        ),
+                                      ],
+                                    ),
+                                    Text(
+                                      favStr,
+                                      style: const TextStyle(
+                                        fontSize: 13.5,
+                                        fontFamily: 'monospace',
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF047857),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      AppTranslations.pick(lang, en: 'Support Rating', mr: 'पाठिंबा प्रमाण', hi: 'समर्थन दर'),
+                                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                                    ),
+                                    Text(
+                                      pctStr,
+                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF047857)),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(100),
+                                  child: LinearProgressIndicator(
+                                    value: item.voterCount > 0 ? (item.favourableVoterCount / item.voterCount).clamp(0.0, 1.0) : 0,
+                                    backgroundColor: const Color(0xFFE2E8F0),
+                                    valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF10B981)),
+                                    minHeight: 8,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+
+                          // Ward / Area and Status Row
+                          Container(
+                            padding: const EdgeInsets.only(top: 10),
+                            decoration: const BoxDecoration(
+                              border: Border(top: BorderSide(color: Color(0xFFF1F5F9))),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Row(
+                                    children: [
+                                      const Icon(Icons.location_on_outlined, size: 14, color: Color(0xFF94A3B8)),
+                                      const SizedBox(width: 5),
+                                      Expanded(
+                                        child: item.area.trim().isNotEmpty
+                                            ? AppTranslatedText(
+                                                AppTranslations.getAreaName(item.area.trim(), lang),
+                                                targetLanguage: lang,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: Color(0xFF64748B),
+                                                ),
+                                              )
+                                            : const Text('-', style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: isActive ? const Color(0xFFEEF2FF) : const Color(0xFFF1F5F9),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: isActive ? const Color(0xFFE0E7FF) : const Color(0xFFE2E8F0),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    isActive
+                                        ? AppTranslations.pick(lang, en: 'Active', mr: 'सक्रिय', hi: 'सक्रिय')
+                                        : AppTranslations.pick(lang, en: 'Inactive', mr: 'निष्क्रिय', hi: 'निष्क्रिय'),
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                      color: isActive ? const Color(0xFF4338CA) : const Color(0xFF475569),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+
+                          // Key Issues / Notes Amber Block
+                          if (item.notes.trim().isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFFBEB).withValues(alpha: 0.7),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFFFEF3C7)),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      const Icon(Icons.info_outline_rounded, size: 14, color: Color(0xFFB45309)),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          AppTranslations.pick(
+                                            lang,
+                                            en: 'KEY ISSUES / NOTES',
+                                            mr: 'महत्वाच्या समस्या / टिप्पण्या',
+                                            hi: 'प्रमुख समस्याएं / टिप्पणियां',
+                                          ),
+                                          style: const TextStyle(
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: 0.5,
+                                            color: Color(0xFFB45309),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  AppTranslatedText(
+                                    item.notes.trim(),
+                                    targetLanguage: lang,
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: Color(0xFF78350F),
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ],
-                        ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             );
@@ -1397,22 +1729,42 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
   Widget _buildLoadingGrid() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth < 650 ? 2 : 3;
+        final crossAxisCount = constraints.maxWidth < 680 ? 1 : (constraints.maxWidth < 1050 ? 2 : 3);
         return GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          itemCount: 6,
+          itemCount: 3,
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: crossAxisCount,
             crossAxisSpacing: 20,
             mainAxisSpacing: 20,
-            mainAxisExtent: 260,
+            mainAxisExtent: 280,
           ),
           itemBuilder: (_, _) => Container(
-            decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(20)),
+            decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(16)),
           ),
         );
       },
     );
   }
+}
+
+class _SocietyStatData {
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color iconBg;
+  final Color iconColor;
+  final Color labelColor;
+  final Color valueColor;
+
+  const _SocietyStatData({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.iconBg,
+    required this.iconColor,
+    required this.labelColor,
+    required this.valueColor,
+  });
 }

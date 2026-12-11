@@ -780,8 +780,7 @@ class _WhatsAppCommunicationScreenState
                   ),
                 ),
                 const SizedBox(width: 8),
-                AppPdfButton.outlined(
-                  label: AppTranslations.pick(lang, en: 'Reports', mr: 'अहवाल', hi: 'रिपोर्ट'),
+                AppPdfButton.icon(
                   tooltip: AppTranslations.getDownloadReport(lang),
                   onPressed: _generatePdfReport,
                 ),
@@ -1604,8 +1603,7 @@ class _WhatsAppCommunicationScreenState
                                           ),
                                         ],
                                       ),
-                                      AppPdfButton.outlined(
-                                        label: AppTranslations.pick(lang, en: 'Reports', mr: 'अहवाल', hi: 'रिपोर्ट'),
+                                      AppPdfButton.icon(
                                         tooltip: AppTranslations.getDownloadReport(lang),
                                         onPressed: _generatePdfReport,
                                       ),

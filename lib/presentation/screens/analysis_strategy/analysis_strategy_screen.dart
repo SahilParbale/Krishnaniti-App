@@ -506,16 +506,24 @@ class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
         ),
         actions: [
           if (_reportData != null) ...[
-            AppPdfButton(
-              label: AppTranslations.pick(
-                lang,
-                en: 'Reports',
-                mr: 'अहवाल',
-                hi: 'रिपोर्ट',
+            if (MediaQuery.of(context).size.width >= 768)
+              AppPdfButton(
+                label: AppTranslations.pick(
+                  lang,
+                  en: 'Reports',
+                  mr: 'अहवाल',
+                  hi: 'रिपोर्ट',
+                ),
+                style: AppPdfButtonStyle.outlined,
+                onPressed: _exportPdfReport,
+              )
+            else
+              Center(
+                child: AppPdfButton.icon(
+                  tooltip: AppTranslations.getDownloadReport(lang),
+                  onPressed: _exportPdfReport,
+                ),
               ),
-              style: AppPdfButtonStyle.outlined,
-              onPressed: _exportPdfReport,
-            ),
             const SizedBox(width: 8),
           ],
         ],
@@ -670,13 +678,19 @@ class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
           // Top Action Buttons (PDF & WhatsApp)
           Row(
             children: [
-              Expanded(
-                child: AppPdfButton(
-                  label: 'Download Report',
-                  style: AppPdfButtonStyle.primary,
+              if (MediaQuery.of(context).size.width >= 768)
+                Expanded(
+                  child: AppPdfButton(
+                    label: 'Download Report',
+                    style: AppPdfButtonStyle.primary,
+                    onPressed: _exportPdfReport,
+                  ),
+                )
+              else
+                AppPdfButton.icon(
+                  tooltip: AppTranslations.getDownloadReport(lang),
                   onPressed: _exportPdfReport,
                 ),
-              ),
               const SizedBox(width: 8),
               Expanded(
                 child: SizedBox(

@@ -614,27 +614,17 @@ class _SchemeDetailScreenState extends ConsumerState<SchemeDetailScreen> {
           ),
           child: Row(
             children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF0284C7),
-                    side: const BorderSide(color: Color(0xFF0284C7), width: 1.5),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  onPressed: () {
-                    SchemeReportGenerator.generateAndPrintSingleSchemeFlyer(
-                      scheme: _scheme,
-                      isMarathi: lang == 'mr',
-                      lang: lang,
-                    );
-                  },
-                  icon: const Icon(Icons.download_rounded, size: 20),
-                  label: Text(
-                    AppTranslations.pick(lang, en: 'Download Report', mr: 'अहवाल', hi: 'रिपोर्ट'),
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
+              AppPdfButton(
+                style: AppPdfButtonStyle.iconOnly,
+                isCompact: false,
+                tooltip: AppTranslations.getDownloadReport(lang),
+                onPressed: () {
+                  SchemeReportGenerator.generateAndPrintSingleSchemeFlyer(
+                    scheme: _scheme,
+                    isMarathi: lang == 'mr',
+                    lang: lang,
+                  );
+                },
               ),
               const SizedBox(width: 12),
               Expanded(

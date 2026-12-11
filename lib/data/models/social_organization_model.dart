@@ -85,21 +85,40 @@ class SocialOrganizationModel {
   factory SocialOrganizationModel.fromJson(Map<String, dynamic> json) {
     List<SocialOrgEventModel> parseEvents(dynamic raw) {
       if (raw == null) return [];
+      List<dynamic>? rawList;
       if (raw is List) {
-        return raw.map((e) => SocialOrgEventModel.fromJson(e as Map<String, dynamic>)).toList();
-      }
-      if (raw is String && raw.isNotEmpty) {
+        rawList = raw;
+      } else if (raw is String && raw.trim().isNotEmpty) {
         try {
           final decoded = jsonDecode(raw);
           if (decoded is List) {
-            return decoded.map((e) => SocialOrgEventModel.fromJson(e as Map<String, dynamic>)).toList();
+            rawList = decoded;
           }
         } catch (_) {}
       }
-      return [];
+      if (rawList == null) return [];
+
+      final parsed = <SocialOrgEventModel>[];
+      for (final e in rawList) {
+        if (e is Map) {
+          try {
+            parsed.add(
+              SocialOrgEventModel.fromJson(Map<String, dynamic>.from(e)),
+            );
+          } catch (_) {}
+        }
+      }
+      return parsed;
     }
 
-    final nameVal = json['name']?.toString() ?? json['name_marathi']?.toString() ?? json['name_english']?.toString() ?? '';
+    final nameVal = json['name']?.toString() ??
+        json['name_marathi']?.toString() ??
+        json['name_english']?.toString() ??
+        '';
+    final rawMembers = json['members_count'];
+    final membersCountVal = rawMembers is num
+        ? rawMembers.toInt()
+        : (int.tryParse(rawMembers?.toString() ?? '0') ?? 0);
 
     return SocialOrganizationModel(
       id: json['id']?.toString() ?? '',
@@ -109,14 +128,16 @@ class SocialOrganizationModel {
       type: json['type']?.toString() ?? 'other',
       presidentName: json['president_name']?.toString() ?? '',
       presidentMobile: json['president_mobile']?.toString() ?? '',
-      membersCount: int.tryParse(json['members_count']?.toString() ?? '0') ?? 0,
+      membersCount: membersCountVal,
       area: json['area']?.toString() ?? '',
       establishedYear: json['established_year']?.toString() ?? '',
       supportReceived: json['support_received']?.toString() ?? '',
       eventsConducted: parseEvents(json['events_conducted']),
       description: json['description']?.toString() ?? '',
       status: json['status']?.toString() ?? 'Active',
-      createdAt: json['created_at'] != null ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now() : DateTime.now(),
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
+          : DateTime.now(),
     );
   }
 

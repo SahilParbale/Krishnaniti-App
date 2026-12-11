@@ -180,11 +180,13 @@ class _AiContentDetailScreenState extends ConsumerState<AiContentDetailScreen> {
               ),
               onPressed: _handleToggleFavorite,
             ),
-            IconButton(
-              icon: const Icon(Icons.print_rounded, color: Colors.white),
-              tooltip: AppTranslations.getDownloadReport(lang),
-              onPressed: _handlePrintPdf,
+            Center(
+              child: AppPdfButton.icon(
+                tooltip: AppTranslations.getDownloadReport(lang),
+                onPressed: _handlePrintPdf,
+              ),
             ),
+            const SizedBox(width: 4),
             IconButton(
               icon: const Icon(Icons.share_rounded, color: Colors.white),
               tooltip: AppTranslations.pick(
@@ -507,21 +509,12 @@ class _AiContentDetailScreenState extends ConsumerState<AiContentDetailScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              AppPdfButton.outlined(
-                label: AppTranslations.pick(
-                  lang,
-                  en: 'Reports',
-                  mr: 'अहवाल',
-                  hi: 'रिपोर्ट',
+              Align(
+                alignment: Alignment.centerLeft,
+                child: AppPdfButton.icon(
+                  tooltip: AppTranslations.getDownloadReport(lang),
+                  onPressed: _handlePrintPdf,
                 ),
-                tooltip: AppTranslations.pick(
-                  lang,
-                  en: 'Reports',
-                  mr: 'अहवाल',
-                  hi: 'रिपोर्ट',
-                ),
-                isCompact: false,
-                onPressed: _handlePrintPdf,
               ),
               const SizedBox(height: 32),
             ],

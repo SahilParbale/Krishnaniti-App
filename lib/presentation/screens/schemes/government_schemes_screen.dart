@@ -1649,34 +1649,15 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            InkWell(
-                              onTap: () {
+                            AppPdfButton.icon(
+                              tooltip: AppTranslations.pick(lang, en: 'Flyer', mr: 'पत्रक', hi: 'विवरणिका'),
+                              onPressed: () {
                                 SchemeReportGenerator.generateAndPrintSingleSchemeFlyer(
                                   scheme: scheme,
                                   isMarathi: lang == 'mr',
                                   lang: lang,
                                 );
                               },
-                              borderRadius: BorderRadius.circular(6),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF8FAFC),
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(Icons.download_rounded, size: 13, color: Color(0xFF64748B)),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      AppTranslations.pick(lang, en: 'Flyer', mr: 'पत्रक', hi: 'विवरणिका'),
-                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF475569)),
-                                    ),
-                                  ],
-                                ),
-                              ),
                             ),
                             Row(
                               mainAxisSize: MainAxisSize.min,

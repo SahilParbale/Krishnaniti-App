@@ -540,8 +540,8 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
                     ),
                   ),
                   const SizedBox(width: 8),
-                  AppPdfButton.outlined(
-                    label: AppTranslations.getDownloadReport(lang),
+                  AppPdfButton.icon(
+                    tooltip: AppTranslations.getDownloadReport(lang),
                     onPressed: _generatePdfReport,
                   ),
                 ],
@@ -779,8 +779,8 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
           ),
         ),
         const SizedBox(width: 8),
-        AppPdfButton.outlined(
-          label: AppTranslations.pick(lang, en: 'Reports', mr: 'अहवाल', hi: 'रिपोर्ट'),
+        AppPdfButton.icon(
+          tooltip: AppTranslations.getDownloadReport(lang),
           onPressed: _showReportPreviewDialog,
         ),
       ],

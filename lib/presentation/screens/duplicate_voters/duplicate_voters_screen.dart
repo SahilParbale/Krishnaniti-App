@@ -308,8 +308,8 @@ class _DuplicateVotersScreenState extends ConsumerState<DuplicateVotersScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     ),
                   ),
-                  AppPdfButton.outlined(
-                    label: AppTranslations.getDownloadReport(lang),
+                  AppPdfButton.icon(
+                    tooltip: AppTranslations.getDownloadReport(lang),
                     onPressed: () => DuplicateVotersReportGenerator.generateAndPrintReport(
                       duplicateGroups: _duplicateGroups,
                       totalAffectedVoters: totalAffected,

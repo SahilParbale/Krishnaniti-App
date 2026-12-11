@@ -1355,11 +1355,17 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              AppPdfButton.outlined(
-                                label: AppTranslations.getDownloadReport(lang),
-                                tooltip: AppTranslations.getDownloadReport(lang),
-                                onPressed: () => ComplaintReportGenerator.generateAndPrintSingleComplaintDocket(_complaint, lang: lang),
-                              ),
+                              if (isWide)
+                                AppPdfButton.outlined(
+                                  label: AppTranslations.getDownloadReport(lang),
+                                  tooltip: AppTranslations.getDownloadReport(lang),
+                                  onPressed: () => ComplaintReportGenerator.generateAndPrintSingleComplaintDocket(_complaint, lang: lang),
+                                )
+                              else
+                                AppPdfButton.icon(
+                                  tooltip: AppTranslations.getDownloadReport(lang),
+                                  onPressed: () => ComplaintReportGenerator.generateAndPrintSingleComplaintDocket(_complaint, lang: lang),
+                                ),
                               const SizedBox(width: 8),
                               if (isWide) ...[
                                 OutlinedButton.icon(
