@@ -560,7 +560,13 @@ class _DesktopDuplicateVotersViewState extends ConsumerState<DesktopDuplicateVot
                       const SizedBox(height: 14),
                       LayoutBuilder(
                         builder: (context, constraints) {
-                          final crossAxisCount = constraints.maxWidth < 650 ? 2 : 3;
+                          final crossAxisCount = DesktopResponsive.adaptiveGridColumns(
+                            constraints.maxWidth,
+                            targetCardWidth: 280,
+                            spacing: 14,
+                            minColumns: 2,
+                            maxColumns: 7,
+                          );
 
                           return GridView.builder(
                             shrinkWrap: true,

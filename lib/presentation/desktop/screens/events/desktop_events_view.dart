@@ -9,6 +9,7 @@ import '../../../../data/models/event_model.dart';
 import '../../../../data/repositories/events_repository.dart';
 import '../../common/desktop_modal_dialog.dart';
 import '../../common/desktop_overview_card.dart';
+import '../../common/desktop_responsive.dart';
 import '../../../screens/events/event_invite_modal.dart';
 import '../../../screens/events/event_report_generator.dart';
 import '../../../widgets/app_dropdown.dart';
@@ -1052,7 +1053,13 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth < 650 ? 2 : 3;
+        final crossAxisCount = DesktopResponsive.adaptiveGridColumns(
+          constraints.maxWidth,
+          targetCardWidth: 280,
+          spacing: 20,
+          minColumns: 2,
+          maxColumns: 7,
+        );
 
         return GridView.builder(
           shrinkWrap: true,
@@ -1383,7 +1390,13 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView> {
   Widget _buildLoadingGrid() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth < 650 ? 2 : 3;
+        final crossAxisCount = DesktopResponsive.adaptiveGridColumns(
+          constraints.maxWidth,
+          targetCardWidth: 280,
+          spacing: 20,
+          minColumns: 2,
+          maxColumns: 7,
+        );
         return GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),

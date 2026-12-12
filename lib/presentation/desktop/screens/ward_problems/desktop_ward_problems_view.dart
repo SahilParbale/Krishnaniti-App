@@ -560,12 +560,25 @@ class _DesktopWardProblemsViewState extends ConsumerState<DesktopWardProblemsVie
     );
   }
 
-  // --- 3x3 Card Grid (matching WardWiseProblem.tsx line 559) ---
+  // --- Adaptive Card Grid (matching WardWiseProblem.tsx) ---
   Widget _build3x3Grid(List<ComplaintModel> items, String lang) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Standard 3-by-3 format across desktop screens
-        final crossAxisCount = constraints.maxWidth < 650 ? 2 : 3;
+        final crossAxisCount = DesktopResponsive.adaptiveGridColumns(
+          constraints.maxWidth,
+          targetCardWidth: 280,
+          spacing: 16,
+          minColumns: 2,
+          maxColumns: 7,
+        );
+        final cardHeight = DesktopResponsive.adaptiveCardExtent(
+          constraints.maxWidth,
+          columns: crossAxisCount,
+          spacing: 16,
+          targetAspectRatio: 1.35,
+          minHeight: 215,
+          maxHeight: 260,
+        );
 
         return GridView.builder(
           shrinkWrap: true,
@@ -574,7 +587,7 @@ class _DesktopWardProblemsViewState extends ConsumerState<DesktopWardProblemsVie
             crossAxisCount: crossAxisCount,
             crossAxisSpacing: 16,
             mainAxisSpacing: 16,
-            childAspectRatio: 1.35,
+            mainAxisExtent: cardHeight,
           ),
           itemCount: items.length,
           itemBuilder: (context, index) {
@@ -613,16 +626,21 @@ class _DesktopWardProblemsViewState extends ConsumerState<DesktopWardProblemsVie
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 _buildStatusBadge(problem.status, lang),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFF7ED), // orange-50
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: const Color(0xFFFED7AA)), // orange-200
-                  ),
-                  child: Text(
-                    AppTranslations.getComplaintType(problem.category, lang),
-                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFFC2410C)),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF7ED), // orange-50
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: const Color(0xFFFED7AA)), // orange-200
+                    ),
+                    child: Text(
+                      AppTranslations.getComplaintType(problem.category, lang),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFFC2410C)),
+                    ),
                   ),
                 ),
               ],

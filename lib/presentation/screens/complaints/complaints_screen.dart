@@ -16,6 +16,7 @@ import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/navigation_provider.dart';
 import '../../providers/tenant_provider.dart';
+import '../../desktop/common/desktop_responsive.dart';
 import 'complaint_form_constants.dart';
 import 'new_complaint_bottom_sheet.dart';
 import 'complaint_detail_screen.dart';
@@ -1249,28 +1250,80 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
                       : RefreshIndicator(
                           onRefresh: _fetchComplaints,
                           color: const Color(0xFF0284C7),
-                          child: ListView.builder(
-                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-                            itemCount: _visibleComplaints.length +
-                                (filtered.isNotEmpty ? 1 : 0),
-                            itemBuilder: (context, index) {
-                              if (index == _visibleComplaints.length) {
-                                return AppLoadMoreFooter(
-                                  currentCount: _visibleComplaints.length,
-                                  totalCount: filtered.length,
-                                  pageSize: 20,
-                                  onLoadMore: () {
-                                    setState(() => _displayedLimit += 20);
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              if (constraints.maxWidth < 600) {
+                                return ListView.builder(
+                                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                                  itemCount: _visibleComplaints.length +
+                                      (filtered.isNotEmpty ? 1 : 0),
+                                  itemBuilder: (context, index) {
+                                    if (index == _visibleComplaints.length) {
+                                      return AppLoadMoreFooter(
+                                        currentCount: _visibleComplaints.length,
+                                        totalCount: filtered.length,
+                                        pageSize: 20,
+                                        onLoadMore: () {
+                                          setState(() => _displayedLimit += 20);
+                                        },
+                                        label: AppTranslations.pick(lang, en: 'complaints', mr: 'तक्रारी', hi: 'शिकायतें'),
+                                      );
+                                    }
+                                    final item = _visibleComplaints[index];
+                                    return _ComplaintCard(
+                                      complaint: item,
+                                      lang: lang,
+                                      onTap: () => _openDetailSheet(item),
+                                      onQuickStatusTap: () => _openDetailSheet(item),
+                                    );
                                   },
-                                  label: AppTranslations.pick(lang, en: 'complaints', mr: 'तक्रारी', hi: 'शिकायतें'),
                                 );
                               }
-                              final item = _visibleComplaints[index];
-                              return _ComplaintCard(
-                                complaint: item,
-                                lang: lang,
-                                onTap: () => _openDetailSheet(item),
-                                onQuickStatusTap: () => _openDetailSheet(item),
+
+                              final innerWidth = (constraints.maxWidth - 32).clamp(320.0, double.infinity);
+                              final cols = DesktopResponsive.adaptiveGridColumns(
+                                innerWidth,
+                                targetCardWidth: 290,
+                                spacing: 14,
+                                minColumns: 2,
+                                maxColumns: 6,
+                              );
+                              final rowCount = (_visibleComplaints.length / cols).ceil();
+                              return ListView.builder(
+                                padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                                itemCount: rowCount + (filtered.isNotEmpty ? 1 : 0),
+                                itemBuilder: (context, rowIdx) {
+                                  if (rowIdx == rowCount) {
+                                    return AppLoadMoreFooter(
+                                      currentCount: _visibleComplaints.length,
+                                      totalCount: filtered.length,
+                                      pageSize: 20,
+                                      onLoadMore: () {
+                                        setState(() => _displayedLimit += 20);
+                                      },
+                                      label: AppTranslations.pick(lang, en: 'complaints', mr: 'तक्रारी', hi: 'शिकायतें'),
+                                    );
+                                  }
+                                  return Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      for (int c = 0; c < cols; c++) ...[
+                                        if (c > 0) const SizedBox(width: 14),
+                                        if (rowIdx * cols + c < _visibleComplaints.length)
+                                          Expanded(
+                                            child: _ComplaintCard(
+                                              complaint: _visibleComplaints[rowIdx * cols + c],
+                                              lang: lang,
+                                              onTap: () => _openDetailSheet(_visibleComplaints[rowIdx * cols + c]),
+                                              onQuickStatusTap: () => _openDetailSheet(_visibleComplaints[rowIdx * cols + c]),
+                                            ),
+                                          )
+                                        else
+                                          const Expanded(child: SizedBox()),
+                                      ],
+                                    ],
+                                  );
+                                },
                               );
                             },
                           ),

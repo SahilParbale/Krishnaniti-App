@@ -232,27 +232,36 @@ class _DesktopVoiceCallViewState extends ConsumerState<DesktopVoiceCallView> {
                   ),
                 )
               else ...[
-                GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: DesktopResponsive.of(context).gridColumns,
-                    crossAxisSpacing: 16,
-                    mainAxisSpacing: 16,
-                    mainAxisExtent: 170,
-                  ),
-                  itemCount: _visibleVoters.length,
-                  itemBuilder: (ctx, i) {
-                    final v = _visibleVoters[i];
-                    return Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppColors.slate200),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final cols = DesktopResponsive.adaptiveGridColumns(
+                      constraints.maxWidth,
+                      targetCardWidth: 285,
+                      spacing: 16,
+                      minColumns: 1,
+                      maxColumns: 7,
+                    );
+                    return GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: cols,
+                        crossAxisSpacing: 16,
+                        mainAxisSpacing: 16,
+                        mainAxisExtent: 170,
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      itemCount: _visibleVoters.length,
+                      itemBuilder: (ctx, i) {
+                        final v = _visibleVoters[i];
+                        return Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: AppColors.slate200),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Row(
@@ -314,6 +323,8 @@ class _DesktopVoiceCallViewState extends ConsumerState<DesktopVoiceCallView> {
                         ],
                       ),
                     );
+                  },
+                );
                   },
                 ),
                 AppLoadMoreFooter(

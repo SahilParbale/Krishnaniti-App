@@ -8,6 +8,7 @@ import '../../../../data/models/social_post_model.dart';
 import '../../../../data/repositories/social_analytics_repository.dart';
 import '../../../screens/social/social_analytics_report_generator.dart';
 import '../../../../presentation/widgets/app_load_more_footer.dart';
+import '../../common/desktop_responsive.dart';
 
 class DesktopSocialAnalyticsView extends ConsumerStatefulWidget {
   const DesktopSocialAnalyticsView({super.key});
@@ -560,7 +561,13 @@ class _DesktopSocialAnalyticsViewState extends ConsumerState<DesktopSocialAnalyt
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth < 650 ? 2 : 3;
+        final crossAxisCount = DesktopResponsive.adaptiveGridColumns(
+          constraints.maxWidth,
+          targetCardWidth: 280,
+          spacing: 20,
+          minColumns: 2,
+          maxColumns: 7,
+        );
 
         return GridView.builder(
           shrinkWrap: true,
@@ -704,7 +711,13 @@ class _DesktopSocialAnalyticsViewState extends ConsumerState<DesktopSocialAnalyt
   Widget _buildLoadingGrid() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth < 650 ? 2 : 3;
+        final crossAxisCount = DesktopResponsive.adaptiveGridColumns(
+          constraints.maxWidth,
+          targetCardWidth: 280,
+          spacing: 20,
+          minColumns: 2,
+          maxColumns: 7,
+        );
         return GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),

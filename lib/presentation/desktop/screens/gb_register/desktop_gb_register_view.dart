@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../common/desktop_overview_card.dart';
+import '../../common/desktop_responsive.dart';
 import '../../../../core/services/ward_setup_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
@@ -1101,7 +1102,13 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth < 650 ? 2 : 3;
+        final crossAxisCount = DesktopResponsive.adaptiveGridColumns(
+          constraints.maxWidth,
+          targetCardWidth: 285,
+          spacing: 20,
+          minColumns: 2,
+          maxColumns: 7,
+        );
 
         return GridView.builder(
           shrinkWrap: true,
@@ -1423,7 +1430,13 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
   Widget _buildLoadingGrid() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth < 650 ? 2 : 3;
+        final crossAxisCount = DesktopResponsive.adaptiveGridColumns(
+          constraints.maxWidth,
+          targetCardWidth: 285,
+          spacing: 20,
+          minColumns: 2,
+          maxColumns: 7,
+        );
         return GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),

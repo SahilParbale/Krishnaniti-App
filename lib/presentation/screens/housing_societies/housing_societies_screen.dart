@@ -8,6 +8,7 @@ import '../../../data/models/housing_society_model.dart';
 import '../../../data/repositories/housing_society_repository.dart';
 import '../../navigation/app_drawer.dart';
 import '../../providers/language_provider.dart';
+import '../../desktop/common/desktop_responsive.dart';
 import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_pdf_button.dart';
@@ -1343,19 +1344,21 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
   Widget _buildCardsView(String lang) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isTwoCol = constraints.maxWidth > 700;
-        if (isTwoCol) {
-          return GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 14,
-              mainAxisSpacing: 14,
-              childAspectRatio: 0.95,
-            ),
-            itemCount: _visibleSocieties.length,
-            itemBuilder: (context, index) => _buildSocietyCard(_visibleSocieties[index], lang),
+        final cols = DesktopResponsive.adaptiveGridColumns(
+          constraints.maxWidth,
+          targetCardWidth: 320,
+          spacing: 14,
+          minColumns: 1,
+          maxColumns: 5,
+        );
+        if (cols >= 2) {
+          final cardWidth = (constraints.maxWidth - (cols - 1) * 14) / cols;
+          return Wrap(
+            spacing: 14,
+            runSpacing: 14,
+            children: _visibleSocieties
+                .map((s) => SizedBox(width: cardWidth, child: _buildSocietyCard(s, lang)))
+                .toList(),
           );
         }
 

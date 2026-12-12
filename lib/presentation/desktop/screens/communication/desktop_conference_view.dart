@@ -1170,7 +1170,13 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView> {
             else if (_viewMode == 'grid')
               LayoutBuilder(
                 builder: (context, constraints) {
-                  final cols = DesktopResponsive.of(context).gridColumns;
+                  final cols = DesktopResponsive.adaptiveGridColumns(
+                    constraints.maxWidth,
+                    targetCardWidth: 285,
+                    spacing: 16,
+                    minColumns: 1,
+                    maxColumns: 7,
+                  );
                   final cardWidth = (constraints.maxWidth - (cols - 1) * 16) / cols;
                   return Wrap(
                     spacing: 16,

@@ -9,6 +9,7 @@ import '../../../../data/models/ward_budget_model.dart';
 import '../../../../data/repositories/ward_budget_repository.dart';
 import '../../common/desktop_modal_dialog.dart';
 import '../../common/desktop_overview_card.dart';
+import '../../common/desktop_responsive.dart';
 import '../../../screens/ward_budget/ward_budget_report_generator.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
@@ -1125,7 +1126,13 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView> {
   Widget _buildLoadingGrid() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth < 650 ? 2 : 3;
+        final crossAxisCount = DesktopResponsive.adaptiveGridColumns(
+          constraints.maxWidth,
+          targetCardWidth: 285,
+          spacing: 20,
+          minColumns: 2,
+          maxColumns: 7,
+        );
         return GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),

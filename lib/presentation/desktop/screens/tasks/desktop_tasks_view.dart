@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../common/desktop_overview_card.dart';
+import '../../common/desktop_responsive.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/translation_service.dart';
@@ -1033,12 +1034,25 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView> {
     );
   }
 
-  // --- 3x3 Layout Grid View (matching Tasks.tsx lines 878-960) ---
+  // --- Adaptive Card Grid View ---
   Widget _build3x3TaskGrid(List<DiaryTaskModel> items, String lang) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Standard 3-by-3 format across desktop screens
-        final crossAxisCount = constraints.maxWidth < 650 ? 2 : 3;
+        final crossAxisCount = DesktopResponsive.adaptiveGridColumns(
+          constraints.maxWidth,
+          targetCardWidth: 280,
+          spacing: 16,
+          minColumns: 2,
+          maxColumns: 7,
+        );
+        final cardHeight = DesktopResponsive.adaptiveCardExtent(
+          constraints.maxWidth,
+          columns: crossAxisCount,
+          spacing: 16,
+          targetAspectRatio: 1.35,
+          minHeight: 220,
+          maxHeight: 265,
+        );
 
         return GridView.builder(
           shrinkWrap: true,
@@ -1047,7 +1061,7 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView> {
             crossAxisCount: crossAxisCount,
             crossAxisSpacing: 16,
             mainAxisSpacing: 16,
-            childAspectRatio: 1.35,
+            mainAxisExtent: cardHeight,
           ),
           itemCount: items.length,
           itemBuilder: (context, index) {

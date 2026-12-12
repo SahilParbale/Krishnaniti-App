@@ -802,11 +802,25 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView> {
     );
   }
 
-  // --- Grid View (3-by-3 format on desktop) ---
+  // --- Grid View (adaptive across screen widths) ---
   Widget _buildVisitorGrid(List<VisitorModel> items, String lang) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth < 650 ? 2 : 3;
+        final crossAxisCount = DesktopResponsive.adaptiveGridColumns(
+          constraints.maxWidth,
+          targetCardWidth: 280,
+          spacing: 14,
+          minColumns: 2,
+          maxColumns: 7,
+        );
+        final cardHeight = DesktopResponsive.adaptiveCardExtent(
+          constraints.maxWidth,
+          columns: crossAxisCount,
+          spacing: 14,
+          targetAspectRatio: 1.38,
+          minHeight: 210,
+          maxHeight: 255,
+        );
 
         return GridView.builder(
           shrinkWrap: true,
@@ -815,7 +829,7 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView> {
             crossAxisCount: crossAxisCount,
             crossAxisSpacing: 14,
             mainAxisSpacing: 14,
-            childAspectRatio: 1.38,
+            mainAxisExtent: cardHeight,
           ),
           itemCount: items.length,
           itemBuilder: (context, index) {

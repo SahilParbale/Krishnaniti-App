@@ -8,6 +8,7 @@ import '../../../../data/repositories/voters_repository.dart';
 import '../../../screens/voters/voter_slip_generator.dart';
 import '../../common/desktop_modal_dialog.dart';
 import '../../common/desktop_overview_card.dart';
+import '../../common/desktop_responsive.dart';
 import '../../../widgets/app_dropdown.dart';
 
 class DesktopVotersView extends ConsumerStatefulWidget {
@@ -1302,7 +1303,13 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth < 650 ? 2 : 3;
+        final crossAxisCount = DesktopResponsive.adaptiveGridColumns(
+          constraints.maxWidth,
+          targetCardWidth: 275,
+          spacing: 18,
+          minColumns: 2,
+          maxColumns: 7,
+        );
 
         return GridView.builder(
           shrinkWrap: true,
@@ -1667,7 +1674,13 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView> {
   Widget _buildLoadingGrid() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth < 650 ? 2 : 3;
+        final crossAxisCount = DesktopResponsive.adaptiveGridColumns(
+          constraints.maxWidth,
+          targetCardWidth: 275,
+          spacing: 18,
+          minColumns: 2,
+          maxColumns: 7,
+        );
         return GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../common/desktop_overview_card.dart';
+import '../../common/desktop_responsive.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../data/models/housing_society_model.dart';
@@ -1224,7 +1225,13 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth < 680 ? 1 : (constraints.maxWidth < 1050 ? 2 : 3);
+        final crossAxisCount = DesktopResponsive.adaptiveGridColumns(
+          constraints.maxWidth,
+          targetCardWidth: 300,
+          spacing: 20,
+          minColumns: 1,
+          maxColumns: 6,
+        );
         final cardWidth = (constraints.maxWidth - (crossAxisCount - 1) * 20) / crossAxisCount;
 
         return Wrap(
@@ -1729,7 +1736,13 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
   Widget _buildLoadingGrid() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth < 680 ? 1 : (constraints.maxWidth < 1050 ? 2 : 3);
+        final crossAxisCount = DesktopResponsive.adaptiveGridColumns(
+          constraints.maxWidth,
+          targetCardWidth: 300,
+          spacing: 20,
+          minColumns: 1,
+          maxColumns: 6,
+        );
         return GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),

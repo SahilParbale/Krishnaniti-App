@@ -1119,9 +1119,13 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView> {
   Widget _buildApplicationsGrid(List<SchemeApplicationModel> apps, String lang) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final cols = constraints.maxWidth >= 980
-            ? 3
-            : (constraints.maxWidth >= 620 ? 2 : 1);
+        final cols = DesktopResponsive.adaptiveGridColumns(
+          constraints.maxWidth,
+          targetCardWidth: 295,
+          spacing: 16,
+          minColumns: 1,
+          maxColumns: 6,
+        );
         final cardWidth = (constraints.maxWidth - (cols - 1) * 16) / cols;
         return Wrap(
           spacing: 16,

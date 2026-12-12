@@ -5,6 +5,7 @@ import '../../../../core/services/translation_service.dart';
 import '../../shell/desktop_sidebar.dart';
 import '../../common/desktop_modal_dialog.dart';
 import '../../common/desktop_overview_card.dart';
+import '../../common/desktop_responsive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../data/models/team_model.dart';
@@ -1536,7 +1537,13 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth < 650 ? 2 : 3;
+        final crossAxisCount = DesktopResponsive.adaptiveGridColumns(
+          constraints.maxWidth,
+          targetCardWidth: 285,
+          spacing: 20,
+          minColumns: 2,
+          maxColumns: 7,
+        );
         final cardWidth = (constraints.maxWidth - (crossAxisCount - 1) * 20) / crossAxisCount;
 
         return Wrap(
@@ -2165,7 +2172,13 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView> {
   Widget _buildLoadingGrid() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth < 650 ? 2 : 3;
+        final crossAxisCount = DesktopResponsive.adaptiveGridColumns(
+          constraints.maxWidth,
+          targetCardWidth: 285,
+          spacing: 20,
+          minColumns: 2,
+          maxColumns: 7,
+        );
         return GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),

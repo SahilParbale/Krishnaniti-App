@@ -8,6 +8,7 @@ import '../../../data/repositories/gallery_repository.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
+import '../../desktop/common/desktop_responsive.dart';
 import '../../navigation/app_drawer.dart';
 import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_image_picker.dart';
@@ -825,19 +826,30 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
       );
     }
 
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: items.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 12,
-        childAspectRatio: 0.78,
-      ),
-      itemBuilder: (ctx, idx) {
-        final item = items[idx];
-        return _buildGridCard(item, lang);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = DesktopResponsive.adaptiveGridColumns(
+          constraints.maxWidth,
+          targetCardWidth: 200,
+          spacing: 12,
+          minColumns: 2,
+          maxColumns: 6,
+        );
+        return GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: items.length,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cols,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            childAspectRatio: 0.78,
+          ),
+          itemBuilder: (ctx, idx) {
+            final item = items[idx];
+            return _buildGridCard(item, lang);
+          },
+        );
       },
     );
   }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../common/desktop_overview_card.dart';
+import '../../common/desktop_responsive.dart';
 import '../../../../core/services/ward_setup_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_translations.dart';
@@ -1472,7 +1473,13 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth < 680 ? 1 : (constraints.maxWidth < 1050 ? 2 : 3);
+        final crossAxisCount = DesktopResponsive.adaptiveGridColumns(
+          constraints.maxWidth,
+          targetCardWidth: 300,
+          spacing: 20,
+          minColumns: 1,
+          maxColumns: 6,
+        );
         final cardWidth = (constraints.maxWidth - (crossAxisCount - 1) * 20) / crossAxisCount;
 
         return Wrap(
@@ -2040,7 +2047,13 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView> {
   Widget _buildLoadingGrid() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth < 680 ? 1 : (constraints.maxWidth < 1050 ? 2 : 3);
+        final crossAxisCount = DesktopResponsive.adaptiveGridColumns(
+          constraints.maxWidth,
+          targetCardWidth: 300,
+          spacing: 20,
+          minColumns: 1,
+          maxColumns: 6,
+        );
         return GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),

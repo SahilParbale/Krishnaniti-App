@@ -40,11 +40,53 @@ class DesktopResponsive {
   /// Columns for stat / KPI cards (preserves 4-column desktop row, 2 on compact).
   int get statCardColumns => isCompact ? 2 : 4;
 
-  /// Columns for general content grids (preserves 3-column desktop layout, adapts on compact).
-  int get gridColumns => width < 650 ? 1 : (isCompact ? 2 : 3);
+  /// Columns for general content grids — scales dynamically with width so
+  /// wide monitors display 4–6+ well-proportioned cards instead of oversized ones.
+  int get gridColumns => adaptiveGridColumns(
+        width,
+        targetCardWidth: 300,
+        minColumns: 1,
+        maxColumns: 7,
+      );
 
   /// Columns for detail / info grids (ward map, provisions, etc.).
-  int get detailGridColumns => isCompact ? 1 : (isWide || isXLarge ? 3 : 2);
+  int get detailGridColumns => adaptiveGridColumns(
+        width,
+        targetCardWidth: 360,
+        minColumns: 1,
+        maxColumns: 5,
+      );
+
+  /// Computes an adaptive column count from [availableWidth] so cards keep a
+  /// clean, professional width (~275–345 px) across laptops, Full HD, QHD,
+  /// and 4K/ultrawide displays without giant stretched cards.
+  static int adaptiveGridColumns(
+    double availableWidth, {
+    double targetCardWidth = 280,
+    double spacing = 16,
+    int minColumns = 1,
+    int maxColumns = 8,
+  }) {
+    if (availableWidth <= 0) return minColumns;
+    final cols = ((availableWidth + spacing) / (targetCardWidth + spacing)).floor();
+    return cols.clamp(minColumns, maxColumns);
+  }
+
+  /// Computes a bounded card height from [availableWidth] and [columns] so
+  /// aspect-ratio cards stay proportional and never clip on narrower breakpoints
+  /// or stretch awkwardly on ultra-wide monitors.
+  static double adaptiveCardExtent(
+    double availableWidth, {
+    required int columns,
+    double spacing = 16,
+    double targetAspectRatio = 1.35,
+    double minHeight = 215,
+    double maxHeight = 265,
+  }) {
+    final safeCols = columns < 1 ? 1 : columns;
+    final cardWidth = (availableWidth - (safeCols - 1) * spacing) / safeCols;
+    return (cardWidth / targetAspectRatio).clamp(minHeight, maxHeight);
+  }
 
   // ── Spacing & padding ────────────────────────────────────────────────────
   /// Outer horizontal + vertical padding for screen content.
