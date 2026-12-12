@@ -9,7 +9,9 @@ import '../../../core/localization/app_translations.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import '../../../data/models/letter_model.dart';
+import '../../../data/models/tenant_model.dart';
 import '../dashboard/dashboard_screen.dart';
 import 'letter_form_constants.dart';
 import 'letter_report_generator.dart';
@@ -268,6 +270,15 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
   Future<void> _generateAndPrintPDF([String? lang]) async {
     final activeLang = (lang != null && lang.isNotEmpty) ? lang : appLanguageValueNotifier.value;
     final doc = await WebReportTheme.createDocument(lang: activeLang);
+    final tenant = ref.read(tenantProvider).tenant ?? TenantModel.activeTenantSnapshot;
+    final activeTier = ref.read(activeTierProvider);
+
+    final rawRepName = tenant?.resolvedRepresentativeName(activeLang, activeTier: activeTier);
+    final rawWardStr = (tenant != null && (tenant.wardNumber.isNotEmpty || tenant.wardName.isNotEmpty))
+        ? tenant.resolvedConstituencyLabel(activeLang, activeTier: activeTier)
+        : null;
+    final rawOfficeAddr = (tenant != null && tenant.officeAddress.trim().isNotEmpty) ? tenant.officeAddress.trim() : null;
+    final rawPartyStr = (tenant != null && tenant.partyName.trim().isNotEmpty) ? tenant.partyName.trim() : null;
 
     final rawPurpose = _letter.purpose.isNotEmpty ? _letter.purpose : _letter.subject;
     final results = await Future.wait([
@@ -276,8 +287,14 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
         rawPurpose,
         _letter.letterType,
         _letter.subject,
+        rawWardStr,
+        rawOfficeAddr,
+        rawPartyStr,
       ], activeLang),
-      PdfTranslationHelper.batchNames([_letter.citizenName], activeLang),
+      PdfTranslationHelper.batchNames([
+        _letter.citizenName,
+        rawRepName,
+      ], activeLang),
     ]);
     final textCache = results[0];
     final nameCache = results[1];
@@ -288,6 +305,20 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
       activeLang,
       fallback: AppTranslations.pick(activeLang, en: 'Citizen', mr: 'नागरिक', hi: 'नागरिक'),
     );
+    final resolvedWardLine = rawWardStr != null
+        ? PdfTranslationHelper.resolve(textCache, rawWardStr, activeLang, fallback: rawWardStr)
+        : AppTranslations.pick(
+            activeLang,
+            en: activeTier == 'amdar'
+                ? 'Vidhan Sabha'
+                : (activeTier == 'khasdar' ? 'Lok Sabha' : (activeTier == 'minister' ? 'Ministry' : 'Ward 12')),
+            mr: activeTier == 'amdar'
+                ? 'विधानसभा'
+                : (activeTier == 'khasdar' ? 'लोकसभा' : (activeTier == 'minister' ? 'मंत्रालय' : 'प्रभाग १२')),
+            hi: activeTier == 'amdar'
+                ? 'विधानसभा'
+                : (activeTier == 'khasdar' ? 'लोकसभा' : (activeTier == 'minister' ? 'मंत्रालय' : 'वार्ड १२')),
+          );
     final String address;
     if (_letter.address.trim().isNotEmpty) {
       final cleanAddr = _letter.address.trim();
@@ -297,12 +328,7 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
           ? domainAddr
           : PdfTranslationHelper.resolve(textCache, cleanAddr, activeLang);
     } else {
-      address = AppTranslations.pick(
-        activeLang,
-        en: 'Ward 12, Pune',
-        mr: 'प्रभाग १२, पुणे',
-        hi: 'वार्ड १२, पुणे',
-      );
+      address = resolvedWardLine;
     }
     final purpose = PdfTranslationHelper.resolve(textCache, rawPurpose, activeLang, fallback: '-');
     final letterHeading = (_letter.letterType != null && _letter.letterType!.trim().isNotEmpty)
@@ -322,23 +348,35 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
     final rawRefNo = 'OUT/${_letter.createdAt.year}/${_letter.id.replaceAll(RegExp(r'\D'), '').padLeft(4, '0')}';
     final refNo = PdfTranslationHelper.formatNumber(rawRefNo, activeLang);
 
-    final officeHeading = AppTranslations.pick(
-      activeLang,
-      en: 'OFFICE OF NAGARSEVAK',
-      mr: 'नगरसेवक कार्यालय - प्रभाग १२',
-      hi: 'नगरसेवक कार्यालय - वार्ड १२',
-    );
-    final officeSubtitle = AppTranslations.pick(
-      activeLang,
-      en: 'Ward 12 • Municipal Corporation Office, Pune',
-      mr: 'पुणे महानगरपालिका • प्रभाग क्र. १२ (शिवाजीनगर - मॉडेल कॉलनी)',
-      hi: 'पुणे नगर निगम • वार्ड क्र. १२ (शिवाजीनगर - मॉडल कॉलोनी)',
-    );
+    final defaultOfficeHeading = switch (activeTier) {
+      'amdar' => AppTranslations.pick(activeLang, en: 'OFFICE OF AMDAR (MLA)', mr: 'आमदार कार्यालय', hi: 'विधायक कार्यालय'),
+      'khasdar' => AppTranslations.pick(activeLang, en: 'OFFICE OF KHASDAR (MP)', mr: 'खासदार कार्यालय', hi: 'सांसद कार्यालय'),
+      'minister' => AppTranslations.pick(activeLang, en: 'MINISTERIAL OFFICE', mr: 'मंत्री कार्यालय', hi: 'मंत्री कार्यालय'),
+      _ => AppTranslations.pick(activeLang, en: 'OFFICE OF NAGARSEVAK', mr: 'नगरसेवक कार्यालय', hi: 'नगरसेवक कार्यालय'),
+    };
+    final resolvedRep = rawRepName != null
+        ? PdfTranslationHelper.resolveName(nameCache, rawRepName, activeLang, fallback: rawRepName)
+        : defaultOfficeHeading;
+    final officeHeading = (rawRepName != null && rawRepName.trim().isNotEmpty) ? resolvedRep : defaultOfficeHeading;
+    final resolvedOfficeAddress = rawOfficeAddr != null
+        ? PdfTranslationHelper.resolve(textCache, rawOfficeAddr, activeLang, fallback: rawOfficeAddr)
+        : '';
+    final resolvedParty = rawPartyStr != null
+        ? PdfTranslationHelper.resolve(textCache, rawPartyStr, activeLang, fallback: rawPartyStr)
+        : '';
+    final officeSubtitleParts = <String>[
+      resolvedWardLine,
+      if (resolvedParty.isNotEmpty) resolvedParty,
+      if (resolvedOfficeAddress.isNotEmpty) resolvedOfficeAddress,
+    ];
+    final officeSubtitle = officeSubtitleParts.join(' • ');
+    final phoneRaw = (tenant != null && tenant.phoneNumber.trim().isNotEmpty) ? tenant.phoneNumber.trim() : '-';
+    final phoneFormatted = PdfTranslationHelper.formatNumber(phoneRaw, activeLang);
     final phoneText = AppTranslations.pick(
       activeLang,
-      en: 'Phone: +91 98220 12345',
-      mr: 'दूरध्वनी: +९१ ९८२२० १२३४५',
-      hi: 'फ़ोन: +९१ ९८२२० १२३४५',
+      en: 'Phone: $phoneFormatted',
+      mr: 'दूरध्वनी: $phoneFormatted',
+      hi: 'फ़ोन: $phoneFormatted',
     );
     final emailLabel = AppTranslations.pick(
       activeLang,
@@ -346,6 +384,9 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
       mr: 'ईमेल:',
       hi: 'ईमेल:',
     );
+    final emailAddressText = (tenant != null && tenant.emailAddress.trim().isNotEmpty)
+        ? tenant.emailAddress.trim()
+        : '-';
     final refLabel = AppTranslations.pick(
       activeLang,
       en: 'Ref No:',
@@ -366,17 +407,17 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
     );
     final bodyParagraph = AppTranslations.pick(
       activeLang,
-      en: 'This is to certify that Mr./Ms. $name, residing at $address, is a bonafide resident of Ward 12, Pune.\n\n'
+      en: 'This is to certify that Mr./Ms. $name, residing at $address, is a bonafide resident of $resolvedWardLine.\n\n'
           'This official letter is issued upon their formal request for the purpose of $purpose. '
-          'Their identity and residence credentials have been verified by our ward administrative desk.\n\n'
+          'Their identity and residence credentials have been verified by our administrative desk.\n\n'
           'I wish them all success in their future endeavors.',
-      mr: 'प्रमाणित करण्यात येते की, श्री/श्रीमती $name, रा. $address, हे प्रभाग क्र. १२ मधील रहिवासी आहेत.\n\n'
+      mr: 'प्रमाणित करण्यात येते की, श्री/श्रीमती $name, रा. $address, हे $resolvedWardLine मधील रहिवासी आहेत.\n\n'
           'सदर पत्र त्यांच्या विनंतीनुसार $purpose या कारणास्तव शिफारस पत्र म्हणून देण्यात येत आहे. '
           'नागरिकांची माहिती पडताळणी करण्यात आली असून ते पात्र आहेत.\n\n'
           'त्यांच्या भावी वाटचालीस मनःपूर्वक शुभेच्छा.',
-      hi: 'प्रमाणित किया जाता है कि श्री/श्रीमती $name, निवासी $address, वार्ड क्र. १२, पुणे के वास्तविक निवासी हैं।\n\n'
+      hi: 'प्रमाणित किया जाता है कि श्री/श्रीमती $name, निवासी $address, $resolvedWardLine के वास्तविक निवासी हैं।\n\n'
           'यह आधिकारिक पत्र उनके औपचारिक अनुरोध पर $purpose के उद्देश्य से अनुशंसा पत्र के रूप में जारी किया जा रहा है। '
-          'उनकी पहचान और निवास विवरण की पुष्टि हमारे वार्ड प्रशासनिक कार्यालय द्वारा की जा चुकी है।\n\n'
+          'उनकी पहचान और निवास विवरण की पुष्टि हमारे प्रशासनिक कार्यालय द्वारा की जा चुकी है।\n\n'
           'हम उनके उज्ज्वल भविष्य की शुभकामनाएँ देते हैं।',
     );
     final sealLabel = AppTranslations.pick(
@@ -385,24 +426,15 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
       mr: '[अधिकृत\nशिक्का]',
       hi: '[आधिकारिक\nमुहर]',
     );
+    final wardBadgeShort = tenant?.resolvedWardBadge(activeLang, activeTier: activeTier) ?? resolvedWardLine;
     final stampLabel = AppTranslations.pick(
       activeLang,
-      en: 'Prabhag 12 Office Stamp',
-      mr: 'प्रभाग १२ कार्यालय शिक्का',
-      hi: 'प्रभाग १२ कार्यालय मुहर',
+      en: '$wardBadgeShort Office Stamp',
+      mr: '$wardBadgeShort कार्यालय शिक्का',
+      hi: '$wardBadgeShort कार्यालय मुहर',
     );
-    final signatoryTitle = AppTranslations.pick(
-      activeLang,
-      en: 'Nagarsevak',
-      mr: 'नगरसेवक / नगरसेविका',
-      hi: 'नगरसेवक / नगरसेविका',
-    );
-    final signatoryOrg = AppTranslations.pick(
-      activeLang,
-      en: 'Ward 12, Pune Municipal Corp.',
-      mr: 'प्रभाग १२, पुणे महानगरपालिका',
-      hi: 'वार्ड १२, पुणे नगर निगम',
-    );
+    final signatoryTitle = resolvedRep;
+    final signatoryOrg = resolvedWardLine;
 
     doc.addPage(
       pw.Page(
@@ -452,7 +484,7 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
                           style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
                         ),
                         pw.Text(
-                          '$emailLabel nagarsevak.ward12@pune.gov.in',
+                          '$emailLabel $emailAddressText',
                           style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
                         ),
                       ],
@@ -598,13 +630,23 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
     String? purposeOverride,
   }) {
     final name = nameOverride ?? _letter.citizenName;
-    final defaultAddr = AppTranslations.formatDigits(
-      AppTranslations.pick(targetLang, en: 'Ward 12, Pune', mr: 'प्रभाग 12, पुणे', hi: 'वार्ड 12, पुणे'),
-      targetLang,
-    );
+    final tenant = ref.read(tenantProvider).tenant ?? TenantModel.activeTenantSnapshot;
+    final activeTier = ref.read(activeTierProvider);
+    final wardBadge = tenant?.resolvedWardBadge(targetLang, activeTier: activeTier) ??
+        AppTranslations.formatDigits(
+          AppTranslations.pick(targetLang, en: 'Ward 12', mr: 'प्रभाग 12', hi: 'वार्ड 12'),
+          targetLang,
+        );
+    final repOfficeSign = tenant?.resolvedRepresentativeName(targetLang, activeTier: activeTier) ??
+        switch (activeTier) {
+          'amdar' => AppTranslations.pick(targetLang, en: 'Office of Amdar', mr: 'आमदार कार्यालय', hi: 'विधायक कार्यालय'),
+          'khasdar' => AppTranslations.pick(targetLang, en: 'Office of Khasdar', mr: 'खासदार कार्यालय', hi: 'सांसद कार्यालय'),
+          'minister' => AppTranslations.pick(targetLang, en: 'Ministerial Office', mr: 'मंत्री कार्यालय', hi: 'मंत्री कार्यालय'),
+          _ => AppTranslations.pick(targetLang, en: 'Office of Nagarsevak', mr: 'नगरसेवक कार्यालय', hi: 'नगरसेवक कार्यालय'),
+        };
     final address = (addressOverride ?? _letter.address).isNotEmpty
         ? (addressOverride ?? _letter.address)
-        : defaultAddr;
+        : wardBadge;
     final purpose = (purposeOverride ?? _letter.purpose).isNotEmpty
         ? (purposeOverride ?? _letter.purpose)
         : _letter.subject;
@@ -612,35 +654,38 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
     if (targetLang == 'mr') {
       return 'ज्यास हे सादर केले जाईल त्यास,\n\n'
           'प्रमाणित करण्यात येते की, श्री/श्रीमती $name,\n'
-          'रा. $address, हे प्रभाग क्र. १२ मधील रहिवासी आहेत.\n\n'
+          'रा. $address, हे $wardBadge मधील रहिवासी आहेत.\n\n'
           'सदर पत्र त्यांच्या विनंतीनुसार $purpose या कारणास्तव शिफारस पत्र म्हणून देण्यात येत आहे.\n'
           'त्यांच्या भावी वाटचालीस मनःपूर्वक शुभेच्छा.\n\n'
           'आपला नम्र,\n'
-          'नगरसेवक कार्यालय (प्रभाग १२)';
+          '$repOfficeSign ($wardBadge)';
     }
     if (targetLang == 'hi') {
       return 'संबंधित अधिकारी महोदय,\n\n'
           'प्रमाणित किया जाता है कि श्री/श्रीमती $name,\n'
-          'निवासी $address, मेरी जानकारी के अनुसार वार्ड क्र. १२ के निवासी हैं।\n\n'
+          'निवासी $address, मेरी जानकारी के अनुसार $wardBadge के निवासी हैं।\n\n'
           'यह पत्र उनके अनुरोध पर "$purpose" के उद्देश्य से सिफारिश पत्र के रूप में जारी किया जा रहा है।\n'
           'उनके उज्ज्वल भविष्य के लिए हार्दिक शुभकामनाएँ।\n\n'
           'भवदीय,\n'
-          'नगरसेवक कार्यालय (वार्ड १२)';
+          '$repOfficeSign ($wardBadge)';
     }
     return 'To Whom It May Concern,\n\n'
         'This is to certify that Mr./Ms. $name,\n'
-        'residing at $address, is a resident of Ward 12 to the best of my knowledge.\n\n'
+        'residing at $address, is a resident of $wardBadge to the best of my knowledge.\n\n'
         'This letter is issued upon their request for the purpose of $purpose.\n'
         'I wish them all the best for their future endeavors.\n\n'
         'Sincerely,\n'
-        'Office of Nagarsevak (Ward 12)';
+        '$repOfficeSign ($wardBadge)';
   }
 
   Future<List<String>> _resolvePreviewFields(String targetLang) {
-    final defaultAddr = AppTranslations.formatDigits(
-      AppTranslations.pick(targetLang, en: 'Ward 12, Pune', mr: 'प्रभाग 12, पुणे', hi: 'वार्ड 12, पुणे'),
-      targetLang,
-    );
+    final tenant = ref.read(tenantProvider).tenant ?? TenantModel.activeTenantSnapshot;
+    final activeTier = ref.read(activeTierProvider);
+    final defaultAddr = tenant?.resolvedWardBadge(targetLang, activeTier: activeTier) ??
+        AppTranslations.formatDigits(
+          AppTranslations.pick(targetLang, en: 'Ward 12', mr: 'प्रभाग 12', hi: 'वार्ड 12'),
+          targetLang,
+        );
     final rawAddr = _letter.address.isNotEmpty ? _letter.address : defaultAddr;
     final rawPurpose = _letter.purpose.isNotEmpty ? _letter.purpose : _letter.subject;
     return Future.wait([
@@ -653,6 +698,8 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final lang = ref.watch(appLanguageProvider);
+    ref.watch(tenantProvider);
+    ref.watch(activeTierProvider);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(

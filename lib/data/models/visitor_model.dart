@@ -1,16 +1,31 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 class VisitorModel {
+  static const List<String> invitationTypes = [
+    'Marriage',
+    'Birthday',
+    'Opening',
+    'Engagement',
+    'House Warming',
+    'Naming Ceremony',
+    'Felicitation',
+    'Other',
+  ];
+
   final String id;
   final String name;
   final String mobile;
-  final String purpose; // 'Complaint', 'Meeting', 'Greeting', 'Donation', 'Help', 'Other'
+  final String purpose; // 'Complaint', 'Meeting', 'Invitation', 'Greeting', 'Donation', 'Help', 'Other'
   final String? reference;
   final String? area;
   final String? remarks;
   final DateTime visitDate;
   final String status;
+  final String? invitationType; // 'Marriage', 'Birthday', 'Opening', etc.
+  final String? eventTitle;
+  final String? eventVenue;
   final String? eventDate;
   final String? eventTime;
   final String? amount;
@@ -26,11 +41,19 @@ class VisitorModel {
     this.remarks,
     required this.visitDate,
     this.status = 'CheckedIn',
+    this.invitationType,
+    this.eventTitle,
+    this.eventVenue,
     this.eventDate,
     this.eventTime,
     this.amount,
     this.tenantId,
   });
+
+  bool get isInvitation {
+    final p = purpose.trim().toLowerCase();
+    return p == 'invitation' || p == 'greeting';
+  }
 
   bool get isToday {
     final now = DateTime.now();
@@ -92,12 +115,18 @@ class VisitorModel {
       }
     }
 
-    // Handle metadata or message JSON
+    // Handle metadata or message JSON (Map or JSON-encoded string)
     Map<String, dynamic>? meta;
-    if (json['metadata'] is Map) {
-      meta = Map<String, dynamic>.from(json['metadata'] as Map);
-    } else if (json['message'] is Map) {
-      meta = Map<String, dynamic>.from(json['message'] as Map);
+    final rawMeta = json['metadata'] ?? json['message'];
+    if (rawMeta is Map) {
+      meta = Map<String, dynamic>.from(rawMeta);
+    } else if (rawMeta is String && rawMeta.trim().startsWith('{')) {
+      try {
+        final decoded = jsonDecode(rawMeta);
+        if (decoded is Map) {
+          meta = Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {}
     }
 
     return VisitorModel(
@@ -110,6 +139,9 @@ class VisitorModel {
       remarks: json['remarks']?.toString(),
       visitDate: parseDate(json['visit_date'] ?? json['created_at']),
       status: json['status']?.toString() ?? 'CheckedIn',
+      invitationType: meta?['invitation_type']?.toString() ?? json['invitation_type']?.toString(),
+      eventTitle: meta?['event_title']?.toString() ?? json['event_title']?.toString(),
+      eventVenue: meta?['event_venue']?.toString() ?? json['event_venue']?.toString(),
       eventDate: meta?['event_date']?.toString(),
       eventTime: meta?['event_time']?.toString(),
       amount: meta?['amount']?.toString(),
@@ -128,6 +160,12 @@ class VisitorModel {
       'visit_date': visitDate.toIso8601String(),
       'status': status,
       'metadata': {
+        if (invitationType != null && invitationType!.trim().isNotEmpty)
+          'invitation_type': invitationType!.trim(),
+        if (eventTitle != null && eventTitle!.trim().isNotEmpty)
+          'event_title': eventTitle!.trim(),
+        if (eventVenue != null && eventVenue!.trim().isNotEmpty)
+          'event_venue': eventVenue!.trim(),
         if (eventDate != null && eventDate!.isNotEmpty) 'event_date': eventDate,
         if (eventTime != null && eventTime!.isNotEmpty) 'event_time': eventTime,
         if (amount != null && amount!.isNotEmpty) 'amount': amount,
@@ -146,6 +184,9 @@ class VisitorModel {
     String? remarks,
     DateTime? visitDate,
     String? status,
+    String? invitationType,
+    String? eventTitle,
+    String? eventVenue,
     String? eventDate,
     String? eventTime,
     String? amount,
@@ -161,6 +202,9 @@ class VisitorModel {
       remarks: remarks ?? this.remarks,
       visitDate: visitDate ?? this.visitDate,
       status: status ?? this.status,
+      invitationType: invitationType ?? this.invitationType,
+      eventTitle: eventTitle ?? this.eventTitle,
+      eventVenue: eventVenue ?? this.eventVenue,
       eventDate: eventDate ?? this.eventDate,
       eventTime: eventTime ?? this.eventTime,
       amount: amount ?? this.amount,

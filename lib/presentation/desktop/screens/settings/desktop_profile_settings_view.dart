@@ -308,9 +308,10 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
     setState(() => _isSavingProfile = true);
     try {
       final client = SupabaseService.instance.client;
+      final nameEn = _nameEnCtrl.text.trim();
       final mergedConfig = {
         ..._rawConfig,
-        'nagarsevak_name_english': _nameEnCtrl.text.trim(),
+        'nagarsevak_name_english': nameEn,
         'nagarsevak_name_marathi': _nameMrCtrl.text.trim(),
         'ward_name': _wardNameCtrl.text.trim(),
         'ward_number': _wardNoCtrl.text.trim(),
@@ -326,9 +327,16 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
 
       await client
           .from('tenants')
-          .update({'config': mergedConfig})
+          .update({
+            'config': mergedConfig,
+            if (nameEn.isNotEmpty) 'name': nameEn,
+          })
           .eq('id', tenantId);
       _rawConfig = mergedConfig;
+      ref.read(tenantProvider.notifier).applyLocalProfileUpdate(
+            name: nameEn,
+            config: mergedConfig,
+          );
       await ref.read(tenantProvider.notifier).refreshTenant();
 
       if (mounted) {

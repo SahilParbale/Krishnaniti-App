@@ -7,6 +7,7 @@ import '../../../data/repositories/gb_register_repository.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import '../../navigation/app_drawer.dart';
 import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_dropdown.dart';
@@ -40,7 +41,10 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen> {
   List<GbRegisterEntryModel> get _visibleEntries =>
       _filteredEntries.take(_displayedLimit).toList();
 
-  final List<String> _meetingTypes = ['All', 'GB', 'Standing Committee', 'Ward Committee', 'Special GB', 'Other'];
+  List<String> _meetingTypesForTier(bool isAmdar) => [
+        'All',
+        ...GbRegisterEntryModel.meetingTypesForTier(isAmdar: isAmdar),
+      ];
   final List<String> _statusList = ['All', 'Raised', 'In Discussion', 'Resolved', 'Action Taken'];
 
   @override
@@ -103,6 +107,8 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen> {
 
   void _showAddModal() {
     final lang = ref.read(appLanguageProvider);
+    final isAmdar = ref.read(isAmdarProvider);
+    final modalMeetingTypes = GbRegisterEntryModel.meetingTypesForTier(isAmdar: isAmdar);
     final subjectCtrl = TextEditingController();
     final descCtrl = TextEditingController();
     final deptCtrl = TextEditingController();
@@ -114,9 +120,9 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen> {
     final benCtrl = TextEditingController();
     final respCtrl = TextEditingController();
 
-    String meetingType = (_selectedMeetingType != 'All' && _meetingTypes.contains(_selectedMeetingType))
+    String meetingType = (_selectedMeetingType != 'All' && modalMeetingTypes.contains(_selectedMeetingType))
         ? _selectedMeetingType
-        : 'GB';
+        : modalMeetingTypes.first;
     String status = 'Raised';
     bool isGeneratingAi = false;
     bool isSaving = false;
@@ -319,8 +325,7 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen> {
                                         mr: 'प्रकार निवडा',
                                         hi: 'प्रकार चुनें',
                                       ),
-                                      items: _meetingTypes
-                                          .where((t) => t != 'All')
+                                      items: modalMeetingTypes
                                           .map((t) => DropdownMenuItem(
                                                 value: t,
                                                 child: Text(
@@ -774,6 +779,8 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen> {
   @override
   Widget build(BuildContext context) {
     final lang = ref.watch(appLanguageProvider);
+    final isAmdar = ref.watch(isAmdarProvider);
+    final meetingTypes = _meetingTypesForTier(isAmdar);
     final displayed = _filteredEntries;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -823,11 +830,18 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen> {
                 ),
               ),
               Text(
-                lang == 'mr'
-                    ? 'जीबी प्रस्ताव, प्रश्न आणि ठराव'
-                    : (lang == 'hi'
-                        ? 'जीबी प्रस्ताव, प्रश्न और संकल्प'
-                        : 'GB motions, questions & resolutions'),
+                isAmdar
+                    ? AppTranslations.pick(
+                        lang,
+                        en: 'Summer, Monsoon & Winter Adhiveshan records',
+                        mr: 'उन्हाळी, पावसाळी, हिवाळी अधिवेशन व इतर नोंदी',
+                        hi: 'ग्रीष्मकालीन, मानसून, शीतकालीन अधिवेशन व अन्य',
+                      )
+                    : (lang == 'mr'
+                        ? 'जीबी प्रस्ताव, प्रश्न आणि ठराव'
+                        : (lang == 'hi'
+                            ? 'जीबी प्रस्ताव, प्रश्न और संकल्प'
+                            : 'GB motions, questions & resolutions')),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -948,50 +962,121 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen> {
                             ),
                             const SizedBox(height: 10),
 
-                            // Meeting Type filter chips
-                            SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                children: _meetingTypes.map((type) {
-                                  final isSelected = _selectedMeetingType == type;
-                                  return Padding(
-                                    padding: const EdgeInsets.only(right: 8),
-                                    child: ChoiceChip(
-                                      selected: isSelected,
-                                      showCheckmark: false,
-                                      label: Text(
-                                        type == 'All'
-                                            ? AppTranslations.pick(
-                                                lang,
-                                                en: 'All Meetings',
-                                                mr: 'सर्व सभा',
-                                                hi: 'सभी बैठकें',
-                                              )
-                                            : _getMeetingTypeLabel(type, lang),
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                          color: isSelected ? Colors.white : const Color(0xFF475569),
+                            // Meeting Type filter tabs (underline tabs for Amdar; chips for Nagarsevak)
+                            if (isAmdar)
+                              Container(
+                                width: double.infinity,
+                                decoration: const BoxDecoration(
+                                  border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+                                ),
+                                child: SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: Row(
+                                    children: [
+                                      for (int i = 0; i < meetingTypes.length; i++) ...[
+                                        if (i > 0) const SizedBox(width: 20),
+                                        Builder(
+                                          builder: (context) {
+                                            final type = meetingTypes[i];
+                                            final isSelected = _selectedMeetingType == type;
+                                            final count = type == 'All'
+                                                ? _allEntries.length
+                                                : _allEntries
+                                                    .where((e) =>
+                                                        e.meetingType.trim().toLowerCase() ==
+                                                        type.toLowerCase())
+                                                    .length;
+                                            final label = type == 'All'
+                                                ? AppTranslations.getAll(lang)
+                                                : _getMeetingTypeLabel(type, lang);
+                                            final title =
+                                                '$label (${AppTranslations.formatDigits(count, lang)})';
+                                            return InkWell(
+                                              onTap: () {
+                                                setState(() {
+                                                  _selectedMeetingType = type;
+                                                  _displayedLimit = 20;
+                                                });
+                                              },
+                                              child: Container(
+                                                padding: const EdgeInsets.symmetric(
+                                                  vertical: 10,
+                                                  horizontal: 4,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  border: Border(
+                                                    bottom: BorderSide(
+                                                      color: isSelected
+                                                          ? const Color(0xFF0284C7)
+                                                          : Colors.transparent,
+                                                      width: 2,
+                                                    ),
+                                                  ),
+                                                ),
+                                                child: Text(
+                                                  title,
+                                                  style: TextStyle(
+                                                    fontSize: 13.5,
+                                                    fontWeight:
+                                                        isSelected ? FontWeight.w700 : FontWeight.w500,
+                                                    color: isSelected
+                                                        ? const Color(0xFF0284C7)
+                                                        : const Color(0xFF64748B),
+                                                  ),
+                                                ),
+                                              ),
+                                            );
+                                          },
                                         ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              )
+                            else
+                              SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  children: meetingTypes.map((type) {
+                                    final isSelected = _selectedMeetingType == type;
+                                    return Padding(
+                                      padding: const EdgeInsets.only(right: 8),
+                                      child: ChoiceChip(
+                                        selected: isSelected,
+                                        showCheckmark: false,
+                                        label: Text(
+                                          type == 'All'
+                                              ? AppTranslations.pick(
+                                                  lang,
+                                                  en: 'All Meetings',
+                                                  mr: 'सर्व सभा',
+                                                  hi: 'सभी बैठकें',
+                                                )
+                                              : _getMeetingTypeLabel(type, lang),
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                            color: isSelected ? Colors.white : const Color(0xFF475569),
+                                          ),
+                                        ),
+                                        selectedColor: const Color(0xFF0284C7),
+                                        backgroundColor: Colors.white,
+                                        side: BorderSide(
+                                          color: isSelected ? const Color(0xFF0284C7) : const Color(0xFFCBD5E1),
+                                        ),
+                                        onSelected: (val) {
+                                          if (val) {
+                                            setState(() {
+                                              _selectedMeetingType = type;
+                                              _displayedLimit = 20;
+                                            });
+                                          }
+                                        },
                                       ),
-                                      selectedColor: const Color(0xFF0284C7),
-                                      backgroundColor: Colors.white,
-                                      side: BorderSide(
-                                        color: isSelected ? const Color(0xFF0284C7) : const Color(0xFFCBD5E1),
-                                      ),
-                                      onSelected: (val) {
-                                        if (val) {
-                                          setState(() {
-                                            _selectedMeetingType = type;
-                                            _displayedLimit = 20;
-                                          });
-                                        }
-                                      },
-                                    ),
-                                  );
-                                }).toList(),
+                                    );
+                                  }).toList(),
+                                ),
                               ),
-                            ),
                             const SizedBox(height: 8),
 
                             // Status & Area Filters
@@ -1507,6 +1592,15 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen> {
 
   static String _getMeetingTypeLabel(String type, String lang) {
     switch (type.toLowerCase()) {
+      case 'summer adhiveshan':
+      case 'summer':
+        return AppTranslations.pick(lang, en: 'Summer Adhiveshan', mr: 'उन्हाळी अधिवेशन', hi: 'ग्रीष्मकालीन अधिवेशन');
+      case 'monsoon adhiveshan':
+      case 'monsoon':
+        return AppTranslations.pick(lang, en: 'Monsoon Adhiveshan', mr: 'पावसाळी अधिवेशन', hi: 'मानसून अधिवेशन');
+      case 'winter adhiveshan':
+      case 'winter':
+        return AppTranslations.pick(lang, en: 'Winter Adhiveshan', mr: 'हिवाळी अधिवेशन', hi: 'शीतकालीन अधिवेशन');
       case 'gb':
         return AppTranslations.pick(lang, en: 'GB', mr: 'महासभा (GB)', hi: 'महासभा (GB)');
       case 'standing committee':
@@ -1526,6 +1620,15 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen> {
 
   static String _getMeetingTypeDisplay(String type, String lang) {
     switch (type.toLowerCase()) {
+      case 'summer adhiveshan':
+      case 'summer':
+        return AppTranslations.pick(lang, en: 'Summer Adhiveshan', mr: 'उन्हाळी अधिवेशन', hi: 'ग्रीष्मकालीन अधिवेशन');
+      case 'monsoon adhiveshan':
+      case 'monsoon':
+        return AppTranslations.pick(lang, en: 'Monsoon Adhiveshan', mr: 'पावसाळी अधिवेशन', hi: 'मानसून अधिवेशन');
+      case 'winter adhiveshan':
+      case 'winter':
+        return AppTranslations.pick(lang, en: 'Winter Adhiveshan', mr: 'हिवाळी अधिवेशन', hi: 'शीतकालीन अधिवेशन');
       case 'gb':
         return AppTranslations.pick(lang, en: 'General Body (GB)', mr: 'महासभा (GB)', hi: 'महासभा (GB)');
       case 'standing committee':

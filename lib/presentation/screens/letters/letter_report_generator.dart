@@ -5,6 +5,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../data/models/letter_model.dart';
+import '../../../data/models/tenant_model.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_pdf_report_theme.dart';
 import '../../widgets/app_report_preview_modal.dart';
@@ -111,12 +112,15 @@ class LetterReportGenerator {
       activeFilters.add('$label: ${_resolveArea(textCache, areaFilter, activeLang)}');
     }
 
-    final defaultPrabhag = AppTranslations.pick(
-      activeLang,
-      en: 'Prabhag 12',
-      mr: 'प्रभाग १२',
-      hi: 'प्रभाग १२',
-    );
+    final tenant = TenantModel.activeTenantSnapshot;
+    final activeTier = TenantModel.activeTierSnapshot;
+    final defaultPrabhag = tenant?.resolvedWardBadge(activeLang, activeTier: activeTier) ??
+        AppTranslations.pick(
+          activeLang,
+          en: activeTier == 'amdar' ? 'Vidhan Sabha' : (activeTier == 'khasdar' ? 'Lok Sabha' : (activeTier == 'minister' ? 'Ministry' : 'Prabhag 12')),
+          mr: activeTier == 'amdar' ? 'विधानसभा' : (activeTier == 'khasdar' ? 'लोकसभा' : (activeTier == 'minister' ? 'मंत्रालय' : 'प्रभाग १२')),
+          hi: activeTier == 'amdar' ? 'विधानसभा' : (activeTier == 'khasdar' ? 'लोकसभा' : (activeTier == 'minister' ? 'मंत्रालय' : 'प्रभाग १२')),
+        );
     final emptyMsg = AppTranslations.pick(
       activeLang,
       en: 'No letter records found for the selected view.',
@@ -356,12 +360,19 @@ class LetterReportGenerator {
                         hi: 'नागरिक प्रशासन और विभाग की कार्यवाही के लिए आधिकारिक पत्र दर्ज किया गया है।',
                       );
 
+    final tenant = TenantModel.activeTenantSnapshot;
+    final activeTier = TenantModel.activeTierSnapshot;
+    final tenantWardRaw = (tenant != null && (tenant.wardNumber.isNotEmpty || tenant.wardName.isNotEmpty))
+        ? tenant.resolvedConstituencyLabel(activeLang, activeTier: activeTier)
+        : null;
+    final tenantOfficeRaw = tenant?.resolvedRepresentativeName(activeLang, activeTier: activeTier);
+
     final effectiveWardInput = (wardName != null && wardName.trim().isNotEmpty && wardName != 'Ward No. 12 (Prabhag 12)')
         ? wardName
-        : null;
+        : tenantWardRaw;
     final effectiveOfficeInput = (nagarsevakName != null && nagarsevakName.trim().isNotEmpty && nagarsevakName != 'Nagarsevak Office')
         ? nagarsevakName
-        : null;
+        : tenantOfficeRaw;
 
     final results = await Future.wait([
       PdfTranslationHelper.batchText([
@@ -394,20 +405,22 @@ class LetterReportGenerator {
 
     final resolvedWard = effectiveWardInput != null
         ? _resolveArea(textCache, effectiveWardInput, activeLang)
-        : AppTranslations.pick(
-            activeLang,
-            en: 'Ward No. 12 (Prabhag 12)',
-            mr: 'प्रभाग क्र. १२',
-            hi: 'वार्ड नं. १२ (प्रभाग १२)',
-          );
+        : (tenant?.resolvedWardBadge(activeLang, activeTier: activeTier) ??
+            AppTranslations.pick(
+              activeLang,
+              en: 'Ward No. 12 (Prabhag 12)',
+              mr: 'प्रभाग क्र. १२',
+              hi: 'वार्ड नं. १२ (प्रभाग १२)',
+            ));
     final resolvedOffice = effectiveOfficeInput != null
         ? PdfTranslationHelper.resolveName(nameCache, effectiveOfficeInput, activeLang)
-        : AppTranslations.pick(
-            activeLang,
-            en: 'Office of Nagarsevak',
-            mr: 'नगरसेवक कार्यालय',
-            hi: 'नगरसेवक कार्यालय',
-          );
+        : (tenant?.resolvedRepresentativeName(activeLang, activeTier: activeTier) ??
+            AppTranslations.pick(
+              activeLang,
+              en: 'Office of Nagarsevak',
+              mr: 'नगरसेवक कार्यालय',
+              hi: 'नगरसेवक कार्यालय',
+            ));
 
     final flowText = letter.isIncoming
         ? AppTranslations.pick(activeLang, en: 'INWARD / RECEIVED', mr: 'आवक / प्राप्त', hi: 'आवक / प्राप्त')

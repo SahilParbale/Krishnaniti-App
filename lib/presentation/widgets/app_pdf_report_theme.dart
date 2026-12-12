@@ -593,6 +593,53 @@ class WebReportTheme {
   }
 
   /// Renders a single string using Flutter's native Skia/HarfBuzz [m.TextPainter]
+  /// at 3x scale so Devanagari matras, conjuncts, and ligatures are 100% accurate,
+  /// returning a ready-to-place [pw.Image] widget sized in exact PDF points.
+  static Future<pw.Widget> buildShapedTextWidget(
+    String text, {
+    required double fontSize,
+    required double maxWidth,
+    m.FontWeight fontWeight = m.FontWeight.normal,
+    m.Color color = const m.Color(0xFF1E293B),
+    m.TextAlign textAlign = m.TextAlign.left,
+    double height = 1.45,
+  }) async {
+    const double scale = 3.0;
+    final painter = m.TextPainter(
+      text: m.TextSpan(
+        text: text.isEmpty ? ' ' : text,
+        style: m.TextStyle(
+          fontFamily: 'NotoSansDevanagari',
+          fontFamilyFallback: const ['NotoSans'],
+          fontSize: fontSize,
+          fontWeight: fontWeight,
+          color: color,
+          height: height,
+        ),
+      ),
+      textDirection: m.TextDirection.ltr,
+      textAlign: textAlign,
+    )..layout(maxWidth: maxWidth);
+
+    final w = (painter.width * scale).ceil().clamp(1, 4096);
+    final h = (painter.height * scale).ceil().clamp(1, 4096);
+
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder);
+    canvas.scale(scale, scale);
+    painter.paint(canvas, ui.Offset.zero);
+
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(w, h);
+    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+    return pw.Image(
+      pw.MemoryImage(byteData!.buffer.asUint8List()),
+      width: w / scale,
+      height: h / scale,
+    );
+  }
+
+  /// Renders a single string using Flutter's native Skia/HarfBuzz [m.TextPainter]
   /// at 3x scale so Devanagari matras, conjuncts, and ligatures are 100% accurate.
   static Future<pw.MemoryImage> _renderShapedText(
     String text, {

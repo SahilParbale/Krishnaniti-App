@@ -522,7 +522,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                                         const SizedBox(width: 6),
                                                         Flexible(
                                                           child: Text(
-                                                            AppTranslations.getRoleName('nagarsevak', lang),
+                                                            AppTranslations.getRoleName(_activeRole, lang),
                                                             maxLines: 1,
                                                             overflow: TextOverflow.ellipsis,
                                                             style: TextStyle(

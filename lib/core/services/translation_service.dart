@@ -751,9 +751,10 @@ class _AppTranslatedTextState extends ConsumerState<AppTranslatedText> {
       isName: widget.isName,
     );
     final String baseText = syncHit ?? _displayedText;
+    final String tierText = AppTranslations.applyTierTerminology(baseText, currentLang);
     final String formatted = widget.translateDigits
-        ? AppTranslations.formatDigits(baseText, currentLang)
-        : baseText;
+        ? AppTranslations.formatDigits(tierText, currentLang)
+        : tierText;
     final String finalText = '${widget.prefix}$formatted${widget.suffix}';
 
     if (widget.builder != null) {

@@ -7,6 +7,7 @@ import '../../../core/services/translation_service.dart';
 import '../../../data/models/gb_register_entry_model.dart';
 import '../../../data/repositories/gb_register_repository.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_date_picker.dart';
 import '../../widgets/app_dropdown.dart';
@@ -32,6 +33,12 @@ class _GbRegisterDetailScreenState extends ConsumerState<GbRegisterDetailScreen>
 
   String _meetingTypeLabel(String type, String lang) {
     switch (type.trim()) {
+      case 'Summer Adhiveshan':
+        return AppTranslations.pick(lang, en: 'Summer Adhiveshan', mr: 'उन्हाळी अधिवेशन', hi: 'ग्रीष्मकालीन अधिवेशन');
+      case 'Monsoon Adhiveshan':
+        return AppTranslations.pick(lang, en: 'Monsoon Adhiveshan', mr: 'पावसाळी अधिवेशन', hi: 'मानसून अधिवेशन');
+      case 'Winter Adhiveshan':
+        return AppTranslations.pick(lang, en: 'Winter Adhiveshan', mr: 'हिवाळी अधिवेशन', hi: 'शीतकालीन अधिवेशन');
       case 'GB':
         return AppTranslations.pick(lang, en: 'General Body (GB)', mr: 'सर्वसाधारण सभा (GB)', hi: 'साधारण सभा (GB)');
       case 'Standing Committee':
@@ -155,7 +162,13 @@ class _GbRegisterDetailScreenState extends ConsumerState<GbRegisterDetailScreen>
     String selectedMeetingType = _currentEntry.meetingType;
     String selectedStatus = _currentEntry.status;
 
-    final meetingTypes = ['GB', 'Standing Committee', 'Ward Committee', 'Special GB', 'Other'];
+    final isAmdar = ref.read(isAmdarProvider);
+    final baseTypes = GbRegisterEntryModel.meetingTypesForTier(isAmdar: isAmdar);
+    final meetingTypes = <String>[
+      ...baseTypes,
+      if (!baseTypes.contains(selectedMeetingType) && selectedMeetingType.isNotEmpty)
+        selectedMeetingType,
+    ];
     final statusList = ['Raised', 'In Discussion', 'Resolved', 'Action Taken'];
 
     showModalBottomSheet(
@@ -238,7 +251,9 @@ class _GbRegisterDetailScreenState extends ConsumerState<GbRegisterDetailScreen>
                                   AppDropdownFormField<String>(
                                     label: AppTranslations.pick(lang, en: 'Meeting Type', mr: 'बैठक प्रकार', hi: 'बैठक प्रकार'),
                                     isRequired: true,
-                                    value: meetingTypes.contains(selectedMeetingType) ? selectedMeetingType : 'GB',
+                                    value: meetingTypes.contains(selectedMeetingType)
+                                        ? selectedMeetingType
+                                        : meetingTypes.first,
                                     hintText: AppTranslations.pick(lang, en: 'Select Type', mr: 'प्रकार निवडा', hi: 'प्रकार चुनें'),
                                     items: meetingTypes
                                         .map((t) => DropdownMenuItem(

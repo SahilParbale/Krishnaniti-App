@@ -129,7 +129,7 @@ String? resolveScreenKey(String raw) {
   if (lower == 'voice call' || lower.contains('voice call') || (lower.contains('voice') && !lower.contains('ai'))) return 'voice_call';
   if (lower.contains('conference') || lower.contains('कॉन्फरन्स')) return 'conference_room';
   if (lower.contains('scheme') || lower.contains('govt schemes') || lower.contains('योजना')) return 'schemes';
-  if (lower == 'gb register' || lower.contains('gb register') || lower.contains('महासभा')) return 'gb_register';
+  if (lower == 'gb register' || lower.contains('gb register') || lower.contains('महासभा') || lower.contains('adhiveshan') || lower.contains('अधिवेशन')) return 'gb_register';
   if (lower == 'diary' || (lower.contains('diary') && !lower.contains('gb')) || lower.contains('दैनंदिनी')) return 'diary';
   if (lower.contains('visitor') || lower.contains('भेट')) return 'visitors';
   if (lower.contains('analysis strategy') || lower.contains('strategy') || lower.contains('धोरण') || lower.contains('विश्लेषण')) return 'analysis_strategy';

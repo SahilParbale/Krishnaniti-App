@@ -5,6 +5,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../data/models/work_history_model.dart';
+import '../../../data/models/tenant_model.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_pdf_report_theme.dart';
 import '../../widgets/app_report_preview_modal.dart';
@@ -51,12 +52,19 @@ class AhwalReportGenerator {
     final totalCount = selectedWorks.length;
     final totalAmount = selectedWorks.fold<double>(0, (sum, w) => sum + (w.amount ?? 0));
 
+    final tenant = TenantModel.activeTenantSnapshot;
+    final activeTier = TenantModel.activeTierSnapshot;
+    final tenantOfficeRaw = tenant?.resolvedRepresentativeName(activeLang, activeTier: activeTier);
+    final tenantWardRaw = (tenant != null && (tenant.wardNumber.isNotEmpty || tenant.wardName.isNotEmpty))
+        ? tenant.resolvedConstituencyLabel(activeLang, activeTier: activeTier)
+        : null;
+
     final effectiveOfficeInput = (nagarsevakName != null && nagarsevakName.trim().isNotEmpty && nagarsevakName != 'Nagarsevak Office')
         ? nagarsevakName
-        : null;
+        : tenantOfficeRaw;
     final effectiveWardInput = (wardName != null && wardName.trim().isNotEmpty && wardName != 'Ward No. 12 (Prabhag 12)')
         ? wardName
-        : null;
+        : tenantWardRaw;
 
     final results = await Future.wait([
       PdfTranslationHelper.batchText([
@@ -78,20 +86,22 @@ class AhwalReportGenerator {
 
     final resolvedOffice = effectiveOfficeInput != null
         ? PdfTranslationHelper.resolveName(nameCache, effectiveOfficeInput, activeLang)
-        : AppTranslations.pick(
-            activeLang,
-            en: 'Nagarsevak Office',
-            mr: 'नगरसेवक कार्यालय',
-            hi: 'नगरसेवक कार्यालय',
-          );
+        : (tenant?.resolvedRepresentativeName(activeLang, activeTier: activeTier) ??
+            AppTranslations.pick(
+              activeLang,
+              en: 'Nagarsevak Office',
+              mr: 'नगरसेवक कार्यालय',
+              hi: 'नगरसेवक कार्यालय',
+            ));
     final resolvedWard = effectiveWardInput != null
         ? _resolveArea(textCache, effectiveWardInput, activeLang)
-        : AppTranslations.pick(
-            activeLang,
-            en: 'Ward No. 12 (Prabhag 12)',
-            mr: 'प्रभाग क्र. १२',
-            hi: 'वार्ड नं. १२ (प्रभाग १२)',
-          );
+        : (tenant?.resolvedWardBadge(activeLang, activeTier: activeTier) ??
+            AppTranslations.pick(
+              activeLang,
+              en: 'Ward No. 12 (Prabhag 12)',
+              mr: 'प्रभाग क्र. १२',
+              hi: 'वार्ड नं. १२ (प्रभाग १२)',
+            ));
 
     final reportTitle = AppTranslations.pick(
       activeLang,

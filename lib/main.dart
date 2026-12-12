@@ -6,6 +6,7 @@ import 'core/services/supabase_service.dart';
 import 'core/theme/app_theme.dart';
 import 'presentation/providers/auth_provider.dart';
 import 'presentation/providers/language_provider.dart';
+import 'presentation/providers/tenant_provider.dart';
 import 'presentation/navigation/adaptive_scaffold.dart';
 
 void main() async {
@@ -28,14 +29,22 @@ class NagarsevakApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authStateProvider);
     final lang = ref.watch(appLanguageProvider);
+    final isAmdar = ref.watch(isAmdarProvider);
 
     return MaterialApp(
-      title: AppTranslations.pick(
-        lang,
-        en: 'Nagarsevak Management',
-        mr: 'नगरसेवक व्यवस्थापन',
-        hi: 'नगरसेवक प्रबंधन',
-      ),
+      title: isAmdar
+          ? AppTranslations.pick(
+              lang,
+              en: 'Amdar Management',
+              mr: 'आमदार व्यवस्थापन',
+              hi: 'आमदार प्रबंधन',
+            )
+          : AppTranslations.pick(
+              lang,
+              en: 'Nagarsevak Management',
+              mr: 'नगरसेवक व्यवस्थापन',
+              hi: 'नगरसेवक प्रबंधन',
+            ),
       debugShowCheckedModeBanner: false,
       locale: Locale(lang),
       supportedLocales: const [

@@ -6,7 +6,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/letter_model.dart';
+import '../../../data/models/tenant_model.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import '../dashboard/dashboard_screen.dart';
 import 'letter_detail_screen.dart';
 import 'letter_form_constants.dart';
@@ -262,23 +264,41 @@ class _LettersScreenState extends ConsumerState<LettersScreen>
         ? AppTranslations.pick(lang, en: 'Received', mr: 'प्राप्त', hi: 'प्राप्त')
         : AppTranslations.getStatus(letter.status, lang);
 
+    final tenant = ref.read(tenantProvider).tenant ?? TenantModel.activeTenantSnapshot;
+    final activeTier = ref.read(activeTierProvider);
+    final wardBadge = tenant?.resolvedWardBadge(lang, activeTier: activeTier) ?? '';
+    final officeName = tenant?.resolvedRepresentativeName(lang, activeTier: activeTier) ??
+        AppTranslations.pick(
+          lang,
+          en: activeTier == 'amdar'
+              ? 'Amdar Office'
+              : (activeTier == 'khasdar' ? 'Khasdar Office' : (activeTier == 'minister' ? 'Minister Office' : 'Nagarsevak Office')),
+          mr: activeTier == 'amdar'
+              ? 'आमदार कार्यालय'
+              : (activeTier == 'khasdar' ? 'खासदार कार्यालय' : (activeTier == 'minister' ? 'मंत्री कार्यालय' : 'नगरसेवक कार्यालय')),
+          hi: activeTier == 'amdar'
+              ? 'विधायक कार्यालय'
+              : (activeTier == 'khasdar' ? 'सांसद कार्यालय' : (activeTier == 'minister' ? 'मंत्री कार्यालय' : 'नगरसेवक कार्यालय')),
+        );
+    final officeSignature = wardBadge.isNotEmpty ? '$officeName, $wardBadge' : officeName;
+
     final message = AppTranslations.pick(
       lang,
       en: 'Official Correspondence: $trTitle\n'
           'Type: $trType\n'
           'Status: $trStatus\n'
           'Citizen: $trCitizen\n'
-          'Nagarsevak Office, Prabhag 12',
+          '$officeSignature',
       mr: 'अधिकृत पत्रव्यवहार: $trTitle\n'
           'प्रकार: $trType\n'
           'स्थिती: $trStatus\n'
           'नागरिक: $trCitizen\n'
-          'नगरसेवक कार्यालय, प्रभाग १२',
+          '$officeSignature',
       hi: 'आधिकारिक पत्राचार: $trTitle\n'
           'प्रकार: $trType\n'
           'स्थिति: $trStatus\n'
           'नागरिक: $trCitizen\n'
-          'नगरसेवक कार्यालय, वार्ड १२',
+          '$officeSignature',
     );
     final text = Uri.encodeComponent(message);
     final cleanMobile = AppTranslations.normalizeAsciiDigits(letter.mobile).replaceAll(RegExp(r'\D'), '');

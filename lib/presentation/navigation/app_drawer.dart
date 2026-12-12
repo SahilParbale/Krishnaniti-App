@@ -8,6 +8,7 @@ import '../providers/navigation_provider.dart';
 import '../providers/custom_navigation_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/language_provider.dart';
+import '../providers/tenant_provider.dart';
 import 'adaptive_scaffold.dart';
 
 bool _groupHasPermittedItem(UserModel? user, List<String> moduleKeys) {
@@ -88,6 +89,9 @@ class _NagarsevakAppDrawerState extends ConsumerState<NagarsevakAppDrawer> {
     final drawerWidth = screenWidth > 380 ? 285.0 : screenWidth * 0.78;
     final user = ref.watch(currentUserProvider);
     final isStaff = user?.isStaff ?? false;
+    final tenant = ref.watch(tenantProvider).tenant;
+    final activeTier = ref.watch(activeTierProvider);
+    final isAmdar = ref.watch(isAmdarProvider);
 
     return Drawer(
       width: drawerWidth,
@@ -125,14 +129,19 @@ class _NagarsevakAppDrawerState extends ConsumerState<NagarsevakAppDrawer> {
                         ],
                       ),
                       child: ClipOval(
-                        child: Image.network(
-                          'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(
-                            color: const Color(0xFFE2E8F0),
-                            child: const Icon(Icons.person, color: Color(0xFF0284C7), size: 22),
-                          ),
-                        ),
+                        child: (tenant?.profileImageUrl != null && tenant!.profileImageUrl!.isNotEmpty)
+                            ? Image.network(
+                                tenant.profileImageUrl!,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => Container(
+                                  color: const Color(0xFFE2E8F0),
+                                  child: const Icon(Icons.person, color: Color(0xFF0284C7), size: 22),
+                                ),
+                              )
+                            : Container(
+                                color: const Color(0xFFE2E8F0),
+                                child: const Icon(Icons.person, color: Color(0xFF0284C7), size: 22),
+                              ),
                       ),
                     ),
                     Positioned(
@@ -158,36 +167,46 @@ class _NagarsevakAppDrawerState extends ConsumerState<NagarsevakAppDrawer> {
                       Builder(
                         builder: (context) {
                           final lang = ref.watch(appLanguageProvider);
+                          final roleFallbackName = switch (activeTier) {
+                            'amdar' => AppTranslations.pick(lang, en: 'Hon. Amdar', mr: 'मा. आमदार', hi: 'मान. विधायक'),
+                            'khasdar' => AppTranslations.pick(lang, en: 'Hon. Khasdar', mr: 'मा. खासदार', hi: 'मान. सांसद'),
+                            'minister' => AppTranslations.pick(lang, en: 'Hon. Minister', mr: 'मा. मंत्री', hi: 'मान. मंत्री'),
+                            _ => AppTranslations.pick(lang, en: 'Hon. Nagarsevak', mr: 'मा. नगरसेवक', hi: 'मान. नगरसेवक'),
+                          };
                           final displayUserName = isStaff
                               ? (user?.name ??
                                   AppTranslations.pick(lang, en: 'Team Member', mr: 'टीम सदस्य', hi: 'टीम सदस्य'))
-                              : AppTranslations.pick(lang, en: 'Hon. Nagarsevak', mr: 'मा. नगरसेवक', hi: 'मान. नगरसेवक');
+                              : (tenant?.resolvedRepresentativeName(lang, activeTier: activeTier) ?? roleFallbackName);
                           final badgeLabel = isStaff
                               ? AppTranslations.pick(lang, en: 'Staff', mr: 'कर्मचारी', hi: 'स्टाफ')
-                              : AppTranslations.formatDigits(
-                                  AppTranslations.pick(lang, en: 'Ward 12', mr: 'प्रभाग 12', hi: 'वार्ड 12'),
-                                  lang,
-                                );
-                          final subTitleLabel = isStaff
-                              ? (user?.email ??
-                                  AppTranslations.formatDigits(
-                                    AppTranslations.pick(
+                              : (tenant?.resolvedWardBadge(lang, activeTier: activeTier) ??
+                                  (isAmdar
+                                      ? AppTranslations.pick(lang, en: 'Vidhan Sabha', mr: 'विधानसभा', hi: 'विधानसभा')
+                                      : AppTranslations.formatDigits(
+                                          AppTranslations.pick(lang, en: 'Ward 12', mr: 'प्रभाग 12', hi: 'वार्ड 12'),
+                                          lang,
+                                        )));
+                          final constituencyLabel = tenant?.resolvedConstituencyLabel(lang, activeTier: activeTier) ??
+                              (isAmdar
+                                  ? AppTranslations.pick(
                                       lang,
-                                      en: 'Prabhag 12 Staff Account',
-                                      mr: 'प्रभाग 12 कर्मचारी खाते',
-                                      hi: 'प्रभाग 12 स्टाफ खाता',
-                                    ),
-                                    lang,
-                                  ))
-                              : AppTranslations.formatDigits(
-                                  AppTranslations.pick(
-                                    lang,
-                                    en: 'Prabhag 12 • Pune Municipal Corp.',
-                                    mr: 'प्रभाग 12 • पुणे महानगरपालिका',
-                                    hi: 'प्रभाग 12 • पुणे महानगरपालिका',
-                                  ),
-                                  lang,
-                                );
+                                      en: 'Vidhan Sabha Office',
+                                      mr: 'विधानसभा कार्यालय',
+                                      hi: 'विधानसभा कार्यालय',
+                                    )
+                                  : AppTranslations.formatDigits(
+                                      AppTranslations.pick(
+                                        lang,
+                                        en: 'Prabhag 12 • Municipal Corp.',
+                                        mr: 'प्रभाग 12 • महानगरपालिका',
+                                        hi: 'वार्ड 12 • नगर निगम',
+                                      ),
+                                      lang,
+                                    ));
+                          final partyLabel = (tenant?.partyName ?? '').trim();
+                          final subTitleLabel = isStaff
+                              ? (user?.email ?? constituencyLabel)
+                              : (partyLabel.isNotEmpty ? '$partyLabel • $constituencyLabel' : constituencyLabel);
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
@@ -197,7 +216,7 @@ class _NagarsevakAppDrawerState extends ConsumerState<NagarsevakAppDrawer> {
                                   Expanded(
                                     child: AppTranslatedText(
                                       displayUserName,
-                                      isName: isStaff && user?.name != null,
+                                      isName: true,
                                       targetLanguage: lang,
                                       style: const TextStyle(
                                         fontSize: 14.5,
@@ -244,8 +263,9 @@ class _NagarsevakAppDrawerState extends ConsumerState<NagarsevakAppDrawer> {
                                 ],
                               ),
                               const SizedBox(height: 2),
-                              Text(
+                              AppTranslatedText(
                                 subTitleLabel,
+                                targetLanguage: lang,
                                 style: const TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w500,
@@ -917,6 +937,7 @@ class _DrawerGroupHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final lang = ref.watch(appLanguageProvider);
+    ref.watch(isAmdarProvider);
     final displayTitle = AppTranslations.getNavTitle(title, lang);
 
     return Material(
@@ -981,6 +1002,7 @@ class _DrawerSubItem extends ConsumerWidget {
     }
 
     final lang = ref.watch(appLanguageProvider);
+    ref.watch(isAmdarProvider);
     final displayTitle = key != null
         ? AppTranslations.getNavTitle(key, lang)
         : AppTranslations.translateDirect(title, lang: lang);
@@ -1067,6 +1089,7 @@ class _DrawerSingleItem extends ConsumerWidget {
     }
 
     final lang = ref.watch(appLanguageProvider);
+    ref.watch(isAmdarProvider);
     final displayTitle = key != null
         ? AppTranslations.getNavTitle(key, lang)
         : AppTranslations.translateDirect(title, lang: lang);

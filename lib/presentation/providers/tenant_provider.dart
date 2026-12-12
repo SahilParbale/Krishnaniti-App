@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_config.dart';
+import '../../core/localization/app_translations.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/utils/feature_matrix.dart';
 import '../../data/models/tenant_model.dart';
@@ -99,6 +100,7 @@ class TenantNotifier extends Notifier<TenantState> {
         SupabaseService.instance.setActiveTenant(tenant.id);
       }
 
+      TenantModel.activeTenantSnapshot = tenant;
       state = TenantState(
         tenant: tenant,
         featureOverrides: overrides,
@@ -108,6 +110,7 @@ class TenantNotifier extends Notifier<TenantState> {
       );
     } catch (_) {
       final fallback = await repo.getFallbackTenant();
+      TenantModel.activeTenantSnapshot = fallback;
       state = TenantState(
         tenant: fallback,
         featureOverrides: const {},
@@ -118,6 +121,22 @@ class TenantNotifier extends Notifier<TenantState> {
     }
   }
 
+  /// Applies updated profile fields immediately in memory so all UI screens,
+  /// drawers, sidebars, and report generators reflect changes right away.
+  void applyLocalProfileUpdate({
+    String? name,
+    required Map<String, dynamic> config,
+  }) {
+    final current = state.tenant;
+    if (current == null) return;
+    final next = current.copyWith(
+      name: (name != null && name.trim().isNotEmpty) ? name.trim() : current.name,
+      config: Map<String, dynamic>.from(config),
+    );
+    TenantModel.activeTenantSnapshot = next;
+    state = state.copyWith(tenant: next);
+  }
+
   Future<void> refreshTenant() async {
     final user = ref.read(currentUserProvider);
     await _loadTenant(user?.id, user?.email, user?.tenantId);
@@ -125,3 +144,44 @@ class TenantNotifier extends Notifier<TenantState> {
 }
 
 final tenantProvider = NotifierProvider<TenantNotifier, TenantState>(TenantNotifier.new);
+
+/// Active political tier for the current session:
+/// `'nagarsevak' | 'amdar' | 'khasdar' | 'minister'`.
+final activeTierProvider = Provider<String>((ref) {
+  final user = ref.watch(currentUserProvider);
+  final tenantState = ref.watch(tenantProvider);
+  final portalRole = ref.watch(authRepositoryProvider).activePortalRole?.toLowerCase().trim() ?? '';
+
+  if (user == null) {
+    AppTranslations.setAmdarMode(false);
+    return 'nagarsevak';
+  }
+
+  final userRole = user.role.toLowerCase().trim();
+  final tenantTier = tenantState.tier.toLowerCase().trim();
+  final subdomain = tenantState.tenant?.subdomain.toLowerCase().trim() ?? '';
+
+  String resolvedTier = 'nagarsevak';
+  if (portalRole == 'amdar' ||
+      userRole == 'amdar' ||
+      tenantTier == 'amdar' ||
+      subdomain == 'amdar' ||
+      subdomain == 'amadar') {
+    resolvedTier = 'amdar';
+  } else if (portalRole == 'khasdar' || userRole == 'khasdar' || tenantTier == 'khasdar' || subdomain == 'khasdar') {
+    resolvedTier = 'khasdar';
+  } else if (portalRole == 'minister' || userRole == 'minister' || tenantTier == 'minister' || subdomain == 'minister') {
+    resolvedTier = 'minister';
+  }
+
+  TenantModel.activeTenantSnapshot = tenantState.tenant;
+  TenantModel.activeTierSnapshot = resolvedTier;
+  AppTranslations.setAmdarMode(resolvedTier == 'amdar');
+  return resolvedTier;
+});
+
+/// True whenever the active session or tenant corresponds to the Amdar role/tier.
+/// Nagarsevak and other non-Amdar sessions always return false here.
+final isAmdarProvider = Provider<bool>((ref) {
+  return ref.watch(activeTierProvider) == 'amdar';
+});

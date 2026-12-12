@@ -5,6 +5,7 @@ import '../../common/desktop_responsive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:nagarsevak_mobile/data/models/letter_model.dart';
+import 'package:nagarsevak_mobile/data/models/tenant_model.dart';
 import 'package:nagarsevak_mobile/data/repositories/letters_repository.dart';
 import 'package:nagarsevak_mobile/presentation/screens/letters/new_letter_bottom_sheet.dart';
 import 'package:nagarsevak_mobile/presentation/screens/letters/letter_type_manager_sheet.dart';
@@ -14,6 +15,7 @@ import 'package:nagarsevak_mobile/presentation/widgets/app_load_more_footer.dart
 import 'package:nagarsevak_mobile/core/localization/app_translations.dart';
 import 'package:nagarsevak_mobile/core/services/translation_service.dart';
 import 'package:nagarsevak_mobile/presentation/providers/language_provider.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
 
 /// Desktop Letters Dashboard View matching LetterDashboard.tsx verbatim:
 /// - Sticky Header: Icon + Title + Found counter + Help + Manage Types + New Request / Upload
@@ -962,6 +964,35 @@ class _DesktopLettersViewState extends ConsumerState<DesktopLettersView> {
   // --- Right Live Letterhead Preview Pane (matching LetterDashboard.tsx lines 1020-1120) ---
   Widget _buildPreviewPane(LetterModel letter, String lang) {
     final dateStr = AppTranslations.formatDate(letter.createdAt, _previewLang, pattern: 'dd/MM/yyyy');
+    final tenant = ref.watch(tenantProvider).tenant ?? TenantModel.activeTenantSnapshot;
+    final activeTier = ref.watch(activeTierProvider);
+    final roleTitle = switch (activeTier) {
+      'amdar' => AppTranslations.pick(_previewLang, en: 'Amdar (MLA)', mr: 'आमदार', hi: 'विधायक'),
+      'khasdar' => AppTranslations.pick(_previewLang, en: 'Khasdar (MP)', mr: 'खासदार', hi: 'सांसद'),
+      'minister' => AppTranslations.pick(_previewLang, en: 'Hon. Minister', mr: 'मंत्री', hi: 'मंत्री'),
+      _ => AppTranslations.pick(_previewLang, en: 'Nagar Sevak', mr: 'नगरसेवक', hi: 'नगरसेवक'),
+    };
+    final repName = tenant?.resolvedRepresentativeName(_previewLang, activeTier: activeTier) ?? roleTitle;
+    final wardBadge = tenant?.resolvedWardBadge(_previewLang, activeTier: activeTier) ??
+        AppTranslations.formatDigits(
+          AppTranslations.pick(_previewLang, en: 'Ward 12', mr: 'प्रभाग १२', hi: 'वार्ड १२'),
+          _previewLang,
+        );
+    final rawOfficeAddr = (tenant?.officeAddress ?? '').trim();
+    final rawPhone = (tenant?.phoneNumber ?? '').trim();
+    final footerText = (rawOfficeAddr.isNotEmpty || rawPhone.isNotEmpty)
+        ? [
+            if (rawOfficeAddr.isNotEmpty)
+              '${AppTranslations.pick(_previewLang, en: 'Office', mr: 'कार्यालय', hi: 'कार्यालय')}: $rawOfficeAddr',
+            if (rawPhone.isNotEmpty)
+              '${AppTranslations.pick(_previewLang, en: 'Contact', mr: 'संपर्क', hi: 'संपर्क')}: ${AppTranslations.formatDigits(rawPhone, _previewLang)}',
+          ].join(' | ')
+        : AppTranslations.pick(
+            _previewLang,
+            en: 'Office: $wardBadge | Contact: -',
+            mr: 'कार्यालय: $wardBadge | संपर्क: -',
+            hi: 'कार्यालय: $wardBadge | संपर्क: -',
+          );
 
     return Container(
       decoration: BoxDecoration(
@@ -1071,19 +1102,15 @@ class _DesktopLettersViewState extends ConsumerState<DesktopLettersView> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           AppTranslatedText(
-                            'Rajesh Sharma',
+                            repName,
                             isName: true,
                             targetLanguage: _previewLang,
                             style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
                           ),
                           const SizedBox(height: 2),
-                          Text(
-                            AppTranslations.pick(
-                              _previewLang,
-                              en: 'Nagar Sevak - Ward 12',
-                              mr: 'नगरसेवक - प्रभाग १२',
-                              hi: 'नगरसेवक - वार्ड १२',
-                            ),
+                          AppTranslatedText(
+                            '$roleTitle - $wardBadge',
+                            targetLanguage: _previewLang,
                             style: const TextStyle(fontSize: 13, color: Color(0xFF475569)),
                           ),
                         ],
@@ -1139,13 +1166,13 @@ class _DesktopLettersViewState extends ConsumerState<DesktopLettersView> {
                         ),
                         const SizedBox(height: 36), // Signature gap
                         AppTranslatedText(
-                          'Rajesh Sharma',
+                          repName,
                           isName: true,
                           targetLanguage: _previewLang,
                           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
                         ),
                         Text(
-                          AppTranslations.pick(_previewLang, en: '(Nagar Sevak)', mr: '(नगरसेवक)', hi: '(नगरसेवक)'),
+                          '($roleTitle)',
                           style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                         ),
                       ],
@@ -1157,13 +1184,9 @@ class _DesktopLettersViewState extends ConsumerState<DesktopLettersView> {
 
                   // 5. Letterhead Footer
                   Center(
-                    child: Text(
-                      AppTranslations.pick(
-                        _previewLang,
-                        en: 'Office: Ward Office, Main Road | Contact: 98XXXXXXXX',
-                        mr: 'कार्यालय: प्रभाग कार्यालय, मुख्य रस्ता | संपर्क: ९८XXXXXXXX',
-                        hi: 'कार्यालय: वार्ड कार्यालय, मुख्य मार्ग | संपर्क: ९८XXXXXXXX',
-                      ),
+                    child: AppTranslatedText(
+                      footerText,
+                      targetLanguage: _previewLang,
                       style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
                     ),
                   ),

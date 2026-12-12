@@ -246,7 +246,8 @@ class GbRegisterReportGenerator {
       ),
     );
 
-    final fileName = 'GB_Register_Report_${DateFormat('yyyyMMdd').format(now)}';
+    final reportPrefix = AppTranslations.isAmdarMode ? 'Adhiveshan_Report' : 'GB_Register_Report';
+    final fileName = '${reportPrefix}_${DateFormat('yyyyMMdd').format(now)}';
     final bool useHarfBuzz = activeLang == 'mr' || activeLang == 'hi';
 
     Future<List<int>> buildPdfBytes() async {
@@ -328,6 +329,30 @@ class GbRegisterReportGenerator {
     final trimmed = raw.trim();
     if (trimmed.isEmpty) return '-';
     switch (trimmed.toLowerCase()) {
+      case 'summer adhiveshan':
+      case 'summer':
+        return AppTranslations.pick(
+          lang,
+          en: 'Summer Adhiveshan',
+          mr: 'उन्हाळी अधिवेशन',
+          hi: 'ग्रीष्मकालीन अधिवेशन',
+        );
+      case 'monsoon adhiveshan':
+      case 'monsoon':
+        return AppTranslations.pick(
+          lang,
+          en: 'Monsoon Adhiveshan',
+          mr: 'पावसाळी अधिवेशन',
+          hi: 'मानसून अधिवेशन',
+        );
+      case 'winter adhiveshan':
+      case 'winter':
+        return AppTranslations.pick(
+          lang,
+          en: 'Winter Adhiveshan',
+          mr: 'हिवाळी अधिवेशन',
+          hi: 'शीतकालीन अधिवेशन',
+        );
       case 'gb':
         return AppTranslations.pick(
           lang,

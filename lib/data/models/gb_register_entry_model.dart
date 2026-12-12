@@ -1,6 +1,24 @@
 import 'package:flutter/material.dart';
 
 class GbRegisterEntryModel {
+  static const List<String> nagarsevakMeetingTypes = [
+    'GB',
+    'Standing Committee',
+    'Ward Committee',
+    'Special GB',
+    'Other',
+  ];
+
+  static const List<String> amdarMeetingTypes = [
+    'Summer Adhiveshan',
+    'Monsoon Adhiveshan',
+    'Winter Adhiveshan',
+    'Other',
+  ];
+
+  static List<String> meetingTypesForTier({required bool isAmdar}) =>
+      isAmdar ? amdarMeetingTypes : nagarsevakMeetingTypes;
+
   final String id;
   final String meetingType; // 'GB' | 'Standing Committee' | 'Ward Committee' | 'Special GB' | 'Other'
   final String meetingDate;
@@ -197,6 +215,15 @@ class GbRegisterEntryModel {
 
   String get meetingTypeDisplayEn {
     switch (meetingType.toLowerCase()) {
+      case 'summer adhiveshan':
+      case 'summer':
+        return 'Summer Adhiveshan';
+      case 'monsoon adhiveshan':
+      case 'monsoon':
+        return 'Monsoon Adhiveshan';
+      case 'winter adhiveshan':
+      case 'winter':
+        return 'Winter Adhiveshan';
       case 'gb':
         return 'General Body (GB)';
       case 'standing committee':
@@ -216,6 +243,15 @@ class GbRegisterEntryModel {
 
   String get meetingTypeDisplayMr {
     switch (meetingType.toLowerCase()) {
+      case 'summer adhiveshan':
+      case 'summer':
+        return 'उन्हाळी अधिवेशन';
+      case 'monsoon adhiveshan':
+      case 'monsoon':
+        return 'पावसाळी अधिवेशन';
+      case 'winter adhiveshan':
+      case 'winter':
+        return 'हिवाळी अधिवेशन';
       case 'gb':
         return 'महासभा (GB)';
       case 'standing committee':
@@ -235,6 +271,15 @@ class GbRegisterEntryModel {
 
   Color get meetingTypeColor {
     switch (meetingType.toLowerCase()) {
+      case 'summer adhiveshan':
+      case 'summer':
+        return const Color(0xFFD97706); // Warm Amber
+      case 'monsoon adhiveshan':
+      case 'monsoon':
+        return const Color(0xFF0284C7); // Monsoon Sky Blue
+      case 'winter adhiveshan':
+      case 'winter':
+        return const Color(0xFF4338CA); // Winter Indigo
       case 'gb':
         return const Color(0xFF4338CA); // Indigo
       case 'standing committee':
@@ -252,6 +297,15 @@ class GbRegisterEntryModel {
 
   Color get meetingTypeBgColor {
     switch (meetingType.toLowerCase()) {
+      case 'summer adhiveshan':
+      case 'summer':
+        return const Color(0xFFFFFBEB);
+      case 'monsoon adhiveshan':
+      case 'monsoon':
+        return const Color(0xFFEFF6FF);
+      case 'winter adhiveshan':
+      case 'winter':
+        return const Color(0xFFEEF2FF);
       case 'gb':
         return const Color(0xFFEEF2FF);
       case 'standing committee':

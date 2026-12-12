@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/constants/app_config.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/delta_sync_cache.dart';
 import '../models/paginated_result.dart';
@@ -9,6 +11,12 @@ class VisitorsRepository {
   final SupabaseClient _client = SupabaseService.instance.client;
 
   String? get _tenantId => SupabaseService.instance.activeTenantId;
+  String get _resolvedTenantId =>
+      (_tenantId != null && _tenantId!.trim().isNotEmpty)
+          ? _tenantId!.trim()
+          : AppConfig.defaultTenantId;
+
+  String get _cacheKey => 'visitors_$_resolvedTenantId';
 
   Future<List<VisitorModel>> getVisitors({
     String? search,
@@ -16,37 +24,29 @@ class VisitorsRepository {
     String? area,
     DateTime? date,
   }) async {
+    final cacheKey = _cacheKey;
+    final cached = await DeltaSyncCache.load(cacheKey);
     try {
-      final cacheKey = 'visitors_${_tenantId ?? 'default'}';
-      final canUseDelta = (search == null || search.trim().isEmpty) &&
-          (purpose == null || purpose == 'All') &&
-          (area == null || area == 'All') &&
-          date == null;
-      final cached = canUseDelta
-          ? await DeltaSyncCache.load(cacheKey)
-          : (rows: <Map<String, dynamic>>[], lastSyncedAt: null);
-
+      // Fetch directly ordered by visit_date (visitors table may not have updated_at)
       var query = _client.from('visitors').select('*');
-
       if (_tenantId != null && _tenantId!.isNotEmpty) {
         query = query.eq('tenant_id', _tenantId!);
       }
-      if (canUseDelta && cached.lastSyncedAt != null && cached.rows.isNotEmpty) {
-        query = query.gt('updated_at', cached.lastSyncedAt!);
-      }
 
       final response = await query.order('visit_date', ascending: false).limit(200);
-      final deltaRows = (response as List<dynamic>)
+      final freshRows = (response as List<dynamic>)
           .map((item) => Map<String, dynamic>.from(item as Map))
           .toList();
-      final mergedRows = canUseDelta
-          ? await DeltaSyncCache.mergeAndSave(cacheKey, cached.rows, deltaRows)
-          : deltaRows;
 
-      final list = mergedRows.map((item) => VisitorModel.fromJson(item)).toList();
+      await DeltaSyncCache.clear(cacheKey);
+      await DeltaSyncCache.mergeAndSave(cacheKey, const [], freshRows);
 
-      return list;
-    } catch (_) {
+      return freshRows.map((item) => VisitorModel.fromJson(item)).toList();
+    } catch (e) {
+      debugPrint('[VisitorsRepository] getVisitors error: $e');
+      if (cached.rows.isNotEmpty) {
+        return cached.rows.map((item) => VisitorModel.fromJson(item)).toList();
+      }
       return [];
     }
   }
@@ -124,10 +124,12 @@ class VisitorsRepository {
 
   Future<VisitorModel?> addVisitor(VisitorModel visitor) async {
     try {
-      final payload = visitor.toJson(tenantId: _tenantId);
+      final payload = visitor.toJson(tenantId: _resolvedTenantId);
       final response = await _client.from('visitors').insert(payload).select().single();
+      await DeltaSyncCache.clear(_cacheKey);
       return VisitorModel.fromJson(response);
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[VisitorsRepository] addVisitor error: $e');
       return null;
     }
   }
@@ -141,6 +143,7 @@ class VisitorsRepository {
       }
 
       await query;
+      await DeltaSyncCache.clear(_cacheKey);
     } catch (_) {}
   }
 
@@ -153,6 +156,7 @@ class VisitorsRepository {
       }
 
       await query;
+      await DeltaSyncCache.clear(_cacheKey);
     } catch (_) {}
   }
 }

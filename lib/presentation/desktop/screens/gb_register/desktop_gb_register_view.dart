@@ -6,6 +6,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
+import '../../../providers/tenant_provider.dart';
 import '../../../../data/models/diary_entry_model.dart';
 import '../../../../data/models/gb_register_entry_model.dart';
 import '../../../../data/repositories/diary_repository.dart';
@@ -75,7 +76,8 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
       final matchesArea = aq.isEmpty ||
           (e.area != null && e.area!.toLowerCase().contains(aq));
 
-      final matchesType = _meetingType == 'All' || e.meetingType == _meetingType;
+      final matchesType = _meetingType == 'All' ||
+          e.meetingType.toLowerCase() == _meetingType.toLowerCase();
 
       final matchesStatus = _statusFilter == 'All' ||
           e.status.toLowerCase() == _statusFilter.toLowerCase();
@@ -84,19 +86,50 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
     }).toList();
   }
 
-  String _localizeMeetingType(String type, String lang) {
-    switch (type.trim()) {
-      case 'All':
-        return AppTranslations.pick(lang, en: 'All Meetings', mr: 'सर्व सभा', hi: 'सभी बैठकें');
-      case 'GB':
+  String _localizeMeetingType(String type, String lang, {bool isAmdar = false}) {
+    switch (type.trim().toLowerCase()) {
+      case 'all':
+        return AppTranslations.pick(
+          lang,
+          en: isAmdar ? 'All Sessions' : 'All Meetings',
+          mr: isAmdar ? 'सर्व अधिवेशने' : 'सर्व सभा',
+          hi: isAmdar ? 'सभी अधिवेशन' : 'सभी बैठकें',
+        );
+      case 'summer adhiveshan':
+      case 'summer':
+        return AppTranslations.pick(
+          lang,
+          en: 'Summer Adhiveshan',
+          mr: 'उन्हाळी अधिवेशन',
+          hi: 'ग्रीष्मकालीन अधिवेशन',
+        );
+      case 'monsoon adhiveshan':
+      case 'monsoon':
+        return AppTranslations.pick(
+          lang,
+          en: 'Monsoon Adhiveshan',
+          mr: 'पावसाळी अधिवेशन',
+          hi: 'मानसून अधिवेशन',
+        );
+      case 'winter adhiveshan':
+      case 'winter':
+        return AppTranslations.pick(
+          lang,
+          en: 'Winter Adhiveshan',
+          mr: 'हिवाळी अधिवेशन',
+          hi: 'शीतकालीन अधिवेशन',
+        );
+      case 'gb':
         return AppTranslations.pick(lang, en: 'General Body (GB)', mr: 'सर्वसाधारण सभा (GB)', hi: 'सामान्य सभा (GB)');
-      case 'Standing Committee':
+      case 'standing committee':
+      case 'standing':
         return AppTranslations.pick(lang, en: 'Standing Committee', mr: 'स्थायी समिती', hi: 'स्थायी समिति');
-      case 'Ward Committee':
+      case 'ward committee':
+      case 'ward':
         return AppTranslations.pick(lang, en: 'Ward Committee', mr: 'प्रभाग समिती', hi: 'वार्ड समिति');
-      case 'Special GB':
+      case 'special gb':
         return AppTranslations.pick(lang, en: 'Special GB', mr: 'विशेष सर्वसाधारण सभा', hi: 'विशेष सामान्य सभा');
-      case 'Other':
+      case 'other':
         return AppTranslations.pick(lang, en: 'Other', mr: 'इतर', hi: 'अन्य');
       default:
         return type;
@@ -121,13 +154,19 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
   }
 
   void _showEntryModal({DiaryEntryModel? entry}) {
+    final isAmdar = ref.read(isAmdarProvider);
     final subjectController = TextEditingController(text: entry?.subject ?? '');
     final descController = TextEditingController(text: entry?.description ?? '');
     final deptController = TextEditingController(text: entry?.department ?? '');
     final areaController = TextEditingController(text: entry?.area ?? '');
     final beneficiariesController = TextEditingController(text: entry?.beneficiaries ?? '');
     final responseController = TextEditingController(text: entry?.response ?? '');
-    String selectedType = entry?.meetingType ?? 'GB';
+    String selectedType = entry?.meetingType ??
+        (isAmdar
+            ? (GbRegisterEntryModel.amdarMeetingTypes.contains(_meetingType)
+                ? _meetingType
+                : 'Summer Adhiveshan')
+            : 'GB');
     String selectedStatus = entry?.status ?? 'Raised';
     DateTime selectedDate = entry?.meetingDate ?? DateTime.now();
     bool isGeneratingAI = false;
@@ -297,9 +336,12 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
                               backgroundColor: const Color(0xFFF8FAFC),
                               borderColor: const Color(0xFFE2E8F0),
                               items: {
-                                ...ref.watch(wardSetupProvider).meetingTypes,
-                                selectedType,
-                              }.map((t) => DropdownMenuItem(value: t, child: Text(_localizeMeetingType(t, lang)))).toList(),
+                                if (isAmdar)
+                                  ...GbRegisterEntryModel.amdarMeetingTypes
+                                else
+                                  ...ref.watch(wardSetupProvider).meetingTypes,
+                                if (selectedType.trim().isNotEmpty) selectedType,
+                              }.map((t) => DropdownMenuItem(value: t, child: Text(_localizeMeetingType(t, lang, isAmdar: isAmdar)))).toList(),
                               onChanged: (val) {
                                 if (val != null) setModalState(() => selectedType = val);
                               },
@@ -551,6 +593,7 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
   @override
   Widget build(BuildContext context) {
     final lang = ref.watch(desktopLanguageProvider);
+    final isAmdar = ref.watch(isAmdarProvider);
     final filtered = _filteredEntries;
     final visible = _visibleEntries;
 
@@ -560,7 +603,7 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Header
-          _buildHeader(filtered.length, lang),
+          _buildHeader(filtered.length, lang, isAmdar: isAmdar),
           const SizedBox(height: 16),
 
           DesktopOverviewCard(
@@ -576,8 +619,12 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Filters Row
-                _buildFilterRow(lang),
-                const SizedBox(height: 16),
+                _buildFilterRow(lang, isAmdar: isAmdar),
+                if (isAmdar) ...[
+                  const SizedBox(height: 12),
+                  _buildAdhiveshanTabs(lang),
+                ],
+                const SizedBox(height: 12),
 
                 // Status Pills
                 _buildStatusTabs(lang),
@@ -610,7 +657,7 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
     );
   }
 
-  Widget _buildHeader(int count, String lang) {
+  Widget _buildHeader(int count, String lang, {bool isAmdar = false}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -647,12 +694,19 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
             ),
             const SizedBox(height: 4),
             Text(
-              AppTranslations.pick(
-                lang,
-                en: 'General Body motions, resolutions and committee decisions',
-                mr: 'सर्वसाधारण सभा ठराव, प्रस्ताव आणि समिती निर्णय',
-                hi: 'सामान्य सभा प्रस्ताव, संकल्प और समिति निर्णय',
-              ),
+              isAmdar
+                  ? AppTranslations.pick(
+                      lang,
+                      en: 'Summer, Monsoon & Winter Adhiveshan sessions and resolutions',
+                      mr: 'उन्हाळी, पावसाळी, हिवाळी अधिवेशन व इतर ठराव आणि निर्णय',
+                      hi: 'ग्रीष्मकालीन, मानसून, शीतकालीन अधिवेशन व अन्य प्रस्ताव एवं निर्णय',
+                    )
+                  : AppTranslations.pick(
+                      lang,
+                      en: 'General Body motions, resolutions and committee decisions',
+                      mr: 'सर्वसाधारण सभा ठराव, प्रस्ताव आणि समिती निर्णय',
+                      hi: 'सामान्य सभा प्रस्ताव, संकल्प और समिति निर्णय',
+                    ),
               style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
             ),
           ],
@@ -759,7 +813,12 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
     );
   }
 
-  Widget _buildFilterRow(String lang) {
+  Widget _buildFilterRow(String lang, {bool isAmdar = false}) {
+    final filterTypes = [
+      'All',
+      ...GbRegisterEntryModel.meetingTypesForTier(isAmdar: isAmdar),
+    ];
+    final activeTypeFilter = filterTypes.contains(_meetingType) ? _meetingType : 'All';
     return Row(
       children: [
         // Main Search (Col 6)
@@ -836,36 +895,106 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
             ),
           ),
         ),
-        const SizedBox(width: 14),
-
-        // Meeting Type Dropdown (Col 3)
-        Expanded(
-          flex: 3,
-          child: AppDropdown<String>(
-            value: _meetingType,
-            height: 42,
-            prefixIcon: const Icon(Icons.groups_outlined, size: 18, color: Color(0xFF94A3B8)),
-            backgroundColor: Colors.white,
-            borderColor: const Color(0xFFE2E8F0),
-            items: [
-              DropdownMenuItem(value: 'All', child: Text(_localizeMeetingType('All', lang))),
-              DropdownMenuItem(value: 'GB', child: Text(_localizeMeetingType('GB', lang))),
-              DropdownMenuItem(value: 'Standing Committee', child: Text(_localizeMeetingType('Standing Committee', lang))),
-              DropdownMenuItem(value: 'Ward Committee', child: Text(_localizeMeetingType('Ward Committee', lang))),
-              DropdownMenuItem(value: 'Special GB', child: Text(_localizeMeetingType('Special GB', lang))),
-              DropdownMenuItem(value: 'Other', child: Text(_localizeMeetingType('Other', lang))),
-            ],
-            onChanged: (val) {
-              if (val != null) {
-                setState(() {
-                  _meetingType = val;
-                  _displayedLimit = 20;
-                });
-              }
-            },
+        // Meeting Type Dropdown (Col 3) - Nagarsevak only; Amdar uses 5 session pills below
+        if (!isAmdar) ...[
+          const SizedBox(width: 14),
+          Expanded(
+            flex: 3,
+            child: AppDropdown<String>(
+              value: activeTypeFilter,
+              height: 42,
+              prefixIcon: const Icon(Icons.groups_outlined, size: 18, color: Color(0xFF94A3B8)),
+              backgroundColor: Colors.white,
+              borderColor: const Color(0xFFE2E8F0),
+              items: filterTypes
+                  .map(
+                    (t) => DropdownMenuItem(
+                      value: t,
+                      child: Text(_localizeMeetingType(t, lang, isAmdar: false)),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (val) {
+                if (val != null) {
+                  setState(() {
+                    _meetingType = val;
+                    _displayedLimit = 20;
+                  });
+                }
+              },
+            ),
           ),
-        ),
+        ],
       ],
+    );
+  }
+
+  Widget _buildAdhiveshanTabs(String lang) {
+    final sessions = [
+      'All',
+      ...GbRegisterEntryModel.amdarMeetingTypes,
+    ];
+    final activeSession = sessions.contains(_meetingType) ? _meetingType : 'All';
+
+    int countForSession(String sessionKey) {
+      if (sessionKey == 'All') return _entries.length;
+      return _entries
+          .where((e) => e.meetingType.trim().toLowerCase() == sessionKey.toLowerCase())
+          .length;
+    }
+
+    return Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (int i = 0; i < sessions.length; i++) ...[
+              if (i > 0) const SizedBox(width: 24),
+              Builder(
+                builder: (context) {
+                  final sessionKey = sessions[i];
+                  final isSelected = activeSession == sessionKey;
+                  final baseLabel = sessionKey == 'All'
+                      ? AppTranslations.getAll(lang)
+                      : _localizeMeetingType(sessionKey, lang, isAmdar: true);
+                  final title =
+                      '$baseLabel (${AppTranslations.formatDigits(countForSession(sessionKey), lang)})';
+
+                  return InkWell(
+                    onTap: () => setState(() {
+                      _meetingType = sessionKey;
+                      _displayedLimit = 20;
+                    }),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+                      decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(
+                            color: isSelected ? const Color(0xFF0284C7) : Colors.transparent,
+                            width: 2,
+                          ),
+                        ),
+                      ),
+                      child: Text(
+                        title,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                          color: isSelected ? const Color(0xFF0284C7) : const Color(0xFF64748B),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 

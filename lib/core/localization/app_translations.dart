@@ -1,9 +1,86 @@
+import 'package:flutter/foundation.dart';
 import 'app_translations_data.dart';
 
 /// Comprehensive 3-language translation dictionary matching Nagarsevak-Managment
 /// Supports: 'en' (English), 'mr' (Marathi), 'hi' (Hindi)
 class AppTranslations {
   AppTranslations._();
+
+  /// Active Amdar tier/role terminology toggle (false = standard Nagarsevak, untouched)
+  static final ValueNotifier<bool> isAmdarModeNotifier = ValueNotifier<bool>(false);
+
+  static bool get isAmdarMode => isAmdarModeNotifier.value;
+
+  static void setAmdarMode(bool value) {
+    if (isAmdarModeNotifier.value != value) {
+      isAmdarModeNotifier.value = value;
+    }
+  }
+
+  /// Applies Amdar role terminology replacements when [isAmdarMode] is active.
+  /// Leaves all strings completely unchanged for Nagarsevak and other non-Amdar IDs.
+  static String applyTierTerminology(String text, [String? lang]) {
+    if (!isAmdarMode || text.isEmpty) return text;
+
+    var out = text;
+
+    // Marathi replacements
+    out = out
+        .replaceAll('नवीन GB नोंद (महासभा नोंदवही)', 'नवीन अधिवेशन नोंद')
+        .replaceAll('जीबी रजिस्टरच्या', 'अधिवेशनाच्या')
+        .replaceAll('जीबी रजिस्टर', 'अधिवेशन')
+        .replaceAll('महासभा नोंदवही', 'अधिवेशन')
+        .replaceAll('जीबी नोंदवहीतून', 'अधिवेशनातून')
+        .replaceAll('जीबी नोंद', 'अधिवेशन नोंद')
+        .replaceAll('GB नोंद', 'अधिवेशन नोंद')
+        .replaceAll('महासभा ठराव', 'अधिवेशन ठराव')
+        .replaceAll('मनपा कामकाज', 'विधानसभा कामकाज')
+        .replaceAll('महानगरपालिका कामकाज', 'विधानसभा कामकाज')
+        .replaceAll('महापालिका कामकाज', 'विधानसभा कामकाज')
+        .replaceAll('मनपा प्रभाग', 'विधानसभा')
+        .replaceAll('प्रभागनिहाय', 'विधानसभानिहाय')
+        .replaceAll('प्रभागातील', 'विधानसभेतील')
+        .replaceAll('प्रभागाबाहेर', 'विधानसभेबाहेर')
+        .replaceAll('प्रभागाचे', 'विधानसभेचे')
+        .replaceAll('प्रभागाचा', 'विधानसभेचा')
+        .replaceAll('प्रभागाची', 'विधानसभेची')
+        .replaceAll('प्रभागाच्या', 'विधानसभेच्या')
+        .replaceAll('प्रभाग', 'विधानसभा');
+
+    // Standalone मनपा token in Marathi/Hindi
+    out = out.replaceAllMapped(
+      RegExp(r'(^|[\s(•/,-])मनपा(?=$|[\s).,!?:;/-])'),
+      (m) => '${m.group(1)}विधानसभा',
+    );
+
+    // Hindi replacements
+    out = out
+        .replaceAll('नया जीबी प्रस्ताव दर्ज करें (जीबी रजिस्टर)', 'नया अधिवेशन प्रस्ताव दर्ज करें')
+        .replaceAll('जीबी प्रविष्टि', 'अधिवेशन प्रविष्टि')
+        .replaceAll('जीबी प्रस्ताव', 'अधिवेशन प्रस्ताव')
+        .replaceAll('महासभा प्रस्ताव', 'अधिवेशन प्रस्ताव')
+        .replaceAll('नगरपालिका कार्य', 'विधानसभा कार्य')
+        .replaceAll('नगर निगम कार्य', 'विधानसभा कार्य')
+        .replaceAll('वार्ड वार प्रावधान', 'विधानसभा वार प्रावधान')
+        .replaceAll('वार्ड', 'विधानसभा');
+
+    // English replacements (word-bounded so words like forward/inward/award stay untouched)
+    out = out
+        .replaceAll(RegExp(r'\bGB Register\b', caseSensitive: false), 'Adhiveshan')
+        .replaceAll(RegExp(r'\bGB Motion\b'), 'Adhiveshan Motion')
+        .replaceAll(RegExp(r'\bGB motions\b'), 'Adhiveshan motions')
+        .replaceAll(RegExp(r'\bMunicipal Work\b', caseSensitive: false), 'Vidhan Sabha Work')
+        .replaceAll(RegExp(r'\bManpa Kamkaj\b', caseSensitive: false), 'Vidhan Sabha Kamkaj')
+        .replaceAll(RegExp(r'\bManpa Prabhag\b', caseSensitive: false), 'Vidhan Sabha')
+        .replaceAll(RegExp(r'\bManpa\b', caseSensitive: false), 'Vidhan Sabha')
+        .replaceAll(RegExp(r'\bPrabhag\b', caseSensitive: false), 'Vidhan Sabha')
+        .replaceAll(RegExp(r'\bWards\b'), 'Vidhan Sabhas')
+        .replaceAll(RegExp(r'\bWard\b'), 'Vidhan Sabha')
+        .replaceAll(RegExp(r'\bwards\b'), 'vidhan sabhas')
+        .replaceAll(RegExp(r'\bward\b'), 'vidhan sabha');
+
+    return out;
+  }
 
   static const String defaultLanguage = 'en';
   static const List<String> supportedLanguages = ['en', 'mr', 'hi'];
@@ -318,7 +395,7 @@ class AppTranslations {
       });
     }
 
-    return result;
+    return applyTierTerminology(result, language);
   }
 
   /// Complete navigation titles in Marathi for all 39 screens + 7 module groups
@@ -601,14 +678,16 @@ class AppTranslations {
       }
       if (kAppCrossMrToEn.containsKey(lower)) {
         final enVal = kAppCrossMrToEn[lower]!;
-        return enVal.isNotEmpty ? '${enVal[0].toUpperCase()}${enVal.substring(1)}' : enVal;
+        final cap = enVal.isNotEmpty ? '${enVal[0].toUpperCase()}${enVal.substring(1)}' : enVal;
+        return applyTierTerminology(cap, language);
       }
       if (kAppCrossHiToEn.containsKey(lower)) {
         final enVal = kAppCrossHiToEn[lower]!;
-        return enVal.isNotEmpty ? '${enVal[0].toUpperCase()}${enVal.substring(1)}' : enVal;
+        final cap = enVal.isNotEmpty ? '${enVal[0].toUpperCase()}${enVal.substring(1)}' : enVal;
+        return applyTierTerminology(cap, language);
       }
       if (!RegExp(r'[\u0900-\u097F]').hasMatch(trimmed)) {
-        return text;
+        return applyTierTerminology(text, language);
       }
       return null;
     }
@@ -622,36 +701,36 @@ class AppTranslations {
     // 2. Check dedicated navigation titles first if applicable
     final keyCandidate = lower.replaceAll(' ', '_').replaceAll('&', '').replaceAll('-', '_');
     if (language == 'mr') {
-      if (_navTitlesMr.containsKey(lower)) return _navTitlesMr[lower];
-      if (_navTitlesMr.containsKey(keyCandidate)) return _navTitlesMr[keyCandidate];
+      if (_navTitlesMr.containsKey(lower)) return applyTierTerminology(_navTitlesMr[lower]!, language);
+      if (_navTitlesMr.containsKey(keyCandidate)) return applyTierTerminology(_navTitlesMr[keyCandidate]!, language);
     } else if (language == 'hi') {
-      if (_navTitlesHi.containsKey(lower)) return _navTitlesHi[lower];
-      if (_navTitlesHi.containsKey(keyCandidate)) return _navTitlesHi[keyCandidate];
+      if (_navTitlesHi.containsKey(lower)) return applyTierTerminology(_navTitlesHi[lower]!, language);
+      if (_navTitlesHi.containsKey(keyCandidate)) return applyTierTerminology(_navTitlesHi[keyCandidate]!, language);
     }
 
     // 3. Check custom overrides (exact and case-insensitive)
     final overrides = customOverrides[language];
     if (overrides != null) {
-      if (overrides.containsKey(trimmed)) return overrides[trimmed];
+      if (overrides.containsKey(trimmed)) return applyTierTerminology(overrides[trimmed]!, language);
       for (final entry in overrides.entries) {
-        if (entry.key.toLowerCase() == lower) return entry.value;
+        if (entry.key.toLowerCase() == lower) return applyTierTerminology(entry.value, language);
       }
     }
 
     // 4. Check fast reverse and cross maps from extracted web translation database
     if (language == 'mr') {
       if (kAppReverseMr.containsKey(lower)) {
-        return kAppReverseMr[lower];
+        return applyTierTerminology(kAppReverseMr[lower]!, language);
       }
       if (kAppCrossHiToMr.containsKey(lower)) {
-        return kAppCrossHiToMr[lower];
+        return applyTierTerminology(kAppCrossHiToMr[lower]!, language);
       }
     } else if (language == 'hi') {
       if (kAppReverseHi.containsKey(lower)) {
-        return kAppReverseHi[lower];
+        return applyTierTerminology(kAppReverseHi[lower]!, language);
       }
       if (kAppCrossMrToHi.containsKey(lower)) {
-        return kAppCrossMrToHi[lower];
+        return applyTierTerminology(kAppCrossMrToHi[lower]!, language);
       }
     }
 
@@ -661,7 +740,7 @@ class AppTranslations {
   /// Synchronous translation with safe fallback to original text
   static String translateDirect(String text, {required String lang}) {
     final found = tr(text, lang: lang);
-    return found ?? text;
+    return found ?? applyTierTerminology(text, lang);
   }
 
   /// Helper to get report column title in given language
@@ -688,14 +767,14 @@ class AppTranslations {
     final normalized = cleanKey.replaceAll(' ', '_').replaceAll('&', '').replaceAll('-', '_');
 
     if (lang == 'mr') {
-      if (_navTitlesMr.containsKey(cleanKey)) return _navTitlesMr[cleanKey]!;
-      if (_navTitlesMr.containsKey(normalized)) return _navTitlesMr[normalized]!;
+      if (_navTitlesMr.containsKey(cleanKey)) return applyTierTerminology(_navTitlesMr[cleanKey]!, lang);
+      if (_navTitlesMr.containsKey(normalized)) return applyTierTerminology(_navTitlesMr[normalized]!, lang);
     } else if (lang == 'hi') {
-      if (_navTitlesHi.containsKey(cleanKey)) return _navTitlesHi[cleanKey]!;
-      if (_navTitlesHi.containsKey(normalized)) return _navTitlesHi[normalized]!;
+      if (_navTitlesHi.containsKey(cleanKey)) return applyTierTerminology(_navTitlesHi[cleanKey]!, lang);
+      if (_navTitlesHi.containsKey(normalized)) return applyTierTerminology(_navTitlesHi[normalized]!, lang);
     } else {
-      if (_navTitlesEn.containsKey(cleanKey)) return _navTitlesEn[cleanKey]!;
-      if (_navTitlesEn.containsKey(normalized)) return _navTitlesEn[normalized]!;
+      if (_navTitlesEn.containsKey(cleanKey)) return applyTierTerminology(_navTitlesEn[cleanKey]!, lang);
+      if (_navTitlesEn.containsKey(normalized)) return applyTierTerminology(_navTitlesEn[normalized]!, lang);
     }
 
     // Check dot key under nav
@@ -704,7 +783,7 @@ class AppTranslations {
 
     // Direct lookup
     final direct = tr(screenKey, lang: lang);
-    return direct ?? screenKey;
+    return direct ?? applyTierTerminology(screenKey, lang);
   }
 
   /// Helper to get common UI strings e.g. 'delete', 'cancel', 'save'
@@ -752,9 +831,8 @@ class AppTranslations {
     required String mr,
     required String hi,
   }) {
-    if (lang == 'mr') return mr;
-    if (lang == 'hi') return hi;
-    return en;
+    final selected = lang == 'mr' ? mr : (lang == 'hi' ? hi : en);
+    return applyTierTerminology(selected, lang);
   }
 
   /// Normalizes Devanagari digits (०-९) back to ASCII digits (0-9) for search/parsing.
@@ -966,14 +1044,14 @@ class AppTranslations {
     }
 
     if (trimmed.toLowerCase() == 'out of ward' || trimmed == 'प्रभागाबाहेर' || trimmed == 'वार्ड से बाहर') {
-      if (lang == 'mr') return 'प्रभागाबाहेर';
-      if (lang == 'hi') return 'वार्ड से बाहर';
-      return 'Out of Ward';
+      if (lang == 'mr') return applyTierTerminology('प्रभागाबाहेर', lang);
+      if (lang == 'hi') return applyTierTerminology('वार्ड से बाहर', lang);
+      return applyTierTerminology('Out of Ward', lang);
     }
 
     // Check custom overrides first
     final override = customOverrides[lang]?[trimmed];
-    if (override != null) return formatDigits(override, lang);
+    if (override != null) return applyTierTerminology(formatDigits(override, lang), lang);
 
     final lower = trimmed.toLowerCase();
 
@@ -1019,10 +1097,10 @@ class AppTranslations {
     };
 
     if (lang == 'mr' && sectorWardsMr.containsKey(lower)) {
-      return sectorWardsMr[lower]!;
+      return applyTierTerminology(sectorWardsMr[lower]!, lang);
     }
     if (lang == 'hi' && sectorWardsHi.containsKey(lower)) {
-      return sectorWardsHi[lower]!;
+      return applyTierTerminology(sectorWardsHi[lower]!, lang);
     }
 
     // Common areas map
@@ -1147,9 +1225,9 @@ class AppTranslations {
     if (wardMatch != null) {
       final numStr = wardMatch.group(1)!;
       final devNum = formatDigits(numStr, lang);
-      if (lang == 'mr') return 'प्रभाग $devNum';
-      if (lang == 'hi') return 'वार्ड $devNum';
-      return 'Ward $numStr';
+      if (lang == 'mr') return applyTierTerminology('प्रभाग $devNum', lang);
+      if (lang == 'hi') return applyTierTerminology('वार्ड $devNum', lang);
+      return applyTierTerminology('Ward $numStr', lang);
     }
 
     // Pattern: Lane X -> गल्ली क्र. X / गली नं. X
@@ -1216,9 +1294,9 @@ class AppTranslations {
       return 'Street Light';
     }
     if (lower.contains('ward problem') || lower.contains('self') || lower.contains('प्रभाग') || lower.contains('समस्या')) {
-      if (lang == 'mr') return 'प्रभागातील समस्या';
-      if (lang == 'hi') return 'वार्ड समस्या';
-      return 'Ward Problem';
+      if (lang == 'mr') return applyTierTerminology('प्रभागातील समस्या', lang);
+      if (lang == 'hi') return applyTierTerminology('वार्ड समस्या', lang);
+      return applyTierTerminology('Ward Problem', lang);
     }
     if (lower.contains('medic') || lower.contains('health') || lower.contains('आरोग्य') || lower.contains('वैद्यकीय')) {
       if (lang == 'mr') return 'वैद्यकीय मदत';

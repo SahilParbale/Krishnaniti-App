@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/constants/app_config.dart';
+import '../../core/localization/app_translations.dart';
 import '../../core/services/delta_sync_cache.dart';
 import '../../core/services/supabase_service.dart';
 import '../models/user_model.dart';
@@ -13,14 +14,18 @@ class AuthRepository {
   UserModel? _mockSession;
 
   static const String _sessionStorageKey = 'nagarsevak_active_session_v1';
+  static const String _portalRoleStorageKey = 'nagarsevak_portal_role_v1';
+  String? _activePortalRole;
 
   UserModel? get mockSession => _mockSession;
+  String? get activePortalRole => _activePortalRole;
 
   /// Restores any persisted session on app launch
   Future<UserModel?> restorePersistedSession() async {
     // 1. Check local persistent storage for demo or cached sessions first
     try {
       final prefs = await SharedPreferences.getInstance();
+      _activePortalRole = prefs.getString(_portalRoleStorageKey);
       final sessionJson = prefs.getString(_sessionStorageKey);
       if (sessionJson != null && sessionJson.isNotEmpty) {
         final map = jsonDecode(sessionJson) as Map<String, dynamic>;
@@ -28,6 +33,9 @@ class AuthRepository {
         _mockSession = user;
         if (user.tenantId != null && user.tenantId!.isNotEmpty) {
           SupabaseService.instance.setActiveTenant(user.tenantId);
+        }
+        if (user.role == 'amdar' || _activePortalRole == 'amdar') {
+          AppTranslations.setAmdarMode(true);
         }
         return user;
       }
@@ -37,7 +45,10 @@ class AuthRepository {
     try {
       final currentSupabaseUser = _client.auth.currentUser;
       if (currentSupabaseUser != null) {
-        final profile = await loadUserProfile(currentSupabaseUser);
+        final profile = await loadUserProfile(
+          currentSupabaseUser,
+          preferredRole: _activePortalRole,
+        );
         return profile;
       }
     } catch (_) {
@@ -108,7 +119,21 @@ class AuthRepository {
         throw Exception('Authentication failed. User session is null.');
       }
 
-      final profile = await loadUserProfile(user);
+      final normalizedRole = role?.trim().toLowerCase();
+      _activePortalRole = normalizedRole;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        if (normalizedRole != null && normalizedRole.isNotEmpty) {
+          await prefs.setString(_portalRoleStorageKey, normalizedRole);
+        } else {
+          await prefs.remove(_portalRoleStorageKey);
+        }
+      } catch (_) {}
+
+      final profile = await loadUserProfile(user, preferredRole: normalizedRole);
+      AppTranslations.setAmdarMode(
+        profile.role == 'amdar' || normalizedRole == 'amdar',
+      );
 
       // Log successful login to login_logs table (matching web AuthContext)
       try {
@@ -171,7 +196,10 @@ class AuthRepository {
     }
   }
 
-  Future<UserModel> loadUserProfile(User sessionUser) async {
+  Future<UserModel> loadUserProfile(
+    User sessionUser, {
+    String? preferredRole,
+  }) async {
     Map<String, dynamic>? staffRes;
     Map<String, dynamic>? mappingRes;
 
@@ -208,7 +236,15 @@ class AuthRepository {
       dbRole = 'admin';
     }
     final isStaffUser = staffRes != null || dbRole == 'staff' || dbRole == 'karyakarta';
-    final resolvedRole = isStaffUser ? 'staff' : dbRole;
+    var resolvedRole = isStaffUser ? 'staff' : dbRole;
+    const portalTiers = {'nagarsevak', 'amdar', 'khasdar', 'minister'};
+    if (!isStaffUser &&
+        preferredRole != null &&
+        portalTiers.contains(preferredRole) &&
+        preferredRole != 'nagarsevak' &&
+        (resolvedRole == 'admin' || resolvedRole == 'nagarsevak' || resolvedRole.isEmpty)) {
+      resolvedRole = preferredRole;
+    }
 
     final metadataTenantId = sessionUser.userMetadata?['tenant_id']?.toString();
     final tenantId = mappingRes?['tenant_id']?.toString() ??
@@ -249,11 +285,14 @@ class AuthRepository {
 
   Future<void> signOut() async {
     _mockSession = null;
+    _activePortalRole = null;
+    AppTranslations.setAmdarMode(false);
     SupabaseService.instance.resetSession();
     await DeltaSyncCache.clearAll();
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_sessionStorageKey);
+      await prefs.remove(_portalRoleStorageKey);
     } catch (_) {}
 
     try {

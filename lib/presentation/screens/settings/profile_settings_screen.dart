@@ -17,6 +17,7 @@ import '../../navigation/app_drawer.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/custom_navigation_provider.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import 'bar_customization_screen.dart';
 
 /// Professional, fully responsive Profile & Settings screen.
@@ -265,7 +266,9 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
     setState(() => _isLoading = true);
     try {
       final client = SupabaseService.instance.client;
-      final tenantId = SupabaseService.instance.activeTenantId ?? AppConfig.defaultTenantId;
+      final tenantId = ref.read(tenantProvider).tenant?.id ??
+          SupabaseService.instance.activeTenantId ??
+          AppConfig.defaultTenantId;
 
       if (_profileImageUrl.isNotEmpty && !_profileImageUrl.startsWith('http')) {
         final uploaded = await _uploadBrandingAsset(_profileImageUrl, 'profile');
@@ -311,7 +314,9 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
     setState(() => _isSaving = true);
     try {
       final client = SupabaseService.instance.client;
-      final tenantId = SupabaseService.instance.activeTenantId ?? AppConfig.defaultTenantId;
+      final tenantId = ref.read(tenantProvider).tenant?.id ??
+          SupabaseService.instance.activeTenantId ??
+          AppConfig.defaultTenantId;
 
       if (_profileImageUrl.isNotEmpty && !_profileImageUrl.startsWith('http')) {
         final uploaded = await _uploadBrandingAsset(_profileImageUrl, 'profile');
@@ -322,9 +327,10 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
         if (uploaded != null) _partyLogoUrl = uploaded;
       }
 
+      final nameEn = _nameEnglishCtrl.text.trim();
       final mergedConfig = {
         ..._rawConfig,
-        'nagarsevak_name_english': _nameEnglishCtrl.text.trim(),
+        'nagarsevak_name_english': nameEn,
         'nagarsevak_name_marathi': _nameMarathiCtrl.text.trim(),
         'ward_name': _wardNameCtrl.text.trim(),
         'ward_number': _wardNumCtrl.text.trim(),
@@ -339,9 +345,18 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
         'updated_at': DateTime.now().toIso8601String(),
       };
 
-      await client.from('tenants').update({'config': mergedConfig}).eq('id', tenantId);
+      final updatePayload = <String, dynamic>{
+        'config': mergedConfig,
+        if (nameEn.isNotEmpty) 'name': nameEn,
+      };
+      await client.from('tenants').update(updatePayload).eq('id', tenantId);
 
       _rawConfig = mergedConfig;
+      ref.read(tenantProvider.notifier).applyLocalProfileUpdate(
+            name: nameEn,
+            config: mergedConfig,
+          );
+      await ref.read(tenantProvider.notifier).refreshTenant();
       if (mounted) {
         final lang = ref.read(appLanguageProvider);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -554,7 +569,9 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
   Future<String?> _uploadBrandingAsset(String localPath, String prefix) async {
     try {
       final client = SupabaseService.instance.client;
-      final tenantId = SupabaseService.instance.activeTenantId ?? AppConfig.defaultTenantId;
+      final tenantId = ref.read(tenantProvider).tenant?.id ??
+          SupabaseService.instance.activeTenantId ??
+          AppConfig.defaultTenantId;
 
       if (_profileImageUrl.isNotEmpty && !_profileImageUrl.startsWith('http')) {
         final uploaded = await _uploadBrandingAsset(_profileImageUrl, 'profile');
@@ -796,7 +813,9 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
 
     try {
       final client = SupabaseService.instance.client;
-      final tenantId = SupabaseService.instance.activeTenantId ?? AppConfig.defaultTenantId;
+      final tenantId = ref.read(tenantProvider).tenant?.id ??
+          SupabaseService.instance.activeTenantId ??
+          AppConfig.defaultTenantId;
 
       if (_profileImageUrl.isNotEmpty && !_profileImageUrl.startsWith('http')) {
         final uploaded = await _uploadBrandingAsset(_profileImageUrl, 'profile');

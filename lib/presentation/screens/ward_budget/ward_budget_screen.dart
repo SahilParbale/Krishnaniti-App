@@ -697,11 +697,12 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen> {
                 ),
               ),
               Text(
-                lang == 'mr'
-                    ? 'प्रभाग निधी आणि अंदाजपत्रक'
-                    : (lang == 'hi'
-                        ? 'वार्ड निधि और बजट ट्रैकिंग'
-                        : 'Ward funds & budget tracking'),
+                AppTranslations.pick(
+                  lang,
+                  en: 'Ward funds & budget tracking',
+                  mr: 'प्रभाग निधी आणि अंदाजपत्रक',
+                  hi: 'वार्ड निधि और बजट ट्रैकिंग',
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -821,7 +822,12 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen> {
                                     iconColor: const Color(0xFF16A34A),
                                     iconBgColor: const Color(0xFFF0FDF4),
                                     footerWidget: Text(
-                                      lang == 'mr' ? 'पुढील प्रभाग विकास कामांसाठी उपलब्ध' : (lang == 'hi' ? 'आगे के वार्ड विकास कार्यों के लिए उपलब्ध' : 'Available for ward works'),
+                                      AppTranslations.pick(
+                                        lang,
+                                        en: 'Available for ward works',
+                                        mr: 'पुढील प्रभाग विकास कामांसाठी उपलब्ध',
+                                        hi: 'आगे के वार्ड विकास कार्यों के लिए उपलब्ध',
+                                      ),
                                       style: const TextStyle(fontSize: 11, color: Color(0xFF16A34A), fontWeight: FontWeight.w500),
                                     ),
                                   ),

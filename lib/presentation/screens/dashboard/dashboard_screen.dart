@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../data/models/complaint_model.dart';
+import '../../../data/models/tenant_model.dart';
 import '../../../data/repositories/complaints_repository.dart';
 import '../../../data/repositories/voters_repository.dart';
 import '../../../data/repositories/letters_repository.dart';
@@ -16,6 +17,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/custom_navigation_provider.dart';
 import '../../providers/navigation_provider.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
 
@@ -41,18 +43,51 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   int _lettersCount = 0;
   List<ComplaintModel> _recentActivity = [];
   String _activityFilter = 'all'; // 'all' or 'pending' matching Dashboard.tsx
-  String _localizedBriefing(String lang) {
+  String _localizedBriefing(String lang, {TenantModel? tenant, String activeTier = 'nagarsevak'}) {
     final pending = _complaintStats['pending'] ?? 0;
     final resolved = _complaintStats['resolved'] ?? 0;
     final total = _complaintStats['total'] ?? 0;
     final pendingFmt = AppTranslations.formatDigits(pending, lang);
     final resolvedFmt = AppTranslations.formatDigits(resolved, lang);
     if (total == 0) {
+      switch (activeTier) {
+        case 'amdar':
+          return AppTranslations.pick(
+            lang,
+            en: 'Welcome to Amdar Management Dashboard. All live civic grievance feeds, voter records, and requests are synced with the centralized Vidhan Sabha database.',
+            mr: 'आमदार व्यवस्थापन डॅशबोर्डवर आपले स्वागत आहे. सर्व तक्रारी आणि मतदार नोंदी विधानसभा प्रणालीशी जोडलेल्या आहेत.',
+            hi: 'विधायक प्रबंधन डैशबोर्ड में आपका स्वागत है। सभी शिकायतें और मतदाता रिकॉर्ड विधानसभा प्रणाली से जुड़े हुए हैं।',
+          );
+        case 'khasdar':
+          return AppTranslations.pick(
+            lang,
+            en: 'Welcome to Khasdar Management Dashboard. All live citizen grievance feeds, voter records, and requests are synced with the centralized Lok Sabha database.',
+            mr: 'खासदार व्यवस्थापन डॅशबोर्डवर आपले स्वागत आहे. सर्व तक्रारी आणि मतदार नोंदी लोकसभा प्रणालीशी जोडलेल्या आहेत.',
+            hi: 'सांसद प्रबंधन डैशबोर्ड में आपका स्वागत है। सभी शिकायतें और मतदाता रिकॉर्ड लोकसभा प्रणाली से जुड़े हुए हैं।',
+          );
+        case 'minister':
+          return AppTranslations.pick(
+            lang,
+            en: 'Welcome to Ministerial Management Dashboard. All live citizen grievance feeds, voter records, and requests are synced with the centralized office database.',
+            mr: 'मंत्री कार्यालय व्यवस्थापन डॅशबोर्डवर आपले स्वागत आहे. सर्व तक्रारी आणि नोंदी केंद्रीय प्रणालीशी जोडलेल्या आहेत.',
+            hi: 'मंत्री कार्यालय प्रबंधन डैशबोर्ड में आपका स्वागत है। सभी शिकायतें और रिकॉर्ड केंद्रीय प्रणाली से जुड़े हुए हैं।',
+          );
+        default:
+          return AppTranslations.pick(
+            lang,
+            en: 'Welcome to Nagarsevak Management Dashboard. All live civic grievance feeds, voter records, and requests are synced with the centralized municipal database.',
+            mr: 'नगरसेवक व्यवस्थापन डॅशबोर्डवर आपले स्वागत आहे. सर्व तक्रारी आणि मतदार नोंदी महापालिका प्रणालीशी जोडलेल्या आहेत.',
+            hi: 'नगरसेवक प्रबंधन डैशबोर्ड में आपका स्वागत है। सभी शिकायतें और मतदाता रिकॉर्ड जुड़े हुए हैं।',
+          );
+      }
+    }
+    final constituency = tenant?.resolvedWardBadge(lang, activeTier: activeTier);
+    if (constituency != null && constituency.trim().isNotEmpty) {
       return AppTranslations.pick(
         lang,
-        en: 'Welcome to Nagarsevak Management Dashboard. All live civic grievance feeds, voter records, and requests are synced with the centralized municipal database.',
-        mr: 'नगरसेवक व्यवस्थापन डॅशबोर्डवर आपले स्वागत आहे. सर्व तक्रारी आणि मतदार नोंदी महापालिका प्रणालीशी जोडलेल्या आहेत.',
-        hi: 'नगरसेवक प्रबंधन डैशबोर्ड में आपका स्वागत है। सभी शिकायतें और मतदाता रिकॉर्ड जुड़े हुए हैं।',
+        en: '$constituency Summary: $pendingFmt pending citizen requests require priority attention. $resolvedFmt works have been resolved successfully with active monitoring.',
+        mr: '$constituency सारांश: $pendingFmt प्रलंबित नागरिक तक्रारींवर प्राधान्याने लक्ष देणे आवश्यक आहे. $resolvedFmt कामे यशस्वीरीत्या पूर्ण झाली आहेत.',
+        hi: '$constituency सारांश: $pendingFmt लंबित नागरिक शिकायतों पर प्राथमिकता से ध्यान देने की आवश्यकता है। $resolvedFmt कार्य सफलतापूर्वक पूर्ण हुए हैं।',
       );
     }
     return AppTranslations.pick(
@@ -349,13 +384,19 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                         color: Color(0xFF1E293B),
                                       ),
                                     )
-                                  : Text(
-                                      AppTranslations.pick(
-                                        lang,
-                                        en: 'Ward No. 12, Prabhag 12',
-                                        mr: 'प्रभाग १२',
-                                        hi: 'वार्ड १२',
-                                      ),
+                                  : _localizedAreaText(
+                                      (ref.read(tenantProvider).tenant ?? TenantModel.activeTenantSnapshot)
+                                              ?.resolvedConstituencyLabel(
+                                                lang,
+                                                activeTier: ref.read(activeTierProvider),
+                                              ) ??
+                                          AppTranslations.pick(
+                                            lang,
+                                            en: 'Ward No. 12, Prabhag 12',
+                                            mr: 'प्रभाग १२',
+                                            hi: 'वार्ड १२',
+                                          ),
+                                      lang,
                                       style: const TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
@@ -443,6 +484,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     super.build(context);
     final lang = ref.watch(appLanguageProvider);
     final user = ref.watch(currentUserProvider);
+    final tenant = ref.watch(tenantProvider).tenant ?? TenantModel.activeTenantSnapshot;
+    final activeTier = ref.watch(activeTierProvider);
     final canViewComplaints = userHasModulePermission(user, 'complaints');
     final canViewVoters = userHasModulePermission(user, 'voters');
     final totalVal = _complaintStats['total'] ?? 0;
@@ -450,7 +493,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     final inProgressVal = _complaintStats['inProgress'] ?? 0;
     final resolvedVal = _complaintStats['resolved'] ?? 0;
 
-    final localizedBriefing = _localizedBriefing(lang);
+    final localizedBriefing = _localizedBriefing(lang, tenant: tenant, activeTier: activeTier);
 
     final displayedActivities = _activityFilter == 'pending'
         ? _recentActivity.where((a) => a.status.toLowerCase() == 'pending').toList()

@@ -879,11 +879,12 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  lang == 'mr'
-                      ? 'सध्या प्रभागात ${AppTranslations.formatDigits(pending, lang)} नागरिक तक्रारी प्रलंबित असून लक्ष देण्याची गरज आहे. ${AppTranslations.formatDigits(resolved, lang)} कामे यशस्वीरीत्या पूर्ण झाली आहेत. प्रभागातील एकूण नोंदणीकृत नागरिक: ${AppTranslations.formatDigits(voters, lang)}.'
-                      : (lang == 'hi'
-                          ? 'वर्तमान में वार्ड में ${AppTranslations.formatDigits(pending, lang)} नागरिक शिकायतों पर ध्यान देने की आवश्यकता है। ${AppTranslations.formatDigits(resolved, lang)} कार्य सफलतापूर्वक पूरे हुए हैं। कुल पंजीकृत नागरिक: ${AppTranslations.formatDigits(voters, lang)}।'
-                          : 'Currently $pending citizen grievances in the ward require attention. $resolved works have been resolved successfully. Total registered ward citizens: $voters.'),
+                  AppTranslations.pick(
+                    lang,
+                    en: 'Currently $pending citizen grievances in the ward require attention. $resolved works have been resolved successfully. Total registered ward citizens: $voters.',
+                    mr: 'सध्या प्रभागात ${AppTranslations.formatDigits(pending, lang)} नागरिक तक्रारी प्रलंबित असून लक्ष देण्याची गरज आहे. ${AppTranslations.formatDigits(resolved, lang)} कामे यशस्वीरीत्या पूर्ण झाली आहेत. प्रभागातील एकूण नोंदणीकृत नागरिक: ${AppTranslations.formatDigits(voters, lang)}.',
+                    hi: 'वर्तमान में वार्ड में ${AppTranslations.formatDigits(pending, lang)} नागरिक शिकायतों पर ध्यान देने की आवश्यकता है। ${AppTranslations.formatDigits(resolved, lang)} कार्य सफलतापूर्वक पूरे हुए हैं। कुल पंजीकृत नागरिक: ${AppTranslations.formatDigits(voters, lang)}।',
+                  ),
                   style: const TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w500,

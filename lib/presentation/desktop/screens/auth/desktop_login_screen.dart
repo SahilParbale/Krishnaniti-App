@@ -358,7 +358,7 @@ class _DesktopLoginScreenState extends ConsumerState<DesktopLoginScreen> {
                       ),
                       child: Center(
                         child: Text(
-                          AppTranslations.getRoleName('nagarsevak', lang),
+                          AppTranslations.getRoleName(_activeTab ?? 'nagarsevak', lang),
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,

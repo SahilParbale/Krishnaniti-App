@@ -207,6 +207,8 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
     final user = ref.watch(authStateProvider).value;
     final tenantState = ref.watch(tenantProvider);
     final currentLang = ref.watch(desktopLanguageProvider);
+    final isAmdar = ref.watch(isAmdarProvider);
+    final activeTier = ref.watch(activeTierProvider);
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 220),
@@ -222,7 +224,7 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
       child: Column(
         children: [
           // Branding Header
-          _buildHeader(tenantState, currentLang),
+          _buildHeader(tenantState, currentLang, isAmdar: isAmdar, activeTier: activeTier),
 
           // Scrollable Navigation Menu in exact AppLayout.tsx sequence
           Expanded(
@@ -302,22 +304,34 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
     );
   }
 
-  Widget _buildHeader(TenantState tenantState, String lang) {
+  Widget _buildHeader(TenantState tenantState, String lang, {bool isAmdar = false, String activeTier = 'nagarsevak'}) {
     final tenant = tenantState.tenant;
-    final headerTitle = lang == 'mr'
-        ? (tenant?.displayNameMarathi ?? 'नगरसेवक कार्यालय')
-        : (lang == 'hi'
-            ? (tenant?.displayNameEnglish ?? 'नगरसेवक कार्यालय')
-            : (tenant?.displayNameEnglish ?? 'Nagar Sevak'));
+    final fallbackTitle = switch (activeTier) {
+      'amdar' => AppTranslations.pick(lang, en: 'Amdar Office', mr: 'आमदार कार्यालय', hi: 'विधायक कार्यालय'),
+      'khasdar' => AppTranslations.pick(lang, en: 'Khasdar Office', mr: 'खासदार कार्यालय', hi: 'सांसद कार्यालय'),
+      'minister' => AppTranslations.pick(lang, en: 'Minister Office', mr: 'मंत्री कार्यालय', hi: 'मंत्री कार्यालय'),
+      _ => AppTranslations.pick(lang, en: 'Nagar Sevak', mr: 'नगरसेवक कार्यालय', hi: 'नगरसेवक कार्यालय'),
+    };
+    final headerTitle = tenant?.resolvedRepresentativeName(lang, activeTier: activeTier) ?? fallbackTitle;
     final opsLabel = AppTranslations.pick(
       lang,
       en: 'Operations & Staff',
       mr: 'कामकाज व कर्मचारी',
       hi: 'कार्य एवं कर्मचारी',
     );
+    final rawWard = tenant?.wardName ?? '';
+    final wardOrConstituency = (tenant != null && (tenant.wardNumber.isNotEmpty || rawWard.isNotEmpty))
+        ? tenant.resolvedConstituencyLabel(lang, activeTier: activeTier)
+        : (activeTier == 'amdar'
+            ? AppTranslations.pick(lang, en: 'Vidhan Sabha', mr: 'विधानसभा', hi: 'विधानसभा')
+            : (activeTier == 'khasdar'
+                ? AppTranslations.pick(lang, en: 'Lok Sabha', mr: 'लोकसभा', hi: 'लोकसभा')
+                : (activeTier == 'minister'
+                    ? AppTranslations.pick(lang, en: 'Ministry', mr: 'मंत्रालय', hi: 'मंत्रालय')
+                    : opsLabel)));
     final headerSubtitle = tenant != null && tenant.partyName.isNotEmpty
-        ? '${tenant.partyName} | ${tenant.wardName.isNotEmpty ? tenant.wardName : opsLabel}'
-        : (tenant?.wardName.isNotEmpty == true ? tenant!.wardName : opsLabel);
+        ? '${tenant.partyName} | $wardOrConstituency'
+        : wardOrConstituency;
 
     return Container(
       height: 72,
@@ -349,16 +363,36 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
                           ),
                         ],
                       ),
-                      child: Center(
-                        child: Text(
-                          headerTitle.isNotEmpty ? headerTitle[0].toUpperCase() : 'N',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ),
+                      child: (tenant?.profileImageUrl != null && tenant!.profileImageUrl!.isNotEmpty)
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Image.network(
+                                tenant.profileImageUrl!,
+                                width: 38,
+                                height: 38,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => Center(
+                                  child: Text(
+                                    headerTitle.isNotEmpty ? headerTitle[0].toUpperCase() : 'N',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            )
+                          : Center(
+                              child: Text(
+                                headerTitle.isNotEmpty ? headerTitle[0].toUpperCase() : 'N',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -368,6 +402,7 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
                         children: [
                           AppTranslatedText(
                             headerTitle,
+                            isName: true,
                             targetLanguage: lang,
                             style: const TextStyle(
                               fontSize: 13.5,
@@ -510,16 +545,16 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
   }
 
   String _getItemLabel(NavItemData item, String lang) {
-    if (lang == 'en') return item.label;
     final nav = AppTranslations.getNavTitle(item.key, lang);
     if (nav != item.key && nav != 'nav.${item.key}') return nav;
+    if (lang == 'en') return AppTranslations.applyTierTerminology(item.label, lang);
     return AppTranslations.translateDirect(item.label, lang: lang);
   }
 
   String _getGroupLabel(NavGroupData group, String lang) {
-    if (lang == 'en') return group.label;
     final nav = AppTranslations.getNavTitle(group.id, lang);
     if (nav != group.id && nav != 'nav.${group.id}') return nav;
+    if (lang == 'en') return AppTranslations.applyTierTerminology(group.label, lang);
     return AppTranslations.translateDirect(group.label, lang: lang);
   }
 
@@ -651,6 +686,14 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
     final settingsLabel = AppTranslations.getNavTitle('profile_settings', lang);
     final signOutLabel = AppTranslations.pick(lang, en: 'Sign Out', mr: 'बाहेर पडा', hi: 'साइन आउट');
     final adminFallback = AppTranslations.pick(lang, en: 'Administrator', mr: 'प्रशासक', hi: 'प्रशासक');
+    final tenant = ref.watch(tenantProvider).tenant;
+    final activeTier = ref.watch(activeTierProvider);
+    final isStaff = user?.isStaff ?? false;
+    final displayFooterName = isStaff
+        ? (user?.name?.toString().trim().isNotEmpty == true ? user.name.toString() : adminFallback)
+        : (tenant?.resolvedRepresentativeName(lang, activeTier: activeTier) ??
+            (user?.name?.toString().trim().isNotEmpty == true ? user.name.toString() : adminFallback));
+    final profileImg = !isStaff ? tenant?.profileImageUrl : null;
     final roleLabel = AppTranslations.getRoleName(
       (user?.role?.toString().trim().isNotEmpty == true) ? user.role.toString() : 'Office Admin',
       lang,
@@ -677,14 +720,31 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
                   child: CircleAvatar(
                     radius: 17,
                     backgroundColor: AppColors.brand100,
-                    child: Text(
-                      (user?.name?.isNotEmpty == true) ? user.name[0].toUpperCase() : 'U',
-                      style: const TextStyle(
-                        color: AppColors.brand700,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                      ),
-                    ),
+                    child: (profileImg != null && profileImg.isNotEmpty)
+                        ? ClipOval(
+                            child: Image.network(
+                              profileImg,
+                              width: 34,
+                              height: 34,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Text(
+                                displayFooterName.isNotEmpty ? displayFooterName[0].toUpperCase() : 'U',
+                                style: const TextStyle(
+                                  color: AppColors.brand700,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          )
+                        : Text(
+                            displayFooterName.isNotEmpty ? displayFooterName[0].toUpperCase() : 'U',
+                            style: const TextStyle(
+                              color: AppColors.brand700,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -696,7 +756,7 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         AppTranslatedText(
-                          user?.name ?? adminFallback,
+                          displayFooterName,
                           isName: true,
                           targetLanguage: lang,
                           style: const TextStyle(

@@ -7,8 +7,10 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/voter_model.dart';
+import '../../../data/models/tenant_model.dart';
 import '../../../data/repositories/voters_repository.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import '../../widgets/app_pagination_bar.dart';
 import 'voter_slip_generator.dart';
 
@@ -168,10 +170,20 @@ class _VoterProfileScreenState extends ConsumerState<VoterProfileScreen> {
     );
     final epicStr = AppTranslations.formatDigits(_voter.epicNo, lang);
     final serialStr = AppTranslations.formatDigits(_voter.serialNo?.toString() ?? '-', lang);
+    final tenant = ref.read(tenantProvider).tenant ?? TenantModel.activeTenantSnapshot;
+    final activeTier = ref.read(activeTierProvider);
+    final wardBadge = tenant?.resolvedWardBadge(lang, activeTier: activeTier) ??
+        AppTranslations.formatDigits(
+          AppTranslations.pick(lang, en: 'Ward 12', mr: 'प्रभाग १२', hi: 'वार्ड १२'),
+          lang,
+        );
+    final officeRep = tenant?.resolvedRepresentativeName(lang, activeTier: activeTier) ??
+        AppTranslations.pick(lang, en: 'Office of Corporator', mr: 'नगरसेवक कार्यालय', hi: 'नगरसेवक कार्यालय');
+    final officeFooter = '$officeRep, $wardBadge';
     final body = AppTranslations.pick(
       lang,
       en: 'Greetings $tName,\n\n'
-          'Your official Ward 12 voter slip details:\n\n'
+          'Your official $wardBadge voter slip details:\n\n'
           '*Voter Name:* $tName\n'
           '*EPIC No:* $epicStr\n'
           '*Booth / Part No:* $tBooth\n'
@@ -179,9 +191,9 @@ class _VoterProfileScreenState extends ConsumerState<VoterProfileScreen> {
           '*Polling Station:* $tStation\n'
           '*Address:* $tAddress\n\n'
           'Please carry an identity card (EPIC or Aadhaar Card) on voting day.\n\n'
-          '- Office of Corporator, Ward 12',
+          '- $officeFooter',
       mr: 'नमस्कार $tName,\n\n'
-          'आपली प्रभाग १२ मधील अधिकृत मतदान पावती माहिती:\n\n'
+          'आपली $wardBadge मधील अधिकृत मतदान पावती माहिती:\n\n'
           '*मतदाराचे नाव:* $tName\n'
           '*मतदार ओळखपत्र क्र. (EPIC):* $epicStr\n'
           '*बूथ / भाग क्र.:* $tBooth\n'
@@ -189,9 +201,9 @@ class _VoterProfileScreenState extends ConsumerState<VoterProfileScreen> {
           '*मतदान केंद्र:* $tStation\n'
           '*पत्ता:* $tAddress\n\n'
           'कृपया मतदानाच्या दिवशी ओळखपत्र (मतदार कार्ड किंवा आधार कार्ड) सोबत आणावे.\n\n'
-          '- नगरसेवक कार्यालय, प्रभाग १२',
+          '- $officeFooter',
       hi: 'नमस्ते $tName,\n\n'
-          'वार्ड १२ में आपकी आधिकारिक मतदाता पर्ची विवरण:\n\n'
+          '$wardBadge में आपकी आधिकारिक मतदाता पर्ची विवरण:\n\n'
           '*मतदाता का नाम:* $tName\n'
           '*पहचान पत्र क्र. (EPIC):* $epicStr\n'
           '*बूथ / भाग सं.:* $tBooth\n'
@@ -199,7 +211,7 @@ class _VoterProfileScreenState extends ConsumerState<VoterProfileScreen> {
           '*मतदान केंद्र:* $tStation\n'
           '*पता:* $tAddress\n\n'
           'कृपया मतदान के दिन एक पहचान पत्र (EPIC या आधार कार्ड) साथ लाएं।\n\n'
-          '- नगरसेवक कार्यालय, वार्ड १२',
+          '- $officeFooter',
     );
     final msg = Uri.encodeComponent(body);
 

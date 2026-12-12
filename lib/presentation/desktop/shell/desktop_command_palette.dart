@@ -45,7 +45,7 @@ class _CommandItem {
   String localizedTitle(String lang) {
     final nav = AppTranslations.getNavTitle(key, lang);
     if (nav.trim().isNotEmpty && nav != key) return nav;
-    return title;
+    return AppTranslations.applyTierTerminology(title, lang);
   }
 
   String localizedCategory(String lang) =>

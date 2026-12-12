@@ -8,6 +8,8 @@ import 'package:nagarsevak_mobile/data/models/visitor_model.dart';
 import 'package:nagarsevak_mobile/data/repositories/visitors_repository.dart';
 import 'package:nagarsevak_mobile/presentation/desktop/common/desktop_modal_dialog.dart';
 import 'package:nagarsevak_mobile/presentation/screens/visitors/visitor_report_generator.dart';
+import 'package:nagarsevak_mobile/presentation/screens/visitors/visitor_thanksgiving_letter.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
 import 'package:nagarsevak_mobile/presentation/widgets/app_dropdown.dart';
 import 'package:nagarsevak_mobile/presentation/widgets/app_load_more_footer.dart';
 import 'package:nagarsevak_mobile/core/localization/app_translations.dart';
@@ -91,8 +93,13 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView> {
       if (_selectedDate != 'All' && DateFormat('yyyy-MM-dd').format(v.visitDate) != _selectedDate) {
         return false;
       }
-      if (_purposeFilter != 'All' && v.purpose.toLowerCase() != _purposeFilter.toLowerCase()) {
-        return false;
+      if (_purposeFilter != 'All') {
+        final pLower = v.purpose.toLowerCase();
+        if (_purposeFilter == 'Invitation' || _purposeFilter == 'Greeting') {
+          if (pLower != 'invitation' && pLower != 'greeting') return false;
+        } else if (pLower != _purposeFilter.toLowerCase()) {
+          return false;
+        }
       }
       if (_searchQuery.trim().isNotEmpty) {
         final q = _searchQuery.toLowerCase().trim();
@@ -106,11 +113,22 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView> {
   }
 
   void _showVisitorModal({VisitorModel? item}) {
+    final lang = ref.read(appLanguageProvider);
     final nameCtrl = TextEditingController(text: item?.name ?? '');
     final mobileCtrl = TextEditingController(text: item?.mobile ?? '');
     final areaCtrl = TextEditingController(text: item?.area ?? '');
     final referenceCtrl = TextEditingController(text: item?.reference ?? '');
     final remarksCtrl = TextEditingController(text: item?.remarks ?? '');
+    final eventDateCtrl = TextEditingController(text: item?.eventDate ?? '');
+    final eventTimeCtrl = TextEditingController(text: item?.eventTime ?? '');
+    final eventTitleCtrl = TextEditingController(text: item?.eventTitle ?? '');
+    final initialInvType = (item?.invitationType ?? '').trim();
+    final isKnownInvType = VisitorModel.invitationTypes.contains(initialInvType);
+    String selectedInvitationType =
+        initialInvType.isEmpty ? 'Marriage' : (isKnownInvType ? initialInvType : 'Other');
+    final customInvitationTypeCtrl = TextEditingController(
+      text: (initialInvType.isNotEmpty && !isKnownInvType) ? initialInvType : '',
+    );
     String selectedPurpose = item?.purpose ?? 'Complaint';
     bool saving = false;
 
@@ -119,13 +137,15 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView> {
       barrierColor: Colors.black.withValues(alpha: 0.45),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
+          final isInvitation = selectedPurpose.toLowerCase() == 'invitation' ||
+              selectedPurpose.toLowerCase() == 'greeting';
           return DesktopModalDialog(
             title: item == null ? 'Log Visitor' : 'Edit Visitor Details',
             subtitle: item == null
                 ? 'Register a new visitor at the ward office'
                 : 'Update visitor visit information and notes',
             icon: Icons.people_alt_rounded,
-            width: 580,
+            width: 600,
             onClose: () => Navigator.pop(ctx),
             actions: [
               DesktopModalDialog.cancelButton(ctx),
@@ -139,6 +159,17 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView> {
                   setModalState(() => saving = true);
                   final repo = ref.read(visitorsRepoProvider);
 
+                  final resolvedInvType = isInvitation
+                      ? (selectedInvitationType == 'Other' &&
+                              customInvitationTypeCtrl.text.trim().isNotEmpty
+                          ? customInvitationTypeCtrl.text.trim()
+                          : selectedInvitationType)
+                      : null;
+                  final resolvedTitle = isInvitation ? eventTitleCtrl.text.trim() : '';
+                  final resolvedVenue = isInvitation ? areaCtrl.text.trim() : '';
+
+                  VisitorModel? loggedInvitationVisitor;
+
                   if (item != null) {
                     await repo.updateVisitor(item.id, {
                       'name': nameCtrl.text.trim(),
@@ -147,6 +178,17 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView> {
                       'purpose': selectedPurpose,
                       'reference': referenceCtrl.text.trim(),
                       'remarks': remarksCtrl.text.trim(),
+                      'metadata': {
+                        if (resolvedInvType != null && resolvedInvType.isNotEmpty)
+                          'invitation_type': resolvedInvType,
+                        if (resolvedTitle.isNotEmpty) 'event_title': resolvedTitle,
+                        if (resolvedVenue.isNotEmpty) 'event_venue': resolvedVenue,
+                        if (eventDateCtrl.text.trim().isNotEmpty)
+                          'event_date': eventDateCtrl.text.trim(),
+                        if (eventTimeCtrl.text.trim().isNotEmpty)
+                          'event_time': eventTimeCtrl.text.trim(),
+                        if (item.amount != null && item.amount!.isNotEmpty) 'amount': item.amount,
+                      },
                     });
                   } else {
                     final newVisitor = VisitorModel(
@@ -157,13 +199,33 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView> {
                       area: areaCtrl.text.trim(),
                       reference: referenceCtrl.text.trim(),
                       remarks: remarksCtrl.text.trim(),
+                      invitationType: resolvedInvType,
+                      eventTitle: resolvedTitle,
+                      eventVenue: resolvedVenue,
+                      eventDate: eventDateCtrl.text.trim(),
+                      eventTime: eventTimeCtrl.text.trim(),
                       visitDate: DateTime.now(),
                     );
-                    await repo.addVisitor(newVisitor);
+                    final saved = await repo.addVisitor(newVisitor);
+                    final effective = saved ?? newVisitor;
+                    if (effective.isInvitation) {
+                      loggedInvitationVisitor = effective;
+                    }
                   }
 
                   if (ctx.mounted) Navigator.pop(ctx);
-                  _loadVisitors();
+                  await _loadVisitors();
+
+                  if (loggedInvitationVisitor != null && mounted) {
+                    await VisitorThanksgivingLetterHelper.showThanksgivingLetterModal(
+                      context,
+                      loggedInvitationVisitor,
+                      initialLang: lang,
+                      tenant: ref.read(tenantProvider).tenant,
+                      activeTier: ref.read(activeTierProvider),
+                      isAmdar: ref.read(isAmdarProvider),
+                    );
+                  }
                 },
               ),
             ],
@@ -243,6 +305,13 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView> {
                               backgroundColor: const Color(0xFFF8FAFC),
                               borderColor: const Color(0xFFE2E8F0),
                               items: {
+                                'Complaint',
+                                'Meeting',
+                                'Invitation',
+                                'Greeting',
+                                'Donation',
+                                'Help',
+                                'Other',
                                 ...ref.watch(wardSetupProvider).visitPurposes,
                                 selectedPurpose,
                               }.map((p) => DropdownMenuItem(value: p, child: Text(p, style: const TextStyle(fontSize: 13)))).toList(),
@@ -321,6 +390,20 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView> {
                   ),
 
                   const SizedBox(height: 16),
+
+                  if (isInvitation)
+                    InvitationFieldsSection(
+                      lang: lang,
+                      selectedInvitationType: selectedInvitationType,
+                      onInvitationTypeChanged: (val) =>
+                          setModalState(() => selectedInvitationType = val),
+                      customTypeController: customInvitationTypeCtrl,
+                      eventTitleController: eventTitleCtrl,
+                      eventDateController: eventDateCtrl,
+                      eventTimeController: eventTimeCtrl,
+                    ),
+
+                  if (isInvitation) const SizedBox(height: 16),
 
                   // 4. Remarks
                   const Text(
@@ -647,7 +730,7 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView> {
                 'All',
                 'Complaint',
                 'Meeting',
-                'Greeting',
+                'Invitation',
                 'Donation',
                 'Help',
                 'Other',
@@ -657,7 +740,7 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView> {
                 if (purpose == 'All') label = AppTranslations.t('common.all', lang: lang);
                 else if (purpose == 'Complaint') label = lang == 'mr' ? 'तक्रार' : (lang == 'hi' ? 'शिकायत' : 'Complaint');
                 else if (purpose == 'Meeting') label = lang == 'mr' ? 'भेट / चर्चा' : (lang == 'hi' ? 'बैठक / चर्चा' : 'Meeting');
-                else if (purpose == 'Greeting') label = lang == 'mr' ? 'निमंत्रण / सत्कार' : (lang == 'hi' ? 'निमंत्रण / स्वागत' : 'Greeting');
+                else if (purpose == 'Invitation' || purpose == 'Greeting') label = lang == 'mr' ? 'निमंत्रण / सत्कार' : (lang == 'hi' ? 'निमंत्रण / स्वागत' : 'Invitation');
                 else if (purpose == 'Donation') label = lang == 'mr' ? 'देणगी / निधी' : (lang == 'hi' ? 'दान / निधि' : 'Donation');
                 else if (purpose == 'Help') label = lang == 'mr' ? 'मदत' : (lang == 'hi' ? 'सहायता' : 'Help');
                 else if (purpose == 'Other') label = lang == 'mr' ? 'इतर' : (lang == 'hi' ? 'अन्य' : 'Other');
@@ -912,6 +995,28 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView> {
                 ),
                 Row(
                   children: [
+                    if (visitor.isInvitation) ...[
+                      IconButton(
+                        icon: const Icon(Icons.mark_email_read_outlined, size: 16, color: Color(0xFF7C3AED)),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        tooltip: AppTranslations.pick(
+                          lang,
+                          en: 'Generate Letter / WhatsApp',
+                          mr: 'आभार पत्र / WhatsApp',
+                          hi: 'धन्यवाद पत्र / WhatsApp',
+                        ),
+                        onPressed: () => VisitorThanksgivingLetterHelper.showThanksgivingLetterModal(
+                          context,
+                          visitor,
+                          initialLang: lang,
+                          tenant: ref.read(tenantProvider).tenant,
+                          activeTier: ref.read(activeTierProvider),
+                          isAmdar: ref.read(isAmdarProvider),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
                     IconButton(
                       icon: const Icon(Icons.edit_outlined, size: 16, color: Color(0xFF64748B)),
                       padding: EdgeInsets.zero,
@@ -950,10 +1055,12 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView> {
       bg = const Color(0xFFE0F2FE);
       fg = const Color(0xFF0369A1);
       label = lang == 'mr' ? 'भेट / चर्चा' : (lang == 'hi' ? 'बैठक / चर्चा' : 'Meeting');
-    } else if (pLower == 'greeting') {
+    } else if (pLower == 'greeting' || pLower == 'invitation') {
       bg = const Color(0xFFF3E8FF);
       fg = const Color(0xFF7E22CE);
-      label = lang == 'mr' ? 'निमंत्रण' : (lang == 'hi' ? 'निमंत्रण' : 'Greeting');
+      label = pLower == 'invitation'
+          ? (lang == 'mr' ? 'निमंत्रण' : (lang == 'hi' ? 'निमंत्रण' : 'Invitation'))
+          : (lang == 'mr' ? 'निमंत्रण' : (lang == 'hi' ? 'निमंत्रण' : 'Greeting'));
     } else if (pLower == 'donation' || pLower == 'help') {
       bg = const Color(0xFFDCFCE7);
       fg = const Color(0xFF16A34A);
@@ -1000,6 +1107,28 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (v.isInvitation) ...[
+                      IconButton(
+                        icon: const Icon(Icons.mark_email_read_outlined, size: 16, color: Color(0xFF7C3AED)),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        tooltip: AppTranslations.pick(
+                          lang,
+                          en: 'Generate Letter / WhatsApp',
+                          mr: 'आभार पत्र / WhatsApp',
+                          hi: 'धन्यवाद पत्र / WhatsApp',
+                        ),
+                        onPressed: () => VisitorThanksgivingLetterHelper.showThanksgivingLetterModal(
+                          context,
+                          v,
+                          initialLang: lang,
+                          tenant: ref.read(tenantProvider).tenant,
+                          activeTier: ref.read(activeTierProvider),
+                          isAmdar: ref.read(isAmdarProvider),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
                     IconButton(
                       icon: const Icon(Icons.edit_outlined, size: 16, color: Color(0xFF64748B)),
                       padding: EdgeInsets.zero,

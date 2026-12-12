@@ -15,10 +15,12 @@ import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
 import 'visitor_detail_screen.dart';
 import 'visitor_report_generator.dart';
+import 'visitor_thanksgiving_letter.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 
 class VisitorsScreen extends ConsumerStatefulWidget {
   const VisitorsScreen({super.key});
@@ -157,7 +159,7 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
       // Purpose Filter
       if (_selectedPurpose != 'All') {
         final pLower = v.purpose.toLowerCase();
-        if (_selectedPurpose == 'Greeting') {
+        if (_selectedPurpose == 'Greeting' || _selectedPurpose == 'Invitation') {
           if (pLower != 'greeting' && pLower != 'invitation') return false;
         } else if (pLower != _selectedPurpose.toLowerCase()) {
           return false;
@@ -228,8 +230,9 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
       case 'Meeting':
         return AppTranslations.pick(lang, en: 'Meeting', mr: 'भेट / चर्चा (Meeting)', hi: 'बैठक / चर्चा');
       case 'Greeting':
+        return AppTranslations.pick(lang, en: 'Greeting', mr: 'सत्कार / शुभेच्छा', hi: 'सत्कार / शुभकामना');
       case 'Invitation':
-        return AppTranslations.pick(lang, en: 'Greeting / Invite', mr: 'निमंत्रण / सत्कार', hi: 'निमंत्रण / सम्मान');
+        return AppTranslations.pick(lang, en: 'Invitation', mr: 'निमंत्रण (Invitation)', hi: 'निमंत्रण');
       case 'Help':
         return AppTranslations.pick(lang, en: 'Help / Relief', mr: 'वैयक्तिक मदत (Help)', hi: 'व्यक्तिगत सहायता');
       case 'Donation':
@@ -251,8 +254,11 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
     final amountCtrl = TextEditingController();
     final eventDateCtrl = TextEditingController();
     final eventTimeCtrl = TextEditingController();
+    final eventTitleCtrl = TextEditingController();
+    final customInvitationTypeCtrl = TextEditingController();
 
     String selectedPurpose = 'Meeting';
+    String selectedInvitationType = 'Marriage';
 
     InputDecoration inputDec({String? hint, String? prefixText, Widget? prefixIcon}) {
       return InputDecoration(
@@ -437,7 +443,7 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
                                     isRequired: true,
                                     value: selectedPurpose,
                                     items: [
-                                      for (final code in const ['Complaint', 'Meeting', 'Greeting', 'Help', 'Donation', 'Other'])
+                                      for (final code in const ['Complaint', 'Meeting', 'Invitation', 'Greeting', 'Help', 'Donation', 'Other'])
                                         DropdownMenuItem(value: code, child: Text(_localizedPurpose(code, lang))),
                                     ],
                                     onChanged: (val) {
@@ -529,56 +535,17 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
                           ],
                         ),
 
-                        if (isGreeting) ...[
-                          const SizedBox(height: 14),
-                          // Side-by-side: Event Date & Event Time
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    fieldLabel(
-                                      AppTranslations.pick(
-                                        lang,
-                                        en: 'Event Date',
-                                        mr: 'कार्यक्रमाची तारीख',
-                                        hi: 'कार्यक्रम की तिथि',
-                                      ),
-                                    ),
-                                    TextField(
-                                      controller: eventDateCtrl,
-                                      decoration: inputDec(hint: 'YYYY-MM-DD'),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    fieldLabel(
-                                      AppTranslations.pick(
-                                        lang,
-                                        en: 'Event Time',
-                                        mr: 'कार्यक्रमाची वेळ',
-                                        hi: 'कार्यक्रम का समय',
-                                      ),
-                                    ),
-                                    TextField(
-                                      controller: eventTimeCtrl,
-                                      decoration: inputDec(
-                                        hint: AppTranslations.pick(lang, en: 'e.g. 18:30', mr: 'उदा. 18:30', hi: 'उदा. 18:30'),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
+                        if (isGreeting)
+                          InvitationFieldsSection(
+                            lang: lang,
+                            selectedInvitationType: selectedInvitationType,
+                            onInvitationTypeChanged: (val) =>
+                                setModalState(() => selectedInvitationType = val),
+                            customTypeController: customInvitationTypeCtrl,
+                            eventTitleController: eventTitleCtrl,
+                            eventDateController: eventDateCtrl,
+                            eventTimeController: eventTimeCtrl,
                           ),
-                        ],
 
                         if (isDonation) ...[
                           const SizedBox(height: 14),
@@ -650,6 +617,12 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
                               }
 
                               Navigator.pop(ctx);
+                              final resolvedInvType = isGreeting
+                                  ? (selectedInvitationType == 'Other' &&
+                                          customInvitationTypeCtrl.text.trim().isNotEmpty
+                                      ? customInvitationTypeCtrl.text.trim()
+                                      : selectedInvitationType)
+                                  : null;
                               final newVisitor = VisitorModel(
                                 id: 'VIS-${DateTime.now().millisecondsSinceEpoch % 10000}',
                                 name: name,
@@ -658,6 +631,9 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
                                 area: areaCtrl.text.trim(),
                                 reference: refCtrl.text.trim(),
                                 remarks: remarksCtrl.text.trim(),
+                                invitationType: resolvedInvType,
+                                eventTitle: isGreeting ? eventTitleCtrl.text.trim() : null,
+                                eventVenue: isGreeting ? areaCtrl.text.trim() : null,
                                 eventDate: eventDateCtrl.text.trim(),
                                 eventTime: eventTimeCtrl.text.trim(),
                                 amount: amountCtrl.text.trim(),
@@ -670,7 +646,14 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
 
                               try {
                                 final repo = ref.read(visitorsRepoProvider);
-                                await repo.addVisitor(newVisitor);
+                                final saved = await repo.addVisitor(newVisitor);
+                                final effectiveVisitor = saved ?? newVisitor;
+                                if (saved != null && mounted) {
+                                  setState(() {
+                                    final idx = _allVisitors.indexWhere((v) => v.id == newVisitor.id);
+                                    if (idx >= 0) _allVisitors[idx] = saved;
+                                  });
+                                }
                                 if (mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
@@ -685,6 +668,16 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
                                       backgroundColor: const Color(0xFF0F766E),
                                     ),
                                   );
+                                  if (effectiveVisitor.isInvitation) {
+                                    await VisitorThanksgivingLetterHelper.showThanksgivingLetterModal(
+                                      context,
+                                      effectiveVisitor,
+                                      initialLang: lang,
+                                      tenant: ref.read(tenantProvider).tenant,
+                                      activeTier: ref.read(activeTierProvider),
+                                      isAmdar: ref.read(isAmdarProvider),
+                                    );
+                                  }
                                 }
                               } catch (_) {}
                             },
@@ -1127,7 +1120,7 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
-                        for (final code in const ['All', 'Complaint', 'Meeting', 'Greeting', 'Donation', 'Help', 'Other']) ...[
+                        for (final code in const ['All', 'Complaint', 'Meeting', 'Invitation', 'Donation', 'Help', 'Other']) ...[
                           if (code != 'All') const SizedBox(width: 6),
                           _VisitorPurposeChip(
                             label: code == 'All'
@@ -1595,6 +1588,18 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
                       const Color(0xFF16A34A),
                       const Color(0xFFF0FDF4),
                     ),
+                  if (visitor.isInvitation &&
+                      visitor.invitationType != null &&
+                      visitor.invitationType!.isNotEmpty)
+                    _buildTag(
+                      Icons.celebration_rounded,
+                      VisitorThanksgivingLetterHelper.localizeInvitationType(
+                        visitor.invitationType,
+                        lang,
+                      ),
+                      const Color(0xFF7C3AED),
+                      const Color(0xFFF5F3FF),
+                    ),
                   if (visitor.reference != null && visitor.reference!.isNotEmpty)
                     _buildTranslatedTag(
                       Icons.person_pin_circle_outlined,
@@ -1662,6 +1667,38 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
                             ),
                           ),
                         ),
+                        if (visitor.isInvitation) ...[
+                          const SizedBox(width: 6),
+                          InkWell(
+                            onTap: () => VisitorThanksgivingLetterHelper.showThanksgivingLetterModal(
+                              context,
+                              visitor,
+                              initialLang: lang,
+                              tenant: ref.read(tenantProvider).tenant,
+                              activeTier: ref.read(activeTierProvider),
+                              isAmdar: ref.read(isAmdarProvider),
+                            ),
+                            borderRadius: BorderRadius.circular(6),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF5F3FF),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: const Color(0xFFDDD6FE)),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.mark_email_read_outlined, size: 13, color: Color(0xFF7C3AED)),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    AppTranslations.pick(lang, en: 'Letter', mr: 'आभार पत्र', hi: 'धन्यवाद पत्र'),
+                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF7C3AED)),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     )
                   else
