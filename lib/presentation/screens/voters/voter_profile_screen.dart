@@ -12,6 +12,9 @@ import '../../../data/repositories/voters_repository.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/tenant_provider.dart';
 import '../../widgets/app_pagination_bar.dart';
+import '../complaints/complaint_detail_screen.dart';
+import '../complaints/new_complaint_bottom_sheet.dart';
+import '../letters/letter_detail_screen.dart';
 import 'voter_slip_generator.dart';
 
 class VoterProfileScreen extends ConsumerStatefulWidget {
@@ -30,6 +33,9 @@ class _VoterProfileScreenState extends ConsumerState<VoterProfileScreen> {
   int _familyPage = 1;
   static const int _familyPageSize = 5;
 
+  List<VoterWorkItem> _workHistory = [];
+  bool _isLoadingWork = true;
+
   int get _totalFamilyPages {
     final count = _familyMembers.length;
     return (count / _familyPageSize).ceil() < 1 ? 1 : (count / _familyPageSize).ceil();
@@ -47,6 +53,27 @@ class _VoterProfileScreenState extends ConsumerState<VoterProfileScreen> {
     super.initState();
     _voter = widget.voter;
     _loadFamilyMembers();
+    _loadWorkHistory();
+  }
+
+  Future<void> _loadWorkHistory({bool showLoading = true}) async {
+    if (showLoading && mounted) {
+      setState(() => _isLoadingWork = true);
+    }
+    try {
+      final repo = ref.read(votersRepoProvider);
+      final items = await repo.getVoterWorkHistory(_voter);
+      if (mounted) {
+        setState(() {
+          _workHistory = items;
+          _isLoadingWork = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _isLoadingWork = false);
+      }
+    }
   }
 
   Future<void> _loadFamilyMembers() async {
@@ -350,6 +377,10 @@ class _VoterProfileScreenState extends ConsumerState<VoterProfileScreen> {
           _buildFamilyMembersCard(lang),
           const SizedBox(height: 14),
 
+          // Service History / Work Done for Voter Card
+          _buildServiceHistoryCard(lang),
+          const SizedBox(height: 14),
+
           // Polling Station Location Card
           _buildPollingStationCard(lang),
           const SizedBox(height: 40),
@@ -603,21 +634,28 @@ class _VoterProfileScreenState extends ConsumerState<VoterProfileScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    const Icon(Icons.badge_outlined, size: 16, color: Colors.white),
-                    const SizedBox(width: 6),
-                    Text(
-                      AppTranslations.pick(
-                        lang,
-                        en: 'Official Voter Slip',
-                        mr: 'अधिकृत मतदान पावती',
-                        hi: 'आधिकारिक मतदाता पर्ची',
+                Expanded(
+                  child: Row(
+                    children: [
+                      const Icon(Icons.badge_outlined, size: 16, color: Colors.white),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          AppTranslations.pick(
+                            lang,
+                            en: 'Official Voter Slip',
+                            mr: 'अधिकृत मतदान पावती',
+                            hi: 'आधिकारिक मतदाता पर्ची',
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12.5),
+                        ),
                       ),
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12.5),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 InkWell(
                   onTap: () => VoterSlipGenerator.printVoterSlip(_voter, lang: lang),
                   child: Container(
@@ -1076,6 +1114,387 @@ class _VoterProfileScreenState extends ConsumerState<VoterProfileScreen> {
     );
   }
 
+  Widget _buildServiceHistoryCard(String lang) {
+    final totalCount = _workHistory.length;
+    final solvedCount = _workHistory.where((w) => w.isSolved).length;
+    final totalFormatted = AppTranslations.formatDigits(totalCount, lang);
+    final solvedFormatted = AppTranslations.formatDigits(solvedCount, lang);
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.work_history_rounded, size: 18, color: Color(0xFF0284C7)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  AppTranslations.pick(
+                    lang,
+                    en: 'Service History / Work Done',
+                    mr: 'सेवा अहवाल / केलेली कामे',
+                    hi: 'सेवा इतिहास / किए गए कार्य',
+                  ),
+                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
+                ),
+              ),
+              InkWell(
+                onTap: () async {
+                  final created = await NewComplaintBottomSheet.show(
+                    context,
+                    prefillVoterId: _voter.id,
+                    prefillVoterName: _voter.displayNameFor(lang),
+                  );
+                  if (created == true && mounted) {
+                    _loadWorkHistory(showLoading: false);
+                  }
+                },
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE0F2FE),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.add_rounded, size: 14, color: Color(0xFF0284C7)),
+                      const SizedBox(width: 3),
+                      Text(
+                        AppTranslations.pick(
+                          lang,
+                          en: 'Report Problem',
+                          mr: 'समस्या नोंदवा',
+                          hi: 'समस्या दर्ज करें',
+                        ),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0284C7),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+
+          // Compact Service History Stats strip matching VoterProfileScreen cards
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.grey.shade200),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        totalFormatted,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0284C7),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          AppTranslations.pick(
+                            lang,
+                            en: 'Total Requests',
+                            mr: 'एकूण विनंत्या',
+                            hi: 'कुल अनुरोध',
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.grey.shade700),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF0FDF4),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFDCFCE7)),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        solvedFormatted,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF16A34A),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          AppTranslations.pick(
+                            lang,
+                            en: 'Solved',
+                            mr: 'सोडवलेले',
+                            hi: 'हल किया',
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF15803D)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          if (_isLoadingWork)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            )
+          else if (_workHistory.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Column(
+                children: [
+                  const Icon(Icons.assignment_outlined, size: 24, color: Color(0xFF94A3B8)),
+                  const SizedBox(height: 6),
+                  Text(
+                    AppTranslations.pick(
+                      lang,
+                      en: 'No service history recorded for this voter yet.',
+                      mr: 'या मतदारासाठी अद्याप कोणताही सेवा अहवाल नोंदवलेला नाही.',
+                      hi: 'इस मतदाता के लिए अभी तक कोई सेवा इतिहास दर्ज नहीं किया गया है।',
+                    ),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                  ),
+                ],
+              ),
+            )
+          else
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: _workHistory.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              itemBuilder: (ctx, index) => _buildWorkHistoryRow(_workHistory[index], lang),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWorkHistoryRow(VoterWorkItem item, String lang) {
+    final sLower = item.status.toLowerCase().trim();
+    final Color statusColor;
+    final Color statusBg;
+    if (item.isSolved) {
+      statusColor = const Color(0xFF16A34A);
+      statusBg = const Color(0xFFDCFCE7);
+    } else if (sLower == 'pending') {
+      statusColor = const Color(0xFFD97706);
+      statusBg = const Color(0xFFFEF3C7);
+    } else if (sLower == 'rejected') {
+      statusColor = const Color(0xFFDC2626);
+      statusBg = const Color(0xFFFEE2E2);
+    } else {
+      statusColor = const Color(0xFF0284C7);
+      statusBg = const Color(0xFFE0F2FE);
+    }
+
+    final String typeLabel;
+    final Color typeColor;
+    final Color typeBg;
+    switch (item.sourceType) {
+      case 'letter':
+        typeLabel = AppTranslations.pick(lang, en: 'Letter', mr: 'पत्र', hi: 'पत्र');
+        typeColor = const Color(0xFF7E22CE);
+        typeBg = const Color(0xFFF3E8FF);
+        break;
+      case 'personal_request':
+        typeLabel = AppTranslations.pick(lang, en: 'Personal Help', mr: 'वैयक्तिक मदत', hi: 'व्यक्तिगत सहायता');
+        typeColor = const Color(0xFF0F766E);
+        typeBg = const Color(0xFFCCFBF1);
+        break;
+      default:
+        typeLabel = AppTranslations.pick(lang, en: 'Complaint', mr: 'तक्रार', hi: 'शिकायत');
+        typeColor = const Color(0xFF0369A1);
+        typeBg = const Color(0xFFE0F2FE);
+    }
+
+    final formattedDate = AppTranslations.formatDate(
+      item.createdAt,
+      lang,
+      pattern: 'MMM d, yyyy',
+    );
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Left Accent Color Bar matching Mobile Complaints/Letters cards
+              Container(width: 4.5, color: statusColor),
+              Expanded(
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () {
+                      if (item.complaint != null) {
+                        Navigator.push<bool>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => ComplaintDetailScreen(complaint: item.complaint!),
+                          ),
+                        ).then((res) {
+                          if (res == true && mounted) {
+                            _loadWorkHistory(showLoading: false);
+                          }
+                        });
+                      } else if (item.letter != null) {
+                        Navigator.push<bool>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => LetterDetailScreen(letter: item.letter!),
+                          ),
+                        ).then((res) {
+                          if (res == true && mounted) {
+                            _loadWorkHistory(showLoading: false);
+                          }
+                        });
+                      }
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Flexible(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: typeBg,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    typeLabel,
+                                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: typeColor),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: statusBg,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  AppTranslations.getStatus(item.status, lang),
+                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: statusColor),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          AppTranslatedText(
+                            item.title,
+                            targetLanguage: lang,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                          ),
+                          if (item.description.trim().isNotEmpty && item.description.trim() != item.title.trim()) ...[
+                            const SizedBox(height: 3),
+                            AppTranslatedText(
+                              item.description,
+                              targetLanguage: lang,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11.5, color: Color(0xFF475569), height: 1.3),
+                            ),
+                          ],
+                          const SizedBox(height: 8),
+                          const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              if (item.location != null && item.location!.trim().isNotEmpty) ...[
+                                const Icon(Icons.location_on_outlined, size: 12, color: Color(0xFF64748B)),
+                                const SizedBox(width: 3),
+                                Expanded(
+                                  child: AppTranslatedText(
+                                    item.location!,
+                                    targetLanguage: lang,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
+                                  ),
+                                ),
+                              ] else
+                                const Spacer(),
+                              const Icon(Icons.calendar_today_rounded, size: 11, color: Color(0xFF94A3B8)),
+                              const SizedBox(width: 4),
+                              Text(
+                                formattedDate,
+                                style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B), fontWeight: FontWeight.w500),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildPollingStationCard(String lang) {
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1091,14 +1510,16 @@ class _VoterProfileScreenState extends ConsumerState<VoterProfileScreen> {
             children: [
               const Icon(Icons.location_city_rounded, size: 18, color: Color(0xFF0284C7)),
               const SizedBox(width: 6),
-              Text(
-                AppTranslations.pick(
-                  lang,
-                  en: 'Polling Station Details',
-                  mr: 'मतदान केंद्र तपशील',
-                  hi: 'मतदान केंद्र विवरण',
+              Expanded(
+                child: Text(
+                  AppTranslations.pick(
+                    lang,
+                    en: 'Polling Station Details',
+                    mr: 'मतदान केंद्र तपशील',
+                    hi: 'मतदान केंद्र विवरण',
+                  ),
+                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
                 ),
-                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
               ),
             ],
           ),

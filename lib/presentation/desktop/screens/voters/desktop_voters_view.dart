@@ -5,6 +5,7 @@ import 'package:nagarsevak_mobile/core/services/translation_service.dart';
 import 'package:nagarsevak_mobile/presentation/desktop/shell/desktop_sidebar.dart';
 import '../../../../data/models/voter_model.dart';
 import '../../../../data/repositories/voters_repository.dart';
+import 'desktop_voter_profile_view.dart';
 import '../../../screens/voters/voter_slip_generator.dart';
 import '../../common/desktop_modal_dialog.dart';
 import '../../common/desktop_overview_card.dart';
@@ -21,6 +22,7 @@ class DesktopVotersView extends ConsumerStatefulWidget {
 class _DesktopVotersViewState extends ConsumerState<DesktopVotersView> {
   bool _loading = true;
   List<VoterModel> _voters = [];
+  VoterModel? _selectedVoter;
   int _totalCount = 0;
   int _currentPage = 1;
   static const int _pageSize = 24;
@@ -579,6 +581,16 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView> {
 
   @override
   Widget build(BuildContext context) {
+    if (_selectedVoter != null) {
+      return DesktopVoterProfileView(
+        voter: _selectedVoter!,
+        onBack: (hasMutations) {
+          setState(() => _selectedVoter = null);
+          if (hasMutations) _fetchVoters();
+        },
+      );
+    }
+
     final lang = ref.watch(desktopLanguageProvider);
 
     return SingleChildScrollView(
@@ -1273,6 +1285,10 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView> {
     );
   }
 
+  void _openVoterProfile(VoterModel voter) {
+    setState(() => _selectedVoter = voter);
+  }
+
   Widget _buildGridView(String lang) {
     if (_voters.isEmpty) {
       return Container(
@@ -1328,14 +1344,19 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView> {
             final ageText = AppTranslations.formatDigits(voter.age, lang);
             final yrsLabel = AppTranslations.pick(lang, en: 'yrs', mr: 'वर्षे', hi: 'वर्ष');
 
-            return Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
+            return Material(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                onTap: () => _openVoterProfile(voter),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-                boxShadow: const [BoxShadow(color: Color(0x04000000), blurRadius: 4, offset: Offset(0, 1))],
-              ),
-              padding: const EdgeInsets.all(16),
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    boxShadow: const [BoxShadow(color: Color(0x04000000), blurRadius: 4, offset: Offset(0, 1))],
+                  ),
+                  padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1370,14 +1391,16 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView> {
                   const SizedBox(height: 6),
 
                   // EPIC No & Serial
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(4)),
                         child: Text(voter.epicNo, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, fontFamily: 'monospace', color: Color(0xFF334155))),
                       ),
-                      const SizedBox(width: 8),
                       Text(
                         AppTranslations.pick(
                           lang,
@@ -1387,7 +1410,6 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView> {
                         ),
                         style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                       ),
-                      const Spacer(),
                       Text(
                         AppTranslations.pick(
                           lang,
@@ -1403,18 +1425,28 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView> {
 
                   // Age, Gender, Mobile
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        '${voter.genderLabel(lang)} · $ageText $yrsLabel',
-                        style: const TextStyle(fontSize: 11, color: Color(0xFF475569)),
+                      Flexible(
+                        child: Text(
+                          '${voter.genderLabel(lang)} · $ageText $yrsLabel',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11, color: Color(0xFF475569)),
+                        ),
                       ),
-                      const Spacer(),
                       if (voter.mobile != null && voter.mobile!.isNotEmpty) ...[
-                        const Icon(Icons.phone_outlined, size: 12, color: Color(0xFF16A34A)),
-                        const SizedBox(width: 4),
-                        Text(
-                          AppTranslations.formatDigits(voter.mobile!, lang),
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF16A34A)),
+                        const SizedBox(width: 6),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.phone_outlined, size: 12, color: Color(0xFF16A34A)),
+                            const SizedBox(width: 4),
+                            Text(
+                              AppTranslations.formatDigits(voter.mobile!, lang),
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF16A34A)),
+                            ),
+                          ],
                         ),
                       ],
                     ],
@@ -1433,8 +1465,10 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView> {
                   ),
 
                   // Quick favour toggle buttons
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 6,
+                    runSpacing: 4,
                     children: [
                       _favourButton(
                         AppTranslations.pick(lang, en: 'Favourable', mr: 'अनुकूल', hi: 'अनुकूल'),
@@ -1442,14 +1476,12 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView> {
                         voter.id,
                         voter.favour == 'Favourable',
                       ),
-                      const SizedBox(width: 6),
                       _favourButton(
                         AppTranslations.pick(lang, en: 'Neutral', mr: 'तटस्थ', hi: 'तटस्थ'),
                         'Neutral',
                         voter.id,
                         voter.favour == 'Neutral',
                       ),
-                      const SizedBox(width: 6),
                       _favourButton(
                         AppTranslations.pick(lang, en: 'Against', mr: 'प्रतिकूल', hi: 'प्रतिकूल'),
                         'Against',
@@ -1459,6 +1491,8 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView> {
                     ],
                   ),
                 ],
+              ),
+                ),
               ),
             );
           },
@@ -1527,6 +1561,7 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView> {
             child: ConstrainedBox(
               constraints: BoxConstraints(minWidth: constraints.maxWidth),
               child: DataTable(
+                showCheckboxColumn: false,
                 headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
                 columnSpacing: 24,
                 horizontalMargin: 20,
@@ -1570,6 +1605,7 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView> {
                 ],
                 rows: _voters.map((v) {
                   return DataRow(
+                    onSelectChanged: (_) => _openVoterProfile(v),
                     cells: [
                       DataCell(
                         AppTranslatedText(

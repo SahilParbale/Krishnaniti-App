@@ -1,3 +1,38 @@
+import 'complaint_model.dart';
+import 'letter_model.dart';
+
+class VoterWorkItem {
+  final String id;
+  final String sourceType; // 'complaint' | 'personal_request' | 'letter'
+  final String title;
+  final String description;
+  final String status;
+  final String? location;
+  final DateTime createdAt;
+  final ComplaintModel? complaint;
+  final LetterModel? letter;
+
+  const VoterWorkItem({
+    required this.id,
+    required this.sourceType,
+    required this.title,
+    required this.description,
+    required this.status,
+    this.location,
+    required this.createdAt,
+    this.complaint,
+    this.letter,
+  });
+
+  bool get isSolved {
+    final s = status.toLowerCase().trim();
+    return s == 'resolved' ||
+        s == 'closed' ||
+        s == 'approved' ||
+        s == 'completed';
+  }
+}
+
 class VoterModel {
   final String id;
   final String nameMarathi;

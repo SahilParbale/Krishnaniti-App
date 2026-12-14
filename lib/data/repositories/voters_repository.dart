@@ -4,6 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/constants/app_config.dart';
 import '../../core/localization/app_translations.dart';
 import '../../core/services/supabase_service.dart';
+import '../models/complaint_model.dart';
+import '../models/letter_model.dart';
 import '../models/paginated_result.dart';
 import '../models/voter_model.dart';
 
@@ -467,5 +469,163 @@ class VotersRepository {
     } catch (_) {
       return [];
     }
+  }
+
+  /// Extracts last 10 ASCII digits from a phone string, matching Web VoterProfile.tsx.
+  @visibleForTesting
+  static String normalizeCleanMobile(String? mobile) {
+    final digits = AppTranslations.normalizeAsciiDigits(mobile ?? '')
+        .replaceAll(RegExp(r'\D'), '');
+    if (digits.length >= 10) {
+      return digits.substring(digits.length - 10);
+    }
+    return digits;
+  }
+
+  /// Builds a PostgREST `.or(...)` clause matching either numeric `voter_id` or `mobileColumn`.
+  @visibleForTesting
+  static String buildVoterWorkOrClause({
+    required String voterId,
+    String? mobile,
+    required String mobileColumn,
+  }) {
+    final parts = <String>[];
+    final parsedId = int.tryParse(voterId.trim());
+    if (parsedId != null) {
+      parts.add('voter_id.eq.$parsedId');
+    }
+    final cleanMobile = normalizeCleanMobile(mobile);
+    if (cleanMobile.isNotEmpty) {
+      parts.add('$mobileColumn.ilike.%$cleanMobile%');
+    }
+    return parts.join(',');
+  }
+
+  /// Fetches all recorded work done for [voter] across complaints, personal help requests, and letters.
+  Future<List<VoterWorkItem>> getVoterWorkHistory(VoterModel voter) async {
+    final complaintsClause = buildVoterWorkOrClause(
+      voterId: voter.id,
+      mobile: voter.mobile,
+      mobileColumn: 'user_id',
+    );
+    final personalClause = buildVoterWorkOrClause(
+      voterId: voter.id,
+      mobile: voter.mobile,
+      mobileColumn: 'reporter_mobile',
+    );
+    final lettersClause = buildVoterWorkOrClause(
+      voterId: voter.id,
+      mobile: voter.mobile,
+      mobileColumn: 'user_id',
+    );
+
+    if (complaintsClause.isEmpty && personalClause.isEmpty && lettersClause.isEmpty) {
+      return const <VoterWorkItem>[];
+    }
+
+    Future<List<VoterWorkItem>> loadComplaints() async {
+      if (complaintsClause.isEmpty) return const <VoterWorkItem>[];
+      try {
+        var q = _client.from('complaints').select('*');
+        if (_tenantId != null && _tenantId!.isNotEmpty) {
+          q = q.eq('tenant_id', _tenantId!);
+        }
+        final res = await q.or(complaintsClause).order('created_at', ascending: false).limit(100);
+        return (res as List<dynamic>).map((row) {
+          final map = Map<String, dynamic>.from(row as Map);
+          final c = ComplaintModel.fromJson(map);
+          return VoterWorkItem(
+            id: 'complaint-${c.id}',
+            sourceType: 'complaint',
+            title: c.title,
+            description: c.description,
+            status: c.status,
+            location: (c.area != null && c.area!.isNotEmpty) ? c.area : c.location,
+            createdAt: c.createdAt,
+            complaint: c,
+          );
+        }).toList();
+      } catch (_) {
+        return const <VoterWorkItem>[];
+      }
+    }
+
+    Future<List<VoterWorkItem>> loadPersonalRequests() async {
+      if (personalClause.isEmpty) return const <VoterWorkItem>[];
+      try {
+        var q = _client.from('personal_requests').select('*');
+        if (_tenantId != null && _tenantId!.isNotEmpty) {
+          q = q.eq('tenant_id', _tenantId!);
+        }
+        final res = await q.or(personalClause).order('created_at', ascending: false).limit(100);
+        return (res as List<dynamic>).map((row) {
+          final map = Map<String, dynamic>.from(row as Map);
+          final rawId = map['id']?.toString() ?? '';
+          map['id'] = rawId.startsWith('pr-') ? rawId : 'pr-$rawId';
+          map.putIfAbsent('category', () => map['request_type'] ?? 'Personal Help');
+          final c = ComplaintModel.fromJson(map);
+          return VoterWorkItem(
+            id: 'personal-${c.id}',
+            sourceType: 'personal_request',
+            title: c.title,
+            description: c.description,
+            status: c.status,
+            location: (c.area != null && c.area!.isNotEmpty) ? c.area : c.location,
+            createdAt: c.createdAt,
+            complaint: c,
+          );
+        }).toList();
+      } catch (_) {
+        return const <VoterWorkItem>[];
+      }
+    }
+
+    Future<List<VoterWorkItem>> loadLetters() async {
+      if (lettersClause.isEmpty) return const <VoterWorkItem>[];
+      try {
+        var q = _client.from('letter_requests').select('*');
+        if (_tenantId != null && _tenantId!.isNotEmpty) {
+          q = q.eq('tenant_id', _tenantId!);
+        }
+        final res = await q.or(lettersClause).order('created_at', ascending: false).limit(100);
+        return (res as List<dynamic>).map((row) {
+          final map = Map<String, dynamic>.from(row as Map);
+          final l = LetterModel.fromJson(map, isIncoming: false);
+          final desc = l.purpose.isNotEmpty
+              ? l.purpose
+              : (l.address.isNotEmpty ? l.address : (l.letterType ?? ''));
+          return VoterWorkItem(
+            id: 'letter-${l.id}',
+            sourceType: 'letter',
+            title: l.title,
+            description: desc,
+            status: l.status,
+            location: l.area,
+            createdAt: l.createdAt,
+            letter: l,
+          );
+        }).toList();
+      } catch (_) {
+        return const <VoterWorkItem>[];
+      }
+    }
+
+    final lists = await Future.wait([
+      loadComplaints(),
+      loadPersonalRequests(),
+      loadLetters(),
+    ]);
+
+    final seen = <String>{};
+    final combined = <VoterWorkItem>[];
+    for (final list in lists) {
+      for (final item in list) {
+        if (seen.add(item.id)) {
+          combined.add(item);
+        }
+      }
+    }
+    combined.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return combined;
   }
 }
