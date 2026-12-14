@@ -58,6 +58,28 @@ class ThanksgivingLetterContent {
 class VisitorThanksgivingLetterHelper {
   VisitorThanksgivingLetterHelper._();
 
+  static String localizePurpose(String purpose, String lang) {
+    final clean = purpose.trim();
+    switch (clean.toLowerCase()) {
+      case 'complaint':
+        return AppTranslations.pick(lang, en: 'Complaint', mr: 'तक्रार', hi: 'शिकायत');
+      case 'meeting':
+        return AppTranslations.pick(lang, en: 'Meeting', mr: 'भेट / चर्चा', hi: 'बैठक / चर्चा');
+      case 'invitation':
+        return AppTranslations.pick(lang, en: 'Invitation', mr: 'निमंत्रण', hi: 'निमंत्रण');
+      case 'greeting':
+        return AppTranslations.pick(lang, en: 'Greeting', mr: 'सत्कार / शुभेच्छा', hi: 'सत्कार / शुभकामना');
+      case 'help':
+        return AppTranslations.pick(lang, en: 'Help / Relief', mr: 'वैयक्तिक मदत', hi: 'व्यक्तिगत सहायता');
+      case 'donation':
+        return AppTranslations.pick(lang, en: 'Donation', mr: 'देणगी / निधी', hi: 'दान / निधि');
+      case 'other':
+        return AppTranslations.pick(lang, en: 'Other', mr: 'इतर', hi: 'अन्य');
+      default:
+        return clean.isEmpty ? '-' : AppTranslations.translateDirect(clean, lang: lang);
+    }
+  }
+
   static String localizeInvitationType(String? rawType, String lang) {
     final clean = (rawType ?? '').trim();
     if (clean.isEmpty) {
@@ -1628,7 +1650,12 @@ class InvitationFieldsSection extends StatelessWidget {
                         }
                       },
                       decoration: _inputDec(
-                        'YYYY-MM-DD',
+                        AppTranslations.pick(
+                          lang,
+                          en: 'YYYY-MM-DD',
+                          mr: 'वर्ष-महिना-दिनांक',
+                          hi: 'वर्ष-माह-दिनांक',
+                        ),
                         suffixIcon: const Icon(Icons.calendar_today_outlined, size: 16, color: Color(0xFF7C3AED)),
                       ),
                     ),

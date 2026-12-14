@@ -55,24 +55,7 @@ class _VisitorDetailScreenState extends ConsumerState<VisitorDetailScreen> {
   }
 
   String _localizedPurpose(String purpose, String lang) {
-    switch (purpose) {
-      case 'Complaint':
-        return AppTranslations.pick(lang, en: 'Complaint', mr: 'तक्रार (Complaint)', hi: 'शिकायत');
-      case 'Meeting':
-        return AppTranslations.pick(lang, en: 'Meeting', mr: 'भेट / चर्चा (Meeting)', hi: 'बैठक / चर्चा');
-      case 'Greeting':
-        return AppTranslations.pick(lang, en: 'Greeting', mr: 'सत्कार / शुभेच्छा', hi: 'सत्कार / शुभकामना');
-      case 'Invitation':
-        return AppTranslations.pick(lang, en: 'Invitation', mr: 'निमंत्रण (Invitation)', hi: 'निमंत्रण');
-      case 'Help':
-        return AppTranslations.pick(lang, en: 'Help / Relief', mr: 'वैयक्तिक मदत (Help)', hi: 'व्यक्तिगत सहायता');
-      case 'Donation':
-        return AppTranslations.pick(lang, en: 'Donation', mr: 'देणगी / निधी (Donation)', hi: 'दान / निधि');
-      case 'Other':
-        return AppTranslations.pick(lang, en: 'Other', mr: 'इतर (Other)', hi: 'अन्य');
-      default:
-        return purpose;
-    }
+    return VisitorThanksgivingLetterHelper.localizePurpose(purpose, lang);
   }
 
   void _showDeleteDialog() {
@@ -274,19 +257,22 @@ class _VisitorDetailScreenState extends ConsumerState<VisitorDetailScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 AppFieldLabel(
-                                  label: AppTranslations.pick(
+                                  label: AppTranslations.formatDigits(
+                                    AppTranslations.pick(
+                                      lang,
+                                      en: 'Mobile (+91)',
+                                      mr: 'मोबाईल (+91)',
+                                      hi: 'मोबाइल (+91)',
+                                    ),
                                     lang,
-                                    en: 'Mobile (+91)',
-                                    mr: 'मोबाईल (+91)',
-                                    hi: 'मोबाइल (+91)',
                                   ),
                                 ),
                                 TextField(
                                   controller: mobileCtrl,
                                   keyboardType: TextInputType.phone,
                                   decoration: appInputDecoration(
-                                    prefixText: '+91 ',
-                                    hint: '9876543210',
+                                    prefixText: '${AppTranslations.formatDigits('+91', lang)} ',
+                                    hint: AppTranslations.formatDigits('9876543210', lang),
                                   ),
                                 ),
                               ],
@@ -431,7 +417,7 @@ class _VisitorDetailScreenState extends ConsumerState<VisitorDetailScreen> {
                           keyboardType: TextInputType.number,
                           decoration: appInputDecoration(
                             prefixText: '₹ ',
-                            hint: '5000',
+                            hint: AppTranslations.formatDigits('5000', lang),
                           ),
                         ),
                       ],
