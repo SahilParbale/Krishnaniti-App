@@ -113,7 +113,6 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView> {
   }
 
   void _showVisitorModal({VisitorModel? item}) {
-    final lang = ref.read(appLanguageProvider);
     final nameCtrl = TextEditingController(text: item?.name ?? '');
     final mobileCtrl = TextEditingController(text: item?.mobile ?? '');
     final areaCtrl = TextEditingController(text: item?.area ?? '');
@@ -135,300 +134,421 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView> {
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) {
-          final isInvitation = selectedPurpose.toLowerCase() == 'invitation' ||
-              selectedPurpose.toLowerCase() == 'greeting';
-          return DesktopModalDialog(
-            title: item == null ? 'Log Visitor' : 'Edit Visitor Details',
-            subtitle: item == null
-                ? 'Register a new visitor at the ward office'
-                : 'Update visitor visit information and notes',
-            icon: Icons.people_alt_rounded,
-            width: 600,
-            onClose: () => Navigator.pop(ctx),
-            actions: [
-              DesktopModalDialog.cancelButton(ctx),
-              const SizedBox(width: 12),
-              DesktopModalDialog.primaryButton(
-                text: item == null ? 'Log Visitor' : 'Save Changes',
-                icon: Icons.check_rounded,
-                isLoading: saving,
-                onPressed: () async {
-                  if (nameCtrl.text.trim().isEmpty) return;
-                  setModalState(() => saving = true);
-                  final repo = ref.read(visitorsRepoProvider);
+      builder: (ctx) => ValueListenableBuilder<String>(
+        valueListenable: appLanguageValueNotifier,
+        builder: (ctx, activeLang, _) => StatefulBuilder(
+          builder: (ctx, setModalState) {
+            final isInvitation = selectedPurpose.toLowerCase() == 'invitation' ||
+                selectedPurpose.toLowerCase() == 'greeting';
+            final purposeItems = {
+              'Complaint',
+              'Meeting',
+              'Invitation',
+              'Greeting',
+              'Donation',
+              'Help',
+              'Other',
+              ...ref.watch(wardSetupProvider).visitPurposes,
+              selectedPurpose,
+            };
+            return DesktopModalDialog(
+              title: item == null
+                  ? AppTranslations.pick(
+                      activeLang,
+                      en: 'Log Visitor',
+                      mr: 'नवीन अभ्यागत नोंद',
+                      hi: 'नया आगंतुक दर्ज करें',
+                    )
+                  : AppTranslations.pick(
+                      activeLang,
+                      en: 'Edit Visitor Details',
+                      mr: 'अभ्यागत तपशील संपादित करा',
+                      hi: 'आगंतुक विवरण संपादित करें',
+                    ),
+              subtitle: item == null
+                  ? AppTranslations.pick(
+                      activeLang,
+                      en: 'Register a new visitor at the office',
+                      mr: 'कार्यालयात आलेल्या नवीन अभ्यागताची नोंद करा',
+                      hi: 'कार्यालय में नए आगंतुक का पंजीकरण करें',
+                    )
+                  : AppTranslations.pick(
+                      activeLang,
+                      en: 'Update visitor visit information and notes',
+                      mr: 'अभ्यागताची भेट माहिती व नोंदी अद्यतनित करा',
+                      hi: 'आगंतुक भेंट जानकारी और नोट्स अपडेट करें',
+                    ),
+              icon: Icons.people_alt_rounded,
+              width: 600,
+              onClose: () => Navigator.pop(ctx),
+              actions: [
+                DesktopModalDialog.cancelButton(ctx),
+                const SizedBox(width: 12),
+                DesktopModalDialog.primaryButton(
+                  text: item == null
+                      ? AppTranslations.pick(
+                          activeLang,
+                          en: 'Log Visitor',
+                          mr: 'अभ्यागत नोंदवा',
+                          hi: 'आगंतुक दर्ज करें',
+                        )
+                      : AppTranslations.pick(
+                          activeLang,
+                          en: 'Save Changes',
+                          mr: 'बदल जतन करा',
+                          hi: 'बदलाव सहेजें',
+                        ),
+                  icon: Icons.check_rounded,
+                  isLoading: saving,
+                  onPressed: () async {
+                    if (nameCtrl.text.trim().isEmpty) return;
+                    setModalState(() => saving = true);
+                    final repo = ref.read(visitorsRepoProvider);
 
-                  final resolvedInvType = isInvitation
-                      ? (selectedInvitationType == 'Other' &&
-                              customInvitationTypeCtrl.text.trim().isNotEmpty
-                          ? customInvitationTypeCtrl.text.trim()
-                          : selectedInvitationType)
-                      : null;
-                  final resolvedTitle = isInvitation ? eventTitleCtrl.text.trim() : '';
-                  final resolvedVenue = isInvitation ? areaCtrl.text.trim() : '';
+                    final resolvedInvType = isInvitation
+                        ? (selectedInvitationType == 'Other' &&
+                                customInvitationTypeCtrl.text.trim().isNotEmpty
+                            ? customInvitationTypeCtrl.text.trim()
+                            : selectedInvitationType)
+                        : null;
+                    final resolvedTitle = isInvitation ? eventTitleCtrl.text.trim() : '';
+                    final resolvedVenue = isInvitation ? areaCtrl.text.trim() : '';
 
-                  VisitorModel? loggedInvitationVisitor;
+                    VisitorModel? loggedInvitationVisitor;
 
-                  if (item != null) {
-                    await repo.updateVisitor(item.id, {
-                      'name': nameCtrl.text.trim(),
-                      'mobile': mobileCtrl.text.trim(),
-                      'area': areaCtrl.text.trim(),
-                      'purpose': selectedPurpose,
-                      'reference': referenceCtrl.text.trim(),
-                      'remarks': remarksCtrl.text.trim(),
-                      'metadata': {
-                        if (resolvedInvType != null && resolvedInvType.isNotEmpty)
-                          'invitation_type': resolvedInvType,
-                        if (resolvedTitle.isNotEmpty) 'event_title': resolvedTitle,
-                        if (resolvedVenue.isNotEmpty) 'event_venue': resolvedVenue,
-                        if (eventDateCtrl.text.trim().isNotEmpty)
-                          'event_date': eventDateCtrl.text.trim(),
-                        if (eventTimeCtrl.text.trim().isNotEmpty)
-                          'event_time': eventTimeCtrl.text.trim(),
-                        if (item.amount != null && item.amount!.isNotEmpty) 'amount': item.amount,
-                      },
-                    });
-                  } else {
-                    final newVisitor = VisitorModel(
-                      id: '',
-                      name: nameCtrl.text.trim(),
-                      mobile: mobileCtrl.text.trim(),
-                      purpose: selectedPurpose,
-                      area: areaCtrl.text.trim(),
-                      reference: referenceCtrl.text.trim(),
-                      remarks: remarksCtrl.text.trim(),
-                      invitationType: resolvedInvType,
-                      eventTitle: resolvedTitle,
-                      eventVenue: resolvedVenue,
-                      eventDate: eventDateCtrl.text.trim(),
-                      eventTime: eventTimeCtrl.text.trim(),
-                      visitDate: DateTime.now(),
-                    );
-                    final saved = await repo.addVisitor(newVisitor);
-                    final effective = saved ?? newVisitor;
-                    if (effective.isInvitation) {
-                      loggedInvitationVisitor = effective;
+                    if (item != null) {
+                      await repo.updateVisitor(item.id, {
+                        'name': nameCtrl.text.trim(),
+                        'mobile': mobileCtrl.text.trim(),
+                        'area': areaCtrl.text.trim(),
+                        'purpose': selectedPurpose,
+                        'reference': referenceCtrl.text.trim(),
+                        'remarks': remarksCtrl.text.trim(),
+                        'metadata': {
+                          if (resolvedInvType != null && resolvedInvType.isNotEmpty)
+                            'invitation_type': resolvedInvType,
+                          if (resolvedTitle.isNotEmpty) 'event_title': resolvedTitle,
+                          if (resolvedVenue.isNotEmpty) 'event_venue': resolvedVenue,
+                          if (eventDateCtrl.text.trim().isNotEmpty)
+                            'event_date': eventDateCtrl.text.trim(),
+                          if (eventTimeCtrl.text.trim().isNotEmpty)
+                            'event_time': eventTimeCtrl.text.trim(),
+                          if (item.amount != null && item.amount!.isNotEmpty) 'amount': item.amount,
+                        },
+                      });
+                    } else {
+                      final newVisitor = VisitorModel(
+                        id: '',
+                        name: nameCtrl.text.trim(),
+                        mobile: mobileCtrl.text.trim(),
+                        purpose: selectedPurpose,
+                        area: areaCtrl.text.trim(),
+                        reference: referenceCtrl.text.trim(),
+                        remarks: remarksCtrl.text.trim(),
+                        invitationType: resolvedInvType,
+                        eventTitle: resolvedTitle,
+                        eventVenue: resolvedVenue,
+                        eventDate: eventDateCtrl.text.trim(),
+                        eventTime: eventTimeCtrl.text.trim(),
+                        visitDate: DateTime.now(),
+                      );
+                      final saved = await repo.addVisitor(newVisitor);
+                      final effective = saved ?? newVisitor;
+                      if (effective.isInvitation) {
+                        loggedInvitationVisitor = effective;
+                      }
                     }
-                  }
 
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  await _loadVisitors();
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    await _loadVisitors();
 
-                  if (loggedInvitationVisitor != null && mounted) {
-                    await VisitorThanksgivingLetterHelper.showThanksgivingLetterModal(
-                      context,
-                      loggedInvitationVisitor,
-                      initialLang: lang,
-                      tenant: ref.read(tenantProvider).tenant,
-                      activeTier: ref.read(activeTierProvider),
-                      isAmdar: ref.read(isAmdarProvider),
-                    );
-                  }
-                },
+                    if (loggedInvitationVisitor != null && mounted) {
+                      await VisitorThanksgivingLetterHelper.showThanksgivingLetterModal(
+                        context,
+                        loggedInvitationVisitor,
+                        initialLang: activeLang,
+                        tenant: ref.read(tenantProvider).tenant,
+                        activeTier: ref.read(activeTierProvider),
+                        isAmdar: ref.read(isAmdarProvider),
+                      );
+                    }
+                  },
+                ),
+              ],
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // 1. Full Name
+                    Text(
+                      AppTranslations.pick(
+                        activeLang,
+                        en: 'Full Name *',
+                        mr: 'पूर्ण नाव *',
+                        hi: 'पूरा नाम *',
+                      ),
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: nameCtrl,
+                      decoration: InputDecoration(
+                        hintText: AppTranslations.pick(
+                          activeLang,
+                          en: 'Citizen full name',
+                          mr: 'नागरिकाचे पूर्ण नाव प्रविष्ट करा',
+                          hi: 'नागरिक का पूरा नाम दर्ज करें',
+                        ),
+                        hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                        focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: Color(0xFF0284C7), width: 1.5)),
+                        fillColor: const Color(0xFFF8FAFC),
+                        filled: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      ),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // 2. Mobile & Purpose in a Row
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Mobile
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                AppTranslations.pick(
+                                  activeLang,
+                                  en: 'Mobile Number',
+                                  mr: 'मोबाईल क्रमांक',
+                                  hi: 'मोबाइल नंबर',
+                                ),
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                              ),
+                              const SizedBox(height: 6),
+                              TextField(
+                                controller: mobileCtrl,
+                                keyboardType: TextInputType.phone,
+                                decoration: InputDecoration(
+                                  prefixText: '+91 ',
+                                  hintText: AppTranslations.pick(
+                                    activeLang,
+                                    en: '10 digits mobile',
+                                    mr: '१० अंकी मोबाईल क्रमांक',
+                                    hi: '१० अंकों का मोबाइल नंबर',
+                                  ),
+                                  hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                                  focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: Color(0xFF0284C7), width: 1.5)),
+                                  fillColor: const Color(0xFFF8FAFC),
+                                  filled: true,
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        // Purpose Dropdown
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                AppTranslations.pick(
+                                  activeLang,
+                                  en: 'Purpose',
+                                  mr: 'भेटीचे कारण',
+                                  hi: 'भेंट का उद्देश्य',
+                                ),
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                              ),
+                              const SizedBox(height: 6),
+                              AppDropdown<String>(
+                                value: selectedPurpose,
+                                height: 44,
+                                backgroundColor: const Color(0xFFF8FAFC),
+                                borderColor: const Color(0xFFE2E8F0),
+                                items: purposeItems
+                                    .map(
+                                      (p) => DropdownMenuItem(
+                                        value: p,
+                                        child: AppTranslatedText(
+                                          VisitorThanksgivingLetterHelper.localizePurpose(p, activeLang),
+                                          targetLanguage: activeLang,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 13),
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (val) {
+                                  if (val != null) {
+                                    setModalState(() => selectedPurpose = val);
+                                  }
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // 3. Area & Reference in a Row
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Area
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                isInvitation
+                                    ? AppTranslations.pick(
+                                        activeLang,
+                                        en: 'Event Venue / Address',
+                                        mr: 'कार्यक्रमाचे ठिकाण / पत्ता',
+                                        hi: 'कार्यक्रम स्थल / पता',
+                                      )
+                                    : AppTranslations.pick(
+                                        activeLang,
+                                        en: 'Area / Address',
+                                        mr: 'भाग / पत्ता',
+                                        hi: 'क्षेत्र / पता',
+                                      ),
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                              ),
+                              const SizedBox(height: 6),
+                              TextField(
+                                controller: areaCtrl,
+                                decoration: InputDecoration(
+                                  hintText: isInvitation
+                                      ? AppTranslations.pick(
+                                          activeLang,
+                                          en: 'e.g. Shivaji Chowk Hall',
+                                          mr: 'उदा. शिवाजी चौक सभागृह',
+                                          hi: 'उदा. शिवाजी चौक हॉल',
+                                        )
+                                      : AppTranslations.pick(
+                                          activeLang,
+                                          en: 'Area or venue',
+                                          mr: 'परिसर किंवा कार्यक्रमाचे ठिकाण',
+                                          hi: 'क्षेत्र या कार्यक्रम स्थल',
+                                        ),
+                                  hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                                  focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: Color(0xFF0284C7), width: 1.5)),
+                                  fillColor: const Color(0xFFF8FAFC),
+                                  filled: true,
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        // Reference
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                AppTranslations.pick(
+                                  activeLang,
+                                  en: 'Reference (Optional)',
+                                  mr: 'संदर्भ (ऐच्छिक)',
+                                  hi: 'संदर्भ (वैकल्पिक)',
+                                ),
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                              ),
+                              const SizedBox(height: 6),
+                              TextField(
+                                controller: referenceCtrl,
+                                decoration: InputDecoration(
+                                  hintText: AppTranslations.pick(
+                                    activeLang,
+                                    en: 'Referred by',
+                                    mr: 'संदर्भ / कोणाचा संदर्भ',
+                                    hi: 'संदर्भ / किसके द्वारा',
+                                  ),
+                                  hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                                  focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: Color(0xFF0284C7), width: 1.5)),
+                                  fillColor: const Color(0xFFF8FAFC),
+                                  filled: true,
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    if (isInvitation)
+                      InvitationFieldsSection(
+                        lang: activeLang,
+                        selectedInvitationType: selectedInvitationType,
+                        onInvitationTypeChanged: (val) =>
+                            setModalState(() => selectedInvitationType = val),
+                        customTypeController: customInvitationTypeCtrl,
+                        eventTitleController: eventTitleCtrl,
+                        eventDateController: eventDateCtrl,
+                        eventTimeController: eventTimeCtrl,
+                      ),
+
+                    if (isInvitation) const SizedBox(height: 16),
+
+                    // 4. Remarks
+                    Text(
+                      AppTranslations.pick(
+                        activeLang,
+                        en: 'Notes / Remarks',
+                        mr: 'नोंदी / शेरा',
+                        hi: 'नोट्स / टिप्पणी',
+                      ),
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: remarksCtrl,
+                      maxLines: 3,
+                      decoration: InputDecoration(
+                        hintText: AppTranslations.pick(
+                          activeLang,
+                          en: 'Enter visit details or notes...',
+                          mr: 'भेटीचा तपशील किंवा नोंदी लिहा...',
+                          hi: 'भेंट का विवरण या नोट्स लिखें...',
+                        ),
+                        hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                        focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: Color(0xFF0284C7), width: 1.5)),
+                        fillColor: const Color(0xFFF8FAFC),
+                        filled: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ],
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 1. Full Name
-                  const Text(
-                    'Full Name *',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                  ),
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: nameCtrl,
-                    decoration: InputDecoration(
-                      hintText: 'Citizen full name',
-                      hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-                      focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: Color(0xFF0284C7), width: 1.5)),
-                      fillColor: const Color(0xFFF8FAFC),
-                      filled: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    ),
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // 2. Mobile & Purpose in a Row
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Mobile
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Mobile Number',
-                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                            ),
-                            const SizedBox(height: 6),
-                            TextField(
-                              controller: mobileCtrl,
-                              keyboardType: TextInputType.phone,
-                              decoration: InputDecoration(
-                                prefixText: '+91 ',
-                                hintText: '10 digits mobile',
-                                hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-                                focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: Color(0xFF0284C7), width: 1.5)),
-                                fillColor: const Color(0xFFF8FAFC),
-                                filled: true,
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      // Purpose Dropdown
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Purpose',
-                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                            ),
-                            const SizedBox(height: 6),
-                            AppDropdown<String>(
-                              value: selectedPurpose,
-                              height: 44,
-                              backgroundColor: const Color(0xFFF8FAFC),
-                              borderColor: const Color(0xFFE2E8F0),
-                              items: {
-                                'Complaint',
-                                'Meeting',
-                                'Invitation',
-                                'Greeting',
-                                'Donation',
-                                'Help',
-                                'Other',
-                                ...ref.watch(wardSetupProvider).visitPurposes,
-                                selectedPurpose,
-                              }.map((p) => DropdownMenuItem(value: p, child: Text(p, style: const TextStyle(fontSize: 13)))).toList(),
-                              onChanged: (val) {
-                                if (val != null) {
-                                  setModalState(() => selectedPurpose = val);
-                                }
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // 3. Area & Reference in a Row
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Area
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Area / Address',
-                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                            ),
-                            const SizedBox(height: 6),
-                            TextField(
-                              controller: areaCtrl,
-                              decoration: InputDecoration(
-                                hintText: 'Area or venue',
-                                hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-                                focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: Color(0xFF0284C7), width: 1.5)),
-                                fillColor: const Color(0xFFF8FAFC),
-                                filled: true,
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      // Reference
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Reference (Optional)',
-                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                            ),
-                            const SizedBox(height: 6),
-                            TextField(
-                              controller: referenceCtrl,
-                              decoration: InputDecoration(
-                                hintText: 'Referred by',
-                                hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-                                focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: Color(0xFF0284C7), width: 1.5)),
-                                fillColor: const Color(0xFFF8FAFC),
-                                filled: true,
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  if (isInvitation)
-                    InvitationFieldsSection(
-                      lang: lang,
-                      selectedInvitationType: selectedInvitationType,
-                      onInvitationTypeChanged: (val) =>
-                          setModalState(() => selectedInvitationType = val),
-                      customTypeController: customInvitationTypeCtrl,
-                      eventTitleController: eventTitleCtrl,
-                      eventDateController: eventDateCtrl,
-                      eventTimeController: eventTimeCtrl,
-                    ),
-
-                  if (isInvitation) const SizedBox(height: 16),
-
-                  // 4. Remarks
-                  const Text(
-                    'Notes / Remarks',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155))),
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: remarksCtrl,
-                    maxLines: 3,
-                    decoration: InputDecoration(
-                      hintText: 'Enter visit details or notes...',
-                      hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-                      focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)), borderSide: BorderSide(color: Color(0xFF0284C7), width: 1.5)),
-                      fillColor: const Color(0xFFF8FAFC),
-                      filled: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
