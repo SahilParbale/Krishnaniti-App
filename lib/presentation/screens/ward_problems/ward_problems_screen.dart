@@ -236,7 +236,7 @@ class _WardProblemsScreenState extends ConsumerState<WardProblemsScreen> {
       hidePersonalHelp: true,
     ).then((val) {
       if (val == true) {
-        _fetchComplaints();
+        _fetchComplaints(showLoading: false);
       }
     });
   }
@@ -255,6 +255,7 @@ class _WardProblemsScreenState extends ConsumerState<WardProblemsScreen> {
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: const Color(0xFFF8FAFC),
         drawer: const NagarsevakAppDrawer(currentTabIndex: 0),
         appBar: AppBar(

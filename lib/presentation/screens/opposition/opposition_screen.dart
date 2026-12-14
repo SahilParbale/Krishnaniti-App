@@ -50,8 +50,8 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen> {
     super.dispose();
   }
 
-  Future<void> _loadOppositionData() async {
-    setState(() => _isLoading = true);
+  Future<void> _loadOppositionData({bool showLoading = true}) async {
+    if (showLoading) setState(() => _isLoading = true);
     final repo = ref.read(oppositionRepoProvider);
 
     final members = await repo.getMembers(
@@ -651,7 +651,7 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen> {
                                   if (ctx.mounted) {
                                     Navigator.pop(ctx);
                                   }
-                                  _loadOppositionData();
+                                  _loadOppositionData(showLoading: false);
 
                                   if (mounted) {
                                     messenger.showSnackBar(
@@ -713,7 +713,7 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen> {
               Navigator.pop(ctx);
               final repo = ref.read(oppositionRepoProvider);
               await repo.deleteMember(member.id);
-              _loadOppositionData();
+              _loadOppositionData(showLoading: false);
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
@@ -737,6 +737,7 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen> {
     final lang = ref.watch(appLanguageProvider);
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       backgroundColor: const Color(0xFFF8FAFC),
       drawer: const NagarsevakAppDrawer(),
       appBar: AppBar(

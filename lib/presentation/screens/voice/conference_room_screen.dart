@@ -1326,6 +1326,7 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
     final pastCountStr = AppTranslations.formatDigits(pastMeetings.length, lang);
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       backgroundColor: const Color(0xFFF8FAFC),
       drawer: const NagarsevakAppDrawer(),
       appBar: AppBar(

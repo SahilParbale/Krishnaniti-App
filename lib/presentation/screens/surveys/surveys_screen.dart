@@ -201,7 +201,7 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen> {
       final messenger = ScaffoldMessenger.of(context);
       final repo = ref.read(surveysRepoProvider);
       await repo.deleteSurvey(survey.id);
-      _loadSurveys();
+      _loadSurveys(showLoading: false);
       messenger.showSnackBar(
         SnackBar(
           content: Text(
@@ -392,6 +392,7 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen> {
 
     return Scaffold(
       key: _scaffoldKey,
+      resizeToAvoidBottomInset: false,
       drawer: const NagarsevakAppDrawer(),
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
@@ -518,7 +519,7 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen> {
       builder: (ctx) => CreateSurveyBottomSheet(surveyToEdit: surveyToEdit),
     );
     if (res == true) {
-      _loadSurveys();
+      _loadSurveys(showLoading: false);
     }
   }
 

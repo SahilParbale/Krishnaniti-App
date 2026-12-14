@@ -50,8 +50,8 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
     super.dispose();
   }
 
-  Future<void> _loadEvents() async {
-    setState(() => _isLoading = true);
+  Future<void> _loadEvents({bool showLoading = true}) async {
+    if (showLoading) setState(() => _isLoading = true);
     final repo = ref.read(eventsRepoProvider);
     final events = await repo.getEvents();
     if (mounted) {
@@ -651,7 +651,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                                       Navigator.pop(ctx);
                                     }
                                     if (mounted) {
-                                      await _loadEvents();
+                                      await _loadEvents(showLoading: false);
                                       if (!mounted) return;
                                       ScaffoldMessenger.of(context).showSnackBar(
                                         SnackBar(
@@ -733,6 +733,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
         statusBarIconBrightness: Brightness.light,
       ),
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: const Color(0xFFF8FAFC),
         drawer: const NagarsevakAppDrawer(),
         appBar: AppBar(

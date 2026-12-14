@@ -455,6 +455,7 @@ class _WardMapScreenState extends ConsumerState<WardMapScreen> {
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: const Color(0xFFF8FAFC),
         drawer: const NagarsevakAppDrawer(currentTabIndex: 0),
         appBar: AppBar(

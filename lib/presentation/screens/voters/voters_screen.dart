@@ -1268,7 +1268,7 @@ class _VotersScreenState extends ConsumerState<VotersScreen> {
 
                                         if (ctx.mounted) Navigator.pop(ctx);
                                         if (!mounted) return;
-                                        await _loadVoters();
+                                        await _loadVoters(showLoading: false);
 
                                         messenger.showSnackBar(
                                           SnackBar(
@@ -1322,6 +1322,7 @@ class _VotersScreenState extends ConsumerState<VotersScreen> {
 
     return Scaffold(
       key: _scaffoldKey,
+      resizeToAvoidBottomInset: false,
       drawer: const NagarsevakAppDrawer(),
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(

@@ -846,6 +846,7 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: const Color(0xFFF8FAFC),
         drawer: NagarsevakAppDrawer(
           currentTabIndex: 1,
@@ -1216,7 +1217,7 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
                                     initialTab: _activeTab,
                                   );
                                   if (created == true) {
-                                    _fetchComplaints();
+                                    _fetchComplaints(showLoading: false);
                                   }
                                 },
                                 icon: const Icon(Icons.add_rounded, size: 18),
@@ -1340,7 +1341,7 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
               initialTab: _activeTab,
             );
             if (created == true) {
-              _fetchComplaints();
+              _fetchComplaints(showLoading: false);
             }
           },
           backgroundColor: const Color(0xFF0284C7),

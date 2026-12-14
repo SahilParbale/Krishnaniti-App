@@ -53,8 +53,8 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen> {
     super.dispose();
   }
 
-  Future<void> _loadMembers() async {
-    setState(() => _isLoading = true);
+  Future<void> _loadMembers({bool showLoading = true}) async {
+    if (showLoading) setState(() => _isLoading = true);
     final repo = ref.read(sadasyaRepoProvider);
 
     final members = await repo.getSadasyas();
@@ -157,6 +157,7 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen> {
 
     return Scaffold(
       key: _scaffoldKey,
+      resizeToAvoidBottomInset: false,
       drawer: const NagarsevakAppDrawer(),
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: _buildAppBar(lang),
@@ -1138,7 +1139,7 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen> {
             Navigator.pop(context);
             final repo = ref.read(sadasyaRepoProvider);
             await repo.deleteSadasya(member.id);
-            await _loadMembers();
+            await _loadMembers(showLoading: false);
             final translatedName = await DynamicTranslationService.translateOrRaw(
               member.displayNameFor(lang),
               lang,
@@ -1212,7 +1213,7 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen> {
       backgroundColor: Colors.transparent,
       builder: (ctx) => _AddSadasyaModal(
         onMemberAdded: () async {
-          await _loadMembers();
+          await _loadMembers(showLoading: false);
         },
       ),
     );
@@ -1570,7 +1571,7 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen> {
                                   final repo = ref.read(sadasyaRepoProvider);
                                   await repo.updateSadasya(updated);
                                   if (ctx.mounted) Navigator.pop(ctx);
-                                  await _loadMembers();
+                                  await _loadMembers(showLoading: false);
 
                                   if (!mounted) return;
                                   messenger.showSnackBar(
@@ -1668,7 +1669,7 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen> {
               Navigator.pop(ctx);
               final repo = ref.read(sadasyaRepoProvider);
               await repo.deleteSadasya(member.id);
-              await _loadMembers();
+              await _loadMembers(showLoading: false);
               final tName = await DynamicTranslationService.translateOrRaw(
                 member.displayNameFor(lang),
                 lang,

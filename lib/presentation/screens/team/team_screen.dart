@@ -1086,7 +1086,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
 
                                         if (ctx.mounted) Navigator.pop(ctx);
                                         if (!mounted) return;
-                                        _loadTeam();
+                                        _loadTeam(showLoading: false);
 
                                         messenger.showSnackBar(
                                           SnackBar(
@@ -1128,6 +1128,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
 
     return Scaffold(
       key: _scaffoldKey,
+      resizeToAvoidBottomInset: false,
       drawer: const NagarsevakAppDrawer(),
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(

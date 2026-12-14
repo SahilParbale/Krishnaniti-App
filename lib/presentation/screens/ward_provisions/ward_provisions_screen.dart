@@ -39,8 +39,8 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen> {
     _loadProvisions();
   }
 
-  Future<void> _loadProvisions() async {
-    setState(() => _loading = true);
+  Future<void> _loadProvisions({bool showLoading = true}) async {
+    if (showLoading) setState(() => _loading = true);
     try {
       final repo = ref.read(wardProvisionsRepoProvider);
       final data = await repo.getProvisions(year: _year);
@@ -513,7 +513,7 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen> {
                                       final repo = ref.read(wardProvisionsRepoProvider);
                                       await repo.addProvision(newProv);
                                       if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                                      await _loadProvisions();
+                                      await _loadProvisions(showLoading: false);
                                       if (mounted) {
                                         ScaffoldMessenger.of(context).showSnackBar(
                                           SnackBar(
@@ -778,7 +778,7 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen> {
 
                               final repo = ref.read(wardProvisionsRepoProvider);
                               await repo.updateProvision(updated);
-                              await _loadProvisions();
+                              await _loadProvisions(showLoading: false);
 
                               if (sheetCtx.mounted) Navigator.pop(sheetCtx);
                               if (mounted) {
@@ -859,7 +859,7 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen> {
                 Navigator.pop(dCtx);
                 final repo = ref.read(wardProvisionsRepoProvider);
                 await repo.deleteProvision(item.id);
-                await _loadProvisions();
+                await _loadProvisions(showLoading: false);
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
@@ -907,6 +907,7 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen> {
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: const Color(0xFFF8FAFC),
         drawer: const NagarsevakAppDrawer(currentTabIndex: 0),
         appBar: AppBar(

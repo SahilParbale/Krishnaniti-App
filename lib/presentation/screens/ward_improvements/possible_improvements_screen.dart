@@ -574,7 +574,7 @@ class _PossibleImprovementsScreenState extends ConsumerState<PossibleImprovement
                                       final repo = ref.read(improvementsRepoProvider);
                                       await repo.addImprovement(newImp);
                                       if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                                      await _fetchData();
+                                      await _fetchData(showLoading: false);
                                       if (mounted) {
                                         ScaffoldMessenger.of(context).showSnackBar(
                                           SnackBar(
@@ -631,6 +631,7 @@ class _PossibleImprovementsScreenState extends ConsumerState<PossibleImprovement
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: const Color(0xFFF8FAFC),
         drawer: const NagarsevakAppDrawer(currentTabIndex: 0),
         appBar: AppBar(

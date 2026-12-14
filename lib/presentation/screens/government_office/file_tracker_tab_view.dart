@@ -64,8 +64,8 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
     super.dispose();
   }
 
-  Future<void> _fetchTrackers() async {
-    setState(() => _isLoading = true);
+  Future<void> _fetchTrackers({bool showLoading = true}) async {
+    if (showLoading) setState(() => _isLoading = true);
     try {
       final repo = ref.read(fileTrackerRepoProvider);
       final list = await repo.getFileTrackers(
@@ -488,7 +488,7 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
 
                         if (mounted) {
                           Navigator.pop(bottomCtx);
-                          _fetchTrackers();
+                          _fetchTrackers(showLoading: false);
                         }
                       },
                       style: ElevatedButton.styleFrom(
@@ -877,7 +877,7 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
                             await repo.deleteFileTracker(fullItem.id);
                             if (mounted) {
                               Navigator.pop(sheetCtx);
-                              _fetchTrackers();
+                              _fetchTrackers(showLoading: false);
                             }
                           }
                         },
@@ -1083,7 +1083,7 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
                       controller: _searchCtrl,
                       onChanged: (_) {
                         setState(() => _displayedLimit = 20);
-                        _fetchTrackers();
+                        _fetchTrackers(showLoading: false);
                       },
                       decoration: InputDecoration(
                         hintText: AppTranslations.pick(

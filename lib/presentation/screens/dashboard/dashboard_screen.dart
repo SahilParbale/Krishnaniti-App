@@ -172,7 +172,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
               column: 'tenant_id',
               value: tenantId,
             ),
-            callback: (payload) => _loadDashboardData(),
+            callback: (payload) => _loadDashboardData(showLoading: false),
           )
           .onPostgresChanges(
             event: PostgresChangeEvent.all,
@@ -183,15 +183,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
               column: 'tenant_id',
               value: tenantId,
             ),
-            callback: (payload) => _loadDashboardData(),
+            callback: (payload) => _loadDashboardData(showLoading: false),
           )
           .subscribe();
     } catch (_) {}
   }
 
-  Future<void> _loadDashboardData() async {
+  Future<void> _loadDashboardData({bool showLoading = true}) async {
     if (!mounted) return;
-    setState(() => _isLoading = true);
+    if (showLoading) setState(() => _isLoading = true);
     try {
       final cRepo = ref.read(complaintsRepoProvider);
       final vRepo = ref.read(votersRepoProvider);
@@ -654,7 +654,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                               onPressed: () async {
                                 final created = await NewComplaintBottomSheet.show(context);
                                 if (created == true && mounted) {
-                                  _loadDashboardData();
+                                  _loadDashboardData(showLoading: false);
                                 }
                               },
                               icon: const Icon(Icons.add_rounded, size: 15),

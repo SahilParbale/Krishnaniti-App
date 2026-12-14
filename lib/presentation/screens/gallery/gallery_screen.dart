@@ -51,8 +51,8 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     super.dispose();
   }
 
-  Future<void> _loadGallery() async {
-    setState(() => _isLoading = true);
+  Future<void> _loadGallery({bool showLoading = true}) async {
+    if (showLoading) setState(() => _isLoading = true);
     final repo = ref.read(galleryRepoProvider);
     final items = await repo.getGalleryItems();
     if (mounted) {
@@ -462,7 +462,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                                           Navigator.pop(ctx);
                                         }
                                         if (mounted) {
-                                          await _loadGallery();
+                                          await _loadGallery(showLoading: false);
                                           if (!mounted) return;
                                           ScaffoldMessenger.of(context).showSnackBar(
                                             SnackBar(
@@ -543,6 +543,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
         statusBarIconBrightness: Brightness.light,
       ),
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: const Color(0xFFF8FAFC),
         drawer: const NagarsevakAppDrawer(),
         appBar: AppBar(

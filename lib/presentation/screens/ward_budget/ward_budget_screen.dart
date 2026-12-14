@@ -51,8 +51,8 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen> {
     super.dispose();
   }
 
-  Future<void> _loadData() async {
-    setState(() => _isLoading = true);
+  Future<void> _loadData({bool showLoading = true}) async {
+    if (showLoading) setState(() => _isLoading = true);
     final repo = ref.read(wardBudgetRepoProvider);
     final items = await repo.getBudgets(
       year: _selectedYear != 'All' ? _selectedYear : null,
@@ -336,7 +336,7 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen> {
                                       final repo = ref.read(wardBudgetRepoProvider);
                                       await repo.addBudget(newBudget);
                                       if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                                      await _loadData();
+                                      await _loadData(showLoading: false);
                                       if (mounted) {
                                         ScaffoldMessenger.of(context).showSnackBar(
                                           SnackBar(
@@ -539,7 +539,7 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen> {
                                       final repo = ref.read(wardBudgetRepoProvider);
                                       await repo.updateUtilization(item.id, newUtil);
                                       if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                                      await _loadData();
+                                      await _loadData(showLoading: false);
                                       if (mounted) {
                                         ScaffoldMessenger.of(context).showSnackBar(
                                           SnackBar(
@@ -627,7 +627,7 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen> {
               Navigator.pop(ctx);
               final repo = ref.read(wardBudgetRepoProvider);
               await repo.deleteBudget(item.id);
-              await _loadData();
+              await _loadData(showLoading: false);
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
@@ -664,6 +664,7 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen> {
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: const Color(0xFFF8FAFC),
         drawer: const NagarsevakAppDrawer(currentTabIndex: 0),
         appBar: AppBar(
@@ -1118,7 +1119,7 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen> {
               context,
               MaterialPageRoute(builder: (_) => WardBudgetDetailScreen(budget: item)),
             );
-            if (res == true) _loadData();
+            if (res == true) _loadData(showLoading: false);
           },
           borderRadius: BorderRadius.circular(16),
           child: Container(
@@ -1276,7 +1277,7 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen> {
                               context,
                               MaterialPageRoute(builder: (_) => WardBudgetDetailScreen(budget: item)),
                             );
-                            if (res == true) _loadData();
+                            if (res == true) _loadData(showLoading: false);
                           },
                           child: Row(
                             children: [
@@ -1421,7 +1422,7 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen> {
                               context,
                               MaterialPageRoute(builder: (_) => WardBudgetDetailScreen(budget: item)),
                             );
-                            if (res == true) _loadData();
+                            if (res == true) _loadData(showLoading: false);
                           },
                         ),
                       ],

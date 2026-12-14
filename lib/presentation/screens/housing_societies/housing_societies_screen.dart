@@ -880,6 +880,7 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
     final lang = ref.watch(appLanguageProvider);
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       backgroundColor: const Color(0xFFF8FAFC),
       drawer: const NagarsevakAppDrawer(),
       appBar: AppBar(

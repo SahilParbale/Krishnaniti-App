@@ -79,6 +79,7 @@ class _ModuleDetailScreenState extends State<ModuleDetailScreen> {
             statusBarBrightness: Brightness.dark,
           ),
           child: Scaffold(
+            resizeToAvoidBottomInset: false,
             backgroundColor: const Color(0xFFF8FAFC),
             appBar: AppBar(
               backgroundColor: const Color(0xFF0284C7),

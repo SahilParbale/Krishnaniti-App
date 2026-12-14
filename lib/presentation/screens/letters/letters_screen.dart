@@ -314,7 +314,7 @@ class _LettersScreenState extends ConsumerState<LettersScreen>
   Future<void> _openCreateLetterModal() async {
     final result = await NewLetterBottomSheet.show(context, initialTab: 'outgoing');
     if (result == true && mounted) {
-      _fetchLetters();
+      _fetchLetters(showLoading: false);
     }
   }
 
@@ -322,7 +322,7 @@ class _LettersScreenState extends ConsumerState<LettersScreen>
   Future<void> _openUploadIncomingModal() async {
     final result = await NewLetterBottomSheet.show(context, initialTab: 'incoming');
     if (result == true && mounted) {
-      _fetchLetters();
+      _fetchLetters(showLoading: false);
     }
   }
 
@@ -341,6 +341,7 @@ class _LettersScreenState extends ConsumerState<LettersScreen>
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: const Color(0xFFF8FAFC),
         drawer: NagarsevakAppDrawer(
           currentTabIndex: 2,
