@@ -67,8 +67,8 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
     super.dispose();
   }
 
-  Future<void> _fetchTasks() async {
-    setState(() => _isLoading = true);
+  Future<void> _fetchTasks({bool showLoading = true}) async {
+    if (showLoading) setState(() => _isLoading = true);
     try {
       final repo = ref.read(diaryTasksRepoProvider);
       final list = await repo.getTasks();
@@ -736,7 +736,7 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
                               try {
                                 final repo = ref.read(diaryTasksRepoProvider);
                                 await repo.addTask(newTask);
-                                await _fetchTasks();
+                                await _fetchTasks(showLoading: false);
                                 if (mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
@@ -753,7 +753,7 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
                                   );
                                 }
                               } catch (e) {
-                                await _fetchTasks();
+                                await _fetchTasks(showLoading: false);
                                 if (mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
@@ -808,6 +808,7 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: const Color(0xFFF8FAFC),
         drawer: const NagarsevakAppDrawer(
           currentTabIndex: 0,

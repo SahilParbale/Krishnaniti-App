@@ -58,8 +58,8 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
     super.dispose();
   }
 
-  Future<void> _loadData() async {
-    setState(() => _isLoading = true);
+  Future<void> _loadData({bool showLoading = true}) async {
+    if (showLoading) setState(() => _isLoading = true);
     final repo = ref.read(karyakartaWorkRepoProvider);
 
     try {
@@ -128,7 +128,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
           duration: const Duration(seconds: 2),
         ),
       );
-      _loadData();
+      _loadData(showLoading: false);
     }
   }
 
@@ -151,7 +151,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
           duration: const Duration(seconds: 2),
         ),
       );
-      _loadData();
+      _loadData(showLoading: false);
     }
   }
 
@@ -178,7 +178,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
           duration: const Duration(seconds: 2),
         ),
       );
-      _loadData();
+      _loadData(showLoading: false);
     }
   }
 
@@ -201,7 +201,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
           duration: const Duration(seconds: 2),
         ),
       );
-      _loadData();
+      _loadData(showLoading: false);
     }
   }
 
@@ -213,7 +213,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
       builder: (ctx) => _QuickTaskAssignmentSheet(
         staff: staff,
         onTaskAssigned: () {
-          _loadData();
+          _loadData(showLoading: false);
         },
       ),
     );
@@ -717,7 +717,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
               onChanged: (val) {
                 _searchQuery = AppTranslations.normalizeAsciiDigits(val);
                 setState(() => _displayedLimit = 20);
-                _loadData();
+                _loadData(showLoading: false);
               },
               style: const TextStyle(fontSize: 13),
               decoration: InputDecoration(
@@ -736,7 +736,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
                           _searchController.clear();
                           _searchQuery = '';
                           setState(() => _displayedLimit = 20);
-                          _loadData();
+                          _loadData(showLoading: false);
                         },
                       )
                     : null,
@@ -773,7 +773,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
                   _selectedArea = val;
                   _displayedLimit = 20;
                 });
-                _loadData();
+                _loadData(showLoading: false);
               }
             },
           ),

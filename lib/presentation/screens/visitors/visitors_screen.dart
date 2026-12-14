@@ -57,8 +57,8 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
     super.dispose();
   }
 
-  Future<void> _fetchVisitors() async {
-    setState(() => _isLoading = true);
+  Future<void> _fetchVisitors({bool showLoading = true}) async {
+    if (showLoading) setState(() => _isLoading = true);
     try {
       final repo = ref.read(visitorsRepoProvider);
       final list = await repo.getVisitors();
@@ -888,6 +888,7 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: const Color(0xFFF8FAFC),
         drawer: const NagarsevakAppDrawer(
           currentTabIndex: 0,
@@ -1477,7 +1478,7 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
             MaterialPageRoute(
               builder: (_) => VisitorDetailScreen(
                 visitor: visitor,
-                onVisitorUpdated: _fetchVisitors,
+                onVisitorUpdated: () => _fetchVisitors(showLoading: false),
               ),
             ),
           );

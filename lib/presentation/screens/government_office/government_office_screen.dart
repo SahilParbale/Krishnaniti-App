@@ -55,8 +55,8 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
     super.dispose();
   }
 
-  Future<void> _loadData() async {
-    setState(() => _isLoading = true);
+  Future<void> _loadData({bool showLoading = true}) async {
+    if (showLoading) setState(() => _isLoading = true);
     try {
       final officeRepo = ref.read(governmentOfficeRepoProvider);
       final teamRepo = ref.read(teamRepoProvider);
@@ -494,7 +494,7 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
 
                                           final repo = ref.read(governmentOfficeRepoProvider);
                                           await repo.addOffice(newOffice);
-                                          await _loadData();
+                                          await _loadData(showLoading: false);
 
                                           if (sheetCtx.mounted) Navigator.pop(sheetCtx);
                                           if (mounted) {
@@ -815,7 +815,7 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
                                             );
                                           }
 
-                                          await _loadData();
+                                          await _loadData(showLoading: false);
 
                                           if (sheetCtx.mounted) Navigator.pop(sheetCtx);
                                           if (mounted) {
@@ -944,7 +944,7 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
               Navigator.pop(ctx);
               final repo = ref.read(governmentOfficeRepoProvider);
               await repo.deleteOffice(item.id);
-              await _loadData();
+              await _loadData(showLoading: false);
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
@@ -1027,7 +1027,7 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
               Navigator.pop(ctx);
               final teamRepo = ref.read(teamRepoProvider);
               await teamRepo.deleteTeamMember(member.id);
-              await _loadData();
+              await _loadData(showLoading: false);
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
@@ -1069,6 +1069,7 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: const Color(0xFFF8FAFC),
         drawer: const NagarsevakAppDrawer(currentTabIndex: 0),
         appBar: AppBar(
@@ -1689,7 +1690,7 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
                           context,
                           MaterialPageRoute(builder: (_) => GovernmentOfficeDetailScreen(office: item)),
                         );
-                        if (res == true) _loadData();
+                        if (res == true) _loadData(showLoading: false);
                       },
                       borderRadius: BorderRadius.circular(8),
                       child: Container(
@@ -2046,7 +2047,7 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
                               context,
                               MaterialPageRoute(builder: (_) => GovernmentOfficeDetailScreen(office: item)),
                             );
-                            if (res == true) _loadData();
+                            if (res == true) _loadData(showLoading: false);
                           },
                         ),
                       ],

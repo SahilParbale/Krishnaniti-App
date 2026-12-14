@@ -132,8 +132,8 @@ class _SocialOrganizationsScreenState extends ConsumerState<SocialOrganizationsS
         : evt.description.trim();
   }
 
-  Future<void> _loadOrganizations() async {
-    setState(() => _isLoading = true);
+  Future<void> _loadOrganizations({bool showLoading = true}) async {
+    if (showLoading) setState(() => _isLoading = true);
     final repo = ref.read(socialOrgRepoProvider);
 
     final orgs = await repo.getOrganizations(
@@ -1077,7 +1077,7 @@ class _SocialOrganizationsScreenState extends ConsumerState<SocialOrganizationsS
 
                                       if (ctx.mounted) Navigator.pop(ctx);
                                       if (!mounted) return;
-                                      _loadOrganizations();
+                                      _loadOrganizations(showLoading: false);
 
                                       messenger.showSnackBar(
                                         SnackBar(
@@ -1175,7 +1175,7 @@ class _SocialOrganizationsScreenState extends ConsumerState<SocialOrganizationsS
               Navigator.pop(ctx);
               final repo = ref.read(socialOrgRepoProvider);
               await repo.deleteOrganization(org.id);
-              _loadOrganizations();
+              _loadOrganizations(showLoading: false);
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
@@ -1206,6 +1206,7 @@ class _SocialOrganizationsScreenState extends ConsumerState<SocialOrganizationsS
     final totalFmt = AppTranslations.formatDigits(_stats['total'] ?? 0, lang);
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       backgroundColor: const Color(0xFFF8FAFC),
       drawer: const NagarsevakAppDrawer(),
       appBar: AppBar(

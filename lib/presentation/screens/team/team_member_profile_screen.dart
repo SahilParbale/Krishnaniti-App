@@ -456,6 +456,7 @@ class _TeamMemberProfileScreenState extends ConsumerState<TeamMemberProfileScree
     final pendingTasks = _tasks.where((t) => t.status != 'Completed' && t.status != 'Resolved').length;
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         backgroundColor: const Color(0xFF0284C7),

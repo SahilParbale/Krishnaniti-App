@@ -463,6 +463,7 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
         children: [
           Scaffold(
             key: _mainScaffoldKey,
+            resizeToAvoidBottomInset: false,
             backgroundColor: const Color(0xFFF8FAFC),
             extendBody: false,
             drawer: NagarsevakAppDrawer(

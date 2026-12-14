@@ -60,8 +60,8 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen> with Single
     super.dispose();
   }
 
-  Future<void> _loadApplications() async {
-    setState(() => _isLoading = true);
+  Future<void> _loadApplications({bool showLoading = true}) async {
+    if (showLoading) setState(() => _isLoading = true);
     final repo = ref.read(voterApplicationsRepoProvider);
 
     final apps = await repo.getApplications(
@@ -727,7 +727,7 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen> with Single
                                           Navigator.pop(ctx);
                                         }
                                         if (!mounted) return;
-                                        _loadApplications();
+                                        _loadApplications(showLoading: false);
 
                                         messenger.showSnackBar(
                                           SnackBar(
@@ -835,7 +835,7 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen> with Single
               try {
                 await repo.deleteApplication(app.id);
                 if (!mounted) return;
-                _loadApplications();
+                _loadApplications(showLoading: false);
                 messenger.showSnackBar(
                   SnackBar(
                     content: Text(
@@ -870,6 +870,7 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen> with Single
     final lang = ref.watch(appLanguageProvider);
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       backgroundColor: const Color(0xFFF8FAFC),
       drawer: const NagarsevakAppDrawer(),
       appBar: AppBar(

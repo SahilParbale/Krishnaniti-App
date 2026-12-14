@@ -64,8 +64,8 @@ class _NewspaperClippingsScreenState
     super.dispose();
   }
 
-  Future<void> _loadData() async {
-    setState(() => _isLoading = true);
+  Future<void> _loadData({bool showLoading = true}) async {
+    if (showLoading) setState(() => _isLoading = true);
     final repo = ref.read(newspaperClippingsRepoProvider);
     final items = await repo.getClippings();
     if (mounted) {
@@ -651,7 +651,7 @@ class _NewspaperClippingsScreenState
                                           if (modalCtx.mounted) {
                                             Navigator.pop(modalCtx);
                                           }
-                                          await _loadData();
+                                          await _loadData(showLoading: false);
 
                                           if (mounted) {
                                             ScaffoldMessenger.of(context).showSnackBar(
@@ -713,6 +713,7 @@ class _NewspaperClippingsScreenState
         statusBarBrightness: Brightness.dark,
       ),
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: const Color(0xFFF8FAFC),
         appBar: AppBar(
           backgroundColor: const Color(0xFF0284C7),

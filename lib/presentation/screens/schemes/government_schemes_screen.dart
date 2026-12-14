@@ -141,8 +141,8 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
     super.dispose();
   }
 
-  Future<void> _loadData() async {
-    setState(() => _isLoading = true);
+  Future<void> _loadData({bool showLoading = true}) async {
+    if (showLoading) setState(() => _isLoading = true);
     try {
       final repo = ref.read(schemesRepoProvider);
       final schemesFuture = repo.getSchemes();
@@ -928,7 +928,7 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                                     rejectionReason: reasonCtrl.text.trim().isNotEmpty ? reasonCtrl.text.trim() : null,
                                     notes: notesCtrl.text.trim().isNotEmpty ? notesCtrl.text.trim() : null,
                                   );
-                              _loadData();
+                              _loadData(showLoading: false);
                               if (mounted) {
                                 final localizedSt = AppTranslations.getStatus(currentStatus, lang);
                                 ScaffoldMessenger.of(context).showSnackBar(
@@ -986,7 +986,7 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
             onPressed: () async {
               Navigator.pop(dlgCtx);
               await ref.read(schemesRepoProvider).deleteApplication(id);
-              _loadData();
+              _loadData(showLoading: false);
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text(AppTranslations.pick(lang, en: 'Application removed.', mr: 'अर्ज हटवला.', hi: 'आवेदन हटाया गया।'))),
@@ -1015,6 +1015,7 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: const Color(0xFFF8FAFC),
         drawer: const NagarsevakAppDrawer(currentTabIndex: 0),
         appBar: AppBar(
@@ -1684,7 +1685,7 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                                               backgroundColor: const Color(0xFF16A34A),
                                             ),
                                           );
-                                          _loadData();
+                                          _loadData(showLoading: false);
                                         },
                                       ),
                                     );

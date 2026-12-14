@@ -617,7 +617,7 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen> {
                                           final repo = ref.read(workHistoryRepoProvider);
                                           await repo.addWork(newWork);
                                           if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                                          await _fetchData();
+                                          await _fetchData(showLoading: false);
                                           if (mounted) {
                                             ScaffoldMessenger.of(context).showSnackBar(
                                               SnackBar(
@@ -671,6 +671,7 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen> {
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: const Color(0xFFF8FAFC),
         drawer: const NagarsevakAppDrawer(currentTabIndex: 0),
         appBar: AppBar(

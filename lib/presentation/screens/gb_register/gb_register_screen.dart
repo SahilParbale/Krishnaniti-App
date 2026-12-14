@@ -59,8 +59,8 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen> {
     super.dispose();
   }
 
-  Future<void> _loadData() async {
-    setState(() => _isLoading = true);
+  Future<void> _loadData({bool showLoading = true}) async {
+    if (showLoading) setState(() => _isLoading = true);
     final repo = ref.read(gbRegisterRepoProvider);
     final items = await repo.getEntries();
     if (mounted) {
@@ -640,7 +640,7 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen> {
                                         final repo = ref.read(gbRegisterRepoProvider);
                                         await repo.addEntry(newEntry);
                                         if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                                        await _loadData();
+                                        await _loadData(showLoading: false);
                                         if (mounted) {
                                           ScaffoldMessenger.of(context).showSnackBar(
                                             SnackBar(
@@ -752,7 +752,7 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen> {
               Navigator.pop(ctx);
               final repo = ref.read(gbRegisterRepoProvider);
               await repo.deleteEntry(item.id);
-              await _loadData();
+              await _loadData(showLoading: false);
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
@@ -792,6 +792,7 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen> {
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: const Color(0xFFF8FAFC),
         drawer: const NagarsevakAppDrawer(currentTabIndex: 0),
         appBar: AppBar(
@@ -1230,7 +1231,7 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen> {
               context,
               MaterialPageRoute(builder: (_) => GbRegisterDetailScreen(entry: item)),
             );
-            if (res == true) _loadData();
+            if (res == true) _loadData(showLoading: false);
           },
           borderRadius: BorderRadius.circular(16),
           child: Container(
@@ -1431,7 +1432,7 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen> {
                           context,
                           MaterialPageRoute(builder: (_) => GbRegisterDetailScreen(entry: item)),
                         );
-                        if (res == true) _loadData();
+                        if (res == true) _loadData(showLoading: false);
                       },
                       child: Row(
                         children: [
@@ -1568,7 +1569,7 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen> {
                           context,
                           MaterialPageRoute(builder: (_) => GbRegisterDetailScreen(entry: item)),
                         );
-                        if (res == true) _loadData();
+                        if (res == true) _loadData(showLoading: false);
                       },
                     ),
                   ),
