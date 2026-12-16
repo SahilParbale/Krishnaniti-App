@@ -125,8 +125,12 @@ class PsdEditorNotifier extends Notifier<PsdEditorState> {
   }
 
   Future<void> restoreSavedWorkspace(String expectedTenant) async {
+    final activeTenantRaw = ref.read(tenantProvider).tenant?.id ??
+        ref.read(currentUserProvider)?.tenantId ??
+        SupabaseService.instance.activeTenantId ??
+        expectedTenant;
     final restored =
-        await PsdParserService.loadTenantWorkspace(expectedTenant);
+        await PsdParserService.loadTenantWorkspace(activeTenantRaw);
     if (!ref.mounted) return;
     if (restored == null) return;
     if (state.tenantId != expectedTenant) return;
@@ -147,6 +151,10 @@ class PsdEditorNotifier extends Notifier<PsdEditorState> {
     final doc = state.document;
     if (doc == null) return;
     final snapshotTenant = state.tenantId;
+    final rawTenant = ref.read(tenantProvider).tenant?.id ??
+        ref.read(currentUserProvider)?.tenantId ??
+        SupabaseService.instance.activeTenantId ??
+        snapshotTenant;
     final snapshotLayers = state.layers;
     final snapshotTool = state.activeTool;
     final snapshotScale = state.scale;
@@ -154,7 +162,7 @@ class PsdEditorNotifier extends Notifier<PsdEditorState> {
     _persistTimer?.cancel();
     _persistTimer = Timer(const Duration(milliseconds: 350), () async {
       await PsdParserService.saveTenantWorkspace(
-        snapshotTenant,
+        rawTenant,
         document: doc,
         layers: snapshotLayers,
         activeTool: snapshotTool,

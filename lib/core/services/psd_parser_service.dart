@@ -455,7 +455,22 @@ class PsdParserService {
           if (!assetFile.existsSync()) {
             await assetFile.writeAsBytes(layer.imageBytes!, flush: true);
           }
-          effectiveLayer = layer.copyWith(assetId: assetId);
+
+          var storagePath = layer.storagePath;
+          if ((storagePath == null || storagePath.isEmpty) &&
+              baseDirOverride == null &&
+              safeTenant != 'default') {
+            storagePath = await uploadLayerAssetToCloud(
+              tenantId: tenantId,
+              pngBytes: layer.imageBytes!,
+              assetId: assetId,
+            );
+          }
+
+          effectiveLayer = layer.copyWith(
+            assetId: assetId,
+            storagePath: storagePath,
+          );
         }
         normalizedLayers.add(effectiveLayer);
       }
@@ -470,8 +485,10 @@ class PsdParserService {
         fileName: document.fileName,
       );
 
+      final updatedAt = DateTime.now().toUtc().toIso8601String();
       final payload = {
         'tenantId': safeTenant,
+        'updatedAt': updatedAt,
         'activeTool': activeTool.name,
         'scale': scale,
         'document': scopedMeta.toJson(),
@@ -482,11 +499,52 @@ class PsdParserService {
         '${tenantDir.path}${Platform.pathSeparator}workspace.json',
       );
       await manifestFile.writeAsString(jsonEncode(payload), flush: true);
+
+      // Sync compact layer manifest to Supabase `tenants.config['psd_editor']`
+      // so Desktop, Mobile, and Web stay synchronized per tenant.
+      if (baseDirOverride == null &&
+          safeTenant != 'default' &&
+          SupabaseService.instance.client.auth.currentSession != null) {
+        await _syncWorkspaceManifestRemote(
+          rawTenantId: tenantId,
+          payload: {
+            'tenantId': tenantId,
+            'updatedAt': updatedAt,
+            'activeTool': activeTool.name,
+            'scale': scale,
+            'document': scopedMeta.toJson(),
+            'layers': normalizedLayers.map((l) => l.toJson()).toList(),
+          },
+        );
+      }
     } catch (_) {}
   }
 
-  /// Restores ONLY the given [tenantId]'s isolated layer workspace, returning `null`
-  /// if no saved workspace exists for this tenant.
+  static Future<void> _syncWorkspaceManifestRemote({
+    required String rawTenantId,
+    required Map<String, dynamic>? payload,
+  }) async {
+    try {
+      final client = SupabaseService.instance.client;
+      if (client.auth.currentSession == null) return;
+      final existing = await client
+          .from('tenants')
+          .select('config')
+          .eq('id', rawTenantId)
+          .maybeSingle();
+      final currentConfig = existing?['config'] is Map
+          ? Map<String, dynamic>.from(existing!['config'] as Map)
+          : <String, dynamic>{};
+      currentConfig['psd_editor'] = payload;
+      currentConfig['updated_at'] = DateTime.now().toUtc().toIso8601String();
+      await client
+          .from('tenants')
+          .update({'config': currentConfig}).eq('id', rawTenantId);
+    } catch (_) {}
+  }
+
+  /// Restores ONLY the given [tenantId]'s isolated layer workspace, checking both
+  /// local per-tenant storage and remote Supabase `tenants.config['psd_editor']`.
   static Future<RestoredPsdWorkspace?> loadTenantWorkspace(
     String tenantId, {
     Directory? baseDirOverride,
@@ -498,35 +556,64 @@ class PsdParserService {
         safeTenant,
         baseDirOverride: baseDirOverride,
       );
+      final layersDir =
+          Directory('${tenantDir.path}${Platform.pathSeparator}layers');
       final manifestFile = File(
         '${tenantDir.path}${Platform.pathSeparator}workspace.json',
       );
-      if (!manifestFile.existsSync()) return null;
 
-      final rawJson = jsonDecode(await manifestFile.readAsString());
-      if (rawJson is! Map) return null;
-      final map = Map<String, dynamic>.from(rawJson);
-
-      // Strict tenant isolation guard: never load another tenant's manifest.
-      if (sanitizeTenantKey(map['tenantId']?.toString()) != safeTenant) {
-        return null;
+      Map<String, dynamic>? chosen;
+      if (manifestFile.existsSync()) {
+        final rawJson = jsonDecode(await manifestFile.readAsString());
+        if (rawJson is Map &&
+            sanitizeTenantKey(rawJson['tenantId']?.toString()) == safeTenant) {
+          chosen = Map<String, dynamic>.from(rawJson);
+        }
       }
 
-      final docRaw = map['document'];
+      if (baseDirOverride == null &&
+          safeTenant != 'default' &&
+          SupabaseService.instance.client.auth.currentSession != null) {
+        try {
+          final res = await SupabaseService.instance.client
+              .from('tenants')
+              .select('config')
+              .eq('id', tenantId)
+              .maybeSingle();
+          final cfg = res?['config'];
+          if (cfg is Map && cfg['psd_editor'] is Map) {
+            final remote = Map<String, dynamic>.from(cfg['psd_editor'] as Map);
+            if (sanitizeTenantKey(remote['tenantId']?.toString()) == safeTenant) {
+              final remoteDt =
+                  DateTime.tryParse(remote['updatedAt']?.toString() ?? '');
+              final localDt =
+                  DateTime.tryParse(chosen?['updatedAt']?.toString() ?? '');
+              if (chosen == null ||
+                  (remoteDt != null &&
+                      (localDt == null || remoteDt.isAfter(localDt)))) {
+                chosen = remote;
+              }
+            }
+          }
+        } catch (_) {}
+      }
+
+      if (chosen == null) return null;
+      final docRaw = chosen['document'];
       if (docRaw is! Map) return null;
       final document =
           PsdDocumentMetadata.fromJson(Map<String, dynamic>.from(docRaw));
 
-      final layersDir =
-          Directory('${tenantDir.path}${Platform.pathSeparator}layers');
-      final rawLayers = map['layers'] as List<dynamic>? ?? const [];
+      final rawLayers = chosen['layers'] as List<dynamic>? ?? const [];
       final layers = <PsdLayerModel>[];
 
       for (final entry in rawLayers) {
         if (entry is! Map) continue;
         final layerMap = Map<String, dynamic>.from(entry);
         final assetId = layerMap['assetId']?.toString();
+        final storagePath = layerMap['storagePath']?.toString();
         Uint8List? bytes;
+
         if (assetId != null && assetId.isNotEmpty) {
           final safeAssetName = assetId.split(RegExp(r'[/\\]')).last;
           final assetFile = File(
@@ -534,12 +621,29 @@ class PsdParserService {
           );
           if (assetFile.existsSync()) {
             bytes = await assetFile.readAsBytes();
+          } else if (baseDirOverride == null &&
+              storagePath != null &&
+              storagePath.startsWith('$tenantId/')) {
+            try {
+              final downloaded = await SupabaseService.instance.client.storage
+                  .from('app-assets')
+                  .download(storagePath);
+              if (downloaded.isNotEmpty) {
+                bytes = downloaded;
+                if (!layersDir.existsSync()) {
+                  await layersDir.create(recursive: true);
+                }
+                if (!assetFile.existsSync()) {
+                  await assetFile.writeAsBytes(downloaded, flush: true);
+                }
+              }
+            } catch (_) {}
           }
         }
         layers.add(PsdLayerModel.fromJson(layerMap, imageBytes: bytes));
       }
 
-      final toolName = map['activeTool']?.toString() ?? 'select';
+      final toolName = chosen['activeTool']?.toString() ?? 'select';
       final activeTool = PsdToolType.values.firstWhere(
         (t) => t.name == toolName,
         orElse: () => PsdToolType.select,
@@ -549,15 +653,15 @@ class PsdParserService {
         document: document,
         layers: layers,
         activeTool: activeTool,
-        scale: (map['scale'] as num?)?.toDouble() ?? 1.0,
+        scale: (chosen['scale'] as num?)?.toDouble() ?? 1.0,
       );
     } catch (_) {
       return null;
     }
   }
 
-  /// Deletes ONLY the specified [tenantId]'s local workspace, leaving all other
-  /// clients/tenants' saved layers and assets untouched.
+  /// Deletes ONLY the specified [tenantId]'s local workspace and clears its
+  /// active `tenants.config['psd_editor']` reference without touching other tenants.
   static Future<void> clearTenantWorkspace(
     String tenantId, {
     Directory? baseDirOverride,
@@ -570,6 +674,13 @@ class PsdParserService {
       );
       if (tenantDir.existsSync()) {
         await tenantDir.delete(recursive: true);
+      }
+      if (baseDirOverride == null &&
+          sanitizeTenantKey(tenantId) != 'default') {
+        await _syncWorkspaceManifestRemote(
+          rawTenantId: tenantId,
+          payload: null,
+        );
       }
     } catch (_) {}
   }
