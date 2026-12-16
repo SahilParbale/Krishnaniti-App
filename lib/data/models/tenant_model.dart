@@ -65,6 +65,9 @@ class TenantModel {
   String get socialMediaLink =>
       (config['social_media_link']?.toString() ?? '').trim();
 
+  String get assemblyConstituency =>
+      (config['assembly_constituency']?.toString() ?? '').trim();
+
   String? get profileImageUrl => config['profile_image_url'] as String?;
   String? get partyLogoUrl => config['party_logo_url'] as String?;
 
@@ -140,10 +143,7 @@ class TenantModel {
       case 'minister':
         return AppTranslations.pick(lang, en: 'Ministry', mr: 'मंत्रालय', hi: 'मंत्रालय');
       default:
-        return AppTranslations.formatDigits(
-          AppTranslations.pick(lang, en: 'Ward 12', mr: 'प्रभाग 12', hi: 'वार्ड 12'),
-          lang,
-        );
+        return AppTranslations.pick(lang, en: 'Ward Office', mr: 'प्रभाग कार्यालय', hi: 'वार्ड कार्यालय');
     }
   }
 
@@ -175,14 +175,11 @@ class TenantModel {
       case 'minister':
         return AppTranslations.pick(lang, en: 'Ministerial Office', mr: 'मंत्री कार्यालय', hi: 'मंत्री कार्यालय');
       default:
-        return AppTranslations.formatDigits(
-          AppTranslations.pick(
-            lang,
-            en: 'Prabhag 12 • Municipal Corp.',
-            mr: 'प्रभाग 12 • महानगरपालिका',
-            hi: 'वार्ड 12 • नगर निगम',
-          ),
+        return AppTranslations.pick(
           lang,
+          en: 'Municipal Ward Office',
+          mr: 'प्रभाग कार्यालय • महानगरपालिका',
+          hi: 'वार्ड कार्यालय • नगर निगम',
         );
     }
   }

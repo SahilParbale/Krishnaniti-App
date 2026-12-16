@@ -10,11 +10,13 @@ import '../../../data/models/voter_model.dart';
 import '../../../data/models/tenant_model.dart';
 import '../../../data/repositories/voters_repository.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/navigation_provider.dart';
 import '../../providers/tenant_provider.dart';
 import '../../widgets/app_pagination_bar.dart';
 import '../complaints/complaint_detail_screen.dart';
 import '../complaints/new_complaint_bottom_sheet.dart';
 import '../letters/letter_detail_screen.dart';
+import '../visitors/visitor_detail_screen.dart';
 import 'voter_slip_generator.dart';
 
 class VoterProfileScreen extends ConsumerStatefulWidget {
@@ -200,10 +202,7 @@ class _VoterProfileScreenState extends ConsumerState<VoterProfileScreen> {
     final tenant = ref.read(tenantProvider).tenant ?? TenantModel.activeTenantSnapshot;
     final activeTier = ref.read(activeTierProvider);
     final wardBadge = tenant?.resolvedWardBadge(lang, activeTier: activeTier) ??
-        AppTranslations.formatDigits(
-          AppTranslations.pick(lang, en: 'Ward 12', mr: 'प्रभाग १२', hi: 'वार्ड १२'),
-          lang,
-        );
+        AppTranslations.pick(lang, en: 'Ward Office', mr: 'प्रभाग कार्यालय', hi: 'वार्ड कार्यालय');
     final officeRep = tenant?.resolvedRepresentativeName(lang, activeTier: activeTier) ??
         AppTranslations.pick(lang, en: 'Office of Corporator', mr: 'नगरसेवक कार्यालय', hi: 'नगरसेवक कार्यालय');
     final officeFooter = '$officeRep, $wardBadge';
@@ -1316,42 +1315,11 @@ class _VoterProfileScreenState extends ConsumerState<VoterProfileScreen> {
   }
 
   Widget _buildWorkHistoryRow(VoterWorkItem item, String lang) {
-    final sLower = item.status.toLowerCase().trim();
-    final Color statusColor;
-    final Color statusBg;
-    if (item.isSolved) {
-      statusColor = const Color(0xFF16A34A);
-      statusBg = const Color(0xFFDCFCE7);
-    } else if (sLower == 'pending') {
-      statusColor = const Color(0xFFD97706);
-      statusBg = const Color(0xFFFEF3C7);
-    } else if (sLower == 'rejected') {
-      statusColor = const Color(0xFFDC2626);
-      statusBg = const Color(0xFFFEE2E2);
-    } else {
-      statusColor = const Color(0xFF0284C7);
-      statusBg = const Color(0xFFE0F2FE);
-    }
-
-    final String typeLabel;
-    final Color typeColor;
-    final Color typeBg;
-    switch (item.sourceType) {
-      case 'letter':
-        typeLabel = AppTranslations.pick(lang, en: 'Letter', mr: 'पत्र', hi: 'पत्र');
-        typeColor = const Color(0xFF7E22CE);
-        typeBg = const Color(0xFFF3E8FF);
-        break;
-      case 'personal_request':
-        typeLabel = AppTranslations.pick(lang, en: 'Personal Help', mr: 'वैयक्तिक मदत', hi: 'व्यक्तिगत सहायता');
-        typeColor = const Color(0xFF0F766E);
-        typeBg = const Color(0xFFCCFBF1);
-        break;
-      default:
-        typeLabel = AppTranslations.pick(lang, en: 'Complaint', mr: 'तक्रार', hi: 'शिकायत');
-        typeColor = const Color(0xFF0369A1);
-        typeBg = const Color(0xFFE0F2FE);
-    }
+    final statusColor = item.statusColor;
+    final statusBg = item.statusBgColor;
+    final typeLabel = item.sourceLabel(lang);
+    final typeColor = item.typeColor;
+    final typeBg = item.typeBgColor;
 
     final formattedDate = AppTranslations.formatDate(
       item.createdAt,
@@ -1400,6 +1368,20 @@ class _VoterProfileScreenState extends ConsumerState<VoterProfileScreen> {
                             _loadWorkHistory(showLoading: false);
                           }
                         });
+                      } else if (item.visitor != null) {
+                        Navigator.push<bool>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => VisitorDetailScreen(
+                              visitor: item.visitor!,
+                              onVisitorUpdated: () => _loadWorkHistory(showLoading: false),
+                            ),
+                          ),
+                        );
+                      } else if (item.sourceType == 'scheme' || item.sourceType == 'voter_form') {
+                        final targetKey = item.sourceType == 'scheme' ? 'schemes' : 'voter_forms';
+                        ref.read(activeScreenProvider.notifier).pushScreen(targetKey);
+                        Navigator.of(context).popUntil((route) => route.isFirst);
                       }
                     },
                     child: Padding(
@@ -1530,15 +1512,31 @@ class _VoterProfileScreenState extends ConsumerState<VoterProfileScreen> {
             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF0F172A), height: 1.3),
           ),
           const SizedBox(height: 4),
-          AppTranslatedText(
-            AppTranslations.pick(
-              lang,
-              en: 'Assembly: 214 - Kasba Peth • Ward: 12 • Part: ${_voter.booth}',
-              mr: 'विधानसभा: २१४ - कसबा पेठ • प्रभाग: १२ • भाग: ${_voter.booth}',
-              hi: 'विधानसभा: २१४ - कसबा पेठ • वार्ड: १२ • भाग: ${_voter.booth}',
-            ),
-            targetLanguage: lang,
-            style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
+          Builder(
+            builder: (context) {
+              final tenant = ref.watch(tenantProvider).tenant;
+              final activeTier = ref.watch(activeTierProvider);
+              final wardBadge = tenant?.resolvedWardBadge(lang, activeTier: activeTier) ??
+                  AppTranslations.pick(lang, en: 'Ward Office', mr: 'प्रभाग कार्यालय', hi: 'वार्ड कार्यालय');
+              final assembly = tenant?.assemblyConstituency ?? '';
+              final partLabel = AppTranslations.pick(
+                lang,
+                en: 'Part: ${_voter.booth}',
+                mr: 'भाग: ${_voter.booth}',
+                hi: 'भाग: ${_voter.booth}',
+              );
+              final boothInfo = [
+                if (assembly.isNotEmpty)
+                  AppTranslations.pick(lang, en: 'Assembly: $assembly', mr: 'विधानसभा: $assembly', hi: 'विधानसभा: $assembly'),
+                wardBadge,
+                partLabel,
+              ].join(' • ');
+              return AppTranslatedText(
+                boothInfo,
+                targetLanguage: lang,
+                style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
+              );
+            },
           ),
           const SizedBox(height: 8),
           Container(

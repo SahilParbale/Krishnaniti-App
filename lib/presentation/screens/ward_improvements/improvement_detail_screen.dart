@@ -7,6 +7,7 @@ import '../../../core/services/translation_service.dart';
 import '../../../data/models/improvement_model.dart';
 import '../../../data/repositories/improvements_repository.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_dropdown.dart';
 
@@ -662,7 +663,7 @@ class _ImprovementDetailScreenState extends ConsumerState<ImprovementDetailScree
                                           lang,
                                         )
                                       : AppTranslations.formatDigits(
-                                          AppTranslations.pick(lang, en: 'Ward 12 Residents', mr: 'प्रभाग 12 रहिवासी', hi: 'वार्ड 12 निवासी'),
+                                          '${ref.watch(tenantProvider).tenant?.resolvedWardBadge(lang, activeTier: ref.watch(activeTierProvider)) ?? AppTranslations.pick(lang, en: 'Ward', mr: 'प्रभाग', hi: 'वार्ड')} ${AppTranslations.pick(lang, en: 'Residents', mr: 'रहिवासी', hi: 'निवासी')}',
                                           lang,
                                         ),
                                   lang: lang,
@@ -811,9 +812,9 @@ class _ImprovementDetailScreenState extends ConsumerState<ImprovementDetailScree
                                         AppTranslations.formatDigits(
                                           AppTranslations.pick(
                                             lang,
-                                            en: 'High community priority in Ward 12. Ranking within top 10 percentile for municipal capital budget allocation based on resident footfall and pedestrian safety benefits.',
-                                            mr: 'प्रभाग 12 मध्ये नागरिकांची उच्च पसंती. पादचारी सुरक्षा व लोकसंख्येच्या दृष्टीने महापालिका बजेट प्राधान्यक्रमात शीर्ष 10% मध्ये स्थान.',
-                                            hi: 'वार्ड 12 में उच्च सामुदायिक प्राथमिकता। पैदल सुरक्षा और नागरिक उपयोगिता के आधार पर नगर निगम पूंजी बजट आवंटन में शीर्ष 10% में रैंकिंग।',
+                                            en: 'High community priority in ${ref.watch(tenantProvider).tenant?.resolvedWardBadge(lang, activeTier: ref.watch(activeTierProvider)) ?? 'this ward'}. Ranking within top 10 percentile for municipal capital budget allocation based on resident footfall and pedestrian safety benefits.',
+                                            mr: '${ref.watch(tenantProvider).tenant?.resolvedWardBadge(lang, activeTier: ref.watch(activeTierProvider)) ?? 'प्रभागा'} मध्ये नागरिकांची उच्च पसंती. पादचारी सुरक्षा व लोकसंख्येच्या दृष्टीने महापालिका बजेट प्राधान्यक्रमात शीर्ष 10% मध्ये स्थान.',
+                                            hi: '${ref.watch(tenantProvider).tenant?.resolvedWardBadge(lang, activeTier: ref.watch(activeTierProvider)) ?? 'इस वार्ड'} में उच्च सामुदायिक प्राथमिकता। पैदल सुरक्षा और नागरिक उपयोगिता के आधार पर नगर निगम पूंजी बजट आवंटन में शीर्ष 10% में रैंकिंग।',
                                           ),
                                           lang,
                                         ),

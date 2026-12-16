@@ -1046,6 +1046,20 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                             ),
                           ),
                           (
+                            'psd_editor',
+                            _QuickActionPill(
+                              icon: Icons.design_services_rounded,
+                              label: AppTranslations.pick(lang, en: 'PSD & Banner Editor', mr: 'PSD व बॅनर एडिटर', hi: 'PSD एवं बैनर एडिटर'),
+                              onTap: () => _openModuleDetail(
+                                'PSD & Banner Editor',
+                                'Edit .psd posters & bulk export banners',
+                                'Media',
+                                Icons.design_services_rounded,
+                                const [],
+                              ),
+                            ),
+                          ),
+                          (
                             'events',
                             _QuickActionPill(
                               icon: Icons.event_available_rounded,

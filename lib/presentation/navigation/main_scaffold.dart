@@ -32,6 +32,7 @@ import '../screens/social/social_analytics_screen.dart';
 import '../screens/newspaper/newspaper_clippings_screen.dart';
 import '../screens/media_tracking/media_tracking_screen.dart';
 import '../screens/content_studio/ai_content_studio_screen.dart';
+import '../screens/psd_editor/psd_editor_screen.dart';
 import '../screens/events/events_screen.dart';
 import '../screens/gallery/gallery_screen.dart';
 import '../screens/results/result_analysis_screen.dart';
@@ -56,6 +57,8 @@ import '../screens/settings/bar_customization_screen.dart';
 
 class MainScaffold extends ConsumerStatefulWidget {
   const MainScaffold({super.key});
+
+  static const List<String> registeredScreenKeys = _MainScaffoldState.screenKeys;
 
   @override
   ConsumerState<MainScaffold> createState() => _MainScaffoldState();
@@ -84,27 +87,28 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
     'newspaper',           // 16
     'media_tracking',      // 17
     'ai_content',          // 18
-    'events',              // 19
-    'gallery',             // 20
-    'result_analysis',     // 21
-    'sadasya',             // 22
-    'surveys',             // 23
-    'voters',              // 24
-    'team',                // 25
-    'opposition',          // 26
-    'ngo_mandals',         // 27
-    'housing_societies',   // 28
-    'duplicate_voters',    // 29
-    'voter_forms',         // 30
-    'karyakarta_work',     // 31
-    'sms',                 // 32
-    'whatsapp_message',    // 33
-    'whatsapp_call',       // 34
-    'voice_call',          // 35
-    'ai_voice_call',       // 36
-    'conference_room',     // 37
-    'analysis_strategy',   // 38
-    'bar_customization',   // 39
+    'psd_editor',          // 19
+    'events',              // 20
+    'gallery',             // 21
+    'result_analysis',     // 22
+    'sadasya',             // 23
+    'surveys',             // 24
+    'voters',              // 25
+    'team',                // 26
+    'opposition',          // 27
+    'ngo_mandals',         // 28
+    'housing_societies',   // 29
+    'duplicate_voters',    // 30
+    'voter_forms',         // 31
+    'karyakarta_work',     // 32
+    'sms',                 // 33
+    'whatsapp_message',    // 34
+    'whatsapp_call',       // 35
+    'voice_call',          // 36
+    'ai_voice_call',       // 37
+    'conference_room',     // 38
+    'analysis_strategy',   // 39
+    'bar_customization',   // 40
   ];
 
   late final List<WidgetBuilder> _builders;
@@ -138,6 +142,7 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
       (BuildContext ctx) => const NewspaperClippingsScreen(),
       (BuildContext ctx) => const MediaTrackingScreen(),
       (BuildContext ctx) => const AiContentStudioScreen(),
+      (BuildContext ctx) => const PsdEditorScreen(),
       (BuildContext ctx) => const EventsScreen(),
       (BuildContext ctx) => const GalleryScreen(),
       (BuildContext ctx) => const ResultAnalysisScreen(),

@@ -917,7 +917,11 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView> {
             prefixIcon: const Icon(Icons.location_on_outlined, size: 18, color: Color(0xFF94A3B8)),
             backgroundColor: Colors.white,
             borderColor: const Color(0xFFE2E8F0),
-            items: {..._uniqueAreas, ...ref.watch(wardSetupProvider).wardNumbers}.map((area) {
+            items: {
+              ..._uniqueAreas,
+              ...ref.watch(wardSetupProvider).wardNumbers,
+              ...ref.watch(wardSetupProvider).wardAreas,
+            }.map((area) {
               final label = area == 'All'
                   ? AppTranslations.getAllAreas(lang)
                   : AppTranslations.getAreaName(area, lang);

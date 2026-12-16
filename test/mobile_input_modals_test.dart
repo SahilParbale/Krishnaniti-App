@@ -367,27 +367,27 @@ void main() {
     await tester.pump();
 
     expect(find.text('Permissions (Access Control)'), findsOneWidget);
-    expect(find.text('5 / 39 selected'), findsOneWidget);
+    expect(find.text('5 / 40 selected'), findsOneWidget);
     expect(find.text('Select All'), findsOneWidget);
 
     // Select All permissions
     await tester.ensureVisible(find.text('Select All'));
     await tester.tap(find.text('Select All'));
     await tester.pump();
-    expect(find.text('39 / 39 selected'), findsOneWidget);
+    expect(find.text('40 / 40 selected'), findsOneWidget);
     expect(find.text('Deselect All'), findsOneWidget);
 
     // Deselect All permissions
     await tester.tap(find.text('Deselect All'));
     await tester.pump();
-    expect(find.text('0 / 39 selected'), findsOneWidget);
+    expect(find.text('0 / 40 selected'), findsOneWidget);
 
     // Toggle an individual permission checkbox
     final complaintsPerm = find.text('Complaints & Requests');
     await tester.ensureVisible(complaintsPerm);
     await tester.tap(complaintsPerm);
     await tester.pump();
-    expect(find.text('1 / 39 selected'), findsOneWidget);
+    expect(find.text('1 / 40 selected'), findsOneWidget);
 
     // Scroll to Management Access: Assign Work to Other Staff
     await tester.dragUntilVisible(

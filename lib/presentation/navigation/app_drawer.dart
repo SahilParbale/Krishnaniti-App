@@ -542,7 +542,7 @@ class _NagarsevakAppDrawerState extends ConsumerState<NagarsevakAppDrawer> {
                 // ==========================================
                 // 5) MEDIA & PROMOTION (nav.media_promotion)
                 // ==========================================
-                if (!isStaff || _groupHasPermittedItem(user, ['social_analytics', 'newspaper', 'media_tracking', 'ai_content'])) ...[
+                if (!isStaff || _groupHasPermittedItem(user, ['social_analytics', 'newspaper', 'media_tracking', 'ai_content', 'psd_editor'])) ...[
                   _DrawerGroupHeader(
                     title: 'Media & Promotion',
                     icon: Icons.campaign_outlined,
@@ -596,6 +596,18 @@ class _NagarsevakAppDrawerState extends ConsumerState<NagarsevakAppDrawer> {
                         icon: Icons.auto_awesome_rounded,
                         description: 'AI-assisted speech generator, social media captions, and press release drafts.',
                         highlights: ['Marathi Speechwriter', 'Festival Greetings', 'Press Release Drafts'],
+                      ),
+                    ),
+                    _DrawerSubItem(
+                      icon: Icons.design_services_rounded,
+                      title: 'PSD & Banner Editor',
+                      onTap: () => _navigateToModule(
+                        title: 'PSD & Banner Editor',
+                        subtitle: 'Layered PSD, image & bulk banner studio',
+                        category: 'Media & Promotion',
+                        icon: Icons.design_services_rounded,
+                        description: 'Edit Photoshop .psd layers, adjust filters, and export PNG, PDF, or Bulk Banner ZIP.',
+                        highlights: ['Multi-Layer PSD', 'Text & Filters', 'Bulk PDF ZIP Export'],
                       ),
                     ),
                   ],

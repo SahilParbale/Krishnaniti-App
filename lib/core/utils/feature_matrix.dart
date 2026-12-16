@@ -30,6 +30,7 @@ class FeatureMatrix {
     'schemes',              // Government Schemes (सरकारी योजना)
     'provision',            // Budget Provisions / Fund Allocation (प्रावधान तरतूद) - Provision
     'ai_content',           // AI Content Studio
+    'psd_editor',           // PSD & Banner Editor
     'gallery',              // Photo Gallery
     'results',              // Election Results (निवडणूक निकाल)
     'sadasya',              // Member Registration (सदस्य नोंदणी)

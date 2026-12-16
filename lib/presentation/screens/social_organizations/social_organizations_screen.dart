@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
+import '../../../core/services/ward_setup_service.dart';
 import '../../../data/models/social_organization_model.dart';
 import '../../../data/repositories/social_organization_repository.dart';
 import '../../navigation/app_drawer.dart';
@@ -238,7 +239,13 @@ class _SocialOrganizationsScreenState extends ConsumerState<SocialOrganizationsS
     final lang = ref.read(appLanguageProvider);
     final nameEnCtrl = TextEditingController(text: orgToEdit?.nameEnglish ?? orgToEdit?.name ?? '');
     final nameMrCtrl = TextEditingController(text: orgToEdit?.nameMarathi ?? orgToEdit?.name ?? '');
-    const allowedTypes = {'ngo', 'sports_cricket', 'ganpati_mandal', 'navratri_mandal', 'other'};
+    final setupNgoTypes = ref.read(wardSetupProvider).ngoTypes;
+    const defaultTypes = ['ngo', 'sports_cricket', 'ganpati_mandal', 'navratri_mandal', 'other'];
+    final allowedTypes = <String>{
+      ...defaultTypes,
+      ...setupNgoTypes.where((e) => e.trim().isNotEmpty),
+      if (orgToEdit != null && orgToEdit.type.trim().isNotEmpty) orgToEdit.type,
+    };
     String type = (orgToEdit != null && allowedTypes.contains(orgToEdit.type)) ? orgToEdit.type : 'ngo';
     final areaCtrl = TextEditingController(text: orgToEdit?.area ?? '');
     final presNameCtrl = TextEditingController(text: orgToEdit?.presidentName ?? '');
@@ -465,6 +472,12 @@ class _SocialOrganizationsScreenState extends ConsumerState<SocialOrganizationsS
                                       style: const TextStyle(fontSize: 12.5),
                                     ),
                                   ),
+                                  for (final custom in setupNgoTypes)
+                                    if (!const {'ngo', 'sports_cricket', 'ganpati_mandal', 'navratri_mandal', 'other'}.contains(custom))
+                                      DropdownMenuItem(
+                                        value: custom,
+                                        child: Text(custom, style: const TextStyle(fontSize: 12.5)),
+                                      ),
                                   DropdownMenuItem(
                                     value: 'other',
                                     child: Text(
@@ -1443,6 +1456,24 @@ class _SocialOrganizationsScreenState extends ConsumerState<SocialOrganizationsS
                       },
                     ),
                     const SizedBox(width: 6),
+                    for (final custom in ref.watch(wardSetupProvider).ngoTypes)
+                      if (custom.trim().isNotEmpty &&
+                          !const {'ngo', 'sports_cricket', 'ganpati_mandal', 'navratri_mandal', 'other', 'all'}
+                              .contains(custom.toLowerCase())) ...[
+                        _buildFilterChip(
+                          custom,
+                          custom,
+                          _selectedType,
+                          (val) {
+                            setState(() {
+                              _selectedType = val;
+                              _displayedLimit = 20;
+                            });
+                            _loadOrganizations();
+                          },
+                        ),
+                        const SizedBox(width: 6),
+                      ],
                     _buildFilterChip(
                       AppTranslations.pick(lang, en: 'Other', mr: 'इतर', hi: 'अन्य'),
                       'other',

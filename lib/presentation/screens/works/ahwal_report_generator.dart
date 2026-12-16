@@ -98,9 +98,9 @@ class AhwalReportGenerator {
         : (tenant?.resolvedWardBadge(activeLang, activeTier: activeTier) ??
             AppTranslations.pick(
               activeLang,
-              en: 'Ward No. 12 (Prabhag 12)',
-              mr: 'प्रभाग क्र. १२',
-              hi: 'वार्ड नं. १२ (प्रभाग १२)',
+              en: 'Ward Office',
+              mr: 'प्रभाग कार्यालय',
+              hi: 'वार्ड कार्यालय',
             ));
 
     final reportTitle = AppTranslations.pick(

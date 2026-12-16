@@ -149,6 +149,13 @@ const List<NavItemConfig> kAllAvailableModules = [
     category: 'Media & PR',
   ),
   NavItemConfig(
+    key: 'psd_editor',
+    titleEn: 'PSD & Banner Editor',
+    titleMr: 'PSD व बॅनर एडिटर',
+    icon: Icons.design_services_rounded,
+    category: 'Media & PR',
+  ),
+  NavItemConfig(
     key: 'events',
     titleEn: 'Events & Invites',
     titleMr: 'कार्यक्रम आणि आमंत्रणे',
@@ -370,6 +377,8 @@ bool userHasModulePermission(UserModel? user, String moduleKey) {
       return perms.contains('media_tracking');
     case 'ai_content':
       return perms.contains('ai_content');
+    case 'psd_editor':
+      return perms.contains('psd_editor');
     case 'events':
       return perms.contains('events');
     case 'gallery':

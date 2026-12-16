@@ -672,10 +672,18 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView> {
 
   // --- Category Pills ---
   Widget _buildCategoryPills(String lang) {
+    final setupCats = ref.watch(wardSetupProvider).schemeCategories;
+    final knownLower = {for (final c in _categories) c['id']!.toLowerCase()};
+    final dynamicCats = <Map<String, String>>[
+      ..._categories,
+      for (final raw in setupCats)
+        if (raw.trim().isNotEmpty && !knownLower.contains(raw.trim().toLowerCase()))
+          {'id': raw.trim(), 'en': raw.trim(), 'mr': raw.trim(), 'hi': raw.trim()},
+    ];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
-        children: _categories.map((c) {
+        children: dynamicCats.map((c) {
           final isSelected = _activeCategory == c['id'];
           final label = c[lang] ?? c['en']!;
           return Padding(

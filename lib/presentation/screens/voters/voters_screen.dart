@@ -230,10 +230,7 @@ class _VotersScreenState extends ConsumerState<VotersScreen> {
     final tenant = ref.read(tenantProvider).tenant ?? TenantModel.activeTenantSnapshot;
     final activeTier = ref.read(activeTierProvider);
     final wardBadge = tenant?.resolvedWardBadge(lang, activeTier: activeTier) ??
-        AppTranslations.formatDigits(
-          AppTranslations.pick(lang, en: 'Ward 12', mr: 'प्रभाग १२', hi: 'वार्ड १२'),
-          lang,
-        );
+        AppTranslations.pick(lang, en: 'Ward Office', mr: 'प्रभाग कार्यालय', hi: 'वार्ड कार्यालय');
     final officeRep = tenant?.resolvedRepresentativeName(lang, activeTier: activeTier) ??
         AppTranslations.pick(lang, en: 'Office of Corporator', mr: 'नगरसेवक कार्यालय', hi: 'नगरसेवक कार्यालय');
     final officeFooter = '$officeRep, $wardBadge';
@@ -316,9 +313,9 @@ class _VotersScreenState extends ConsumerState<VotersScreen> {
               ),
               subtitle: AppTranslations.pick(
                 lang,
-                en: 'Ward 12 Digital Electoral Roll System',
-                mr: 'प्रभाग १२ डिजिटल मतदार यादी प्रणाली',
-                hi: 'वार्ड १२ डिजिटल मतदाता सूची प्रणाली',
+                en: '${ref.read(tenantProvider).tenant?.resolvedWardBadge(lang, activeTier: ref.read(activeTierProvider)) ?? AppTranslations.pick(lang, en: 'Ward Office', mr: 'प्रभाग कार्यालय', hi: 'वार्ड कार्यालय')} Digital Electoral Roll System',
+                mr: '${ref.read(tenantProvider).tenant?.resolvedWardBadge(lang, activeTier: ref.read(activeTierProvider)) ?? AppTranslations.pick(lang, en: 'Ward Office', mr: 'प्रभाग कार्यालय', hi: 'वार्ड कार्यालय')} डिजिटल मतदार यादी प्रणाली',
+                hi: '${ref.read(tenantProvider).tenant?.resolvedWardBadge(lang, activeTier: ref.read(activeTierProvider)) ?? AppTranslations.pick(lang, en: 'Ward Office', mr: 'प्रभाग कार्यालय', hi: 'वार्ड कार्यालय')} डिजिटल मतदाता सूची प्रणाली',
               ),
               onClose: () => Navigator.pop(ctx),
             ),
@@ -798,9 +795,9 @@ class _VotersScreenState extends ConsumerState<VotersScreen> {
                   ),
                   subtitle: AppTranslations.pick(
                     lang,
-                    en: 'Ward 12 Voter Registration',
-                    mr: 'प्रभाग १२ मतदार यादी नोंदणी',
-                    hi: 'वार्ड १२ मतदाता पंजीकरण',
+                    en: '${ref.read(tenantProvider).tenant?.resolvedWardBadge(lang, activeTier: ref.read(activeTierProvider)) ?? AppTranslations.pick(lang, en: 'Ward Office', mr: 'प्रभाग कार्यालय', hi: 'वार्ड कार्यालय')} Voter Registration',
+                    mr: '${ref.read(tenantProvider).tenant?.resolvedWardBadge(lang, activeTier: ref.read(activeTierProvider)) ?? AppTranslations.pick(lang, en: 'Ward Office', mr: 'प्रभाग कार्यालय', hi: 'वार्ड कार्यालय')} मतदार यादी नोंदणी',
+                    hi: '${ref.read(tenantProvider).tenant?.resolvedWardBadge(lang, activeTier: ref.read(activeTierProvider)) ?? AppTranslations.pick(lang, en: 'Ward Office', mr: 'प्रभाग कार्यालय', hi: 'वार्ड कार्यालय')} मतदाता पंजीकरण',
                   ),
                   onClose: () => Navigator.pop(ctx),
                 ),
@@ -1482,7 +1479,7 @@ class _VotersScreenState extends ConsumerState<VotersScreen> {
           child: _buildKpiCard(
             title: AppTranslations.pick(lang, en: 'Total Voters', mr: 'एकूण मतदार', hi: 'कुल मतदाता'),
             value: _formatIndianInt(total, lang),
-            subtitle: AppTranslations.pick(lang, en: 'Ward 12 Roll', mr: 'प्रभाग १२ यादी', hi: 'वार्ड १२ सूची'),
+            subtitle: '${ref.watch(tenantProvider).tenant?.resolvedWardBadge(lang, activeTier: ref.watch(activeTierProvider)) ?? AppTranslations.pick(lang, en: 'Electoral', mr: 'मतदार', hi: 'मतदाता')} ${AppTranslations.pick(lang, en: 'Roll', mr: 'यादी', hi: 'सूची')}',
             icon: Icons.how_to_reg_rounded,
             color: const Color(0xFF0284C7),
             bg: const Color(0xFFE0F2FE),

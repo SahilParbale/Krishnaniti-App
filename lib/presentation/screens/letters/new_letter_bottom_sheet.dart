@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
+import '../../../core/services/ward_setup_service.dart';
 import '../../../data/models/voter_model.dart';
 import '../../../data/repositories/letters_repository.dart';
 import '../../../data/repositories/voters_repository.dart';
@@ -249,6 +250,7 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
   }
 
   List<DropdownMenuItem<String>> _buildLetterTypeDropdownItems(String lang) {
+    final setupTypes = ref.watch(wardSetupProvider).letterTypes;
     if (_dbLetterTypes.isNotEmpty) {
       final optionsMap = <String, ({LetterTypeOption option, bool isFromDb})>{};
       final knownByKey = {for (final opt in kLetterTypeOptions) opt.key: opt};
@@ -263,6 +265,21 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
                 ? dbType.nameMarathi!
                 : (existing?.mr ?? dbType.name),
             hi: existing?.hi ?? dbType.name,
+          ),
+          isFromDb: existing == null,
+        );
+      }
+
+      for (final custom in setupTypes) {
+        final clean = custom.trim();
+        if (clean.isEmpty || optionsMap.containsKey(clean)) continue;
+        final existing = knownByKey[clean];
+        optionsMap[clean] = (
+          option: LetterTypeOption(
+            key: clean,
+            en: existing?.en ?? clean,
+            mr: existing?.mr ?? clean,
+            hi: existing?.hi ?? clean,
           ),
           isFromDb: existing == null,
         );
@@ -285,12 +302,27 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
       }).toList();
     }
 
-    return kLetterTypeOptions.map((t) {
-      return DropdownMenuItem<String>(
-        value: t.key,
-        child: Text(t.getLabel(lang), overflow: TextOverflow.ellipsis),
-      );
-    }).toList();
+    final seen = <String>{for (final t in kLetterTypeOptions) t.key};
+    return [
+      ...kLetterTypeOptions.map((t) {
+        return DropdownMenuItem<String>(
+          value: t.key,
+          child: Text(t.getLabel(lang), overflow: TextOverflow.ellipsis),
+        );
+      }),
+      ...setupTypes
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty && seen.add(e))
+          .map((custom) => DropdownMenuItem<String>(
+                value: custom,
+                child: AppTranslatedText(
+                  custom,
+                  targetLanguage: lang,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              )),
+    ];
   }
 
   void _splitAndFillName(String fullName) {

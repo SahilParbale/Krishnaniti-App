@@ -1,9 +1,12 @@
+import 'package:flutter/material.dart';
 import 'complaint_model.dart';
 import 'letter_model.dart';
+import 'visitor_model.dart';
 
 class VoterWorkItem {
   final String id;
-  final String sourceType; // 'complaint' | 'personal_request' | 'letter'
+  /// 'complaint' | 'personal_request' | 'ward_problem' | 'letter' | 'scheme' | 'voter_form' | 'visitor'
+  final String sourceType;
   final String title;
   final String description;
   final String status;
@@ -11,6 +14,7 @@ class VoterWorkItem {
   final DateTime createdAt;
   final ComplaintModel? complaint;
   final LetterModel? letter;
+  final VisitorModel? visitor;
 
   const VoterWorkItem({
     required this.id,
@@ -22,6 +26,7 @@ class VoterWorkItem {
     required this.createdAt,
     this.complaint,
     this.letter,
+    this.visitor,
   });
 
   bool get isSolved {
@@ -29,7 +34,98 @@ class VoterWorkItem {
     return s == 'resolved' ||
         s == 'closed' ||
         s == 'approved' ||
-        s == 'completed';
+        s == 'completed' ||
+        s == 'visited' ||
+        s == 'checkedin';
+  }
+
+  String sourceLabel(String lang) {
+    switch (sourceType) {
+      case 'letter':
+        return lang == 'mr' ? 'पत्र' : (lang == 'hi' ? 'पत्र' : 'Letter');
+      case 'personal_request':
+        return lang == 'mr'
+            ? 'वैयक्तिक मदत'
+            : (lang == 'hi' ? 'व्यक्तिगत सहायता' : 'Personal Help');
+      case 'ward_problem':
+        return lang == 'mr'
+            ? 'प्रभाग समस्या'
+            : (lang == 'hi' ? 'वार्ड समस्या' : 'Ward Problem');
+      case 'scheme':
+        return lang == 'mr'
+            ? 'शासकीय योजना'
+            : (lang == 'hi' ? 'सरकारी योजना' : 'Govt Scheme');
+      case 'voter_form':
+        return lang == 'mr'
+            ? 'मतदार अर्ज'
+            : (lang == 'hi' ? 'मतदाता फॉर्म' : 'Voter Form');
+      case 'visitor':
+        return lang == 'mr'
+            ? 'कार्यालय भेट'
+            : (lang == 'hi' ? 'आगंतुक लॉग' : 'Visitor Log');
+      default:
+        return lang == 'mr'
+            ? 'तक्रार'
+            : (lang == 'hi' ? 'शिकायत' : 'Complaint');
+    }
+  }
+
+  Color get typeColor {
+    switch (sourceType) {
+      case 'letter':
+        return const Color(0xFF7E22CE);
+      case 'personal_request':
+        return const Color(0xFF0F766E);
+      case 'ward_problem':
+        return const Color(0xFFC2410C);
+      case 'scheme':
+        return const Color(0xFF15803D);
+      case 'voter_form':
+        return const Color(0xFF4338CA);
+      case 'visitor':
+        return const Color(0xFF0E7490);
+      default:
+        return const Color(0xFF0369A1);
+    }
+  }
+
+  Color get typeBgColor {
+    switch (sourceType) {
+      case 'letter':
+        return const Color(0xFFF3E8FF);
+      case 'personal_request':
+        return const Color(0xFFCCFBF1);
+      case 'ward_problem':
+        return const Color(0xFFFFEDD5);
+      case 'scheme':
+        return const Color(0xFFDCFCE7);
+      case 'voter_form':
+        return const Color(0xFFE0E7FF);
+      case 'visitor':
+        return const Color(0xFFCFFAFE);
+      default:
+        return const Color(0xFFE0F2FE);
+    }
+  }
+
+  Color get statusColor {
+    final sLower = status.toLowerCase().trim();
+    if (isSolved) return const Color(0xFF16A34A);
+    if (sLower == 'pending' || sLower == 'submitted') {
+      return const Color(0xFFD97706);
+    }
+    if (sLower == 'rejected') return const Color(0xFFDC2626);
+    return const Color(0xFF0284C7);
+  }
+
+  Color get statusBgColor {
+    final sLower = status.toLowerCase().trim();
+    if (isSolved) return const Color(0xFFDCFCE7);
+    if (sLower == 'pending' || sLower == 'submitted') {
+      return const Color(0xFFFEF3C7);
+    }
+    if (sLower == 'rejected') return const Color(0xFFFEE2E2);
+    return const Color(0xFFE0F2FE);
   }
 }
 

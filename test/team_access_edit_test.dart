@@ -137,16 +137,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     expect(find.text('Manage Access Control'), findsOneWidget);
-    expect(find.text('1/39'), findsOneWidget);
+    expect(find.text('1/40'), findsOneWidget);
 
     // Grant 'Letters & Applications' and remove 'Complaints & Requests'
     await tester.tap(find.text('Letters & Applications'));
     await tester.pump();
-    expect(find.text('2/39'), findsOneWidget);
+    expect(find.text('2/40'), findsOneWidget);
 
     await tester.tap(find.text('Complaints & Requests'));
     await tester.pump();
-    expect(find.text('1/39'), findsOneWidget);
+    expect(find.text('1/40'), findsOneWidget);
 
     // Toggle 'Assign Work to Other Staff'
     await tester.tap(find.text('Assign Work to Other Staff'));
@@ -174,7 +174,7 @@ void main() {
     await tester.ensureVisible(find.text('Clear All'));
     await tester.tap(find.text('Clear All'));
     await tester.pump();
-    expect(find.text('0/39'), findsOneWidget);
+    expect(find.text('0/40'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Save Changes'));
     await tester.tap(find.text('Save Changes'));

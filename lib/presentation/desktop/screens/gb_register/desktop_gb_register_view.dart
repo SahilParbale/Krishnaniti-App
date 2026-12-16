@@ -815,10 +815,11 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
   }
 
   Widget _buildFilterRow(String lang, {bool isAmdar = false}) {
-    final filterTypes = [
+    final filterTypes = {
       'All',
       ...GbRegisterEntryModel.meetingTypesForTier(isAmdar: isAmdar),
-    ];
+      if (!isAmdar) ...ref.watch(wardSetupProvider).meetingTypes,
+    }.where((e) => e.trim().isNotEmpty).toList();
     final activeTypeFilter = filterTypes.contains(_meetingType) ? _meetingType : 'All';
     return Row(
       children: [

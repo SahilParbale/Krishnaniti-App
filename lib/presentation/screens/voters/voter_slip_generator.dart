@@ -5,6 +5,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../data/models/tenant_model.dart';
 import '../../../data/models/voter_model.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_pdf_report_theme.dart';
@@ -67,11 +68,16 @@ class VoterSlipGenerator {
       );
     }
     final boothFormatted = PdfTranslationHelper.resolve(textCache, voter.booth, lang);
+    final wb = TenantModel.activeTenantSnapshot?.resolvedWardBadge(
+          lang,
+          activeTier: TenantModel.activeTierSnapshot,
+        ) ??
+        AppTranslations.pick(lang, en: 'Ward', mr: 'प्रभाग', hi: 'वार्ड');
     return AppTranslations.pick(
       lang,
-      en: 'Polling Station No. $boothFormatted, Ward 12, Pune',
-      mr: 'मतदान केंद्र क्र. $boothFormatted, प्रभाग १२, पुणे',
-      hi: 'मतदान केंद्र क्र. $boothFormatted, वार्ड १२, पुणे',
+      en: 'Polling Station No. $boothFormatted, $wb',
+      mr: 'मतदान केंद्र क्र. $boothFormatted, $wb',
+      hi: 'मतदान केंद्र क्र. $boothFormatted, $wb',
     );
   }
 
@@ -288,12 +294,16 @@ class VoterSlipGenerator {
                         ),
                       ),
                       pw.Text(
-                        AppTranslations.pick(
-                          activeLang,
-                          en: '214 - Kasba Peth Assembly Constituency | Ward No. 12',
-                          mr: '२१४ - कसबा पेठ विधानसभा मतदारसंघ | प्रभाग क्र. १२',
-                          hi: '२१४ - कसबा पेठ विधानसभा क्षेत्र | वार्ड क्र. १२',
-                        ),
+                        TenantModel.activeTenantSnapshot?.resolvedConstituencyLabel(
+                              activeLang,
+                              activeTier: TenantModel.activeTierSnapshot,
+                            ) ??
+                            AppTranslations.pick(
+                              activeLang,
+                              en: 'Official Voter Information Slip',
+                              mr: 'अधिकृत मतदार माहिती पावती',
+                              hi: 'आधिकारिक मतदाता सूचना पर्ची',
+                            ),
                         textAlign: pw.TextAlign.center,
                         style: const pw.TextStyle(
                           color: PdfColors.white,
@@ -521,12 +531,7 @@ class VoterSlipGenerator {
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   children: [
                     pw.Text(
-                      AppTranslations.pick(
-                        activeLang,
-                        en: 'Nagarsevak Election Assistance Portal • Ward 12',
-                        mr: 'नगरसेवक निवडणूक सहाय्य पोर्टल • प्रभाग १२',
-                        hi: 'नगरसेवक चुनाव सहायता पोर्टल • वार्ड १२',
-                      ),
+                      '${TenantModel.activeTenantSnapshot?.resolvedRepresentativeName(activeLang, activeTier: TenantModel.activeTierSnapshot) ?? AppTranslations.pick(activeLang, en: 'Election Assistance Portal', mr: 'निवडणूक सहाय्य पोर्टल', hi: 'चुनाव सहायता पोर्टल')} • ${TenantModel.activeTenantSnapshot?.resolvedWardBadge(activeLang, activeTier: TenantModel.activeTierSnapshot) ?? AppTranslations.pick(activeLang, en: 'Ward Office', mr: 'प्रभाग कार्यालय', hi: 'वार्ड कार्यालय')}',
                       style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600),
                     ),
                     pw.Text(
@@ -562,12 +567,16 @@ class VoterSlipGenerator {
         mr: 'अधिकृत मतदार माहिती स्लिप',
         hi: 'आधिकारिक मतदाता सूचना पर्ची',
       );
-      final hdrSub = AppTranslations.pick(
-        activeLang,
-        en: '214 - Kasba Peth Assembly Constituency | Ward No. 12',
-        mr: '२१४ - कसबा पेठ विधानसभा मतदारसंघ | प्रभाग क्र. १२',
-        hi: '२१४ - कसबा पेठ विधानसभा क्षेत्र | वार्ड क्र. १२',
-      );
+      final hdrSub = TenantModel.activeTenantSnapshot?.resolvedConstituencyLabel(
+            activeLang,
+            activeTier: TenantModel.activeTierSnapshot,
+          ) ??
+          AppTranslations.pick(
+            activeLang,
+            en: 'Official Voter Information Slip',
+            mr: 'अधिकृत मतदार माहिती पावती',
+            hi: 'आधिकारिक मतदाता सूचना पर्ची',
+          );
       String rowHtml(String lbl, String val) =>
           '<tr><td style="width:38%;font-weight:700;background:#F8FAFC;color:#334155;">${WebReportTheme.escapeHtml(lbl)}</td><td>${WebReportTheme.escapeHtml(val)}</td></tr>';
       final rowsHtml = StringBuffer();
@@ -612,7 +621,7 @@ class VoterSlipGenerator {
             <div style="font-size:7.5px;color:#334155;white-space:pre-line;">${WebReportTheme.escapeHtml(guideBody)}</div>
           </div>
           <div style="border-top:0.5px solid #CBD5E1;margin-top:12px;padding-top:6px;display:flex;justify-content:space-between;font-size:7.5px;color:#64748B;">
-            <span>${WebReportTheme.escapeHtml(AppTranslations.pick(activeLang, en: 'Nagarsevak Election Assistance Portal • Ward 12', mr: 'नगरसेवक निवडणूक सहाय्य पोर्टल • प्रभाग १२', hi: 'नगरसेवक चुनाव सहायता पोर्टल • वार्ड १२'))}</span>
+            <span>${WebReportTheme.escapeHtml('${TenantModel.activeTenantSnapshot?.resolvedRepresentativeName(activeLang, activeTier: TenantModel.activeTierSnapshot) ?? AppTranslations.pick(activeLang, en: 'Election Assistance Portal', mr: 'निवडणूक सहाय्य पोर्टल', hi: 'चुनाव सहायता पोर्टल')} • ${TenantModel.activeTenantSnapshot?.resolvedWardBadge(activeLang, activeTier: TenantModel.activeTierSnapshot) ?? AppTranslations.pick(activeLang, en: 'Ward Office', mr: 'प्रभाग कार्यालय', hi: 'वार्ड कार्यालय')}')}</span>
             <span>${WebReportTheme.escapeHtml(AppTranslations.pick(activeLang, en: 'Generated: $nowStr', mr: 'तयार केले: $nowStr', hi: 'निर्मित: $nowStr'))}</span>
           </div>
         </div>

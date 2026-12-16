@@ -127,6 +127,7 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
       NavItemData(key: 'newspaper', label: 'Newspaper Clipping', labelMr: 'Newspaper Clipping', icon: Icons.feed_outlined, permission: 'newspaper'),
       NavItemData(key: 'media_tracking', label: 'Media Tracking', labelMr: 'Media Tracking', icon: Icons.public_rounded, permission: 'media_tracking'),
       NavItemData(key: 'ai_content', label: 'AI Content Studio', labelMr: 'AI Content Studio', icon: Icons.auto_awesome_rounded, permission: 'ai_content'),
+      NavItemData(key: 'psd_editor', label: 'PSD & Banner Editor', labelMr: 'PSD & Banner Editor', icon: Icons.design_services_rounded, permission: 'psd_editor'),
     ],
   );
 

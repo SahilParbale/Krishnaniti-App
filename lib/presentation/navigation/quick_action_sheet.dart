@@ -132,6 +132,20 @@ class QuickActionSheet extends ConsumerWidget {
           ref.read(activeScreenProvider.notifier).setScreen('ai_content');
         },
       ),
+      _QuickActionItem(
+        icon: Icons.design_services_rounded,
+        title: t('PSD & Banner Editor', 'PSD व बॅनर एडिटर', 'PSD एवं बैनर एडिटर'),
+        subtitle: t(
+          'Edit .psd posters & bulk-generate banners',
+          'PSD पोस्टर व बल्क बॅनर तयार करा',
+          'PSD पोस्टर और बल्क बैनर संपादित करें',
+        ),
+        gradient: const [Color(0xFF0284C7), Color(0xFF0369A1)],
+        onTap: () {
+          Navigator.pop(context);
+          ref.read(activeScreenProvider.notifier).setScreen('psd_editor');
+        },
+      ),
     ];
 
     return Container(

@@ -99,6 +99,7 @@ class GalleryItemModel {
   final String title;
   final String titleMr;
   final GalleryCategory category;
+  final String rawCategory;
   final String imageUrl;
   final String description;
   final String descriptionMr;
@@ -114,6 +115,7 @@ class GalleryItemModel {
     required this.title,
     required this.titleMr,
     required this.category,
+    String? rawCategory,
     required this.imageUrl,
     required this.description,
     required this.descriptionMr,
@@ -123,7 +125,9 @@ class GalleryItemModel {
     this.isFavorite = false,
     this.viewsCount = 0,
     required this.createdAt,
-  });
+  }) : rawCategory = rawCategory ?? '';
+
+  String get displayCategoryId => rawCategory.trim().isNotEmpty ? rawCategory.trim() : category.id;
 
   String get formattedDate => DateFormat('dd/MM/yyyy').format(date);
 
@@ -217,12 +221,13 @@ class GalleryItemModel {
 
   factory GalleryItemModel.fromJson(Map<String, dynamic> json) {
     GalleryCategory cat = GalleryCategory.event;
-    final catStr = json['category']?.toString().toLowerCase();
-    if (catStr == 'work') {
+    final rawCat = json['category']?.toString().trim() ?? '';
+    final catStr = rawCat.toLowerCase();
+    if (catStr == 'work' || catStr == 'works' || catStr == 'development') {
       cat = GalleryCategory.work;
-    } else if (catStr == 'award') {
+    } else if (catStr == 'award' || catStr == 'awards') {
       cat = GalleryCategory.award;
-    } else if (catStr == 'campaign') {
+    } else if (catStr == 'campaign' || catStr == 'campaigns') {
       cat = GalleryCategory.campaign;
     }
 
@@ -231,11 +236,12 @@ class GalleryItemModel {
       title: json['title'] ?? '',
       titleMr: json['title_mr'] ?? json['title'] ?? '',
       category: cat,
+      rawCategory: rawCat.isNotEmpty ? rawCat : cat.id,
       imageUrl: json['image_url'] ?? json['imageUrl'] ?? '',
       description: json['description'] ?? '',
       descriptionMr: json['description_mr'] ?? json['description'] ?? '',
       date: DateTime.tryParse(json['date']?.toString() ?? '') ?? DateTime.now(),
-      location: json['location'] ?? 'Ward 12',
+      location: json['location']?.toString() ?? '',
       tags: (json['tags'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [],
       isFavorite: json['is_favorite'] == true || json['isFavorite'] == true,
       viewsCount: (json['views_count'] as num?)?.toInt() ?? (json['viewsCount'] as num?)?.toInt() ?? 0,
@@ -246,7 +252,7 @@ class GalleryItemModel {
   Map<String, dynamic> toJson({String? tenantId}) {
     return {
       'title': title,
-      'category': category.id,
+      'category': displayCategoryId,
       'image_url': imageUrl,
       'description': description,
       'date': date.toIso8601String().split('T').first,

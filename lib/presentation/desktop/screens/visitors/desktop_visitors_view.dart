@@ -779,7 +779,11 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView> {
                   prefixIcon: const Icon(Icons.location_on_outlined, size: 18, color: Color(0xFF94A3B8)),
                   backgroundColor: const Color(0xFFF8FAFC),
                   borderColor: const Color(0xFFE2E8F0),
-                  items: _uniqueAreas.map((a) {
+                  items: {
+                    ..._uniqueAreas,
+                    ...ref.watch(wardSetupProvider).wardNumbers,
+                    ...ref.watch(wardSetupProvider).wardAreas,
+                  }.map((a) {
                     return DropdownMenuItem(
                       value: a,
                       child: Text(
@@ -846,15 +850,16 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView> {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
-              children: [
+              children: {
                 'All',
                 'Complaint',
                 'Meeting',
                 'Invitation',
                 'Donation',
                 'Help',
+                ...ref.watch(wardSetupProvider).visitPurposes,
                 'Other',
-              ].map((purpose) {
+              }.map((purpose) {
                 final isSel = _purposeFilter == purpose;
                 String label = purpose;
                 if (purpose == 'All') label = AppTranslations.t('common.all', lang: lang);
@@ -864,6 +869,7 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView> {
                 else if (purpose == 'Donation') label = lang == 'mr' ? 'देणगी / निधी' : (lang == 'hi' ? 'दान / निधि' : 'Donation');
                 else if (purpose == 'Help') label = lang == 'mr' ? 'मदत' : (lang == 'hi' ? 'सहायता' : 'Help');
                 else if (purpose == 'Other') label = lang == 'mr' ? 'इतर' : (lang == 'hi' ? 'अन्य' : 'Other');
+                else label = VisitorThanksgivingLetterHelper.localizePurpose(purpose, lang);
 
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),

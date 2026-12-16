@@ -35,7 +35,7 @@ class GalleryRepository {
         : item.descriptionMr.trim();
     return {
       'title': effectiveTitle,
-      'category': item.category.id,
+      'category': item.displayCategoryId,
       'image_url': item.imageUrl.trim(),
       'description': effectiveDesc,
       'date': item.date.toIso8601String().split('T').first,

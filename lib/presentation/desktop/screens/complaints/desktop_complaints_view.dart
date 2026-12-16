@@ -654,6 +654,7 @@ class _DesktopComplaintsViewState extends ConsumerState<DesktopComplaintsView> {
                   items: {
                     ..._uniqueAreas,
                     ...ref.watch(wardSetupProvider).wardNumbers,
+                    ...ref.watch(wardSetupProvider).wardAreas,
                     ...ref.watch(wardSetupProvider).wardSocieties.values.expand((s) => s),
                   }.map((area) {
                     return DropdownMenuItem(

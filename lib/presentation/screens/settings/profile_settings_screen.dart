@@ -18,6 +18,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/custom_navigation_provider.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/tenant_provider.dart';
+import '../../desktop/screens/settings/desktop_ward_setup_section.dart';
 import 'bar_customization_screen.dart';
 
 /// Professional, fully responsive Profile & Settings screen.
@@ -49,7 +50,7 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
   late TabController _tabController;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
-  int _getTabCount(bool isStaff) => isStaff ? 3 : 4;
+  int _getTabCount(bool isStaff) => isStaff ? 3 : 5;
 
   bool _isLoading = true;
   bool _isSaving = false;
@@ -1247,6 +1248,23 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
                                             child: Row(
                                               mainAxisSize: MainAxisSize.min,
                                               children: [
+                                                const Icon(Icons.person_add_alt_1_rounded, size: 15),
+                                                const SizedBox(width: 6),
+                                                Text(
+                                                  AppTranslations.pick(
+                                                    lang,
+                                                    en: 'Complete Profile',
+                                                    mr: 'प्रोफाइल पूर्ण करा',
+                                                    hi: 'प्रोफ़ाइल पूर्ण करें',
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          Tab(
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
                                                 const Icon(Icons.tune_rounded, size: 15),
                                                 const SizedBox(width: 6),
                                                 Text(
@@ -1314,6 +1332,7 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
                                     ]
                                   : [
                                       _buildProfileTab(isDark, constraints),
+                                      _buildCompleteProfileTab(constraints),
                                       _buildBarCustomizationTab(isDark, constraints),
                                       _buildSecurityTab(isDark, constraints),
                                       _buildSupportTab(isDark, constraints),
@@ -2620,6 +2639,25 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
                 ],
               ),
       ),
+    );
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // Tab: Complete Profile (Dynamic Ward, Types & Categories Setup)
+  // ─────────────────────────────────────────────────────────────
+  Widget _buildCompleteProfileTab(BoxConstraints constraints) {
+    final tenantId = ref.watch(tenantProvider).tenant?.id ??
+        SupabaseService.instance.activeTenantId ??
+        'default';
+    return SingleChildScrollView(
+      physics: const ClampingScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(
+        constraints.maxWidth < 400 ? 12 : 16,
+        14,
+        constraints.maxWidth < 400 ? 12 : 16,
+        90,
+      ),
+      child: DesktopWardSetupSection(key: ValueKey('mobile_ward_setup_$tenantId')),
     );
   }
 

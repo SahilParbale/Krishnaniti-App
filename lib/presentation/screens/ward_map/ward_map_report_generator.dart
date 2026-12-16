@@ -4,6 +4,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../data/models/tenant_model.dart';
 import '../../../data/models/ward_map_point_model.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_pdf_report_theme.dart';
@@ -64,11 +65,16 @@ class WardMapReportGenerator {
       mr: 'प्रभाग जीआयएस निर्देशिका',
       hi: 'वार्ड जीआईएस निर्देशिका',
     );
+    final tenantLabel = TenantModel.activeTenantSnapshot?.resolvedConstituencyLabel(
+          activeLang,
+          activeTier: TenantModel.activeTierSnapshot,
+        ) ??
+        AppTranslations.pick(activeLang, en: 'Ward GIS', mr: 'प्रभाग जीआयएस', hi: 'वार्ड जीआईएस');
     final headerSubtitle = AppTranslations.pick(
       activeLang,
-      en: 'Prabhag Ward 12 • GIS Mapped Polling Booths, Civil Works & Civic Hotspots',
-      mr: 'प्रभाग १२ • जीआयएस नकाशावरील मतदान केंद्रे, विकासकामे आणि नागरी ठिकाणे',
-      hi: 'वार्ड १२ • जीआईएस मैप्ड मतदान केंद्र, विकास कार्य और नागरिक स्थल',
+      en: '$tenantLabel • GIS Mapped Polling Booths, Civil Works & Civic Hotspots',
+      mr: '$tenantLabel • जीआयएस नकाशावरील मतदान केंद्रे, विकासकामे आणि नागरी ठिकाणे',
+      hi: '$tenantLabel • जीआईएस मैप्ड मतदान केंद्र, विकास कार्य और नागरिक स्थल',
     );
     final totalPointsLabel = AppTranslations.pick(
       activeLang,

@@ -47,8 +47,6 @@ class TenantRepository {
       config: {
         'nagarsevak_name_english': 'Nagar Sevak Office',
         'nagarsevak_name_marathi': 'नगरसेवक कार्यालय',
-        'ward_name': 'Prabhag 12',
-        'party_name': 'Janata Party',
       },
     );
   }

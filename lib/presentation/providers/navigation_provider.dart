@@ -109,6 +109,7 @@ String? resolveScreenKey(String raw) {
   if (lower.contains('newspaper') || lower.contains('clipping') || lower.contains('वृत्तपत्र')) return 'newspaper';
   if (lower.contains('media tracking') || (lower.contains('tracking') && !lower.contains('visitor')) || lower.contains('मागोवा')) return 'media_tracking';
   if (lower.contains('ai content') || lower.contains('content studio') || lower.contains('कंटेंट स्टुडिओ')) return 'ai_content';
+  if (lower.contains('psd') || lower.contains('banner editor') || lower.contains('poster studio') || lower.contains('बॅनर एडिटर') || lower.contains('बैनर एडिटर')) return 'psd_editor';
   if (lower.contains('event') || lower.contains('invite') || lower.contains('कार्यक्रम') || lower.contains('आमंत्रण')) return 'events';
   if (lower.contains('gallery') || lower.contains('गॅलरी') || lower.contains('फोटो')) return 'gallery';
   if (lower.contains('result') || lower.contains('election') || lower.contains('निकाल')) return 'result_analysis';

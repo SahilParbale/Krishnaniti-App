@@ -7,6 +7,7 @@ import '../../navigation/app_drawer.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import '../complaints/complaint_detail_screen.dart';
 import '../complaints/new_complaint_bottom_sheet.dart';
 import 'ward_problems_report_generator.dart';
@@ -1224,7 +1225,7 @@ class _WardProblemsScreenState extends ConsumerState<WardProblemsScreen> {
                       SizedBox(
                         width: 130,
                         child: AppTranslatedText(
-                          c.area ?? c.location ?? AppTranslations.pick(lang, en: 'Ward 12', mr: 'प्रभाग १२', hi: 'वार्ड १२'),
+                          c.area ?? c.location ?? ref.watch(tenantProvider).tenant?.resolvedWardBadge(lang, activeTier: ref.watch(activeTierProvider)) ?? '-',
                           targetLanguage: lang,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

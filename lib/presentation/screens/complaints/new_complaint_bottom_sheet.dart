@@ -10,6 +10,8 @@ import '../../../data/repositories/voters_repository.dart';
 import '../../providers/language_provider.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
+import '../../../core/services/ward_setup_service.dart';
+import '../../providers/tenant_provider.dart';
 import '../../widgets/app_image_picker.dart';
 import '../../widgets/app_modal_sheet.dart';
 import 'complaint_form_constants.dart';
@@ -582,12 +584,65 @@ class _NewComplaintBottomSheetState
     }
   }
 
+  ({
+    List<String> wardOptions,
+    String effectiveWard,
+    List<String> societies,
+    List<String> categoryKeys,
+    String effectiveCategory,
+  }) _resolveFormOptions(WardSetupConfig wardSetup, bool hasTenant) {
+    final configuredWards = <String>{
+      ...wardSetup.wardNumbers,
+      ...wardSetup.wardSocieties.keys,
+    }.where((w) => w.trim().isNotEmpty).toList();
+
+    final useConfiguredWards =
+        hasTenant || wardSetup.isComplete || configuredWards.isNotEmpty;
+    final wardOptions = useConfiguredWards
+        ? <String>{
+            ...configuredWards,
+            ...wardSetup.wardAreas.where((a) => a.trim().isNotEmpty),
+            if (configuredWards.isEmpty && wardSetup.wardAreas.isEmpty)
+              'Out of Ward',
+          }.toList()
+        : List<String>.from(kWardsList);
+
+    final effectiveWard = wardOptions.contains(_selectedWard)
+        ? _selectedWard
+        : (wardOptions.isNotEmpty ? wardOptions.first : _selectedWard);
+
+    final societies = useConfiguredWards
+        ? (wardSetup.wardSocieties[effectiveWard] ?? const <String>[])
+        : (kSocietiesByWard[effectiveWard] ?? const <String>[]);
+
+    final categoryKeys = <String>{
+      ...kComplaintCategories.map((c) => c.key),
+      ...wardSetup.complaintTypes.where((t) => t.trim().isNotEmpty),
+    }.toList();
+
+    final effectiveCategory = categoryKeys.contains(_selectedCategory)
+        ? _selectedCategory
+        : (categoryKeys.isNotEmpty ? categoryKeys.first : 'Other');
+
+    return (
+      wardOptions: wardOptions,
+      effectiveWard: effectiveWard,
+      societies: societies,
+      categoryKeys: categoryKeys,
+      effectiveCategory: effectiveCategory,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final lang = ref.watch(appLanguageProvider);
+    final wardSetup = ref.watch(wardSetupProvider);
+    final hasTenant = ref.watch(tenantProvider).tenant != null;
     final isDesktop = MediaQuery.of(context).size.width >= 768;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    final societies = kSocietiesByWard[_selectedWard] ?? [];
+    final resolved = _resolveFormOptions(wardSetup, hasTenant);
+    _selectedWard = resolved.effectiveWard;
+    _selectedCategory = resolved.effectiveCategory;
 
     final titleText = widget.hidePersonalHelp
         ? (lang == 'mr' ? 'नवीन प्रभागातील समस्या' : (lang == 'hi' ? 'नई वार्ड समस्या' : 'Report Ward Problem'))
@@ -710,7 +765,7 @@ class _NewComplaintBottomSheetState
 
                   // Section 2: Complaint Details OR Personal Request Details
                   if (_activeTab == 'Complaints')
-                    _buildComplaintDetailsSection(lang, societies)
+                    _buildComplaintDetailsSection(lang, resolved.societies)
                   else
                     _buildPersonalRequestDetailsSection(lang),
                   const SizedBox(height: 18),
@@ -935,58 +990,76 @@ class _NewComplaintBottomSheetState
           const SizedBox(height: 14),
 
           // 2-Column Grid: Type & Ward
-          Row(
-            children: [
-              Expanded(
-                child: _buildDropdown(
-                  label: lang == 'mr' ? 'प्रकार' : (lang == 'hi' ? 'प्रकार' : 'Type'),
-                  value: _selectedCategory,
-                  items: kComplaintCategories.map((c) {
-                    return DropdownMenuItem(
-                      value: c.key,
-                      child: Text(c.getLabel(lang), overflow: TextOverflow.ellipsis),
-                    );
-                  }).toList(),
-                  onChanged: (val) {
-                    if (val != null) setState(() => _selectedCategory = val);
-                  },
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _buildDropdown(
-                  label: AppTranslations.pick(lang, en: 'Ward', mr: 'वार्ड / प्रभाग', hi: 'वार्ड / प्रभाग'),
-                  value: _selectedWard,
-                  items: kWardsList.map((w) {
-                    return DropdownMenuItem(
-                      value: w,
-                      child: AppTranslatedText(
-                        AppTranslations.getAreaName(w, lang),
-                        targetLanguage: lang,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+          Builder(
+            builder: (context) {
+              final wardSetup = ref.watch(wardSetupProvider);
+              final hasTenant = ref.watch(tenantProvider).tenant != null;
+              final resolved = _resolveFormOptions(wardSetup, hasTenant);
+              final societies = resolved.societies;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildDropdown(
+                          label: lang == 'mr' ? 'प्रकार' : (lang == 'hi' ? 'प्रकार' : 'Type'),
+                          value: resolved.effectiveCategory,
+                          items: resolved.categoryKeys.map((key) {
+                            return DropdownMenuItem(
+                              value: key,
+                              child: AppTranslatedText(
+                                getLocalizedComplaintCategory(key, lang),
+                                targetLanguage: lang,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            );
+                          }).toList(),
+                          onChanged: (val) {
+                            if (val != null) setState(() => _selectedCategory = val);
+                          },
+                        ),
                       ),
-                    );
-                  }).toList(),
-                  onChanged: (val) {
-                    if (val != null) {
-                      setState(() {
-                        _selectedWard = val;
-                        _selectedSociety = '';
-                      });
-                    }
-                  },
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _buildDropdown(
+                          label: AppTranslations.pick(lang, en: 'Ward', mr: 'वार्ड / प्रभाग', hi: 'वार्ड / प्रभाग'),
+                          value: resolved.effectiveWard,
+                          items: resolved.wardOptions.map((w) {
+                            return DropdownMenuItem(
+                              value: w,
+                              child: AppTranslatedText(
+                                AppTranslations.getAreaName(w, lang),
+                                targetLanguage: lang,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            );
+                          }).toList(),
+                          onChanged: (val) {
+                            if (val != null) {
+                              setState(() {
+                                _selectedWard = val;
+                                _selectedSociety = '';
+                              });
+                            }
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
 
-          // Society Name Combobox (matching ComplaintForm.tsx lines 770-820)
-          if (societies.isNotEmpty) ...[
-            _buildSocietyPicker(lang, societies),
-            const SizedBox(height: 14),
-          ],
+                  // Society Name Combobox (matching ComplaintForm.tsx lines 770-820)
+                  if (societies.isNotEmpty) ...[
+                    _buildSocietyPicker(lang, societies),
+                    const SizedBox(height: 14),
+                  ],
+                ],
+              );
+            },
+          ),
 
           // Area / Colony (Optional) & Number of People Affected
           Row(

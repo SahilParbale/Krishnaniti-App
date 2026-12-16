@@ -7,6 +7,7 @@ import '../../../data/models/gallery_model.dart';
 import '../../../data/repositories/gallery_repository.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
+import '../../../core/services/ward_setup_service.dart';
 import '../../providers/language_provider.dart';
 import '../../desktop/common/desktop_responsive.dart';
 import '../../navigation/app_drawer.dart';
@@ -76,6 +77,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
           item.location.toLowerCase().contains(q);
 
       final matchesCategory = _selectedCategory == 'all' ||
+          item.displayCategoryId.toLowerCase() == _selectedCategory.toLowerCase() ||
           item.category.id.toLowerCase() == _selectedCategory.toLowerCase();
 
       return matchesSearch && matchesCategory;
@@ -88,7 +90,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     final descCtrl = TextEditingController();
     final urlCtrl = TextEditingController();
     DateTime selectedDate = DateTime.now();
-    GalleryCategory selectedCat = GalleryCategory.event;
+    String selectedCat = GalleryCategory.event.id;
     XFile? pickedImage;
     bool isSaving = false;
 
@@ -203,7 +205,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                AppDropdownFormField<GalleryCategory>(
+                                AppDropdownFormField<String>(
                                   label: AppTranslations.pick(
                                     lang,
                                     en: 'Category',
@@ -212,20 +214,32 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                                   ),
                                   value: selectedCat,
                                   isExpanded: true,
-                                  items: const [
-                                    GalleryCategory.event,
-                                    GalleryCategory.work,
-                                    GalleryCategory.award,
-                                  ].map((c) {
+                                  items: {
+                                    GalleryCategory.event.id,
+                                    GalleryCategory.work.id,
+                                    GalleryCategory.award.id,
+                                    GalleryCategory.campaign.id,
+                                    ...ref.watch(wardSetupProvider).galleryCategories.where((e) => e.trim().isNotEmpty),
+                                    selectedCat,
+                                  }.map((key) {
+                                    GalleryCategory parsed = GalleryCategory.event;
+                                    String label = key;
+                                    for (final gc in GalleryCategory.values) {
+                                      if (gc.id.toLowerCase() == key.toLowerCase()) {
+                                        parsed = gc;
+                                        label = gc.title(lang);
+                                        break;
+                                      }
+                                    }
                                     return DropdownMenuItem(
-                                      value: c,
+                                      value: key,
                                       child: Row(
                                         children: [
-                                          Icon(c.icon, size: 14, color: c.color),
+                                          Icon(parsed.icon, size: 14, color: parsed.color),
                                           const SizedBox(width: 6),
                                           Flexible(
                                             child: Text(
-                                              c.title(lang),
+                                              label,
                                               style: const TextStyle(fontSize: 12),
                                               overflow: TextOverflow.ellipsis,
                                             ),
@@ -444,11 +458,19 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                                             : typedUrl;
 
                                         final desc = descCtrl.text.trim();
+                                        GalleryCategory parsedCat = GalleryCategory.event;
+                                        for (final gc in GalleryCategory.values) {
+                                          if (gc.id.toLowerCase() == selectedCat.toLowerCase()) {
+                                            parsedCat = gc;
+                                            break;
+                                          }
+                                        }
                                         final newItem = GalleryItemModel(
                                           id: '',
                                           title: title,
                                           titleMr: title,
-                                          category: selectedCat,
+                                          category: parsedCat,
+                                          rawCategory: selectedCat,
                                           imageUrl: finalImageUrl,
                                           description: desc,
                                           descriptionMr: desc,
@@ -773,6 +795,13 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                   lang == 'mr' ? 'मोहिमा' : (lang == 'hi' ? 'अभियान' : 'Campaigns'),
                   'Campaign',
                 ),
+                for (final custom in ref.watch(wardSetupProvider).galleryCategories)
+                  if (custom.trim().isNotEmpty &&
+                      !const {'event', 'events', 'work', 'works', 'award', 'awards', 'campaign', 'campaigns', 'all'}
+                          .contains(custom.trim().toLowerCase())) ...[
+                    const SizedBox(width: 6),
+                    _buildCategoryFilterChip(custom.trim(), custom.trim()),
+                  ],
               ],
             ),
           ),

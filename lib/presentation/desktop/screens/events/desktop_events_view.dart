@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/translation_service.dart';
+import '../../../../core/services/ward_setup_service.dart';
 import '../../../providers/language_provider.dart';
 import '../../../../data/models/event_model.dart';
 import '../../../../data/repositories/events_repository.dart';
@@ -93,6 +94,7 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView> {
           e.area.toLowerCase().contains(q);
 
       final matchesType = _selectedType == 'All' ||
+          e.displayTypeId.toLowerCase() == _selectedType.toLowerCase() ||
           e.type.id.toLowerCase() == _selectedType.toLowerCase() ||
           e.type.titleMr.toLowerCase() == _selectedType.toLowerCase() ||
           e.type.titleHi.toLowerCase() == _selectedType.toLowerCase();
@@ -119,12 +121,30 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView> {
     }
   }
 
+  EventType _parseEventTypeEnum(String t) {
+    final lower = t.toLowerCase();
+    if (lower.contains('inaugur')) return EventType.inauguration;
+    if (lower.contains('meet')) return EventType.publicMeeting;
+    if (lower.contains('rally')) return EventType.rally;
+    if (lower.contains('health')) return EventType.healthCamp;
+    if (lower.contains('door')) return EventType.doorToDoor;
+    if (lower.contains('cultur')) return EventType.cultural;
+    return EventType.other;
+  }
+
+  String _localizeEventTypeLabel(String key, String lang) {
+    for (final t in EventType.values) {
+      if (t.id.toLowerCase() == key.trim().toLowerCase()) return t.title(lang);
+    }
+    return key;
+  }
+
   void _showAddEventModal({EventModel? item}) {
     final titleController = TextEditingController(text: item?.title ?? '');
     final descController = TextEditingController(text: item?.description ?? '');
     final locationController = TextEditingController(text: item?.location ?? '');
     final areaController = TextEditingController(text: item?.area ?? '');
-    EventType selectedType = item?.type ?? EventType.publicMeeting;
+    String selectedType = item?.displayTypeId ?? EventType.publicMeeting.id;
     const validAudiences = ['All', 'OPEN', 'OBC', 'SC', 'ST', 'VJNT', 'SBC'];
     String targetAudience =
         (item != null && validAudiences.contains(item.targetAudience))
@@ -229,7 +249,8 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView> {
                               area: areaController.text.trim(),
                               eventDate: DateTime.tryParse(dateStr) ?? DateTime.now(),
                               eventTime: EventsRepository.normalizeEventTimeForDb(timeStr),
-                              type: selectedType,
+                              type: _parseEventTypeEnum(selectedType),
+                              rawType: selectedType,
                               targetAudience: targetAudience,
                               status: item?.status ?? 'Planned',
                               createdAt: item?.createdAt ?? DateTime.now(),
@@ -506,13 +527,17 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView> {
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                             ),
                             const SizedBox(height: 6),
-                            AppDropdown<EventType>(
+                            AppDropdown<String>(
                               value: selectedType,
                               height: 44,
                               backgroundColor: const Color(0xFFF8FAFC),
                               borderColor: const Color(0xFFE2E8F0),
-                              items: EventType.values.map((t) {
-                                return DropdownMenuItem(value: t, child: Text(t.title(lang)));
+                              items: {
+                                for (final t in EventType.values) t.id,
+                                ...ref.watch(wardSetupProvider).eventTypes.where((e) => e.trim().isNotEmpty),
+                                selectedType,
+                              }.map((t) {
+                                return DropdownMenuItem(value: t, child: Text(_localizeEventTypeLabel(t, lang)));
                               }).toList(),
                               onChanged: (val) {
                                 if (val != null) setModalState(() => selectedType = val);
@@ -891,7 +916,11 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView> {
             prefixIcon: const Icon(Icons.location_on_outlined, size: 18, color: Color(0xFF94A3B8)),
             backgroundColor: Colors.white,
             borderColor: const Color(0xFFE2E8F0),
-            items: _uniqueAreas.map((area) {
+            items: {
+              ..._uniqueAreas,
+              ...ref.watch(wardSetupProvider).wardNumbers,
+              ...ref.watch(wardSetupProvider).wardAreas,
+            }.map((area) {
               return DropdownMenuItem(
                 value: area,
                 child: Text(
@@ -978,7 +1007,8 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView> {
   }
 
   Widget _buildTypePills(String lang) {
-    final types = [
+    final setupEventTypes = ref.watch(wardSetupProvider).eventTypes;
+    final types = <Map<String, String>>[
       {'key': 'All', 'label': AppTranslations.getAll(lang)},
       {'key': 'Public Meeting', 'label': EventType.publicMeeting.title(lang)},
       {'key': 'Inauguration', 'label': EventType.inauguration.title(lang)},
@@ -987,6 +1017,14 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView> {
       {'key': 'Door-to-Door', 'label': EventType.doorToDoor.title(lang)},
       {'key': 'Cultural', 'label': EventType.cultural.title(lang)},
     ];
+    final existingLower = {for (final t in types) t['key']!.toLowerCase()};
+    for (final raw in setupEventTypes) {
+      final clean = raw.trim();
+      if (clean.isNotEmpty && !existingLower.contains(clean.toLowerCase())) {
+        existingLower.add(clean.toLowerCase());
+        types.add({'key': clean, 'label': clean});
+      }
+    }
 
     return Wrap(
       spacing: 8,

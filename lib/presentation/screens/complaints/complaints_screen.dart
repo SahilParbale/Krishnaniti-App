@@ -319,20 +319,32 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
   }
 
   void _openAreaFilterSheet(String lang) {
-    final tenantName = ref.read(tenantProvider).tenant?.name ?? '';
+    final tenant = ref.read(tenantProvider).tenant;
+    final tenantName = tenant?.name ?? '';
     final wardSetup = ref.read(wardSetupProvider);
-    final hasCustomSocieties = wardSetup.wardSocieties.isNotEmpty;
-    final isMamit = tenantName.toLowerCase().contains('mamit') ||
-        tenantName.isEmpty ||
-        hasCustomSocieties;
+    final configuredWards = <String>{
+      ...wardSetup.wardNumbers,
+      ...wardSetup.wardSocieties.keys,
+    }.where((w) => w.trim().isNotEmpty).toList();
+    final hasCustomSetup = wardSetup.isComplete ||
+        configuredWards.isNotEmpty ||
+        wardSetup.wardSocieties.isNotEmpty ||
+        wardSetup.wardAreas.isNotEmpty;
+    final isHierarchical = hasCustomSetup
+        ? (wardSetup.wardSocieties.isNotEmpty || configuredWards.isNotEmpty)
+        : (tenant == null || tenantName.toLowerCase().contains('mamit'));
 
-    final List<String> sectors = hasCustomSocieties
-        ? wardSetup.wardNumbers
+    final List<String> sectors = hasCustomSetup
+        ? configuredWards
         : kWardsList;
-    final Map<String, List<String>> societiesBySector = hasCustomSocieties
+    final Map<String, List<String>> societiesBySector = hasCustomSetup
         ? wardSetup.wardSocieties
         : kSocietiesByWard;
-    final nonMamitAreas = <String>{..._uniqueNonEmptyAreas, ...wardSetup.wardAreas}.toList()..sort();
+    final nonMamitAreas = <String>{
+      ..._uniqueNonEmptyAreas,
+      ...wardSetup.wardNumbers,
+      ...wardSetup.wardAreas,
+    }.toList()..sort();
 
     final searchCtrl = TextEditingController(
       text: (_selectedSector == null && _selectedSociety == null) ? _areaQuery : '',
@@ -365,9 +377,9 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
                   ),
                   subtitle: AppTranslations.pick(
                     lang,
-                    en: isMamit ? 'Filter by sector or housing society' : 'Filter requests by area',
-                    mr: isMamit ? 'प्रभाग किंवा सोसायटीनुसार गाळा' : 'भागानुसार तक्रारी गाळा',
-                    hi: isMamit ? 'सेक्टर या सोसायटी के अनुसार फ़िल्टर करें' : 'क्षेत्र के अनुसार फ़िल्टर करें',
+                    en: isHierarchical ? 'Filter by sector or housing society' : 'Filter requests by area',
+                    mr: isHierarchical ? 'प्रभाग किंवा सोसायटीनुसार गाळा' : 'भागानुसार तक्रारी गाळा',
+                    hi: isHierarchical ? 'सेक्टर या सोसायटी के अनुसार फ़िल्टर करें' : 'क्षेत्र के अनुसार फ़िल्टर करें',
                   ),
                   onClose: () => Navigator.pop(ctx),
                 ),
@@ -425,7 +437,7 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
                 ),
                 const Divider(height: 1, color: Color(0xFFE2E8F0)),
                 Flexible(
-                  child: !isMamit
+                  child: !isHierarchical
                       ? ListView(
                           shrinkWrap: true,
                           padding: const EdgeInsets.only(bottom: 16),

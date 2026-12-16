@@ -9,6 +9,7 @@ import '../../../data/models/whatsapp_broadcast_model.dart';
 import '../../../data/repositories/sms_repository.dart';
 import '../../navigation/app_drawer.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
@@ -68,11 +69,17 @@ class _AiVoiceCallScreenState extends ConsumerState<AiVoiceCallScreen>
     });
 
     final initLang = appLanguageValueNotifier.value;
+    final tenant = ref.read(tenantProvider).tenant;
+    final activeTier = ref.read(activeTierProvider);
+    final wb = tenant?.resolvedWardBadge(initLang, activeTier: activeTier) ??
+        AppTranslations.pick(initLang, en: 'Ward', mr: 'प्रभाग', hi: 'वार्ड');
+    final officeName = tenant?.resolvedRepresentativeName(initLang, activeTier: activeTier) ??
+        AppTranslations.pick(initLang, en: 'Corporator Office', mr: 'नगरसेवक कार्यालय', hi: 'नगरसेवक कार्यालय');
     _speechMessageController.text = AppTranslations.pick(
       initLang,
-      en: 'Hello, this is a call from Ward 12 Corporator Office. We are calling to gather your feedback on water supply and road maintenance in your area.',
-      mr: 'नमस्कार, हा कॉल प्रभाग १२ नगरसेवक कार्यालयातून आहे. आपल्या भागातील पाणीपुरवठा आणि रस्ते देखभालीबाबत आपला अभिप्राय जाणून घेण्यासाठी आम्ही संपर्क साधत आहोत.',
-      hi: 'नमस्ते, यह वार्ड १२ नगरसेवक कार्यालय से कॉल है। हम आपके क्षेत्र में जल आपूर्ति और सड़क रखरखाव पर आपकी प्रतिक्रिया जानने के लिए कॉल कर रहे हैं।',
+      en: 'Hello, this is a call from $wb $officeName. We are calling to gather your feedback on water supply and road maintenance in your area.',
+      mr: 'नमस्कार, हा कॉल $wb $officeName मधून आहे. आपल्या भागातील पाणीपुरवठा आणि रस्ते देखभालीबाबत आपला अभिप्राय जाणून घेण्यासाठी आम्ही संपर्क साधत आहोत.',
+      hi: 'नमस्ते, यह $wb $officeName से कॉल है। हम आपके क्षेत्र में जल आपूर्ति और सड़क रखरखाव पर आपकी प्रतिक्रिया जानने के लिए कॉल कर रहे हैं।',
     );
 
     _loadVoters();

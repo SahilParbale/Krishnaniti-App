@@ -1,6 +1,7 @@
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/translation_service.dart';
+import '../../../../core/services/ward_setup_service.dart';
 import '../../../providers/language_provider.dart';
 import '../../common/desktop_modal_dialog.dart';
 import '../../common/desktop_overview_card.dart';
@@ -545,13 +546,20 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView> {
                                 height: 44,
                                 backgroundColor: const Color(0xFFF8FAFC),
                                 borderColor: const Color(0xFFE2E8F0),
-                                items: VoterApplicationsRepository.canonicalFormTypes.map((f) {
-                                  final label = VoterApplicationModel(
-                                    id: '',
-                                    applicantName: '',
-                                    formType: f,
-                                    createdAt: DateTime.now(),
-                                  ).formTypeLabel(lang);
+                                items: {
+                                  ...VoterApplicationsRepository.canonicalFormTypes,
+                                  ...ref.watch(wardSetupProvider).voterFormTypes.where((e) => e.trim().isNotEmpty),
+                                  formType,
+                                }.map((f) {
+                                  final isCanonical = VoterApplicationsRepository.canonicalFormTypes.contains(f);
+                                  final label = isCanonical
+                                      ? VoterApplicationModel(
+                                          id: '',
+                                          applicantName: '',
+                                          formType: f,
+                                          createdAt: DateTime.now(),
+                                        ).formTypeLabel(lang)
+                                      : f;
                                   return DropdownMenuItem(value: f, child: Text(label));
                                 }).toList(),
                                 onChanged: (val) {

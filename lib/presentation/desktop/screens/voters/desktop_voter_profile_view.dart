@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/translation_service.dart';
+import '../../../../data/models/complaint_model.dart';
 import '../../../../data/models/voter_model.dart';
 import '../../../../data/repositories/voters_repository.dart';
 import '../../../providers/language_provider.dart';
+import '../../../providers/navigation_provider.dart';
 import '../../../screens/complaints/complaint_detail_screen.dart';
 import '../../../screens/complaints/new_complaint_bottom_sheet.dart';
 import '../../../screens/letters/letter_detail_screen.dart';
+import '../../../screens/visitors/visitor_detail_screen.dart';
 import '../../../screens/voters/voter_slip_generator.dart';
 import '../../common/desktop_overview_card.dart';
 
@@ -33,6 +36,7 @@ class _DesktopVoterProfileViewState
     extends ConsumerState<DesktopVoterProfileView> {
   late VoterModel _voter;
   bool _hasMutations = false;
+  ComplaintModel? _selectedComplaint;
 
   List<VoterWorkItem> _workHistory = [];
   bool _isLoadingWork = true;
@@ -157,6 +161,16 @@ class _DesktopVoterProfileViewState
 
   @override
   Widget build(BuildContext context) {
+    if (_selectedComplaint != null) {
+      return ComplaintDetailScreen(
+        complaint: _selectedComplaint!,
+        onBack: () {
+          setState(() => _selectedComplaint = null);
+          _loadWorkHistory(showLoading: false);
+        },
+      );
+    }
+
     final lang = ref.watch(desktopLanguageProvider);
 
     return Scaffold(
@@ -889,47 +903,11 @@ class _DesktopVoterProfileViewState
   }
 
   Widget _buildDesktopWorkRow(VoterWorkItem item, String lang) {
-    final sLower = item.status.toLowerCase().trim();
-    final Color statusColor;
-    final Color statusBg;
-    if (item.isSolved) {
-      statusColor = const Color(0xFF16A34A);
-      statusBg = const Color(0xFFDCFCE7);
-    } else if (sLower == 'pending') {
-      statusColor = const Color(0xFFD97706);
-      statusBg = const Color(0xFFFEF3C7);
-    } else if (sLower == 'rejected') {
-      statusColor = const Color(0xFFDC2626);
-      statusBg = const Color(0xFFFEE2E2);
-    } else {
-      statusColor = const Color(0xFF0284C7);
-      statusBg = const Color(0xFFE0F2FE);
-    }
-
-    final String typeLabel;
-    final Color typeColor;
-    final Color typeBg;
-    switch (item.sourceType) {
-      case 'letter':
-        typeLabel = AppTranslations.pick(lang, en: 'Letter', mr: 'पत्र', hi: 'पत्र');
-        typeColor = const Color(0xFF7E22CE);
-        typeBg = const Color(0xFFF3E8FF);
-        break;
-      case 'personal_request':
-        typeLabel = AppTranslations.pick(
-          lang,
-          en: 'Personal Help',
-          mr: 'वैयक्तिक मदत',
-          hi: 'व्यक्तिगत सहायता',
-        );
-        typeColor = const Color(0xFF0F766E);
-        typeBg = const Color(0xFFCCFBF1);
-        break;
-      default:
-        typeLabel = AppTranslations.pick(lang, en: 'Complaint', mr: 'तक्रार', hi: 'शिकायत');
-        typeColor = const Color(0xFF0369A1);
-        typeBg = const Color(0xFFE0F2FE);
-    }
+    final statusColor = item.statusColor;
+    final statusBg = item.statusBgColor;
+    final typeLabel = item.sourceLabel(lang);
+    final typeColor = item.typeColor;
+    final typeBg = item.typeBgColor;
 
     final formattedDate = AppTranslations.formatDate(
       item.createdAt,
@@ -940,14 +918,7 @@ class _DesktopVoterProfileViewState
     return InkWell(
       onTap: () {
         if (item.complaint != null) {
-          Navigator.push<bool>(
-            context,
-            MaterialPageRoute(
-              builder: (_) => ComplaintDetailScreen(complaint: item.complaint!),
-            ),
-          ).then((res) {
-            if (res == true && mounted) _loadWorkHistory(showLoading: false);
-          });
+          setState(() => _selectedComplaint = item.complaint);
         } else if (item.letter != null) {
           Navigator.push<bool>(
             context,
@@ -957,6 +928,19 @@ class _DesktopVoterProfileViewState
           ).then((res) {
             if (res == true && mounted) _loadWorkHistory(showLoading: false);
           });
+        } else if (item.visitor != null) {
+          Navigator.push<bool>(
+            context,
+            MaterialPageRoute(
+              builder: (_) => VisitorDetailScreen(
+                visitor: item.visitor!,
+                onVisitorUpdated: () => _loadWorkHistory(showLoading: false),
+              ),
+            ),
+          );
+        } else if (item.sourceType == 'scheme' || item.sourceType == 'voter_form') {
+          final targetKey = item.sourceType == 'scheme' ? 'schemes' : 'voter_forms';
+          ref.read(activeScreenProvider.notifier).setScreen(targetKey);
         }
       },
       child: Padding(

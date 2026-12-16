@@ -6,6 +6,7 @@ import '../../../data/models/gb_register_entry_model.dart';
 import '../../../data/repositories/gb_register_repository.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
+import '../../../core/services/ward_setup_service.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/tenant_provider.dart';
 import '../../navigation/app_drawer.dart';
@@ -41,10 +42,11 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen> {
   List<GbRegisterEntryModel> get _visibleEntries =>
       _filteredEntries.take(_displayedLimit).toList();
 
-  List<String> _meetingTypesForTier(bool isAmdar) => [
+  List<String> _meetingTypesForTier(bool isAmdar) => {
         'All',
         ...GbRegisterEntryModel.meetingTypesForTier(isAmdar: isAmdar),
-      ];
+        if (!isAmdar) ...ref.watch(wardSetupProvider).meetingTypes,
+      }.where((e) => e.trim().isNotEmpty).toList();
   final List<String> _statusList = ['All', 'Raised', 'In Discussion', 'Resolved', 'Action Taken'];
 
   @override
@@ -108,7 +110,10 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen> {
   void _showAddModal() {
     final lang = ref.read(appLanguageProvider);
     final isAmdar = ref.read(isAmdarProvider);
-    final modalMeetingTypes = GbRegisterEntryModel.meetingTypesForTier(isAmdar: isAmdar);
+    final modalMeetingTypes = {
+      ...GbRegisterEntryModel.meetingTypesForTier(isAmdar: isAmdar),
+      if (!isAmdar) ...ref.read(wardSetupProvider).meetingTypes,
+    }.where((e) => e.trim().isNotEmpty).toList();
     final subjectCtrl = TextEditingController();
     final descCtrl = TextEditingController();
     final deptCtrl = TextEditingController();

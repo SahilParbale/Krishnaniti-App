@@ -7,6 +7,9 @@ import '../../core/services/supabase_service.dart';
 import '../models/complaint_model.dart';
 import '../models/letter_model.dart';
 import '../models/paginated_result.dart';
+import '../models/scheme_model.dart';
+import '../models/visitor_model.dart';
+import '../models/voter_application_model.dart';
 import '../models/voter_model.dart';
 
 final votersRepoProvider = Provider((ref) => VotersRepository());
@@ -501,8 +504,12 @@ class VotersRepository {
     return parts.join(',');
   }
 
-  /// Fetches all recorded work done for [voter] across complaints, personal help requests, and letters.
+  /// Fetches all recorded work done for [voter] across complaints, personal help requests,
+  /// ward problems, letters, scheme applications, voter forms, and office visits.
   Future<List<VoterWorkItem>> getVoterWorkHistory(VoterModel voter) async {
+    final cleanMobile = normalizeCleanMobile(voter.mobile);
+    final parsedId = int.tryParse(voter.id.trim());
+
     final complaintsClause = buildVoterWorkOrClause(
       voterId: voter.id,
       mobile: voter.mobile,
@@ -518,8 +525,23 @@ class VotersRepository {
       mobile: voter.mobile,
       mobileColumn: 'user_id',
     );
+    final schemeClause = buildVoterWorkOrClause(
+      voterId: voter.id,
+      mobile: voter.mobile,
+      mobileColumn: 'mobile',
+    );
+    final voterFormClause = buildVoterWorkOrClause(
+      voterId: voter.id,
+      mobile: voter.mobile,
+      mobileColumn: 'applicant_mobile',
+    );
 
-    if (complaintsClause.isEmpty && personalClause.isEmpty && lettersClause.isEmpty) {
+    if (complaintsClause.isEmpty &&
+        personalClause.isEmpty &&
+        lettersClause.isEmpty &&
+        schemeClause.isEmpty &&
+        voterFormClause.isEmpty &&
+        cleanMobile.isEmpty) {
       return const <VoterWorkItem>[];
     }
 
@@ -534,9 +556,10 @@ class VotersRepository {
         return (res as List<dynamic>).map((row) {
           final map = Map<String, dynamic>.from(row as Map);
           final c = ComplaintModel.fromJson(map);
+          final isWardProb = c.category.trim().toLowerCase() == 'selfidentified';
           return VoterWorkItem(
             id: 'complaint-${c.id}',
-            sourceType: 'complaint',
+            sourceType: isWardProb ? 'ward_problem' : 'complaint',
             title: c.title,
             description: c.description,
             status: c.status,
@@ -580,6 +603,36 @@ class VotersRepository {
       }
     }
 
+    Future<List<VoterWorkItem>> loadAreaProblems() async {
+      if (parsedId == null) return const <VoterWorkItem>[];
+      try {
+        var q = _client.from('area_problems').select('*').eq('voter_id', parsedId);
+        if (_tenantId != null && _tenantId!.isNotEmpty) {
+          q = q.eq('tenant_id', _tenantId!);
+        }
+        final res = await q.order('created_at', ascending: false).limit(100);
+        return (res as List<dynamic>).map((row) {
+          final map = Map<String, dynamic>.from(row as Map);
+          final rawId = map['id']?.toString() ?? '';
+          map['id'] = rawId.startsWith('ap-') ? rawId : 'ap-$rawId';
+          map['category'] = 'SelfIdentified';
+          final c = ComplaintModel.fromJson(map);
+          return VoterWorkItem(
+            id: 'area-${c.id}',
+            sourceType: 'ward_problem',
+            title: c.title,
+            description: c.description,
+            status: c.status,
+            location: (c.area != null && c.area!.isNotEmpty) ? c.area : c.location,
+            createdAt: c.createdAt,
+            complaint: c,
+          );
+        }).toList();
+      } catch (_) {
+        return const <VoterWorkItem>[];
+      }
+    }
+
     Future<List<VoterWorkItem>> loadLetters() async {
       if (lettersClause.isEmpty) return const <VoterWorkItem>[];
       try {
@@ -610,10 +663,101 @@ class VotersRepository {
       }
     }
 
+    Future<List<VoterWorkItem>> loadSchemeApplications() async {
+      if (schemeClause.isEmpty) return const <VoterWorkItem>[];
+      try {
+        var q = _client.from('scheme_applications').select('*, schemes(name)');
+        if (_tenantId != null && _tenantId!.isNotEmpty) {
+          q = q.eq('tenant_id', _tenantId!);
+        }
+        final res = await q.or(schemeClause).order('created_at', ascending: false).limit(100);
+        return (res as List<dynamic>).map((row) {
+          final app = SchemeApplicationModel.fromJson(Map<String, dynamic>.from(row as Map));
+          final desc = (app.benefit != null && app.benefit!.trim().isNotEmpty)
+              ? app.benefit!.trim()
+              : ((app.notes != null && app.notes!.trim().isNotEmpty)
+                  ? app.notes!.trim()
+                  : app.applicantName);
+          return VoterWorkItem(
+            id: 'scheme-${app.id}',
+            sourceType: 'scheme',
+            title: (app.schemeName != null && app.schemeName!.trim().isNotEmpty)
+                ? app.schemeName!.trim()
+                : 'Government Scheme',
+            description: desc,
+            status: app.status,
+            location: app.address.trim().isNotEmpty ? app.address.trim() : null,
+            createdAt: app.createdAt,
+          );
+        }).toList();
+      } catch (_) {
+        return const <VoterWorkItem>[];
+      }
+    }
+
+    Future<List<VoterWorkItem>> loadVoterForms() async {
+      if (voterFormClause.isEmpty) return const <VoterWorkItem>[];
+      try {
+        var q = _client.from('voter_applications').select('*');
+        if (_tenantId != null && _tenantId!.isNotEmpty) {
+          q = q.eq('tenant_id', _tenantId!);
+        }
+        final res = await q.or(voterFormClause).order('created_at', ascending: false).limit(100);
+        return (res as List<dynamic>).map((row) {
+          final form = VoterApplicationModel.fromJson(Map<String, dynamic>.from(row as Map));
+          return VoterWorkItem(
+            id: 'voter-form-${form.id}',
+            sourceType: 'voter_form',
+            title: form.formType,
+            description: (form.notes != null && form.notes!.trim().isNotEmpty)
+                ? form.notes!.trim()
+                : form.applicantName,
+            status: form.status,
+            createdAt: form.createdAt,
+          );
+        }).toList();
+      } catch (_) {
+        return const <VoterWorkItem>[];
+      }
+    }
+
+    Future<List<VoterWorkItem>> loadVisits() async {
+      if (cleanMobile.isEmpty) return const <VoterWorkItem>[];
+      try {
+        var q = _client.from('visitors').select('*').ilike('mobile', '%$cleanMobile%');
+        if (_tenantId != null && _tenantId!.isNotEmpty) {
+          q = q.eq('tenant_id', _tenantId!);
+        }
+        final res = await q.order('visit_date', ascending: false).limit(50);
+        return (res as List<dynamic>).map((row) {
+          final visit = VisitorModel.fromJson(Map<String, dynamic>.from(row as Map));
+          final desc = (visit.remarks != null && visit.remarks!.trim().isNotEmpty)
+              ? visit.remarks!.trim()
+              : (visit.reference ?? visit.name);
+          return VoterWorkItem(
+            id: 'visit-${visit.id}',
+            sourceType: 'visitor',
+            title: visit.purpose,
+            description: desc,
+            status: visit.status.isNotEmpty ? visit.status : 'Visited',
+            location: visit.area,
+            createdAt: visit.visitDate,
+            visitor: visit,
+          );
+        }).toList();
+      } catch (_) {
+        return const <VoterWorkItem>[];
+      }
+    }
+
     final lists = await Future.wait([
       loadComplaints(),
       loadPersonalRequests(),
+      loadAreaProblems(),
       loadLetters(),
+      loadSchemeApplications(),
+      loadVoterForms(),
+      loadVisits(),
     ]);
 
     final seen = <String>{};

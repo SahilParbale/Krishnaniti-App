@@ -229,6 +229,7 @@ class SupabaseService {
     required String fileName,
     String? contentType,
     String? customFileName,
+    bool upsert = true,
   }) async {
     final tenant = (activeTenantId != null && activeTenantId!.trim().isNotEmpty)
         ? activeTenantId!.trim()
@@ -246,7 +247,7 @@ class SupabaseService {
       fileOptions: FileOptions(
         contentType: contentType ?? 'application/octet-stream',
         cacheControl: '3600',
-        upsert: true,
+        upsert: upsert,
       ),
     );
 
