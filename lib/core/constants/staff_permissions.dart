@@ -87,6 +87,10 @@ List<StaffPermissionOption> getAllStaffPermissions(String lang) {
       label: AppTranslations.pick(lang, en: 'AI Content Studio', mr: 'एआय कंटेंट स्टुडिओ', hi: 'एआई कंटेंट स्टूडियो'),
     ),
     StaffPermissionOption(
+      id: 'psd_editor',
+      label: AppTranslations.pick(lang, en: 'PSD & Banner Editor', mr: 'PSD व बॅनर एडिटर', hi: 'PSD एवं बैनर एडिटर'),
+    ),
+    StaffPermissionOption(
       id: 'events',
       label: AppTranslations.pick(lang, en: 'Events & Invites', mr: 'कार्यक्रम व निमंत्रणे', hi: 'कार्यक्रम और निमंत्रण'),
     ),

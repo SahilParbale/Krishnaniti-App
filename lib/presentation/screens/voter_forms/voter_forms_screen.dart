@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
+import '../../../core/services/ward_setup_service.dart';
 import '../../../data/models/voter_application_model.dart';
 import '../../../data/models/voter_model.dart';
 import '../../../data/repositories/voter_applications_repository.dart';
@@ -549,6 +550,14 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen> with Single
                                         style: const TextStyle(fontSize: 12),
                                       ),
                                     ),
+                                    for (final custom in ref.watch(wardSetupProvider).voterFormTypes)
+                                      if (custom.trim().isNotEmpty &&
+                                          !const {'form 6', 'form 7', 'form 8', 'search'}
+                                              .contains(custom.trim().toLowerCase()))
+                                        DropdownMenuItem(
+                                          value: custom.trim(),
+                                          child: Text(custom.trim(), style: const TextStyle(fontSize: 12)),
+                                        ),
                                   ],
                                   onChanged: (val) {
                                     if (val != null) setModalState(() => formType = val);

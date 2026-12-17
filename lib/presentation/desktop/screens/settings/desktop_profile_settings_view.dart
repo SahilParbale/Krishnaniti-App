@@ -435,8 +435,14 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
       }
     } catch (e) {
       if (mounted) {
+        final lang = ref.read(appLanguageProvider);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text(
+              '${AppTranslations.pick(lang, en: 'Error', mr: 'त्रुटी', hi: 'त्रुटि')}: $e',
+            ),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     } finally {
@@ -586,21 +592,30 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
                                   runSpacing: 4,
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
-                                    AppTranslatedText(
-                                      _partyCtrl.text,
-                                      targetLanguage: lang,
-                                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.brandPrimary),
-                                    ),
-                                    const Text('•', style: TextStyle(color: AppColors.slate400)),
-                                    Text(
-                                      '${AppTranslations.pick(lang, en: 'Ward', mr: 'प्रभाग', hi: 'वार्ड')} ${AppTranslations.formatDigits(_wardNoCtrl.text, lang)}',
-                                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.slate700),
-                                    ),
-                                    AppTranslatedText(
-                                      AppTranslations.getAreaName(_wardNameCtrl.text, lang),
-                                      targetLanguage: lang,
-                                      style: const TextStyle(fontSize: 12.5, color: AppColors.slate500),
-                                    ),
+                                    if (_partyCtrl.text.trim().isNotEmpty) ...[
+                                      AppTranslatedText(
+                                        _partyCtrl.text.trim(),
+                                        targetLanguage: lang,
+                                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.brandPrimary),
+                                      ),
+                                    ],
+                                    if (_wardNoCtrl.text.trim().isNotEmpty) ...[
+                                      if (_partyCtrl.text.trim().isNotEmpty)
+                                        const Text('•', style: TextStyle(color: AppColors.slate400)),
+                                      Text(
+                                        '${AppTranslations.pick(lang, en: 'Ward', mr: 'प्रभाग', hi: 'वार्ड')} ${AppTranslations.formatDigits(_wardNoCtrl.text.trim(), lang)}',
+                                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.slate700),
+                                      ),
+                                    ],
+                                    if (_wardNameCtrl.text.trim().isNotEmpty) ...[
+                                      if (_partyCtrl.text.trim().isNotEmpty || _wardNoCtrl.text.trim().isNotEmpty)
+                                        const Text('•', style: TextStyle(color: AppColors.slate400)),
+                                      AppTranslatedText(
+                                        AppTranslations.getAreaName(_wardNameCtrl.text.trim(), lang),
+                                        targetLanguage: lang,
+                                        style: const TextStyle(fontSize: 12.5, color: AppColors.slate500),
+                                      ),
+                                    ],
                                   ],
                                 ),
                                 const SizedBox(height: 4),
@@ -949,45 +964,100 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Candidate & Ward Profile Setup',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.slate900),
+                    Text(
+                      AppTranslations.pick(
+                        lang,
+                        en: 'Candidate & Ward Profile Setup',
+                        mr: 'लोकप्रतिनिधी व प्रभाग प्रोफाइल सेटअप',
+                        hi: 'जनप्रतिनिधि और वार्ड प्रोफ़ाइल सेटअप',
+                      ),
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.slate900),
                     ),
                     const SizedBox(height: 14),
                     Row(
                       children: [
-                        Expanded(child: _buildFormField('Name (English)', _nameEnCtrl, readOnly: false)),
+                        Expanded(
+                          child: _buildFormField(
+                            AppTranslations.pick(lang, en: 'Name (English)', mr: 'नाव (इंग्रजी)', hi: 'नाम (अंग्रेजी)'),
+                            _nameEnCtrl,
+                            readOnly: false,
+                          ),
+                        ),
                         const SizedBox(width: 16),
-                        Expanded(child: _buildFormField('Name (Marathi)', _nameMrCtrl, readOnly: false)),
+                        Expanded(
+                          child: _buildFormField(
+                            AppTranslations.pick(lang, en: 'Name (Marathi)', mr: 'नाव (मराठी)', hi: 'नाम (मराठी / हिंदी)'),
+                            _nameMrCtrl,
+                            readOnly: false,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 14),
                     Row(
                       children: [
-                        Expanded(child: _buildFormField('Ward Name', _wardNameCtrl, readOnly: false)),
+                        Expanded(
+                          child: _buildFormField(
+                            AppTranslations.pick(lang, en: 'Ward Name', mr: 'प्रभाग नाव', hi: 'वार्ड नाम'),
+                            _wardNameCtrl,
+                            readOnly: false,
+                          ),
+                        ),
                         const SizedBox(width: 16),
-                        Expanded(child: _buildFormField('Ward No', _wardNoCtrl, readOnly: false)),
+                        Expanded(
+                          child: _buildFormField(
+                            AppTranslations.pick(lang, en: 'Ward No', mr: 'प्रभाग क्रमांक', hi: 'वार्ड नंबर'),
+                            _wardNoCtrl,
+                            readOnly: false,
+                          ),
+                        ),
                         const SizedBox(width: 16),
-                        Expanded(child: _buildFormField('Political Party', _partyCtrl, readOnly: false)),
+                        Expanded(
+                          child: _buildFormField(
+                            AppTranslations.pick(lang, en: 'Political Party', mr: 'राजकीय पक्ष', hi: 'राजनीतिक दल'),
+                            _partyCtrl,
+                            readOnly: false,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 14),
-                    _buildFormField('Official Office Address', _addressCtrl, readOnly: false),
+                    _buildFormField(
+                      AppTranslations.pick(lang, en: 'Official Office Address', mr: 'अधिकृत कार्यालय पत्ता', hi: 'आधिकारिक कार्यालय का पता'),
+                      _addressCtrl,
+                      readOnly: false,
+                    ),
                     const SizedBox(height: 14),
                     Row(
                       children: [
-                        Expanded(child: _buildFormField('Contact Phone', _phoneCtrl, readOnly: false)),
+                        Expanded(
+                          child: _buildFormField(
+                            AppTranslations.pick(lang, en: 'Contact Phone', mr: 'संपर्क मोबाईल', hi: 'संपर्क फ़ोन'),
+                            _phoneCtrl,
+                            readOnly: false,
+                          ),
+                        ),
                         const SizedBox(width: 16),
-                        Expanded(child: _buildFormField('Official Email', _emailCtrl, readOnly: false)),
+                        Expanded(
+                          child: _buildFormField(
+                            AppTranslations.pick(lang, en: 'Official Email', mr: 'अधिकृत ईमेल', hi: 'आधिकारिक ईमेल'),
+                            _emailCtrl,
+                            readOnly: false,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 14),
-                    _buildFormField('Office Visiting Hours', _hoursCtrl, readOnly: false),
+                    _buildFormField(
+                      AppTranslations.pick(lang, en: 'Office Visiting Hours', mr: 'कार्यालयीन भेटण्याची वेळ', hi: 'कार्यालय मिलने का समय'),
+                      _hoursCtrl,
+                      readOnly: false,
+                    ),
                   ],
                 ),
               ),
               const SizedBox(height: 20),
-              const DesktopWardSetupSection(),
+              DesktopWardSetupSection(key: ValueKey('ward_setup_$_effectiveTenantId')),
               const SizedBox(height: 20),
               SizedBox(
                 width: 240,

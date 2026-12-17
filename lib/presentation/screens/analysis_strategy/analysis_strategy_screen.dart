@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
+import '../../../core/services/ward_setup_service.dart';
 import '../../../data/repositories/analysis_strategy_repository.dart';
 import '../../navigation/app_drawer.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_pdf_button.dart';
 import 'analysis_strategy_report_generator.dart';
@@ -237,24 +239,28 @@ class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
     final budgetStr = AppTranslations.formatDigits(budgetRaw, lang);
 
     if (tone == 'Development') {
+      final t = ref.read(tenantProvider).tenant;
+      final tier = ref.read(activeTierProvider);
+      final wb = t?.resolvedWardBadge(lang, activeTier: tier) ??
+          AppTranslations.pick(lang, en: 'Ward', mr: 'प्रभाग', hi: 'वार्ड');
       return AppTranslations.pick(
         lang,
         en: '*Development & Civic Outreach Briefing - $areaDisplay*\n\n'
-            'Greetings, in Ward 12 $areaDisplay, inauguration of recently completed water pipelines, road concretization and new LED street lighting will take place.\n\n'
+            'Greetings, in $wb $areaDisplay, inauguration of recently completed water pipelines, road concretization and new LED street lighting will take place.\n\n'
             '*Key Highlights:*\n'
             '• Total Voters: $totalVotersStr | Mobile Reach: $reachStr%\n'
             '• Grievances Resolved: $solvedStr of $totalCompStr\n'
             '• Ward Budget Utilized: ₹$budgetStr\n\n'
             '*Action:* Reaffirm commitment to prioritizing remaining sanitation and water supply issues.',
         mr: '*विकास कामे व नागरी संवाद माहिती - $areaDisplay*\n\n'
-            'नमस्कार, प्रभाग १२ मधील $areaDisplay परिसरात पूर्ण झालेल्या पाणीपुरवठा जलवाहिनी, रस्ते काँक्रिटीकरण आणि नवीन LED पथदिव्यांचे लोकार्पण करण्यात येणार आहे.\n\n'
+            'नमस्कार, $wb मधील $areaDisplay परिसरात पूर्ण झालेल्या पाणीपुरवठा जलवाहिनी, रस्ते काँक्रिटीकरण आणि नवीन LED पथदिव्यांचे लोकार्पण करण्यात येणार आहे.\n\n'
             '*प्रमुख ठळक मुद्दे:*\n'
             '• एकूण मतदार: $totalVotersStr | मोबाईल पोहोच: $reachStr%\n'
             '• सोडवलेल्या तक्रारी: $totalCompStr पैकी $solvedStr\n'
             '• वापरलेला प्रभाग निधी: ₹$budgetStr\n\n'
             '*कृती:* उर्वरित स्वच्छता व पाणीपुरवठा कामांना प्राधान्य देण्याचा संकल्प पुन्हा अधोरेखित करा.',
         hi: '*विकास एवं नागरिक संवाद ब्रीफिंग - $areaDisplay*\n\n'
-            'नमस्कार, वार्ड १२ के $areaDisplay क्षेत्र में हाल ही में पूर्ण हुई जल पाइपलाइन, सड़क कंक्रीटीकरण और नई LED स्ट्रीट लाइटों का लोकार्पण किया जाएगा।\n\n'
+            'नमस्कार, $wb के $areaDisplay क्षेत्र में हाल ही में पूर्ण हुई जल पाइपलाइन, सड़क कंक्रीटीकरण और नई LED स्ट्रीट लाइटों का लोकार्पण किया जाएगा।\n\n'
             '*मुख्य बिंदु:*\n'
             '• कुल मतदाता: $totalVotersStr | मोबाइल पहुंच: $reachStr%\n'
             '• सुलझाई गई शिकायतें: $totalCompStr में से $solvedStr\n'
@@ -1269,7 +1275,18 @@ class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
   }
 
   Widget _buildAreaSelectorView(ThemeData theme, bool isDark, String lang) {
-    final areaCountFmt = AppTranslations.formatDigits(_allAreas.length, lang);
+    final setup = ref.watch(wardSetupProvider);
+    final combinedAreas = {
+      ...setup.wardAreas,
+      ...setup.wardNumbers,
+      ..._allAreas,
+    }.where((e) => e.trim().isNotEmpty).toList()
+      ..sort();
+    final tenant = ref.watch(tenantProvider).tenant;
+    final activeTier = ref.watch(activeTierProvider);
+    final wardBadge = tenant?.resolvedWardBadge(lang, activeTier: activeTier) ??
+        AppTranslations.pick(lang, en: 'Ward Office', mr: 'प्रभाग कार्यालय', hi: 'वार्ड कार्यालय');
+    final areaCountFmt = AppTranslations.formatDigits(combinedAreas.length, lang);
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -1300,9 +1317,9 @@ class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
           Text(
             AppTranslations.pick(
               lang,
-              en: 'Select any locality in Ward 12. The system aggregates voter count, civic complaints, and developmental metrics.',
-              mr: 'प्रभाग १२ मधील कोणताही परिसर निवडा. प्रणाली मतदार संख्या, नागरी तक्रारी आणि विकास कामांचा डेटा एकत्रित करते.',
-              hi: 'वार्ड १२ का कोई भी क्षेत्र चुनें। प्रणाली मतदाता संख्या, नागरिक शिकायतें और विकास संबंधी आंकड़े एकत्रित करती है।',
+              en: 'Select any locality in $wardBadge. The system aggregates voter count, civic complaints, and developmental metrics.',
+              mr: '$wardBadge मधील कोणताही परिसर निवडा. प्रणाली मतदार संख्या, नागरी तक्रारी आणि विकास कामांचा डेटा एकत्रित करते.',
+              hi: '$wardBadge का कोई भी क्षेत्र चुनें। प्रणाली मतदाता संख्या, नागरिक शिकायतें और विकास संबंधी आंकड़े एकत्रित करती है।',
             ),
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12, color: Colors.grey[600]),
@@ -1359,7 +1376,7 @@ class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
             ),
             prefixIcon: const Icon(Icons.location_on_outlined, size: 18, color: Color(0xFF0284C7)),
             height: 44,
-            items: _allAreas.map((a) {
+            items: combinedAreas.map((a) {
               return DropdownMenuItem<String>(
                 value: a,
                 child: AppTranslatedText(

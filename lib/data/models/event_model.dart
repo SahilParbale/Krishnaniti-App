@@ -275,6 +275,7 @@ class EventModel {
   final String location;
   final String locationMr;
   final EventType type;
+  final String rawType;
   final String status; // 'Planned', 'Completed', 'Cancelled'
   final String area;
   final String targetAudience; // 'All', 'Senior Citizens', 'Women', 'Youth', etc.
@@ -291,14 +292,18 @@ class EventModel {
     required this.location,
     required this.locationMr,
     required this.type,
+    String? rawType,
     this.status = 'Planned',
     required this.area,
     this.targetAudience = 'All',
     required this.createdAt,
     this.rsvps = const [],
-  });
+  }) : rawType = rawType ?? '';
+
+  String get displayTypeId => rawType.trim().isNotEmpty ? rawType.trim() : type.id;
 
   factory EventModel.fromJson(Map<String, dynamic> json) {
+    final rawTypeStr = json['type']?.toString().trim() ?? '';
     EventType parseType(String? t) {
       if (t == null) return EventType.other;
       final lower = t.toLowerCase();
@@ -324,6 +329,7 @@ class EventModel {
       return const [];
     }
 
+    final parsedType = parseType(rawTypeStr);
     return EventModel(
       id: json['id']?.toString() ?? '',
       title: json['title']?.toString() ?? '',
@@ -333,7 +339,8 @@ class EventModel {
       eventTime: json['event_time']?.toString() ?? '',
       location: json['location']?.toString() ?? '',
       locationMr: json['location_mr']?.toString() ?? json['location']?.toString() ?? '',
-      type: parseType(json['type']?.toString()),
+      type: parsedType,
+      rawType: rawTypeStr.isNotEmpty ? rawTypeStr : parsedType.id,
       status: json['status']?.toString() ?? 'Planned',
       area: json['area']?.toString() ?? '',
       targetAudience: json['target_audience']?.toString() ?? 'All',
@@ -349,7 +356,7 @@ class EventModel {
       'event_date': eventDate.toIso8601String().split('T')[0],
       'event_time': eventTime,
       'location': location,
-      'type': type.id,
+      'type': displayTypeId,
       'status': status,
       'area': area,
       'target_audience': targetAudience,

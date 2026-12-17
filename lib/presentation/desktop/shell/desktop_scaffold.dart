@@ -25,6 +25,7 @@ import '../screens/social/desktop_social_analytics_view.dart';
 import '../screens/newspaper/desktop_newspaper_view.dart';
 import '../screens/media_tracking/desktop_media_tracking_view.dart';
 import '../screens/content_studio/desktop_ai_content_view.dart';
+import '../screens/psd_editor/desktop_psd_editor_view.dart';
 import '../screens/events/desktop_events_view.dart';
 import '../screens/gallery/desktop_gallery_view.dart';
 import '../screens/results/desktop_result_analysis_view.dart';
@@ -55,6 +56,8 @@ import '../../screens/settings/bar_customization_screen.dart';
 /// Fixed/collapsible left sidebar (280px / 80px) + full-bleed main content viewport
 class DesktopScaffold extends ConsumerStatefulWidget {
   const DesktopScaffold({super.key});
+
+  static const List<String> registeredScreenKeys = _DesktopScaffoldState._screenKeyList;
 
   @override
   ConsumerState<DesktopScaffold> createState() => _DesktopScaffoldState();
@@ -87,7 +90,7 @@ class _DesktopScaffoldState extends ConsumerState<DesktopScaffold> {
     'dashboard', 'complaints', 'letters', 'profile_settings', 'diary',
     'visitors', 'schemes', 'ward_problems', 'ward_map', 'work_history',
     'improvements', 'provisions', 'gb_register', 'ward_budget', 'gov_office',
-    'social_analytics', 'newspaper', 'media_tracking', 'ai_content', 'events',
+    'social_analytics', 'newspaper', 'media_tracking', 'ai_content', 'psd_editor', 'events',
     'gallery', 'result_analysis', 'sadasya', 'surveys', 'voters', 'team',
     'opposition', 'ngo_mandals', 'housing_societies', 'duplicate_voters',
     'voter_forms', 'karyakarta_work', 'sms', 'whatsapp_message', 'whatsapp_call',
@@ -183,6 +186,8 @@ class _DesktopScaffoldState extends ConsumerState<DesktopScaffold> {
         return const DesktopMediaTrackingView();
       case 'ai_content':
         return const DesktopAiContentView();
+      case 'psd_editor':
+        return const DesktopPsdEditorView();
       case 'events':
         return const DesktopEventsView();
       case 'gallery':

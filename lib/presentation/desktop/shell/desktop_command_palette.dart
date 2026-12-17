@@ -84,6 +84,7 @@ class _DesktopCommandPaletteState extends ConsumerState<DesktopCommandPalette> {
     _CommandItem(key: 'newspaper', title: 'Newspaper Clippings', categoryEn: 'Media & Promotion', categoryMr: 'माध्यम व प्रसिद्धी', categoryHi: 'मीडिया और प्रचार', icon: Icons.newspaper_outlined),
     _CommandItem(key: 'media_tracking', title: 'Media Tracking', categoryEn: 'Media & Promotion', categoryMr: 'माध्यम व प्रसिद्धी', categoryHi: 'मीडिया और प्रचार', icon: Icons.public_outlined),
     _CommandItem(key: 'ai_content', title: 'AI Content Studio', categoryEn: 'Media & Promotion', categoryMr: 'माध्यम व प्रसिद्धी', categoryHi: 'मीडिया और प्रचार', icon: Icons.auto_awesome_outlined),
+    _CommandItem(key: 'psd_editor', title: 'PSD & Banner Editor', categoryEn: 'Media & Promotion', categoryMr: 'माध्यम व प्रसिद्धी', categoryHi: 'मीडिया और प्रचार', icon: Icons.design_services_outlined),
 
     // Programs & Activities
     _CommandItem(key: 'events', title: 'Events & Programs', categoryEn: 'Programs', categoryMr: 'कार्यक्रम व उपक्रम', categoryHi: 'कार्यक्रम', icon: Icons.event_available_outlined),

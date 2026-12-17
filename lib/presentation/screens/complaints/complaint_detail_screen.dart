@@ -220,6 +220,21 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
     return '';
   }
 
+  String _currentAddedByStaffName(String lang) {
+    if (_complaint.addedByStaffName != null && _complaint.addedByStaffName!.trim().isNotEmpty) {
+      return _complaint.addedByStaffName!.trim();
+    }
+    final staffId = _complaint.addedByStaffId?.trim() ?? '';
+    if (staffId.isNotEmpty) {
+      final found = _staffList.where((s) => s.id == staffId);
+      if (found.isNotEmpty && found.first.name.trim().isNotEmpty) {
+        return found.first.name.trim();
+      }
+      return AppTranslations.pick(lang, en: 'Unknown Staff', mr: 'अज्ञात कर्मचारी', hi: 'अज्ञात कर्मचारी');
+    }
+    return '';
+  }
+
   // 1. Assign Staff Action
   Future<void> _assignStaff(StaffModel staff) async {
     setState(() {
@@ -2541,9 +2556,9 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
           // Citizen
           _buildDetailRow(
             label: AppTranslations.pick(lang, en: 'Citizen', mr: 'नागरिक', hi: 'नागरिक'),
-            valueWidget: _complaint.citizenName != null && _complaint.citizenName!.isNotEmpty
+            valueWidget: _complaint.resolvedCitizenName(lang) != null
                 ? AppTranslatedText(
-                    _complaint.citizenName!,
+                    _complaint.resolvedCitizenName(lang)!,
                     isName: true,
                     targetLanguage: lang,
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Colors.black),
@@ -2646,11 +2661,12 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
           ),
 
           // Added By
-          if (_complaint.addedByStaffName != null && _complaint.addedByStaffName!.isNotEmpty)
+          if ((_complaint.addedByStaffId != null && _complaint.addedByStaffId!.trim().isNotEmpty) ||
+              (_complaint.addedByStaffName != null && _complaint.addedByStaffName!.trim().isNotEmpty))
             _buildDetailRow(
               label: AppTranslations.pick(lang, en: 'Added By', mr: 'नोंदणीकर्ता', hi: 'दर्जकर्ता'),
               valueWidget: AppTranslatedText(
-                _complaint.addedByStaffName!,
+                _currentAddedByStaffName(lang),
                 isName: true,
                 targetLanguage: lang,
                 style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Colors.black),

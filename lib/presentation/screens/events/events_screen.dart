@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
+import '../../../core/services/ward_setup_service.dart';
 import '../../../data/models/event_model.dart';
 import '../../../data/repositories/events_repository.dart';
 import '../../navigation/app_drawer.dart';
@@ -74,6 +75,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
           e.description.toLowerCase().contains(q);
 
       final matchesCategory = _selectedCategory == 'all' ||
+          e.displayTypeId.toLowerCase() == _selectedCategory.toLowerCase() ||
           e.type.id.toLowerCase() == _selectedCategory.toLowerCase();
 
       final matchesArea =
@@ -91,6 +93,24 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
     return areas.toList();
   }
 
+  EventType _parseEventTypeEnum(String t) {
+    final lower = t.toLowerCase();
+    if (lower.contains('inaugur')) return EventType.inauguration;
+    if (lower.contains('meet')) return EventType.publicMeeting;
+    if (lower.contains('rally')) return EventType.rally;
+    if (lower.contains('health')) return EventType.healthCamp;
+    if (lower.contains('door')) return EventType.doorToDoor;
+    if (lower.contains('cultur')) return EventType.cultural;
+    return EventType.other;
+  }
+
+  String _localizeEventTypeLabel(String key, String lang) {
+    for (final t in EventType.values) {
+      if (t.id.toLowerCase() == key.trim().toLowerCase()) return t.title(lang);
+    }
+    return key;
+  }
+
   void _showCreateEventDialog() {
     final lang = ref.read(appLanguageProvider);
     final titleCtrl = TextEditingController();
@@ -99,7 +119,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
     final areaCtrl = TextEditingController();
     DateTime selectedDate = DateTime.now();
     TimeOfDay selectedTime = const TimeOfDay(hour: 10, minute: 0);
-    EventType selectedType = EventType.publicMeeting;
+    String selectedType = EventType.publicMeeting.id;
     String targetAudience = 'All';
     bool isSaving = false;
 
@@ -448,7 +468,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                AppDropdownFormField<EventType>(
+                                AppDropdownFormField<String>(
                                   label: AppTranslations.pick(
                                     lang,
                                     en: 'Event Type',
@@ -458,16 +478,21 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                                   isRequired: true,
                                   value: selectedType,
                                   isExpanded: true,
-                                  items: EventType.values.map((t) {
+                                  items: {
+                                    for (final t in EventType.values) t.id,
+                                    ...ref.watch(wardSetupProvider).eventTypes.where((e) => e.trim().isNotEmpty),
+                                    selectedType,
+                                  }.map((key) {
+                                    final parsed = _parseEventTypeEnum(key);
                                     return DropdownMenuItem(
-                                      value: t,
+                                      value: key,
                                       child: Row(
                                         children: [
-                                          Icon(t.icon, size: 16, color: t.color),
+                                          Icon(parsed.icon, size: 16, color: parsed.color),
                                           const SizedBox(width: 6),
                                           Expanded(
                                             child: Text(
-                                              t.title(lang),
+                                              _localizeEventTypeLabel(key, lang),
                                               style: const TextStyle(fontSize: 12.5),
                                               overflow: TextOverflow.ellipsis,
                                             ),
@@ -638,7 +663,8 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                                       ),
                                       location: loc,
                                       locationMr: loc,
-                                      type: selectedType,
+                                      type: _parseEventTypeEnum(selectedType),
+                                      rawType: selectedType,
                                       status: 'Planned',
                                       area: areaCtrl.text.trim(),
                                       targetAudience: targetAudience,
@@ -1022,6 +1048,13 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                 _buildCategoryChip(EventType.doorToDoor.title(lang), 'Door-to-Door'),
                 const SizedBox(width: 6),
                 _buildCategoryChip(EventType.cultural.title(lang), 'Cultural'),
+                for (final custom in ref.watch(wardSetupProvider).eventTypes)
+                  if (custom.trim().isNotEmpty &&
+                      !const {'public meeting', 'inauguration', 'health camp', 'rally', 'door-to-door', 'cultural', 'all'}
+                          .contains(custom.trim().toLowerCase())) ...[
+                    const SizedBox(width: 6),
+                    _buildCategoryChip(custom.trim(), custom.trim()),
+                  ],
               ],
             ),
           ),

@@ -900,7 +900,12 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
             prefixIcon: const Icon(Icons.location_on_outlined, size: 18, color: Color(0xFF94A3B8)),
             backgroundColor: Colors.white,
             borderColor: const Color(0xFFE2E8F0),
-            items: {'All', ..._areaSuggestions.keys, ...ref.watch(wardSetupProvider).wardNumbers}.map((area) {
+            items: {
+              'All',
+              ..._areaSuggestions.keys,
+              ...ref.watch(wardSetupProvider).wardNumbers,
+              ...ref.watch(wardSetupProvider).wardAreas,
+            }.map((area) {
               final count = area == 'All' ? _items.length : (_areaSuggestions[area] ?? 0);
               final locCount = AppTranslations.formatDigits(count, lang);
               final areaLabel = area == 'All'

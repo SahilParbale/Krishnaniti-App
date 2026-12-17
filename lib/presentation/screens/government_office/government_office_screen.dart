@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
+import '../../../core/services/ward_setup_service.dart';
 import '../../../data/models/government_office_model.dart';
 import '../../../data/models/team_model.dart';
 import '../../../data/repositories/government_office_repository.dart';
@@ -11,6 +12,7 @@ import '../../../data/repositories/team_repository.dart';
 import '../../navigation/app_drawer.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
@@ -189,6 +191,8 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
     final officerCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
     final areaCtrl = TextEditingController();
+    final officeDepts = ref.read(wardSetupProvider).officeDepartments;
+    String selectedDepartment = officeDepts.isNotEmpty ? officeDepts.first : 'Municipal PMC';
 
     // Staff Form Controllers
     final staffNameCtrl = TextEditingController(text: editingStaff?.name ?? '');
@@ -352,6 +356,33 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
                             ),
                             const SizedBox(height: 14),
 
+                            AppDropdownFormField<String>(
+                              label: AppTranslations.pick(
+                                lang,
+                                en: 'Department / Category',
+                                mr: 'विभाग / श्रेणी',
+                                hi: 'विभाग / श्रेणी',
+                              ),
+                              value: selectedDepartment,
+                              items: {
+                                ...ref.watch(wardSetupProvider).officeDepartments,
+                                'Municipal PMC',
+                                'Police',
+                                'MSEDCL Electricity',
+                                'Water Supply',
+                                'Health & Hospital',
+                                'Fire & Disaster',
+                                'Revenue & Post',
+                                selectedDepartment,
+                              }.where((e) => e.trim().isNotEmpty).map((dept) {
+                                return DropdownMenuItem(value: dept, child: Text(dept));
+                              }).toList(),
+                              onChanged: (val) {
+                                if (val != null) setModalState(() => selectedDepartment = val);
+                              },
+                            ),
+                            const SizedBox(height: 14),
+
                             Row(
                               children: [
                                 Expanded(
@@ -489,6 +520,7 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
                                             contactNumber: cleanPhone,
                                             address: address,
                                             area: area,
+                                            category: selectedDepartment,
                                             createdAt: DateTime.now().toIso8601String(),
                                           );
 

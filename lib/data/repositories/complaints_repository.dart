@@ -187,28 +187,140 @@ class ComplaintsRepository {
     return id;
   }
 
+  static const String _complaintsSelectWithVoter =
+      '*, voter:voters(name_english, name_marathi, mobile)';
+
+  /// Hydrates `assignedStaffName`, `assignedStaffMobile`, `addedByStaffName`,
+  /// and missing `voter` (`citizenName`, `citizenNameMarathi`, `citizenMobile`)
+  /// matching Web (`ComplaintList.tsx` / `ComplaintDetail.tsx`).
+  Future<List<ComplaintModel>> _hydrateComplaints(List<ComplaintModel> items) async {
+    if (items.isEmpty) return items;
+
+    final needsStaff = items.any((c) =>
+        (c.assignedTo != null &&
+            c.assignedTo!.trim().isNotEmpty &&
+            (c.assignedStaffName == null || c.assignedStaffName!.trim().isEmpty)) ||
+        (c.addedByStaffId != null &&
+            c.addedByStaffId!.trim().isNotEmpty &&
+            (c.addedByStaffName == null || c.addedByStaffName!.trim().isEmpty)));
+
+    final Map<String, StaffModel> staffById = {};
+    if (needsStaff) {
+      final staff = await getStaffList();
+      for (final s in staff) {
+        staffById[s.id] = s;
+      }
+    }
+
+    final missingVoterIds = items
+        .where((c) =>
+            c.voterId != null &&
+            c.voterId!.trim().isNotEmpty &&
+            (c.citizenName == null || c.citizenName!.trim().isEmpty) &&
+            (c.citizenNameMarathi == null || c.citizenNameMarathi!.trim().isEmpty))
+        .map((c) => c.voterId!.trim())
+        .toSet()
+        .toList();
+
+    final Map<String, Map<String, dynamic>> voterById = {};
+    if (missingVoterIds.isNotEmpty) {
+      try {
+        final dynamicFilterIds = missingVoterIds
+            .map((id) => int.tryParse(id) ?? id)
+            .toList();
+        final vRes = await _client
+            .from('voters')
+            .select('id, name_english, name_marathi, mobile')
+            .inFilter('id', dynamicFilterIds);
+        for (final row in (vRes as List<dynamic>)) {
+          final map = Map<String, dynamic>.from(row as Map);
+          final vid = map['id']?.toString();
+          if (vid != null) voterById[vid] = map;
+        }
+      } catch (_) {}
+    }
+
+    return items.map((c) {
+      String? assignedName = c.assignedStaffName;
+      String? assignedMobile = c.assignedStaffMobile;
+      if ((assignedName == null || assignedName.trim().isEmpty) &&
+          c.assignedTo != null &&
+          c.assignedTo!.trim().isNotEmpty) {
+        final s = staffById[c.assignedTo!.trim()];
+        if (s != null) {
+          assignedName = s.name;
+          assignedMobile = s.mobile;
+        }
+      }
+
+      String? addedByName = c.addedByStaffName;
+      if ((addedByName == null || addedByName.trim().isEmpty) &&
+          c.addedByStaffId != null &&
+          c.addedByStaffId!.trim().isNotEmpty) {
+        addedByName = staffById[c.addedByStaffId!.trim()]?.name;
+      }
+
+      String? citizenName = c.citizenName;
+      String? citizenNameMr = c.citizenNameMarathi;
+      String? citizenMobile = c.citizenMobile;
+      if ((citizenName == null || citizenName.trim().isEmpty) &&
+          c.voterId != null &&
+          c.voterId!.trim().isNotEmpty) {
+        final v = voterById[c.voterId!.trim()];
+        if (v != null) {
+          final vEn = v['name_english']?.toString().trim();
+          final vMr = v['name_marathi']?.toString().trim();
+          citizenName = (vEn != null && vEn.isNotEmpty) ? vEn : ((vMr != null && vMr.isNotEmpty) ? vMr : null);
+          citizenNameMr = (vMr != null && vMr.isNotEmpty) ? vMr : null;
+          if (citizenMobile == null || citizenMobile.trim().isEmpty) {
+            final vm = v['mobile']?.toString().trim();
+            if (vm != null && vm.isNotEmpty) citizenMobile = vm;
+          }
+        }
+      }
+
+      return c.copyWith(
+        assignedStaffName: assignedName,
+        assignedStaffMobile: assignedMobile,
+        addedByStaffName: addedByName,
+        citizenName: citizenName,
+        citizenNameMarathi: citizenNameMr,
+        citizenMobile: citizenMobile,
+      );
+    }).toList();
+  }
+
   Future<List<ComplaintModel>> getComplaints({
     String? statusFilter,
     String? searchQuery,
     int limit = 100,
   }) async {
     try {
-      var query = _client.from('complaints').select('*');
-
-      if (_tenantId != null) {
-        query = query.eq('tenant_id', _tenantId!);
+      dynamic response;
+      try {
+        var query = _client.from('complaints').select(_complaintsSelectWithVoter);
+        if (_tenantId != null) {
+          query = query.eq('tenant_id', _tenantId!);
+        }
+        if (statusFilter != null && statusFilter != 'All' && statusFilter.isNotEmpty) {
+          query = query.eq('status', statusFilter);
+        }
+        response = await query.order('created_at', ascending: false).limit(limit);
+      } catch (_) {
+        var fallbackQuery = _client.from('complaints').select('*');
+        if (_tenantId != null) {
+          fallbackQuery = fallbackQuery.eq('tenant_id', _tenantId!);
+        }
+        if (statusFilter != null && statusFilter != 'All' && statusFilter.isNotEmpty) {
+          fallbackQuery = fallbackQuery.eq('status', statusFilter);
+        }
+        response = await fallbackQuery.order('created_at', ascending: false).limit(limit);
       }
-
-      if (statusFilter != null && statusFilter != 'All' && statusFilter.isNotEmpty) {
-        query = query.eq('status', statusFilter);
-      }
-
-      final response = await query.order('created_at', ascending: false).limit(limit);
 
       final list = (response as List<dynamic>)
           .map((item) => ComplaintModel.fromJson(item as Map<String, dynamic>))
           .toList();
-      return list;
+      return await _hydrateComplaints(list);
     } catch (e) {
       return [];
     }
@@ -258,12 +370,13 @@ class ComplaintsRepository {
       final items = (response.data as List<dynamic>)
           .map((item) => ComplaintModel.fromJson(item as Map<String, dynamic>))
           .toList();
+      final hydrated = await _hydrateComplaints(items);
 
       final total = response.count;
 
       return PaginatedResult<ComplaintModel>(
-        items: items,
-        totalCount: total > 0 ? total : items.length,
+        items: hydrated,
+        totalCount: total > 0 ? total : hydrated.length,
         currentPage: page,
         pageSize: pageSize,
       );
@@ -283,15 +396,23 @@ class ComplaintsRepository {
       final actualId = _getActualId(id);
 
       if (table == 'complaints') {
-        var query = _client.from('complaints').select('*').eq('id', actualId);
-
-        if (_tenantId != null) {
-          query = query.eq('tenant_id', _tenantId!);
+        Map<String, dynamic>? res;
+        try {
+          var query = _client.from('complaints').select(_complaintsSelectWithVoter).eq('id', actualId);
+          if (_tenantId != null) {
+            query = query.eq('tenant_id', _tenantId!);
+          }
+          res = await query.maybeSingle();
+        } catch (_) {
+          var fallbackQuery = _client.from('complaints').select('*').eq('id', actualId);
+          if (_tenantId != null) {
+            fallbackQuery = fallbackQuery.eq('tenant_id', _tenantId!);
+          }
+          res = await fallbackQuery.maybeSingle();
         }
-
-        final res = await query.maybeSingle();
         if (res != null) {
-          return ComplaintModel.fromJson(res);
+          final hydrated = await _hydrateComplaints([ComplaintModel.fromJson(res)]);
+          return hydrated.first;
         }
       } else {
         var query = _client.from(table).select('*').eq('id', actualId);
@@ -303,7 +424,8 @@ class ComplaintsRepository {
           final data = Map<String, dynamic>.from(res);
           // Preserve prefix id
           data['id'] = id;
-          return ComplaintModel.fromJson(data);
+          final hydrated = await _hydrateComplaints([ComplaintModel.fromJson(data)]);
+          return hydrated.first;
         }
       }
       return null;
@@ -679,11 +801,12 @@ class ComplaintsRepository {
 
       final response = await query.order('created_at', ascending: false).limit(limit);
 
-      return (response as List<dynamic>).map((item) {
+      final list = (response as List<dynamic>).map((item) {
         final map = Map<String, dynamic>.from(item as Map);
         map['id'] = 'pr-${map['id']}';
         return ComplaintModel.fromJson(map);
       }).toList();
+      return await _hydrateComplaints(list);
     } catch (_) {
       return [];
     }
@@ -828,7 +951,7 @@ class ComplaintsRepository {
       } catch (_) {}
 
       allProblems.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      return allProblems;
+      return await _hydrateComplaints(allProblems);
     } catch (_) {
       return [];
     }

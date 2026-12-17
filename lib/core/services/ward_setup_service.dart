@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../data/models/tenant_model.dart';
+import '../../presentation/providers/tenant_provider.dart';
 import 'supabase_service.dart';
 
 final wardSetupProvider = NotifierProvider<WardSetupNotifier, WardSetupConfig>(
@@ -10,25 +13,47 @@ final wardSetupProvider = NotifierProvider<WardSetupNotifier, WardSetupConfig>(
 class WardSetupNotifier extends Notifier<WardSetupConfig> {
   @override
   WardSetupConfig build() {
-    _loadInitial();
-    return const WardSetupConfig();
+    final tenant = ref.watch(tenantProvider.select((s) => s.tenant));
+    final tenantId =
+        tenant?.id ?? SupabaseService.instance.activeTenantId ?? 'default';
+
+    // Prefer live tenants.config['ward_setup'] from TenantModel when present,
+    // seeded dynamically with the tenant's own profile ward/area if not yet configured.
+    final immediate = WardSetupConfig.fromTenantModel(tenant);
+    Future.microtask(() => _loadForTenant(tenantId, tenant: tenant));
+    return immediate;
   }
 
-  Future<void> _loadInitial() async {
-    final tenantId = SupabaseService.instance.activeTenantId ?? 'default';
-    final cfg = await WardSetupService.load(tenantId);
-    state = cfg;
+  Future<void> _loadForTenant(String tenantId, {TenantModel? tenant}) async {
+    final loaded = await WardSetupService.load(tenantId, tenant: tenant);
+    // Guard against stale async completion after a tenant switch.
+    final currentTenantId =
+        ref.read(tenantProvider).tenant?.id ??
+        SupabaseService.instance.activeTenantId ??
+        'default';
+    if (currentTenantId == tenantId) {
+      state = loaded;
+    }
   }
 
-  Future<void> updateConfig(WardSetupConfig next) async {
-    state = next;
-    final tenantId = SupabaseService.instance.activeTenantId ?? 'default';
-    await WardSetupService.save(tenantId, next);
+  Future<void> updateConfig(WardSetupConfig next, {String? tenantId}) async {
+    final marked = next.isComplete ? next : next.copyWith(isComplete: true);
+    state = marked;
+    final effectiveTenantId =
+        tenantId ??
+        ref.read(tenantProvider).tenant?.id ??
+        SupabaseService.instance.activeTenantId ??
+        'default';
+    final mergedConfig = await WardSetupService.save(effectiveTenantId, marked);
+    if (mergedConfig != null) {
+      ref.read(tenantProvider.notifier).applyLocalProfileUpdate(
+            config: mergedConfig,
+          );
+    }
   }
 }
 
-/// Stores per-tenant Desktop onboarding & module setup (starting with
-/// Requests & Complaints: Complaint Types, Ward Numbers, and Ward -> Societies).
+/// Stores per-tenant Complete Profile & module setup under `tenants.config['ward_setup']`.
 class WardSetupConfig {
   final bool isComplete;
   final List<String> complaintTypes;
@@ -54,19 +79,52 @@ class WardSetupConfig {
       'Roads & Works',
       'Drainage',
     ],
-    this.wardNumbers = const ['Ward 1', 'Ward 2', 'Ward 3'],
+    this.wardNumbers = const [],
     this.wardSocieties = const {},
     this.letterTypes = const ['Residence Certificate', 'Income Certificate', 'School Admission'],
     this.visitPurposes = const ['Meeting', 'Grievance Follow-up', 'Document Verification', 'Scheme Inquiry'],
     this.schemeCategories = const ['Housing', 'Health', 'Education', 'Senior Citizen', 'Women & Child'],
     this.meetingTypes = const ['General Body', 'Standing Committee', 'Ward Committee'],
     this.officeDepartments = const ['Municipal', 'Water', 'Electricity', 'Revenue', 'Police'],
-    this.eventTypes = const ['Social', 'Health', 'Civic', 'Cultural'],
-    this.galleryCategories = const ['Events', 'Development', 'Meetings', 'Social'],
+    this.eventTypes = const ['Public Meeting', 'Inauguration', 'Rally', 'Health Camp', 'Door-to-Door', 'Cultural'],
+    this.galleryCategories = const ['Event', 'Work', 'Award', 'Campaign'],
     this.ngoTypes = const ['NGO', 'Mandals', 'Trust', 'Youth Club'],
-    this.voterFormTypes = const ['Form 6 (New Voter)', 'Form 7 (Deletion)', 'Form 8 (Correction)'],
-    this.wardAreas = const ['Dhankawadi', 'Katraj', 'Bibwewadi', 'Sahakar Nagar'],
+    this.voterFormTypes = const ['Form 6', 'Form 7', 'Form 8'],
+    this.wardAreas = const [],
   });
+
+  /// Builds initial config directly from [TenantModel.config] (`ward_setup` +
+  /// profile `ward_number` / `ward_name` when `ward_setup` hasn't been customized yet).
+  factory WardSetupConfig.fromTenantModel(TenantModel? tenant) {
+    if (tenant == null) return const WardSetupConfig();
+    final rawSetup = tenant.config['ward_setup'];
+    final setupMap = rawSetup is Map ? Map<String, dynamic>.from(rawSetup) : null;
+    final base = setupMap != null
+        ? WardSetupConfig.fromJson(setupMap)
+        : const WardSetupConfig();
+
+    final hasExplicitWards = setupMap != null && setupMap.containsKey('wardNumbers');
+    final seededWards = List<String>.from(base.wardNumbers);
+    if (!hasExplicitWards && seededWards.isEmpty) {
+      if (tenant.wardNumber.isNotEmpty) {
+        final formatted = 'Ward ${tenant.wardNumber}';
+        if (!seededWards.contains(formatted)) seededWards.add(formatted);
+      } else if (tenant.wardName.isNotEmpty) {
+        seededWards.add(tenant.wardName);
+      }
+    }
+
+    final hasExplicitAreas = setupMap != null && setupMap.containsKey('wardAreas');
+    final seededAreas = List<String>.from(base.wardAreas);
+    if (!hasExplicitAreas && seededAreas.isEmpty && tenant.wardName.isNotEmpty) {
+      seededAreas.add(tenant.wardName);
+    }
+
+    return base.copyWith(
+      wardNumbers: seededWards,
+      wardAreas: seededAreas,
+    );
+  }
 
   WardSetupConfig copyWith({
     bool? isComplete,
@@ -130,23 +188,37 @@ class WardSetupConfig {
       });
     }
     List<String> strList(String key, List<String> fallback) =>
-        (json[key] as List?)?.map((e) => e.toString()).toList() ?? fallback;
+        (json[key] as List?)?.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList() ??
+        fallback;
+
+    bool isExactPreset(List<String> list, List<String> preset) {
+      if (list.length != preset.length) return false;
+      for (int i = 0; i < preset.length; i++) {
+        if (list[i] != preset[i]) return false;
+      }
+      return true;
+    }
+
+    final rawWards = strList('wardNumbers', const []);
+    final rawAreas = strList('wardAreas', const []);
+    const legacyWards = ['Ward 1', 'Ward 2', 'Ward 3'];
+    const legacyAreas = ['Dhankawadi', 'Katraj', 'Bibwewadi', 'Sahakar Nagar'];
 
     return WardSetupConfig(
       isComplete: json['isComplete'] == true,
       complaintTypes: strList('complaintTypes', const ['Water Supply', 'Electrical', 'Sanitation', 'Roads & Works', 'Drainage']),
-      wardNumbers: strList('wardNumbers', const ['Ward 1', 'Ward 2', 'Ward 3']),
+      wardNumbers: isExactPreset(rawWards, legacyWards) ? const [] : rawWards,
       wardSocieties: socMap,
       letterTypes: strList('letterTypes', const ['Residence Certificate', 'Income Certificate', 'School Admission']),
       visitPurposes: strList('visitPurposes', const ['Meeting', 'Grievance Follow-up', 'Document Verification', 'Scheme Inquiry']),
       schemeCategories: strList('schemeCategories', const ['Housing', 'Health', 'Education', 'Senior Citizen', 'Women & Child']),
       meetingTypes: strList('meetingTypes', const ['General Body', 'Standing Committee', 'Ward Committee']),
       officeDepartments: strList('officeDepartments', const ['Municipal', 'Water', 'Electricity', 'Revenue', 'Police']),
-      eventTypes: strList('eventTypes', const ['Social', 'Health', 'Civic', 'Cultural']),
-      galleryCategories: strList('galleryCategories', const ['Events', 'Development', 'Meetings', 'Social']),
+      eventTypes: strList('eventTypes', const ['Public Meeting', 'Inauguration', 'Rally', 'Health Camp', 'Door-to-Door', 'Cultural']),
+      galleryCategories: strList('galleryCategories', const ['Event', 'Work', 'Award', 'Campaign']),
       ngoTypes: strList('ngoTypes', const ['NGO', 'Mandals', 'Trust', 'Youth Club']),
-      voterFormTypes: strList('voterFormTypes', const ['Form 6 (New Voter)', 'Form 7 (Deletion)', 'Form 8 (Correction)']),
-      wardAreas: strList('wardAreas', const ['Dhankawadi', 'Katraj', 'Bibwewadi', 'Sahakar Nagar']),
+      voterFormTypes: strList('voterFormTypes', const ['Form 6', 'Form 7', 'Form 8']),
+      wardAreas: isExactPreset(rawAreas, legacyAreas) ? const [] : rawAreas,
     );
   }
 }
@@ -155,28 +227,27 @@ class WardSetupService {
   WardSetupService._();
   static const String _prefix = 'ns_ward_setup_v2_';
 
-  static Future<WardSetupConfig> load(String tenantId) async {
-    WardSetupConfig? localConfig;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString('$_prefix$tenantId');
-      if (raw != null && raw.isNotEmpty) {
-        localConfig = WardSetupConfig.fromJson(Map<String, dynamic>.from(jsonDecode(raw) as Map));
-      }
-    } catch (_) {}
+  static Future<WardSetupConfig> load(
+    String tenantId, {
+    TenantModel? tenant,
+    SupabaseClient? client,
+  }) async {
+    final profileBaseline = WardSetupConfig.fromTenantModel(tenant);
 
+    // 1. Prefer live remote tenants.config['ward_setup'] when tenantId is real
     if (tenantId.isNotEmpty && tenantId != 'default') {
       try {
-        final res = await SupabaseService.instance.client
+        final effectiveClient = client ?? SupabaseService.instance.client;
+        final res = await effectiveClient
             .from('tenants')
-            .select('settings')
+            .select('config')
             .eq('id', tenantId)
             .maybeSingle();
-        final settings = res?['settings'];
-        if (settings is Map && settings['ward_setup'] is Map) {
-          final remote = WardSetupConfig.fromJson(
-            Map<String, dynamic>.from(settings['ward_setup'] as Map),
-          );
+        final cfg = res?['config'];
+        if (cfg is Map && cfg['ward_setup'] is Map) {
+          final mergedTenant = (tenant ?? TenantModel(id: tenantId, name: '', subdomain: 'default'))
+              .copyWith(config: Map<String, dynamic>.from(cfg));
+          final remote = WardSetupConfig.fromTenantModel(mergedTenant);
           final prefs = await SharedPreferences.getInstance();
           await prefs.setString('$_prefix$tenantId', jsonEncode(remote.toJson()));
           return remote;
@@ -184,10 +255,30 @@ class WardSetupService {
       } catch (_) {}
     }
 
-    return localConfig ?? const WardSetupConfig();
+    // 2. Fall back to tenant-scoped local SharedPreferences cache
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('$_prefix$tenantId');
+      if (raw != null && raw.isNotEmpty) {
+        final cached = WardSetupConfig.fromJson(Map<String, dynamic>.from(jsonDecode(raw) as Map));
+        // Still inherit profile ward/area if cached lists are empty and tenant profile has them
+        return cached.copyWith(
+          wardNumbers: cached.wardNumbers.isNotEmpty ? cached.wardNumbers : profileBaseline.wardNumbers,
+          wardAreas: cached.wardAreas.isNotEmpty ? cached.wardAreas : profileBaseline.wardAreas,
+        );
+      }
+    } catch (_) {}
+
+    return profileBaseline;
   }
 
-  static Future<void> save(String tenantId, WardSetupConfig config) async {
+  /// Persists [config] locally and in Supabase `tenants.config['ward_setup']`.
+  /// Returns the updated `tenants.config` map when persisted remotely, or null offline.
+  static Future<Map<String, dynamic>?> save(
+    String tenantId,
+    WardSetupConfig config, {
+    SupabaseClient? client,
+  }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('$_prefix$tenantId', jsonEncode(config.toJson()));
@@ -195,19 +286,28 @@ class WardSetupService {
 
     if (tenantId.isNotEmpty && tenantId != 'default') {
       try {
-        final client = SupabaseService.instance.client;
-        final existing = await client
+        final effectiveClient = client ?? SupabaseService.instance.client;
+        final existing = await effectiveClient
             .from('tenants')
-            .select('settings')
+            .select('config')
             .eq('id', tenantId)
             .maybeSingle();
-        final currentSettings = existing?['settings'] is Map
-            ? Map<String, dynamic>.from(existing!['settings'] as Map)
-            : <String, dynamic>{};
-        currentSettings['ward_setup'] = config.toJson();
-        await client.from('tenants').update({'settings': currentSettings}).eq('id', tenantId);
-      } catch (_) {}
+        final currentConfig = existing?['config'] is Map
+            ? Map<String, dynamic>.from(existing!['config'] as Map)
+            : Map<String, dynamic>.from(TenantModel.activeTenantSnapshot?.config ?? const {});
+        currentConfig['ward_setup'] = config.toJson();
+        currentConfig['updated_at'] = DateTime.now().toIso8601String();
+        await effectiveClient.from('tenants').update({'config': currentConfig}).eq('id', tenantId);
+        return currentConfig;
+      } catch (_) {
+        // Still update active tenant snapshot in memory so UI updates cleanly offline too.
+        final currentConfig =
+            Map<String, dynamic>.from(TenantModel.activeTenantSnapshot?.config ?? const {});
+        currentConfig['ward_setup'] = config.toJson();
+        return currentConfig;
+      }
     }
+    return null;
   }
 
   /// Parses society names from CSV / plain-text Excel export bytes.

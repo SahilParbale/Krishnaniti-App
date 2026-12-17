@@ -1,7 +1,9 @@
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/translation_service.dart';
+import '../../../../core/services/ward_setup_service.dart';
 import '../../../providers/language_provider.dart';
+import '../../../widgets/app_dropdown.dart';
 import '../../common/desktop_modal_dialog.dart';
 import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
@@ -151,6 +153,8 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
     final officerController = TextEditingController();
     final contactController = TextEditingController();
     final areaController = TextEditingController();
+    final depts = ref.read(wardSetupProvider).officeDepartments;
+    String selectedDepartment = depts.isNotEmpty ? depts.first : 'Municipal PMC';
     bool isSaving = false;
 
     showDialog(
@@ -225,6 +229,7 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
                               contactNumber: normalizedContact,
                               address: address,
                               area: area,
+                              category: selectedDepartment,
                               createdAt: DateTime.now().toIso8601String(),
                             );
 
@@ -400,6 +405,36 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
                   const SizedBox(height: 16),
 
                   // Location / Area
+                  Text(
+                    AppTranslations.pick(lang, en: 'Department / Category', mr: 'विभाग / श्रेणी', hi: 'विभाग / श्रेणी'),
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                  ),
+                  const SizedBox(height: 6),
+                  AppDropdown<String>(
+                    value: selectedDepartment,
+                    height: 44,
+                    backgroundColor: const Color(0xFFF8FAFC),
+                    borderColor: const Color(0xFFE2E8F0),
+                    items: {
+                      ...ref.watch(wardSetupProvider).officeDepartments,
+                      'Municipal PMC',
+                      'Police',
+                      'MSEDCL Electricity',
+                      'Water Supply',
+                      'Health & Hospital',
+                      'Fire & Disaster',
+                      'Revenue & Post',
+                      selectedDepartment,
+                    }.where((e) => e.trim().isNotEmpty).map((dept) {
+                      final known = _knownCategoryLabel(dept, lang);
+                      return DropdownMenuItem(value: dept, child: Text(known ?? dept));
+                    }).toList(),
+                    onChanged: (val) {
+                      if (val != null) setModalState(() => selectedDepartment = val);
+                    },
+                  ),
+                  const SizedBox(height: 16),
+
                   Text(
                     AppTranslations.pick(lang, en: 'Location / Area *', mr: 'परिसर / भाग *', hi: 'स्थान / क्षेत्र *'),
                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../common/desktop_overview_card.dart';
 import 'package:nagarsevak_mobile/core/localization/app_translations.dart';
 import 'package:nagarsevak_mobile/core/services/translation_service.dart';
+import 'package:nagarsevak_mobile/core/services/ward_setup_service.dart';
 import '../../../providers/language_provider.dart';
 import '../../../../data/models/election_result_model.dart';
 import '../../../../data/repositories/election_results_repository.dart';
@@ -39,7 +40,19 @@ class _DesktopResultAnalysisViewState extends ConsumerState<DesktopResultAnalysi
     try {
       final repo = ref.read(electionResultsRepoProvider);
       final wards = await repo.getWards();
-      _availableWards = wards.isNotEmpty ? wards : ['Ward 12', 'Ward 13', 'Ward 14'];
+      _availableWards = wards.isNotEmpty
+          ? wards
+          : ref.read(wardSetupProvider).wardNumbers;
+      if (_availableWards.isEmpty) {
+        if (mounted) {
+          setState(() {
+            _selectedWard = '';
+            _results = [];
+            _loading = false;
+          });
+        }
+        return;
+      }
       _selectedWard = _availableWards.first;
 
       await _loadResultsForWard(_selectedWard);

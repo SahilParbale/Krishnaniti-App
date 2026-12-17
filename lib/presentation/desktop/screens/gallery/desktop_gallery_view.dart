@@ -1,6 +1,7 @@
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/translation_service.dart';
+import '../../../../core/services/ward_setup_service.dart';
 import '../../../providers/language_provider.dart';
 import '../../common/desktop_modal_dialog.dart';
 import '../../common/desktop_overview_card.dart';
@@ -28,6 +29,7 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView> {
   List<GalleryItemModel> _items = [];
   String _searchTerm = '';
   GalleryCategory? _selectedCategory;
+  String? _selectedCustomCategory;
   int _displayedLimit = 20;
 
   List<GalleryItemModel> get _visibleItems =>
@@ -63,6 +65,8 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView> {
   List<GalleryItemModel> get _filteredItems {
     final q = AppTranslations.normalizeAsciiDigits(_searchTerm.trim()).toLowerCase();
     return _items.where((i) {
+      final matchesCat = _selectedCustomCategory == null ||
+          i.displayCategoryId.toLowerCase() == _selectedCustomCategory!.toLowerCase();
       final matchesSearch = q.isEmpty ||
           i.title.toLowerCase().contains(q) ||
           i.titleMr.toLowerCase().contains(q) ||
@@ -70,7 +74,7 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView> {
           i.descriptionMr.toLowerCase().contains(q) ||
           i.location.toLowerCase().contains(q);
 
-      return matchesSearch;
+      return matchesCat && matchesSearch;
     }).toList();
   }
 
@@ -90,7 +94,7 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView> {
     String? existingImageUrl =
         (item != null && item.imageUrl.trim().isNotEmpty) ? item.imageUrl.trim() : null;
     XFile? pickedImage;
-    GalleryCategory selectedCat = item?.category ?? GalleryCategory.event;
+    String selectedCat = item?.displayCategoryId ?? GalleryCategory.event.id;
     String dateStr = item != null
         ? DateFormat('yyyy-MM-dd').format(item.date)
         : DateTime.now().toIso8601String().split('T')[0];
@@ -169,13 +173,22 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView> {
                               finalImageUrl = existingImageUrl ?? '';
                             }
 
+                            GalleryCategory parsedCatEnum(String raw) {
+                              final l = raw.trim().toLowerCase();
+                              if (l == 'work' || l == 'works' || l == 'development') return GalleryCategory.work;
+                              if (l == 'award' || l == 'awards') return GalleryCategory.award;
+                              if (l == 'campaign' || l == 'campaigns') return GalleryCategory.campaign;
+                              return GalleryCategory.event;
+                            }
+
                             final newPhoto = GalleryItemModel(
                               id: item?.id ?? '',
                               title: rawTitle,
                               titleMr: rawTitle,
                               description: descController.text.trim(),
                               descriptionMr: descController.text.trim(),
-                              category: selectedCat,
+                              category: parsedCatEnum(selectedCat),
+                              rawCategory: selectedCat,
                               imageUrl: finalImageUrl,
                               date: DateTime.tryParse(dateStr) ?? DateTime.now(),
                               location: item?.location ?? '',
@@ -243,18 +256,27 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView> {
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                             ),
                             const SizedBox(height: 6),
-                            AppDropdown<GalleryCategory>(
+                            AppDropdown<String>(
                               value: selectedCat,
                               height: 44,
                               backgroundColor: const Color(0xFFF8FAFC),
                               borderColor: const Color(0xFFE2E8F0),
                               items: {
-                                GalleryCategory.event,
-                                GalleryCategory.work,
-                                GalleryCategory.award,
+                                GalleryCategory.event.id,
+                                GalleryCategory.work.id,
+                                GalleryCategory.award.id,
+                                GalleryCategory.campaign.id,
+                                ...ref.watch(wardSetupProvider).galleryCategories.where((e) => e.trim().isNotEmpty),
                                 selectedCat,
                               }.map((c) {
-                                return DropdownMenuItem(value: c, child: Text(c.title(lang)));
+                                String label = c;
+                                for (final gc in GalleryCategory.values) {
+                                  if (gc.id.toLowerCase() == c.toLowerCase()) {
+                                    label = gc.title(lang);
+                                    break;
+                                  }
+                                }
+                                return DropdownMenuItem(value: c, child: Text(label));
                               }).toList(),
                               onChanged: (val) {
                                 if (val != null) setModalState(() => selectedCat = val);
@@ -694,17 +716,32 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView> {
     return Row(
       children: [
         // Category Pills
-        Wrap(
-          spacing: 8,
-          children: [
-            _categoryPill(null, AppTranslations.getAll(lang)),
-            _categoryPill(GalleryCategory.event, GalleryCategory.event.title(lang)),
-            _categoryPill(GalleryCategory.work, GalleryCategory.work.title(lang)),
-            _categoryPill(GalleryCategory.award, GalleryCategory.award.title(lang)),
-            _categoryPill(GalleryCategory.campaign, GalleryCategory.campaign.title(lang)),
-          ],
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _categoryPill(null, AppTranslations.getAll(lang)),
+                const SizedBox(width: 8),
+                _categoryPill(GalleryCategory.event, GalleryCategory.event.title(lang)),
+                const SizedBox(width: 8),
+                _categoryPill(GalleryCategory.work, GalleryCategory.work.title(lang)),
+                const SizedBox(width: 8),
+                _categoryPill(GalleryCategory.award, GalleryCategory.award.title(lang)),
+                const SizedBox(width: 8),
+                _categoryPill(GalleryCategory.campaign, GalleryCategory.campaign.title(lang)),
+                for (final custom in ref.watch(wardSetupProvider).galleryCategories)
+                  if (custom.trim().isNotEmpty &&
+                      !const {'event', 'events', 'work', 'works', 'award', 'awards', 'campaign', 'campaigns', 'all'}
+                          .contains(custom.trim().toLowerCase())) ...[
+                    const SizedBox(width: 8),
+                    _customCategoryPill(custom.trim()),
+                  ],
+              ],
+            ),
+          ),
         ),
-        const Spacer(),
+        const SizedBox(width: 12),
 
         // Search Input
         Container(
@@ -745,12 +782,13 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView> {
   }
 
   Widget _categoryPill(GalleryCategory? category, String label) {
-    final isSelected = _selectedCategory == category;
+    final isSelected = _selectedCustomCategory == null && _selectedCategory == category;
 
     return InkWell(
       onTap: () {
         setState(() {
           _selectedCategory = category;
+          _selectedCustomCategory = null;
           _displayedLimit = 20;
         });
         _fetchGallery();
@@ -765,6 +803,38 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView> {
         ),
         child: Text(
           label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: isSelected ? Colors.white : const Color(0xFF475569),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _customCategoryPill(String customCategory) {
+    final isSelected = _selectedCustomCategory == customCategory;
+
+    return InkWell(
+      onTap: () {
+        setState(() {
+          _selectedCategory = null;
+          _selectedCustomCategory = customCategory;
+          _displayedLimit = 20;
+        });
+        _fetchGallery();
+      },
+      borderRadius: BorderRadius.circular(100),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xFF0284C7) : Colors.white,
+          borderRadius: BorderRadius.circular(100),
+          border: Border.all(color: isSelected ? const Color(0xFF0284C7) : const Color(0xFFE2E8F0)),
+        ),
+        child: Text(
+          customCategory,
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,

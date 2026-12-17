@@ -665,6 +665,7 @@ class _DesktopAiContentViewState extends ConsumerState<DesktopAiContentView> {
                 ),
               ),
             )
+            
           else
             // List of items
             ListView.separated(

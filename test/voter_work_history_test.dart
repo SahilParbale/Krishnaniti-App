@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nagarsevak_mobile/data/models/complaint_model.dart';
 import 'package:nagarsevak_mobile/data/models/paginated_result.dart';
 import 'package:nagarsevak_mobile/data/models/user_model.dart';
 import 'package:nagarsevak_mobile/data/models/voter_model.dart';
@@ -111,6 +112,15 @@ void main() {
       status: 'Resolved',
       location: 'Ganesh Colony',
       createdAt: DateTime(2026, 12, 12),
+      complaint: ComplaintModel(
+        id: '1',
+        title: 'Streetlight Repair Work',
+        description: 'Replaced broken LED near Ganesh Colony gate',
+        category: 'Electricity',
+        status: 'Resolved',
+        area: 'Ganesh Colony',
+        createdAt: DateTime(2026, 12, 12),
+      ),
     ),
     VoterWorkItem(
       id: 'personal-pr-2',
@@ -129,6 +139,32 @@ void main() {
       status: 'Pending',
       location: 'Ward 12',
       createdAt: DateTime(2026, 12, 8),
+    ),
+    VoterWorkItem(
+      id: 'scheme-4',
+      sourceType: 'scheme',
+      title: 'Ladki Bahin Yojana',
+      description: 'Submitted application for monthly benefit',
+      status: 'Approved',
+      location: 'Ganesh Colony',
+      createdAt: DateTime(2026, 12, 6),
+    ),
+    VoterWorkItem(
+      id: 'voter-form-5',
+      sourceType: 'voter_form',
+      title: 'Form 8',
+      description: 'Address correction in roll',
+      status: 'Submitted',
+      createdAt: DateTime(2026, 12, 4),
+    ),
+    VoterWorkItem(
+      id: 'visit-6',
+      sourceType: 'visitor',
+      title: 'Meeting',
+      description: 'Visited ward office for ration card help',
+      status: 'Visited',
+      location: 'Ward Office',
+      createdAt: DateTime(2026, 12, 2),
     ),
   ];
 
@@ -200,8 +236,8 @@ void main() {
     expect(historyHeading, findsOneWidget);
     expect(find.text('Total Requests'), findsOneWidget);
     expect(find.text('Solved'), findsOneWidget);
-    expect(find.text('3'), findsOneWidget);
-    expect(find.text('2'), findsOneWidget);
+    expect(find.text('6'), findsOneWidget);
+    expect(find.text('4'), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.text('Streetlight Repair Work'),
@@ -211,6 +247,15 @@ void main() {
     expect(find.text('Streetlight Repair Work'), findsOneWidget);
     expect(find.text('Medical Aid Support'), findsOneWidget);
     expect(find.text('Residential Certificate Letter'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Ladki Bahin Yojana'),
+      250,
+      scrollable: listScroll,
+    );
+    expect(find.text('Ladki Bahin Yojana'), findsOneWidget);
+    expect(find.text('Govt Scheme'), findsOneWidget);
+    expect(find.text('Voter Form'), findsOneWidget);
+    expect(find.text('Visitor Log'), findsOneWidget);
   });
 
   testWidgets('VoterProfileScreen shows empty state when voter has no work history',

@@ -9,6 +9,7 @@ import '../../../data/repositories/whatsapp_repository.dart';
 import 'whatsapp_history_report_generator.dart';
 import '../../navigation/app_drawer.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_load_more_footer.dart';
@@ -192,11 +193,17 @@ class _WhatsAppCommunicationScreenState
       lang,
       isName: true,
     );
+    final tenant = ref.read(tenantProvider).tenant;
+    final activeTier = ref.read(activeTierProvider);
+    final officeName = tenant?.resolvedRepresentativeName(lang, activeTier: activeTier) ??
+        AppTranslations.pick(lang, en: 'Corporator Office', mr: 'नगरसेवक कार्यालय', hi: 'नगरसेवक कार्यालय');
+    final wardBadge = tenant?.resolvedWardBadge(lang, activeTier: activeTier) ?? '';
+    final officeInfo = wardBadge.isNotEmpty ? '$wardBadge $officeName' : officeName;
     final greetText = AppTranslations.pick(
       lang,
-      en: 'Greetings $voterName! Contacting you from Ward 12 Corporator Office.',
-      mr: 'नमस्कार $voterName! प्रभाग १२ नगरसेवक कार्यालयातून संपर्क साधत आहोत.',
-      hi: 'नमस्कार $voterName! वार्ड १२ नगरसेवक कार्यालय से संपर्क कर रहे हैं।',
+      en: 'Greetings $voterName! Contacting you from $officeInfo.',
+      mr: 'नमस्कार $voterName! $officeInfo मधून संपर्क साधत आहोत.',
+      hi: 'नमस्कार $voterName! $officeInfo से संपर्क कर रहे हैं।',
     );
     await repo.launchDirectWhatsApp(
       mobile: AppTranslations.normalizeAsciiDigits(voter.mobile!),
@@ -408,12 +415,17 @@ class _WhatsAppCommunicationScreenState
           ? _selectedTemplate!.title
           : 'WhatsApp Broadcast ${AppTranslations.formatDate(now, 'en', pattern: 'dd MMM')} $timePart';
 
+      final wardLabel = ref.read(tenantProvider).tenant?.resolvedWardBadge(
+            lang,
+            activeTier: ref.read(activeTierProvider),
+          ) ??
+          'Ward Office';
       final broadcast = await repo.sendBulkWhatsApp(
         title: title,
         message: _messageController.text.trim(),
         recipients: selectedVotersList,
         category: _selectedTemplate?.category,
-        targetCriteria: '${selectedVotersList.length} Selected Voters · Ward 12',
+        targetCriteria: '${selectedVotersList.length} Selected Voters · $wardLabel',
       );
 
       if (mounted) {

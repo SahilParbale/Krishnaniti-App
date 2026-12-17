@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
+import '../../../core/services/ward_setup_service.dart';
 import '../../providers/language_provider.dart';
 import '../../../data/models/scheme_model.dart';
 import '../../../data/repositories/schemes_repository.dart';
@@ -528,7 +529,18 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
     final docCtrl = TextEditingController();
     String selectedCat = 'Housing';
 
-    final categories = ['All', 'Women', 'Student', 'Senior Citizen', 'Farmer', 'Health', 'Youth', 'Housing'];
+    final setupCats = ref.read(wardSetupProvider).schemeCategories;
+    final categories = <String>{
+      'All',
+      'Women',
+      'Student',
+      'Senior Citizen',
+      'Farmer',
+      'Health',
+      'Youth',
+      'Housing',
+      ...setupCats.where((e) => e.trim().isNotEmpty),
+    }.toList();
 
     InputDecoration inputDec({String? hint, String? prefixText}) {
       return InputDecoration(
@@ -1364,14 +1376,30 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
               const SizedBox(height: 8),
 
               // Row 2: Categories Horizontal Scroll
-              SizedBox(
-                height: 36,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _categories.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (ctx, idx) {
-                    final cat = _categories[idx];
+              Builder(
+                builder: (context) {
+                  final setupCats = ref.watch(wardSetupProvider).schemeCategories;
+                  final knownIds = {for (final c in _categories) (c['id'] as String).toLowerCase()};
+                  final allCats = <Map<String, dynamic>>[
+                    ..._categories,
+                    for (final raw in setupCats)
+                      if (raw.trim().isNotEmpty && !knownIds.contains(raw.trim().toLowerCase()))
+                        {
+                          'id': raw.trim(),
+                          'labelEn': raw.trim(),
+                          'labelMr': raw.trim(),
+                          'labelHi': raw.trim(),
+                          'keywords': <String>[raw.trim().toLowerCase()],
+                        },
+                  ];
+                  return SizedBox(
+                    height: 36,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: allCats.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 8),
+                      itemBuilder: (ctx, idx) {
+                        final cat = allCats[idx];
                     final catId = cat['id'] as String;
                     final isSel = _selectedCategory == catId;
                     final label = lang == 'mr'
@@ -1408,6 +1436,8 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                     );
                   },
                 ),
+                  );
+                },
               ),
 
               // Active Filter Chips / Clear All Row matching LettersScreen

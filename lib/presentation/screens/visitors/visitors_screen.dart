@@ -19,6 +19,7 @@ import 'visitor_thanksgiving_letter.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
+import '../../../core/services/ward_setup_service.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/tenant_provider.dart';
 
@@ -429,7 +430,17 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
                                     isRequired: true,
                                     value: selectedPurpose,
                                     items: [
-                                      for (final code in const ['Complaint', 'Meeting', 'Invitation', 'Greeting', 'Help', 'Donation', 'Other'])
+                                      for (final code in {
+                                        'Complaint',
+                                        'Meeting',
+                                        'Invitation',
+                                        'Greeting',
+                                        'Help',
+                                        'Donation',
+                                        ...ref.watch(wardSetupProvider).visitPurposes,
+                                        'Other',
+                                        selectedPurpose,
+                                      }.where((e) => e.trim().isNotEmpty))
                                         DropdownMenuItem(value: code, child: Text(_localizedPurpose(code, lang))),
                                     ],
                                     onChanged: (val) {
@@ -1107,7 +1118,16 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
-                        for (final code in const ['All', 'Complaint', 'Meeting', 'Invitation', 'Donation', 'Help', 'Other']) ...[
+                        for (final code in {
+                          'All',
+                          'Complaint',
+                          'Meeting',
+                          'Invitation',
+                          'Donation',
+                          'Help',
+                          ...ref.watch(wardSetupProvider).visitPurposes,
+                          'Other',
+                        }.where((e) => e.trim().isNotEmpty)) ...[
                           if (code != 'All') const SizedBox(width: 6),
                           _VisitorPurposeChip(
                             label: code == 'All'
@@ -1605,93 +1625,100 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
               // Footer Quick Actions (Call, WhatsApp, Details)
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   if (visitor.mobile.isNotEmpty)
-                    Row(
-                      children: [
-                        InkWell(
-                          onTap: () => _makePhoneCall(visitor.mobile),
-                          borderRadius: BorderRadius.circular(6),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF0F9FF),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: const Color(0xFFBAE6FD)),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.phone_outlined, size: 13, color: Color(0xFF0284C7)),
-                                const SizedBox(width: 4),
-                                Text(
-                                  AppTranslations.pick(lang, en: 'Call', mr: 'कॉल', hi: 'कॉल'),
-                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        InkWell(
-                          onTap: () => _openWhatsApp(visitor.mobile),
-                          borderRadius: BorderRadius.circular(6),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF0FDF4),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: const Color(0xFFBBF7D0)),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.chat_bubble_outline_rounded, size: 13, color: Color(0xFF16A34A)),
-                                const SizedBox(width: 4),
-                                Text(
-                                  AppTranslations.pick(lang, en: 'WhatsApp', mr: 'व्हॉट्सॲप', hi: 'व्हाट्सऐप'),
-                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF16A34A)),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        if (visitor.isInvitation) ...[
-                          const SizedBox(width: 6),
+                    Expanded(
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
                           InkWell(
-                            onTap: () => VisitorThanksgivingLetterHelper.showThanksgivingLetterModal(
-                              context,
-                              visitor,
-                              initialLang: lang,
-                              tenant: ref.read(tenantProvider).tenant,
-                              activeTier: ref.read(activeTierProvider),
-                              isAmdar: ref.read(isAmdarProvider),
-                            ),
+                            onTap: () => _makePhoneCall(visitor.mobile),
                             borderRadius: BorderRadius.circular(6),
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF5F3FF),
+                                color: const Color(0xFFF0F9FF),
                                 borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: const Color(0xFFDDD6FE)),
+                                border: Border.all(color: const Color(0xFFBAE6FD)),
                               ),
                               child: Row(
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.mark_email_read_outlined, size: 13, color: Color(0xFF7C3AED)),
+                                  const Icon(Icons.phone_outlined, size: 13, color: Color(0xFF0284C7)),
                                   const SizedBox(width: 4),
                                   Text(
-                                    AppTranslations.pick(lang, en: 'Letter', mr: 'आभार पत्र', hi: 'धन्यवाद पत्र'),
-                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF7C3AED)),
+                                    AppTranslations.pick(lang, en: 'Call', mr: 'कॉल', hi: 'कॉल'),
+                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
                                   ),
                                 ],
                               ),
                             ),
                           ),
+                          InkWell(
+                            onTap: () => _openWhatsApp(visitor.mobile),
+                            borderRadius: BorderRadius.circular(6),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF0FDF4),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: const Color(0xFFBBF7D0)),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.chat_bubble_outline_rounded, size: 13, color: Color(0xFF16A34A)),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    AppTranslations.pick(lang, en: 'WhatsApp', mr: 'व्हॉट्सॲप', hi: 'व्हाट्सऐप'),
+                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF16A34A)),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          if (visitor.isInvitation)
+                            InkWell(
+                              onTap: () => VisitorThanksgivingLetterHelper.showThanksgivingLetterModal(
+                                context,
+                                visitor,
+                                initialLang: lang,
+                                tenant: ref.read(tenantProvider).tenant,
+                                activeTier: ref.read(activeTierProvider),
+                                isAmdar: ref.read(isAmdarProvider),
+                              ),
+                              borderRadius: BorderRadius.circular(6),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF5F3FF),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(color: const Color(0xFFDDD6FE)),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.mark_email_read_outlined, size: 13, color: Color(0xFF7C3AED)),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      AppTranslations.pick(lang, en: 'Letter', mr: 'आभार पत्र', hi: 'धन्यवाद पत्र'),
+                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF7C3AED)),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
                         ],
-                      ],
+                      ),
                     )
                   else
                     const SizedBox.shrink(),
-
+                  const SizedBox(width: 8),
                   Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
                         AppTranslations.pick(lang, en: 'Details', mr: 'तपशील', hi: 'विवरण'),

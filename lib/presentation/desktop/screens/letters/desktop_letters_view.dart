@@ -667,7 +667,11 @@ class _DesktopLettersViewState extends ConsumerState<DesktopLettersView> {
             prefixIcon: const Icon(Icons.location_on_outlined, size: 18, color: Color(0xFF94A3B8)),
             backgroundColor: Colors.white,
             borderColor: const Color(0xFFE2E8F0),
-            items: {..._uniqueAreas, ...ref.watch(wardSetupProvider).wardNumbers}.map((area) {
+            items: {
+              ..._uniqueAreas,
+              ...ref.watch(wardSetupProvider).wardNumbers,
+              ...ref.watch(wardSetupProvider).wardAreas,
+            }.map((area) {
               final label = area == 'All'
                   ? (lang == 'mr' ? 'सर्व परिसर' : (lang == 'hi' ? 'सभी क्षेत्र' : 'All Areas'))
                   : AppTranslations.getAreaName(area, lang);
@@ -1484,11 +1488,16 @@ class _TranslatedLetterBodyState extends State<_TranslatedLetterBody> {
   @override
   Widget build(BuildContext context) {
     final lang = widget.previewLang;
+    final wardBadge = TenantModel.activeTenantSnapshot?.resolvedWardBadge(
+          lang,
+          activeTier: TenantModel.activeTierSnapshot,
+        ) ??
+        AppTranslations.pick(lang, en: 'Ward Office', mr: 'प्रभाग कार्यालय', hi: 'वार्ड कार्यालय');
     final body = AppTranslations.pick(
       lang,
-      en: 'This is to certify that Mr./Ms. $_name, residing at $_address, is a resident of Ward 12 to the best of my knowledge.\n\nThis letter is issued upon their request for the purpose of $_purpose.\nI wish them all the best for their future endeavors.',
-      mr: 'याद्वारे प्रमाणित करण्यात येते की, श्री./सौ. $_name, राहणार $_address, हे माझ्या माहितीनुसार प्रभाग १२ चे रहिवासी आहेत.\n\nहे शिफारस पत्र त्यांच्या $_purpose या कारणास्तव केलेल्या विनंतीनुसार देण्यात येत आहे.\nत्यांच्या पुढील वाटचालीस मनःपूर्वक शुभेच्छा.',
-      hi: 'एतद्द्वारा प्रमाणित किया जाता है कि श्री/श्रीमती $_name, निवासी $_address, मेरी जानकारी के अनुसार वार्ड १२ के स्थायी निवासी हैं।\n\nयह पत्र उनके $_purpose के अनुरोध पर जारी किया जा रहा है।\nमैं उनके उज्ज्वल भविष्य की कामना करता हूँ।',
+      en: 'This is to certify that Mr./Ms. $_name, residing at $_address, is a resident of $wardBadge to the best of my knowledge.\n\nThis letter is issued upon their request for the purpose of $_purpose.\nI wish them all the best for their future endeavors.',
+      mr: 'याद्वारे प्रमाणित करण्यात येते की, श्री./सौ. $_name, राहणार $_address, हे माझ्या माहितीनुसार $wardBadge चे रहिवासी आहेत.\n\nहे शिफारस पत्र त्यांच्या $_purpose या कारणास्तव केलेल्या विनंतीनुसार देण्यात येत आहे.\nत्यांच्या पुढील वाटचालीस मनःपूर्वक शुभेच्छा.',
+      hi: 'एतद्द्वारा प्रमाणित किया जाता है कि श्री/श्रीमती $_name, निवासी $_address, मेरी जानकारी के अनुसार $wardBadge के स्थायी निवासी हैं।\n\nयह पत्र उनके $_purpose के अनुरोध पर जारी किया जा रहा है।\nमैं उनके उज्ज्वल भविष्य की कामना करता हूँ।',
     );
     return Text(
       body,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/ward_setup_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../data/repositories/analysis_strategy_repository.dart';
 import '../../../providers/language_provider.dart';
@@ -573,9 +574,15 @@ class _DesktopAnalysisStrategyViewState
               const SizedBox(height: 8),
               Autocomplete<String>(
                 optionsBuilder: (textEditingValue) {
+                  final setup = ref.read(wardSetupProvider);
+                  final allOptions = {
+                    ...setup.wardAreas,
+                    ...setup.wardNumbers,
+                    ..._voterAddresses,
+                  }.where((e) => e.trim().isNotEmpty).toList();
                   final q = textEditingValue.text.trim().toLowerCase();
-                  if (q.isEmpty) return _voterAddresses.take(25);
-                  return _voterAddresses
+                  if (q.isEmpty) return allOptions.take(25);
+                  return allOptions
                       .where((a) => a.toLowerCase().contains(q))
                       .take(25);
                 },

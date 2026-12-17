@@ -13,6 +13,7 @@ class FeatureMatrix {
     'ward_info',         // Ward Issues Management (प्रभाग समस्या) - Map
     'work_history',      // Completed Works Tracking (केलेली कामे) - History
     'social',            // Social Media Management
+    'psd_editor',        // PSD & Banner Editor (accessible on all plans)
     'voters',            // Voter Search (मतदार शोध)
     'housing_societies', // Society Chairman Directory
     'staff',             // My Team Management (माझी टीम)

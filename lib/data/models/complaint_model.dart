@@ -171,6 +171,7 @@ class ComplaintModel {
   final String? location;
   final String? voterId;
   final String? citizenName;
+  final String? citizenNameMarathi;
   final String? citizenMobile;
   final String? assignedTo; // Staff UUID
   final String? assignedStaffName;
@@ -200,6 +201,7 @@ class ComplaintModel {
     this.location,
     this.voterId,
     this.citizenName,
+    this.citizenNameMarathi,
     this.citizenMobile,
     this.assignedTo,
     this.assignedStaffName,
@@ -224,6 +226,17 @@ class ComplaintModel {
   bool get isInProgress => status.toLowerCase() == 'inprogress' || status.toLowerCase() == 'assigned';
   bool get isResolved => status.toLowerCase() == 'resolved' || status.toLowerCase() == 'closed';
 
+  /// Resolves the citizen display name matching Web (`ComplaintList.tsx` / `ComplaintDetail.tsx`):
+  /// prefers `name_marathi` when [lang] is `'mr'`, otherwise `name_english` (with Marathi fallback).
+  String? resolvedCitizenName(String lang) {
+    final mr = citizenNameMarathi?.trim() ?? '';
+    final en = citizenName?.trim() ?? '';
+    if (lang == 'mr' && mr.isNotEmpty) return mr;
+    if (en.isNotEmpty) return en;
+    if (mr.isNotEmpty) return mr;
+    return null;
+  }
+
   factory ComplaintModel.fromJson(Map<String, dynamic> json) {
     // Parse description_meta if present
     Map<String, dynamic>? meta;
@@ -237,20 +250,71 @@ class ComplaintModel {
       }
     }
 
-    // Citizen details
+    // Citizen details matching Web (`ComplaintList.tsx` / `ComplaintDetail.tsx`)
+    String? nonEmpty(dynamic v) {
+      if (v == null) return null;
+      final s = v.toString().trim();
+      return s.isEmpty ? null : s;
+    }
+
+    String? validMobile(dynamic v) {
+      final s = nonEmpty(v);
+      if (s == null) return null;
+      final lower = s.toLowerCase();
+      if (lower == 'manual' || lower == 'whatsapp' || s == '+91' || s == '91') return null;
+      return s;
+    }
+
     String? name;
+    String? nameMarathi;
     String? mobile;
     if (json['voter'] != null && json['voter'] is Map) {
       final v = json['voter'] as Map<String, dynamic>;
-      name = v['name_marathi'] ?? v['name_english'] ?? v['name'];
-      mobile = v['mobile'];
-    } else if (meta != null && meta['submitter_name'] != null) {
-      name = meta['submitter_name']?.toString();
-      mobile = meta['submitter_mobile']?.toString();
-    } else {
-      name = json['citizen_name'] ?? json['user_name'] ?? json['reporter_name'] ?? json['name'];
-      mobile = json['citizen_mobile'] ?? json['mobile'] ?? json['user_id'] ?? json['reporter_mobile'];
+      final vEn = nonEmpty(v['name_english']);
+      final vMr = nonEmpty(v['name_marathi']);
+      final vFallback = nonEmpty(v['name']);
+      name = vEn ?? vMr ?? vFallback;
+      nameMarathi = vMr;
+      mobile = nonEmpty(v['mobile']);
     }
+
+    if (name == null && mobile == null) {
+      // Priority 1: Direct user_name / user_id or reporter_name / reporter_mobile
+      name = nonEmpty(json['user_name']) ??
+          nonEmpty(json['reporter_name']) ??
+          nonEmpty(json['citizen_name']) ??
+          nonEmpty(json['name']);
+      mobile = validMobile(json['reporter_mobile']) ??
+          validMobile(json['citizen_mobile']) ??
+          validMobile(json['mobile']) ??
+          validMobile(json['user_id']) ??
+          validMobile(json['reporter_id']);
+    }
+
+    // Priority 2: Metadata fields (`submitter_name`, `userName`, `mobile`, `submitter_mobile`, `userMobile`)
+    if (name == null || mobile == null) {
+      if (meta != null) {
+        name ??= nonEmpty(meta['submitter_name']) ?? nonEmpty(meta['userName']);
+        mobile ??= validMobile(meta['mobile']) ??
+            validMobile(meta['submitter_mobile']) ??
+            validMobile(meta['userMobile']);
+      } else if (json['description_meta'] is String) {
+        final cleanMeta = (json['description_meta'] as String).trim();
+        if (RegExp(r'^\d{10}$').hasMatch(cleanMeta)) {
+          mobile ??= cleanMeta;
+        }
+      }
+    }
+
+    // Final fallback on explicit columns
+    name ??= nonEmpty(json['citizen_name']) ??
+        nonEmpty(json['user_name']) ??
+        nonEmpty(json['reporter_name']) ??
+        nonEmpty(json['name']);
+    mobile ??= validMobile(json['citizen_mobile']) ??
+        validMobile(json['mobile']) ??
+        validMobile(json['reporter_mobile']) ??
+        validMobile(json['user_id']);
 
     // Extract Title & Description matching ComplaintDetail.tsx logic
     String title = 'Request';
@@ -439,6 +503,7 @@ class ComplaintModel {
       location: json['location']?.toString(),
       voterId: json['voter_id']?.toString(),
       citizenName: name,
+      citizenNameMarathi: nameMarathi,
       citizenMobile: mobile,
       assignedTo: json['assigned_to']?.toString(),
       assignedStaffName: staffName,
@@ -496,6 +561,7 @@ class ComplaintModel {
     String? location,
     String? voterId,
     String? citizenName,
+    String? citizenNameMarathi,
     String? citizenMobile,
     String? assignedTo,
     String? assignedStaffName,
@@ -525,6 +591,7 @@ class ComplaintModel {
       location: location ?? this.location,
       voterId: voterId ?? this.voterId,
       citizenName: citizenName ?? this.citizenName,
+      citizenNameMarathi: citizenNameMarathi ?? this.citizenNameMarathi,
       citizenMobile: citizenMobile ?? this.citizenMobile,
       assignedTo: assignedTo ?? this.assignedTo,
       assignedStaffName: assignedStaffName ?? this.assignedStaffName,
