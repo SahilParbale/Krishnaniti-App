@@ -257,6 +257,9 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
             c.description.toLowerCase().contains(q) ||
             c.category.toLowerCase().contains(q) ||
             (c.citizenName != null && c.citizenName!.toLowerCase().contains(q)) ||
+            (c.citizenNameMarathi != null && c.citizenNameMarathi!.toLowerCase().contains(q)) ||
+            (c.assignedStaffName != null && c.assignedStaffName!.toLowerCase().contains(q)) ||
+            (c.addedByStaffName != null && c.addedByStaffName!.toLowerCase().contains(q)) ||
             (c.citizenMobile != null && AppTranslations.normalizeAsciiDigits(c.citizenMobile!).contains(q)) ||
             (c.area != null && c.area!.toLowerCase().contains(q)) ||
             (c.location != null && c.location!.toLowerCase().contains(q));
@@ -1706,92 +1709,9 @@ class _ComplaintCard extends StatelessWidget {
 
               const SizedBox(height: 10),
 
-              // Citizen Contact Badge (Name & Phone) with Direct Call & WhatsApp Buttons
-              if (complaint.citizenName != null && complaint.citizenName!.isNotEmpty) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.person_outline_rounded, size: 15, color: Color(0xFF0284C7)),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Row(
-                          children: [
-                            Flexible(
-                              child: AppTranslatedText(
-                                complaint.citizenName!,
-                                isName: true,
-                                targetLanguage: lang,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF334155),
-                                ),
-                              ),
-                            ),
-                            if (complaint.citizenMobile != null && complaint.citizenMobile!.isNotEmpty) ...[
-                              Text(
-                                ' • ${AppTranslations.formatDigits(complaint.citizenMobile!, lang)}',
-                                style: const TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF334155),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      if (complaint.citizenMobile != null && complaint.citizenMobile!.isNotEmpty) ...[
-                        InkWell(
-                          onTap: () async {
-                            final dial = AppTranslations.normalizeAsciiDigits(complaint.citizenMobile!);
-                            final uri = Uri.parse('tel:$dial');
-                            if (await canLaunchUrl(uri)) await launchUrl(uri);
-                          },
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 5),
-                            child: Icon(Icons.phone_rounded, size: 16, color: Color(0xFF16A34A)),
-                          ),
-                        ),
-                        InkWell(
-                          onTap: () async {
-                            final clean = AppTranslations.normalizeAsciiDigits(complaint.citizenMobile!).replaceAll(RegExp(r'\D'), '');
-                            final ticketNo = AppTranslations.formatDigits(complaint.id, lang);
-                            final translatedTitle = await DynamicTranslationService.translateOrRaw(complaint.title, lang);
-                            final msg = AppTranslations.pick(
-                              lang,
-                              en: 'Namaskar, regarding your request "$translatedTitle" (#$ticketNo), our office has registered the update.',
-                              mr: 'नमस्कार, आपल्या "$translatedTitle" (नोंदणी क्र. #$ticketNo) तक्रारीबाबत नगरसेवक कार्यालयातून पुढील कार्यवाही सुरू करण्यात आली आहे.',
-                              hi: 'नमस्कार, आपके "$translatedTitle" (पंजीकरण सं. #$ticketNo) अनुरोध के संबंध में नगरसेवक कार्यालय से अद्यतन दर्ज किया गया है।',
-                            );
-                            final text = Uri.encodeComponent(msg);
-                            final uri = Uri.parse('https://wa.me/91$clean?text=$text');
-                            if (await canLaunchUrl(uri)) {
-                              await launchUrl(uri, mode: LaunchMode.externalApplication);
-                            }
-                          },
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 5),
-                            child: Icon(Icons.chat_rounded, size: 16, color: Color(0xFF059669)),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
-              ],
-
-              // Added By Staff Badge (matching Nagarsevak-Managment ComplaintList.tsx line 730)
-              if (complaint.addedByStaffName != null && complaint.addedByStaffName!.isNotEmpty) ...[
+              // Added By Staff Badge (matching Nagarsevak-Managment ComplaintList.tsx lines 737-742)
+              if ((complaint.addedByStaffId != null && complaint.addedByStaffId!.trim().isNotEmpty) ||
+                  (complaint.addedByStaffName != null && complaint.addedByStaffName!.trim().isNotEmpty)) ...[
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
                   decoration: BoxDecoration(
@@ -1814,8 +1734,10 @@ class _ComplaintCard extends StatelessWidget {
                       ),
                       Flexible(
                         child: AppTranslatedText(
-                          complaint.addedByStaffName!,
-                          isName: true,
+                          (complaint.addedByStaffName != null && complaint.addedByStaffName!.trim().isNotEmpty)
+                              ? complaint.addedByStaffName!
+                              : AppTranslations.pick(lang, en: 'Unknown Staff', mr: 'अज्ञात कर्मचारी', hi: 'अज्ञात कर्मचारी'),
+                          isName: complaint.addedByStaffName != null && complaint.addedByStaffName!.trim().isNotEmpty,
                           targetLanguage: lang,
                           style: const TextStyle(
                             fontSize: 11,
@@ -1864,6 +1786,15 @@ class _ComplaintCard extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (complaint.assignedStaffMobile != null && complaint.assignedStaffMobile!.isNotEmpty)
+                        Text(
+                          ' | ${AppTranslations.formatDigits(complaint.assignedStaffMobile!, lang)}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF0284C7),
+                          ),
+                        ),
                     ],
                   ),
                 ),

@@ -118,7 +118,7 @@ class _NewComplaintBottomSheetState
   final _descriptionController = TextEditingController();
 
   String _selectedCategory = 'Other';
-  String _selectedWard = 'Sector 5';
+  String _selectedWard = '';
   String _selectedSociety = '';
   String _detectedUrgency = 'Medium'; // Auto-detected by AI
   String? _selectedStaffId;
@@ -602,8 +602,6 @@ class _NewComplaintBottomSheetState
         ? <String>{
             ...configuredWards,
             ...wardSetup.wardAreas.where((a) => a.trim().isNotEmpty),
-            if (configuredWards.isEmpty && wardSetup.wardAreas.isEmpty)
-              'Out of Ward',
           }.toList()
         : List<String>.from(kWardsList);
 
@@ -1023,29 +1021,59 @@ class _NewComplaintBottomSheetState
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: _buildDropdown(
-                          label: AppTranslations.pick(lang, en: 'Ward', mr: 'वार्ड / प्रभाग', hi: 'वार्ड / प्रभाग'),
-                          value: resolved.effectiveWard,
-                          items: resolved.wardOptions.map((w) {
-                            return DropdownMenuItem(
-                              value: w,
-                              child: AppTranslatedText(
-                                AppTranslations.getAreaName(w, lang),
-                                targetLanguage: lang,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                        child: resolved.wardOptions.isEmpty
+                            ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    AppTranslations.pick(lang, en: 'Ward', mr: 'वार्ड / प्रभाग', hi: 'वार्ड / प्रभाग'),
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF475569)),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  TextFormField(
+                                    initialValue: _selectedWard,
+                                    onChanged: (val) => _selectedWard = val,
+                                    style: const TextStyle(fontSize: 14, color: Color(0xFF0F172A)),
+                                    decoration: InputDecoration(
+                                      hintText: AppTranslations.pick(lang, en: 'Enter Ward / Area', mr: 'वार्ड / परिसर प्रविष्ट करा', hi: 'वार्ड / क्षेत्र दर्ज करें'),
+                                      filled: true,
+                                      fillColor: const Color(0xFFF8FAFC),
+                                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                                      ),
+                                      enabledBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : _buildDropdown(
+                                label: AppTranslations.pick(lang, en: 'Ward', mr: 'वार्ड / प्रभाग', hi: 'वार्ड / प्रभाग'),
+                                value: resolved.effectiveWard,
+                                items: resolved.wardOptions.map((w) {
+                                  return DropdownMenuItem(
+                                    value: w,
+                                    child: AppTranslatedText(
+                                      AppTranslations.getAreaName(w, lang),
+                                      targetLanguage: lang,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  );
+                                }).toList(),
+                                onChanged: (val) {
+                                  if (val != null) {
+                                    setState(() {
+                                      _selectedWard = val;
+                                      _selectedSociety = '';
+                                    });
+                                  }
+                                },
                               ),
-                            );
-                          }).toList(),
-                          onChanged: (val) {
-                            if (val != null) {
-                              setState(() {
-                                _selectedWard = val;
-                                _selectedSociety = '';
-                              });
-                            }
-                          },
-                        ),
                       ),
                     ],
                   ),

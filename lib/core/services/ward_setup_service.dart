@@ -188,13 +188,26 @@ class WardSetupConfig {
       });
     }
     List<String> strList(String key, List<String> fallback) =>
-        (json[key] as List?)?.map((e) => e.toString()).where((e) => e.trim().isNotEmpty).toList() ??
+        (json[key] as List?)?.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList() ??
         fallback;
+
+    bool isExactPreset(List<String> list, List<String> preset) {
+      if (list.length != preset.length) return false;
+      for (int i = 0; i < preset.length; i++) {
+        if (list[i] != preset[i]) return false;
+      }
+      return true;
+    }
+
+    final rawWards = strList('wardNumbers', const []);
+    final rawAreas = strList('wardAreas', const []);
+    const legacyWards = ['Ward 1', 'Ward 2', 'Ward 3'];
+    const legacyAreas = ['Dhankawadi', 'Katraj', 'Bibwewadi', 'Sahakar Nagar'];
 
     return WardSetupConfig(
       isComplete: json['isComplete'] == true,
       complaintTypes: strList('complaintTypes', const ['Water Supply', 'Electrical', 'Sanitation', 'Roads & Works', 'Drainage']),
-      wardNumbers: strList('wardNumbers', const []),
+      wardNumbers: isExactPreset(rawWards, legacyWards) ? const [] : rawWards,
       wardSocieties: socMap,
       letterTypes: strList('letterTypes', const ['Residence Certificate', 'Income Certificate', 'School Admission']),
       visitPurposes: strList('visitPurposes', const ['Meeting', 'Grievance Follow-up', 'Document Verification', 'Scheme Inquiry']),
@@ -205,7 +218,7 @@ class WardSetupConfig {
       galleryCategories: strList('galleryCategories', const ['Event', 'Work', 'Award', 'Campaign']),
       ngoTypes: strList('ngoTypes', const ['NGO', 'Mandals', 'Trust', 'Youth Club']),
       voterFormTypes: strList('voterFormTypes', const ['Form 6', 'Form 7', 'Form 8']),
-      wardAreas: strList('wardAreas', const []),
+      wardAreas: isExactPreset(rawAreas, legacyAreas) ? const [] : rawAreas,
     );
   }
 }

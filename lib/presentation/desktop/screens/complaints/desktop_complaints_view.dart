@@ -134,9 +134,12 @@ class _DesktopComplaintsViewState extends ConsumerState<DesktopComplaintsView> {
         final q = AppTranslations.normalizeAsciiDigits(_searchQuery).toLowerCase().trim();
         final matchTitle = c.title.toLowerCase().contains(q);
         final matchDesc = c.description.toLowerCase().contains(q);
-        final matchCitizen = (c.citizenName ?? '').toLowerCase().contains(q);
+        final matchCitizen = (c.citizenName ?? '').toLowerCase().contains(q) ||
+            (c.citizenNameMarathi ?? '').toLowerCase().contains(q);
         final matchMobile = AppTranslations.normalizeAsciiDigits(c.citizenMobile ?? '').contains(q);
-        if (!matchTitle && !matchDesc && !matchCitizen && !matchMobile) return false;
+        final matchAssigned = (c.assignedStaffName ?? '').toLowerCase().contains(q);
+        final matchAddedBy = (c.addedByStaffName ?? '').toLowerCase().contains(q);
+        if (!matchTitle && !matchDesc && !matchCitizen && !matchMobile && !matchAssigned && !matchAddedBy) return false;
       }
 
       return true;
@@ -508,12 +511,14 @@ class _DesktopComplaintsViewState extends ConsumerState<DesktopComplaintsView> {
             DataColumn(label: Text(AppTranslations.pick(lang, en: 'Citizen', mr: 'नागरिक', hi: 'नागरिक'), style: const TextStyle(fontWeight: FontWeight.w700))),
             DataColumn(label: Text(AppTranslations.getReportColumn('category', lang), style: const TextStyle(fontWeight: FontWeight.w700))),
             DataColumn(label: Text(AppTranslations.getReportColumn('area', lang), style: const TextStyle(fontWeight: FontWeight.w700))),
+            DataColumn(label: Text(AppTranslations.getReportColumn('staff', lang), style: const TextStyle(fontWeight: FontWeight.w700))),
             DataColumn(label: Text(AppTranslations.getReportColumn('status', lang), style: const TextStyle(fontWeight: FontWeight.w700))),
             DataColumn(label: Text(AppTranslations.getReportColumn('date', lang), style: const TextStyle(fontWeight: FontWeight.w700))),
             DataColumn(label: Text(AppTranslations.pick(lang, en: 'Actions', mr: 'कृती', hi: 'कार्रवाई'), style: const TextStyle(fontWeight: FontWeight.w700))),
           ],
           rows: items.map((c) {
             final dateStr = AppTranslations.formatDateTime(c.createdAt, lang);
+            final displayCitizen = c.resolvedCitizenName(lang);
             return DataRow(
               cells: [
                 DataCell(
@@ -528,9 +533,24 @@ class _DesktopComplaintsViewState extends ConsumerState<DesktopComplaintsView> {
                   ),
                 ),
                 DataCell(
-                  c.citizenName != null && c.citizenName!.isNotEmpty
-                      ? AppTranslatedText(c.citizenName!, isName: true, targetLanguage: lang)
-                      : const Text('-', style: TextStyle(color: Color(0xFF94A3B8))),
+                  Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (displayCitizen != null && displayCitizen.isNotEmpty)
+                        AppTranslatedText(displayCitizen, isName: true, targetLanguage: lang)
+                      else
+                        Text(
+                          AppTranslations.pick(lang, en: 'Anonymous', mr: 'अनामित', hi: 'अनाम'),
+                          style: const TextStyle(color: Color(0xFF64748B)),
+                        ),
+                      if (c.citizenMobile != null && c.citizenMobile!.trim().isNotEmpty)
+                        Text(
+                          AppTranslations.formatDigits(c.citizenMobile!, lang),
+                          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                        ),
+                    ],
+                  ),
                 ),
                 DataCell(_buildCategoryBadge(c.category, lang)),
                 DataCell(
@@ -542,6 +562,25 @@ class _DesktopComplaintsViewState extends ConsumerState<DesktopComplaintsView> {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                ),
+                DataCell(
+                  c.assignedStaffName != null && c.assignedStaffName!.isNotEmpty
+                      ? Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AppTranslatedText(c.assignedStaffName!, isName: true, targetLanguage: lang),
+                            if (c.assignedStaffMobile != null && c.assignedStaffMobile!.isNotEmpty)
+                              Text(
+                                AppTranslations.formatDigits(c.assignedStaffMobile!, lang),
+                                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                              ),
+                          ],
+                        )
+                      : Text(
+                          AppTranslations.pick(lang, en: 'Unassigned', mr: 'अनियुक्त', hi: 'अनियुक्त'),
+                          style: const TextStyle(color: Color(0xFF94A3B8), fontStyle: FontStyle.italic),
+                        ),
                 ),
                 DataCell(_buildStatusBadge(c.status, lang)),
                 DataCell(Text(dateStr, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)))),
@@ -783,9 +822,9 @@ class _DesktopComplaintsViewState extends ConsumerState<DesktopComplaintsView> {
           constraints.maxWidth,
           columns: crossAxisCount,
           spacing: 16,
-          targetAspectRatio: 1.35,
-          minHeight: 220,
-          maxHeight: 260,
+          targetAspectRatio: 1.32,
+          minHeight: 225,
+          maxHeight: 265,
         );
 
         return GridView.builder(
@@ -857,48 +896,7 @@ class _DesktopComplaintsViewState extends ConsumerState<DesktopComplaintsView> {
 
             const SizedBox(height: 8),
 
-            // Citizen Info Tag (if available)
-            if (complaint.citizenName != null && complaint.citizenName!.isNotEmpty) ...[
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.8),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.person_outline_rounded, size: 12, color: Color(0xFF64748B)),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: AppTranslatedText(
-                              complaint.citizenName!,
-                              isName: true,
-                              targetLanguage: lang,
-                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF475569)),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (complaint.citizenMobile != null)
-                            Text(
-                              ' | ${AppTranslations.formatDigits(complaint.citizenMobile!, lang)}',
-                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF475569)),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 6),
-            ],
-
-            // Assigned Staff Tag (if assigned)
+            // Assigned Staff Tag (if assigned, matching ComplaintList.tsx)
             if (complaint.assignedStaffName != null && complaint.assignedStaffName!.isNotEmpty) ...[
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -922,6 +920,47 @@ class _DesktopComplaintsViewState extends ConsumerState<DesktopComplaintsView> {
                         isName: true,
                         targetLanguage: lang,
                         style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF0369A1)),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (complaint.assignedStaffMobile != null && complaint.assignedStaffMobile!.isNotEmpty)
+                      Text(
+                        ' | ${AppTranslations.formatDigits(complaint.assignedStaffMobile!, lang)}',
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF0369A1)),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 6),
+            ],
+
+            // Added By Staff Tag (matching ComplaintList.tsx lines 737-742)
+            if ((complaint.addedByStaffId != null && complaint.addedByStaffId!.trim().isNotEmpty) ||
+                (complaint.addedByStaffName != null && complaint.addedByStaffName!.trim().isNotEmpty)) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9), // slate-100
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.person_pin_outlined, size: 12, color: Color(0xFF475569)),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${AppTranslations.pick(lang, en: 'Added By:', mr: 'नोंदणीकर्ता:', hi: 'दर्जकर्ता:')} ',
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                    ),
+                    Flexible(
+                      child: AppTranslatedText(
+                        (complaint.addedByStaffName != null && complaint.addedByStaffName!.trim().isNotEmpty)
+                            ? complaint.addedByStaffName!
+                            : AppTranslations.pick(lang, en: 'Unknown Staff', mr: 'अज्ञात कर्मचारी', hi: 'अज्ञात कर्मचारी'),
+                        isName: complaint.addedByStaffName != null && complaint.addedByStaffName!.trim().isNotEmpty,
+                        targetLanguage: lang,
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),

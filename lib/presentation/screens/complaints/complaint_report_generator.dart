@@ -214,7 +214,7 @@ class ComplaintReportGenerator {
 
                   final citizenName = PdfTranslationHelper.resolveName(
                     nameCache,
-                    c.citizenName,
+                    c.resolvedCitizenName(activeLang),
                     activeLang,
                     fallback: anonymousText,
                   );
