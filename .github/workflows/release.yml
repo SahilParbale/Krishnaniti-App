@@ -148,7 +148,7 @@ jobs:
           cp build/app/outputs/bundle/release/app-release.aab "dist/krishnaniti-mobile-v${{ needs.prepare.outputs.build_name }}.aab"
 
       - name: Deploy AAB to Google Play Internal Track (optional)
-        if: ${{ vars.ENABLE_PLAY_DEPLOY == 'true' && secrets.PLAY_STORE_SERVICE_ACCOUNT_JSON != '' }}
+        if: ${{ vars.ENABLE_PLAY_DEPLOY == 'true' }}
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_STORE_SERVICE_ACCOUNT_JSON }}
@@ -221,6 +221,7 @@ jobs:
           flutter pub get
 
       - name: Build versioned Windows Desktop Release
+        shell: pwsh
         run: |
           flutter build windows --release `
             --build-name=${{ needs.prepare.outputs.build_name }} `
@@ -232,8 +233,13 @@ jobs:
           function Resolve-Iscc {
             $cmd = Get-Command iscc -ErrorAction SilentlyContinue
             if ($cmd) { return $cmd.Source }
-            foreach ($p in @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "${env:ProgramFiles}\Inno Setup 6\ISCC.exe")) {
-              if (Test-Path $p) { return $p }
+            foreach ($p in @(
+              "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+              "${env:ProgramFiles}\Inno Setup 6\ISCC.exe",
+              "${env:ChocolateyInstall}\bin\ISCC.exe",
+              "C:\ProgramData\chocolatey\bin\ISCC.exe"
+            )) {
+              if ($p -and (Test-Path $p)) { return $p }
             }
             return $null
           }

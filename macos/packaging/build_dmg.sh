@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_PATH="$(find build/macos/Build/Products/Release -maxdepth 1 -name '*.app' | head -n 1)"
+APP_PATH=""
+for candidate in build/macos/Build/Products/Release/*.app; do
+  if [ -d "$candidate" ]; then
+    APP_PATH="$candidate"
+    break
+  fi
+done
+
 if [ -z "$APP_PATH" ]; then
   echo "Error: No .app bundle found under build/macos/Build/Products/Release" >&2
   exit 1
@@ -17,10 +24,18 @@ trap 'rm -rf "$STAGE_DIR"' EXIT
 cp -R "$APP_PATH" "$STAGE_DIR/"
 ln -s /Applications "$STAGE_DIR/Applications"
 
-hdiutil create \
-  -volname "Krishnaniti" \
-  -srcfolder "$STAGE_DIR" \
-  -ov \
-  -format UDZO \
-  "$OUT_DMG"
+for attempt in 1 2 3; do
+  if hdiutil create \
+    -volname "Krishnaniti" \
+    -srcfolder "$STAGE_DIR" \
+    -ov \
+    -format UDZO \
+    "$OUT_DMG"; then
+    exit 0
+  fi
+  echo "hdiutil attempt $attempt failed, retrying..."
+  sleep 3
+done
 
+echo "Error: hdiutil create failed after 3 attempts" >&2
+exit 1

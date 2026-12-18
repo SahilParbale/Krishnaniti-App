@@ -279,8 +279,13 @@ jobs:
           function Resolve-Iscc {
             $cmd = Get-Command iscc -ErrorAction SilentlyContinue
             if ($cmd) { return $cmd.Source }
-            foreach ($p in @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "${env:ProgramFiles}\Inno Setup 6\ISCC.exe")) {
-              if (Test-Path $p) { return $p }
+            foreach ($p in @(
+              "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+              "${env:ProgramFiles}\Inno Setup 6\ISCC.exe",
+              "${env:ChocolateyInstall}\bin\ISCC.exe",
+              "C:\ProgramData\chocolatey\bin\ISCC.exe"
+            )) {
+              if ($p -and (Test-Path $p)) { return $p }
             }
             return $null
           }
