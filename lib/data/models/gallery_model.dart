@@ -82,13 +82,13 @@ extension GalleryCategoryX on GalleryCategory {
   Color get color {
     switch (this) {
       case GalleryCategory.event:
-        return const Color(0xFF8B5CF6); // Purple
+        return const Color(0xFF0369A1); // Deep Sky Blue
       case GalleryCategory.work:
         return const Color(0xFF0284C7); // Sky Blue
       case GalleryCategory.award:
-        return const Color(0xFFD97706); // Amber
+        return const Color(0xFF0EA5E9); // Bright Sky Blue
       case GalleryCategory.campaign:
-        return const Color(0xFF059669); // Emerald
+        return const Color(0xFF075985); // Dark Sky Blue
     }
   }
 }

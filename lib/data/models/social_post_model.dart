@@ -53,14 +53,14 @@ class SocialPostModel {
   Color get platformColor {
     switch (platform.toLowerCase()) {
       case 'facebook':
-        return const Color(0xFF1877F2);
+        return const Color(0xFF0284C7);
       case 'instagram':
-        return const Color(0xFFE1306C);
+        return const Color(0xFF0369A1);
       case 'twitter':
       case 'x':
-        return const Color(0xFF0F1419);
+        return const Color(0xFF0F172A);
       case 'youtube':
-        return const Color(0xFFFF0000);
+        return const Color(0xFF075985);
       default:
         return const Color(0xFF0284C7);
     }

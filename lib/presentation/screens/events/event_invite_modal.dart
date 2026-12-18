@@ -210,7 +210,7 @@ class _EventInviteModalState extends ConsumerState<EventInviteModal> {
                 hi: '$cntStr नागरिकों को WhatsApp निमंत्रण भेजा गया!',
               ),
             ),
-            backgroundColor: const Color(0xFF16A34A),
+            backgroundColor: const Color(0xFF0284C7),
           ),
         );
       }
@@ -447,7 +447,7 @@ class _EventInviteModalState extends ConsumerState<EventInviteModal> {
                     children: [
                       Checkbox(
                         value: allSelected,
-                        activeColor: const Color(0xFF16A34A),
+                        activeColor: const Color(0xFF0284C7),
                         onChanged: (_) => _toggleSelectAll(),
                       ),
                       Text(
@@ -477,7 +477,7 @@ class _EventInviteModalState extends ConsumerState<EventInviteModal> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFDCFCE7),
+                    color: const Color(0xFFE0F2FE),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
@@ -490,7 +490,7 @@ class _EventInviteModalState extends ConsumerState<EventInviteModal> {
                     style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF15803D),
+                      color: Color(0xFF0369A1),
                     ),
                   ),
                 ),
@@ -555,7 +555,7 @@ class _EventInviteModalState extends ConsumerState<EventInviteModal> {
                             children: [
                               Checkbox(
                                 value: isChecked,
-                                activeColor: const Color(0xFF16A34A),
+                                activeColor: const Color(0xFF0284C7),
                                 onChanged: (_) {
                                   setState(() {
                                     if (isChecked) {
@@ -688,7 +688,7 @@ class _EventInviteModalState extends ConsumerState<EventInviteModal> {
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF16A34A),
+                      backgroundColor: const Color(0xFF0284C7),
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 13),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -716,10 +716,10 @@ class _EventInviteModalState extends ConsumerState<EventInviteModal> {
         ),
       ),
       selected: isSelected,
-      selectedColor: const Color(0xFF16A34A),
+      selectedColor: const Color(0xFF0284C7),
       backgroundColor: Colors.white,
       side: BorderSide(
-        color: isSelected ? const Color(0xFF16A34A) : const Color(0xFFE2E8F0),
+        color: isSelected ? const Color(0xFF0284C7) : const Color(0xFFE2E8F0),
       ),
       onSelected: (_) => setState(() => _selectedArea = value),
     );

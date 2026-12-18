@@ -171,7 +171,7 @@ class _AiContentStudioScreenState extends ConsumerState<AiContentStudioScreen>
                 hi: 'सामग्री सफलतापूर्वक तैयार हुई!',
               ),
             ),
-            backgroundColor: const Color(0xFF059669),
+            backgroundColor: const Color(0xFF0284C7),
             duration: const Duration(seconds: 2),
           ),
         );
@@ -211,7 +211,7 @@ class _AiContentStudioScreenState extends ConsumerState<AiContentStudioScreen>
             hi: 'सामग्री क्लिपबोर्ड पर कॉपी की गई!',
           ),
         ),
-        backgroundColor: const Color(0xFF059669),
+        backgroundColor: const Color(0xFF0284C7),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -576,7 +576,7 @@ class _AiContentStudioScreenState extends ConsumerState<AiContentStudioScreen>
       children: [
         Row(
           children: [
-            const Icon(Icons.flash_on_rounded, size: 16, color: Color(0xFFD97706)),
+            const Icon(Icons.flash_on_rounded, size: 16, color: Color(0xFF475569)),
             const SizedBox(width: 4),
             Expanded(
               child: Text(
@@ -1073,10 +1073,10 @@ class _AiContentStudioScreenState extends ConsumerState<AiContentStudioScreen>
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: _copied ? const Color(0xFFDCFCE7) : const Color(0xFFF1F5F9),
+                    color: _copied ? const Color(0xFFE0F2FE) : const Color(0xFFF1F5F9),
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(
-                      color: _copied ? const Color(0xFF86EFAC) : const Color(0xFFCBD5E1),
+                      color: _copied ? const Color(0xFFBAE6FD) : const Color(0xFFCBD5E1),
                     ),
                   ),
                   child: Row(
@@ -1085,7 +1085,7 @@ class _AiContentStudioScreenState extends ConsumerState<AiContentStudioScreen>
                       Icon(
                         _copied ? Icons.check_rounded : Icons.copy_rounded,
                         size: 13,
-                        color: _copied ? const Color(0xFF15803D) : const Color(0xFF475569),
+                        color: _copied ? const Color(0xFF0369A1) : const Color(0xFF475569),
                       ),
                       const SizedBox(width: 4),
                       Text(
@@ -1095,7 +1095,7 @@ class _AiContentStudioScreenState extends ConsumerState<AiContentStudioScreen>
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
-                          color: _copied ? const Color(0xFF15803D) : const Color(0xFF475569),
+                          color: _copied ? const Color(0xFF0369A1) : const Color(0xFF475569),
                         ),
                       ),
                     ],

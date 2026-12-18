@@ -355,7 +355,7 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
                                                 hi: 'बजट आवंटन सफलतापूर्वक जोड़ा गया!',
                                               ),
                                             ),
-                                            backgroundColor: const Color(0xFF16A34A),
+                                            backgroundColor: const Color(0xFF0284C7),
                                           ),
                                         );
                                       }
@@ -551,7 +551,7 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
                                         ScaffoldMessenger.of(context).showSnackBar(
                                           SnackBar(
                                             content: Text(AppTranslations.pick(lang, en: 'Expenditure updated successfully!', mr: 'खर्च यशस्वीरित्या अपडेट केला!', hi: 'व्यय सफलतापूर्वक अपडेट किया गया!')),
-                                            backgroundColor: const Color(0xFF16A34A),
+                                            backgroundColor: const Color(0xFF0284C7),
                                           ),
                                         );
                                       }
@@ -788,8 +788,8 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
                                     title: AppTranslations.t('budget.utilized', lang: lang),
                                     amount: AppTranslations.formatDigits(numFormat.format(totalUtilized), lang),
                                     icon: Icons.pie_chart_outline_rounded,
-                                    iconColor: const Color(0xFF6366F1),
-                                    iconBgColor: const Color(0xFFEEF2FF),
+                                    iconColor: const Color(0xFF0284C7),
+                                    iconBgColor: const Color(0xFFF0F9FF),
                                     footerWidget: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
@@ -827,8 +827,8 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
                                     title: AppTranslations.t('budget.remaining', lang: lang),
                                     amount: AppTranslations.formatDigits(numFormat.format(totalRemaining), lang),
                                     icon: Icons.savings_outlined,
-                                    iconColor: const Color(0xFF16A34A),
-                                    iconBgColor: const Color(0xFFF0FDF4),
+                                    iconColor: const Color(0xFF0284C7),
+                                    iconBgColor: const Color(0xFFF0F9FF),
                                     footerWidget: Text(
                                       AppTranslations.pick(
                                         lang,
@@ -836,7 +836,7 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
                                         mr: 'पुढील प्रभाग विकास कामांसाठी उपलब्ध',
                                         hi: 'आगे के वार्ड विकास कार्यों के लिए उपलब्ध',
                                       ),
-                                      style: const TextStyle(fontSize: 11, color: Color(0xFF16A34A), fontWeight: FontWeight.w500),
+                                      style: const TextStyle(fontSize: 11, color: Color(0xFF0284C7), fontWeight: FontWeight.w500),
                                     ),
                                   ),
                                 ),
@@ -1219,7 +1219,7 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
                     children: [
                       _miniAmountPill(AppTranslations.t('budget.allocated', lang: lang), AppTranslations.formatDigits(numFormat.format(item.totalAllocation), lang), const Color(0xFF0F172A)),
                       _miniAmountPill(AppTranslations.t('budget.utilized', lang: lang), AppTranslations.formatDigits(numFormat.format(item.utilizedAmount), lang), const Color(0xFF0284C7)),
-                      _miniAmountPill(AppTranslations.t('budget.remaining', lang: lang), AppTranslations.formatDigits(numFormat.format(item.remainingAmount), lang), const Color(0xFF16A34A)),
+                      _miniAmountPill(AppTranslations.t('budget.remaining', lang: lang), AppTranslations.formatDigits(numFormat.format(item.remainingAmount), lang), const Color(0xFF0284C7)),
                     ],
                   ),
                 ),
@@ -1445,8 +1445,8 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
   }
 
   static Color _getPctColor(double pct) {
-    if (pct >= 80) return const Color(0xFF16A34A);
-    if (pct >= 50) return const Color(0xFFCA8A04);
-    return const Color(0xFFDC2626);
+    if (pct >= 80) return const Color(0xFF0284C7);
+    if (pct >= 50) return const Color(0xFF475569);
+    return const Color(0xFF475569);
   }
 }

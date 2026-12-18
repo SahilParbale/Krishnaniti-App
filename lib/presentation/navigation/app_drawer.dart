@@ -153,7 +153,7 @@ class _NagarsevakAppDrawerState extends ConsumerState<NagarsevakAppDrawer> {
                           color: Colors.white,
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.verified_rounded, color: Color(0xFF10B981), size: 13),
+                        child: const Icon(Icons.verified_rounded, color: Color(0xFF0284C7), size: 13),
                       ),
                     ),
                   ],

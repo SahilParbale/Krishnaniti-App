@@ -288,7 +288,7 @@ class VoterSlipGenerator {
                         ),
                         textAlign: pw.TextAlign.center,
                         style: pw.TextStyle(
-                          color: PdfColors.amber200,
+                          color: PdfColors.lightBlue100,
                           fontWeight: pw.FontWeight.bold,
                           fontSize: 11.5,
                         ),
@@ -486,8 +486,8 @@ class VoterSlipGenerator {
                   width: double.infinity,
                   padding: const pw.EdgeInsets.all(8),
                   decoration: pw.BoxDecoration(
-                    color: PdfColors.amber50,
-                    border: pw.Border.all(color: PdfColors.amber300),
+                    color: PdfColors.lightBlue50,
+                    border: pw.Border.all(color: PdfColors.lightBlue200),
                     borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
                   ),
                   child: pw.Column(
@@ -503,7 +503,7 @@ class VoterSlipGenerator {
                         style: pw.TextStyle(
                           fontSize: 8.5,
                           fontWeight: pw.FontWeight.bold,
-                          color: PdfColors.amber900,
+                          color: PdfColors.lightBlue900,
                         ),
                       ),
                       pw.SizedBox(height: 2),
@@ -602,7 +602,7 @@ class VoterSlipGenerator {
         <div style="border:2px solid #1E40AF;border-radius:10px;padding:12px;">
           <div style="background:#1E40AF;color:#FFFFFF;text-align:center;padding:8px;border-radius:6px;margin-bottom:10px;">
             <div style="font-size:10px;font-weight:700;">${WebReportTheme.escapeHtml(hdrOrg)}</div>
-            <div style="font-size:11.5px;font-weight:700;color:#FDE68A;">${WebReportTheme.escapeHtml(hdrTitle)}</div>
+            <div style="font-size:11.5px;font-weight:700;color:#BAE6FD;">${WebReportTheme.escapeHtml(hdrTitle)}</div>
             <div style="font-size:8.5px;">${WebReportTheme.escapeHtml(hdrSub)}</div>
           </div>
           <div class="grid-2">
@@ -616,8 +616,8 @@ class VoterSlipGenerator {
             </div>
           </div>
           <table><tbody>$rowsHtml</tbody></table>
-          <div style="background:#FFFBEB;border:1px solid #FCD34D;border-radius:6px;padding:8px;margin-top:10px;">
-            <div style="font-size:8.5px;font-weight:700;color:#78350F;margin-bottom:2px;">${WebReportTheme.escapeHtml(guideTitle)}</div>
+          <div style="background:#F0F9FF;border:1px solid #BAE6FD;border-radius:6px;padding:8px;margin-top:10px;">
+            <div style="font-size:8.5px;font-weight:700;color:#0369A1;margin-bottom:2px;">${WebReportTheme.escapeHtml(guideTitle)}</div>
             <div style="font-size:7.5px;color:#334155;white-space:pre-line;">${WebReportTheme.escapeHtml(guideBody)}</div>
           </div>
           <div style="border-top:0.5px solid #CBD5E1;margin-top:12px;padding-top:6px;display:flex;justify-content:space-between;font-size:7.5px;color:#64748B;">

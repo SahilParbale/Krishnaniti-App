@@ -241,7 +241,7 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView>
                                         hi: 'मतदाता सफलतापूर्वक जोड़ा गया!',
                                       ),
                                     ),
-                                    backgroundColor: const Color(0xFF16A34A),
+                                    backgroundColor: const Color(0xFF0284C7),
                                     behavior: SnackBarBehavior.floating,
                                   ),
                                 );
@@ -1450,11 +1450,11 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView>
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.phone_outlined, size: 12, color: Color(0xFF16A34A)),
+                            const Icon(Icons.phone_outlined, size: 12, color: Color(0xFF0284C7)),
                             const SizedBox(width: 4),
                             Text(
                               AppTranslations.formatDigits(voter.mobile!, lang),
-                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF16A34A)),
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF0284C7)),
                             ),
                           ],
                         ),
@@ -1541,11 +1541,11 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView>
   Color _favourColor(String? favour) {
     switch (favour?.toLowerCase()) {
       case 'favourable':
-        return const Color(0xFF16A34A);
+        return const Color(0xFF0284C7);
       case 'against':
-        return const Color(0xFFDC2626);
+        return const Color(0xFF475569);
       case 'swing':
-        return const Color(0xFFD97706);
+        return const Color(0xFF475569);
       case 'neutral':
       default:
         return const Color(0xFF64748B);

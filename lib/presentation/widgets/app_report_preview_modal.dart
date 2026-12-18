@@ -111,7 +111,7 @@ class _AppReportPreviewModalState extends State<AppReportPreviewModal> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           content: Row(
             children: [
-              const Icon(Icons.check_circle_rounded, color: Color(0xFF22C55E), size: 20),
+              const Icon(Icons.check_circle_rounded, color: Color(0xFF38BDF8), size: 20),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(

@@ -84,11 +84,11 @@ class VoterApplicationModel {
   Color get statusColor {
     switch (status.toLowerCase()) {
       case 'approved':
-        return const Color(0xFF047857);
+        return const Color(0xFF0369A1);
       case 'rejected':
-        return const Color(0xFFB91C1C);
+        return const Color(0xFF475569);
       case 'pending':
-        return const Color(0xFFB45309);
+        return const Color(0xFF0284C7);
       default:
         return const Color(0xFF0369A1);
     }
@@ -98,11 +98,11 @@ class VoterApplicationModel {
   Color get statusBgColor {
     switch (status.toLowerCase()) {
       case 'approved':
-        return const Color(0xFFECFDF5);
+        return const Color(0xFFE0F2FE);
       case 'rejected':
-        return const Color(0xFFFEF2F2);
+        return const Color(0xFFF1F5F9);
       case 'pending':
-        return const Color(0xFFFFFBEB);
+        return const Color(0xFFF0F9FF);
       default:
         return const Color(0xFFF0F9FF);
     }
@@ -112,11 +112,11 @@ class VoterApplicationModel {
   Color get statusBorderColor {
     switch (status.toLowerCase()) {
       case 'approved':
-        return const Color(0xFFA7F3D0);
+        return const Color(0xFFBAE6FD);
       case 'rejected':
-        return const Color(0xFFFECACA);
+        return const Color(0xFFCBD5E1);
       case 'pending':
-        return const Color(0xFFFDE68A);
+        return const Color(0xFFBAE6FD);
       default:
         return const Color(0xFFBAE6FD);
     }

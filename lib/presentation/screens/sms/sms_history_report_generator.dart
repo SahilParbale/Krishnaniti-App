@@ -69,12 +69,12 @@ class SmsHistoryReportGenerator {
       ReportKpiItem(
         label: AppTranslations.pick(activeLang, en: 'Delivered', mr: 'वितरित', hi: 'वितरित'),
         value: PdfTranslationHelper.formatNumber(totalDelivered, activeLang),
-        accentHex: '#15803D',
+        accentHex: '#0369A1',
       ),
       ReportKpiItem(
         label: AppTranslations.pick(activeLang, en: 'Failed', mr: 'अयशस्वी', hi: 'विफल'),
         value: PdfTranslationHelper.formatNumber(totalFailed, activeLang),
-        accentHex: '#B91C1C',
+        accentHex: '#334155',
       ),
     ];
 
@@ -146,8 +146,8 @@ class SmsHistoryReportGenerator {
                   children: [
                     _buildSummaryItem(kpiItems[0].label, kpiItems[0].value),
                     _buildSummaryItem(kpiItems[1].label, kpiItems[1].value, highlightColor: WebReportTheme.brand700),
-                    _buildSummaryItem(kpiItems[2].label, kpiItems[2].value, highlightColor: PdfColors.green700),
-                    _buildSummaryItem(kpiItems[3].label, kpiItems[3].value, highlightColor: PdfColors.red700),
+                    _buildSummaryItem(kpiItems[2].label, kpiItems[2].value, highlightColor: PdfColors.lightBlue700),
+                    _buildSummaryItem(kpiItems[3].label, kpiItems[3].value, highlightColor: PdfColors.blueGrey700),
                   ],
                 ),
               ),

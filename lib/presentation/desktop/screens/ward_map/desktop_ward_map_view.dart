@@ -527,13 +527,13 @@ class _DesktopWardMapPainter extends CustomPainter {
 
     // Fill
     final fillPaint = Paint()
-      ..color = const Color(0xFFFF0000).withValues(alpha: 0.08)
+      ..color = const Color(0xFF0284C7).withValues(alpha: 0.08)
       ..style = PaintingStyle.fill;
     canvas.drawPath(boundaryPath, fillPaint);
 
     // Red Border Stroke (strokeWidth: 3.0)
     final strokePaint = Paint()
-      ..color = const Color(0xFFFF0000)
+      ..color = const Color(0xFF0284C7)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3.0;
     canvas.drawPath(boundaryPath, strokePaint);

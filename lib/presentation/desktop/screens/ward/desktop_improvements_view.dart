@@ -172,7 +172,7 @@ class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsVie
             ),
           ),
           duration: const Duration(seconds: 2),
-          backgroundColor: const Color(0xFF16A34A),
+          backgroundColor: const Color(0xFF0284C7),
         ),
       );
     }
@@ -261,7 +261,7 @@ class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsVie
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(AppTranslations.t('improvements.success_add', lang: lang)),
-                                    backgroundColor: const Color(0xFF16A34A),
+                                    backgroundColor: const Color(0xFF0284C7),
                                   ),
                                 );
                               }
@@ -1141,21 +1141,21 @@ class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsVie
     Color border;
 
     if (status == 'Complete') {
-      bg = const Color(0xFFF0FDF4);
-      text = const Color(0xFF15803D);
-      border = const Color(0xFFBBF7D0);
+      bg = const Color(0xFFF0F9FF);
+      text = const Color(0xFF0369A1);
+      border = const Color(0xFFBAE6FD);
     } else if (status == 'In Progress') {
       bg = const Color(0xFFF0F9FF);
       text = const Color(0xFF0369A1);
       border = const Color(0xFFBAE6FD);
     } else if (status == 'Planned') {
-      bg = const Color(0xFFFAF5FF);
-      text = const Color(0xFF7E22CE);
-      border = const Color(0xFFE9D5FF);
+      bg = const Color(0xFFF0F9FF);
+      text = const Color(0xFF0369A1);
+      border = const Color(0xFFBAE6FD);
     } else {
-      bg = const Color(0xFFFFF7ED);
-      text = const Color(0xFFC2410C);
-      border = const Color(0xFFFED7AA);
+      bg = const Color(0xFFF8FAFC);
+      text = const Color(0xFF0369A1);
+      border = const Color(0xFFCBD5E1);
     }
 
     return Container(

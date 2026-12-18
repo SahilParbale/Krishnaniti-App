@@ -567,7 +567,7 @@ class _VoiceCallScreenState extends ConsumerState<VoiceCallScreen> with SingleTi
                                                     ),
                                               style: TextStyle(
                                                 fontSize: 12,
-                                                color: hasPhone ? Colors.green[700] : Colors.grey,
+                                                color: hasPhone ? const Color(0xFF0369A1) : Colors.grey,
                                                 fontWeight: FontWeight.w500,
                                               ),
                                             ),
@@ -599,7 +599,7 @@ class _VoiceCallScreenState extends ConsumerState<VoiceCallScreen> with SingleTi
                                       ),
                                     ),
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.green[600],
+                                      backgroundColor: const Color(0xFF0284C7),
                                       foregroundColor: Colors.white,
                                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -683,8 +683,8 @@ class _VoiceCallScreenState extends ConsumerState<VoiceCallScreen> with SingleTi
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         CircleAvatar(
-                          backgroundColor: Colors.green.withOpacity(0.15),
-                          child: const Icon(Icons.phone_forwarded, color: Colors.green, size: 20),
+                          backgroundColor: const Color(0xFF0284C7).withOpacity(0.15),
+                          child: const Icon(Icons.phone_forwarded, color: Color(0xFF0284C7), size: 20),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -703,7 +703,7 @@ class _VoiceCallScreenState extends ConsumerState<VoiceCallScreen> with SingleTi
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                     decoration: BoxDecoration(
-                                      color: Colors.green.withOpacity(0.1),
+                                      color: const Color(0xFF0284C7).withOpacity(0.1),
                                       borderRadius: BorderRadius.circular(4),
                                     ),
                                     child: Text(
@@ -716,7 +716,7 @@ class _VoiceCallScreenState extends ConsumerState<VoiceCallScreen> with SingleTi
                                       style: const TextStyle(
                                         fontSize: 10,
                                         fontWeight: FontWeight.bold,
-                                        color: Colors.green,
+                                        color: Color(0xFF0284C7),
                                       ),
                                     ),
                                   ),

@@ -170,7 +170,7 @@ class WardProblemsReportGenerator {
                       hi: 'लंबित',
                     ),
                     PdfTranslationHelper.formatNumber(pending, activeLang),
-                    highlightColor: PdfColors.amber800,
+                    highlightColor: PdfColors.blueGrey700,
                   ),
                   _buildSummaryItem(
                     AppTranslations.pick(
@@ -190,7 +190,7 @@ class WardProblemsReportGenerator {
                       hi: 'समाधान हुआ',
                     ),
                     PdfTranslationHelper.formatNumber(resolved, activeLang),
-                    highlightColor: PdfColors.green700,
+                    highlightColor: PdfColors.lightBlue700,
                   ),
                 ],
               ),

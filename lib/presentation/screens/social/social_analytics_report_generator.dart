@@ -117,7 +117,7 @@ class SocialAnalyticsReportGenerator {
       ReportKpiItem(
         label: AppTranslations.pick(activeLang, en: 'Total Likes', mr: 'एकूण लाईक्स', hi: 'कुल लाइक्स'),
         value: PdfTranslationHelper.formatNumber(summary.totalLikes.toLocaleString(), activeLang),
-        accentHex: '#BE185D',
+        accentHex: '#0369A1',
       ),
       ReportKpiItem(
         label: AppTranslations.pick(activeLang, en: 'Comments', mr: 'प्रतिक्रिया (Comments)', hi: 'टिप्पणियां (Comments)'),
@@ -127,7 +127,7 @@ class SocialAnalyticsReportGenerator {
       ReportKpiItem(
         label: AppTranslations.pick(activeLang, en: 'Shares', mr: 'शेअर्स', hi: 'शेयर'),
         value: PdfTranslationHelper.formatNumber(summary.totalShares.toLocaleString(), activeLang),
-        accentHex: '#15803D',
+        accentHex: '#0369A1',
       ),
     ];
 
@@ -258,7 +258,7 @@ class SocialAnalyticsReportGenerator {
                   _buildSummaryItem(
                     AppTranslations.pick(activeLang, en: 'Total Likes', mr: 'एकूण लाईक्स', hi: 'कुल लाइक्स'),
                     PdfTranslationHelper.formatNumber(summary.totalLikes.toLocaleString(), activeLang),
-                    highlightColor: PdfColors.pink700,
+                    highlightColor: PdfColors.lightBlue700,
                   ),
                   _buildSummaryItem(
                     AppTranslations.pick(activeLang, en: 'Comments', mr: 'प्रतिक्रिया (Comments)', hi: 'टिप्पणियां (Comments)'),
@@ -268,7 +268,7 @@ class SocialAnalyticsReportGenerator {
                   _buildSummaryItem(
                     AppTranslations.pick(activeLang, en: 'Shares', mr: 'शेअर्स', hi: 'शेयर'),
                     PdfTranslationHelper.formatNumber(summary.totalShares.toLocaleString(), activeLang),
-                    highlightColor: PdfColors.green700,
+                    highlightColor: PdfColors.lightBlue700,
                   ),
                 ],
               ),

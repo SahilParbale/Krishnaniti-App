@@ -73,17 +73,17 @@ class VoterWorkItem {
   Color get typeColor {
     switch (sourceType) {
       case 'letter':
-        return const Color(0xFF7E22CE);
+        return const Color(0xFF0369A1);
       case 'personal_request':
-        return const Color(0xFF0F766E);
+        return const Color(0xFF0284C7);
       case 'ward_problem':
-        return const Color(0xFFC2410C);
+        return const Color(0xFF075985);
       case 'scheme':
-        return const Color(0xFF15803D);
+        return const Color(0xFF0284C7);
       case 'voter_form':
-        return const Color(0xFF4338CA);
+        return const Color(0xFF1D4ED8);
       case 'visitor':
-        return const Color(0xFF0E7490);
+        return const Color(0xFF334155);
       default:
         return const Color(0xFF0369A1);
     }
@@ -92,17 +92,17 @@ class VoterWorkItem {
   Color get typeBgColor {
     switch (sourceType) {
       case 'letter':
-        return const Color(0xFFF3E8FF);
+        return const Color(0xFFE0F2FE);
       case 'personal_request':
-        return const Color(0xFFCCFBF1);
+        return const Color(0xFFF0F9FF);
       case 'ward_problem':
-        return const Color(0xFFFFEDD5);
+        return const Color(0xFFE0F2FE);
       case 'scheme':
-        return const Color(0xFFDCFCE7);
+        return const Color(0xFFF0F9FF);
       case 'voter_form':
-        return const Color(0xFFE0E7FF);
+        return const Color(0xFFEFF6FF);
       case 'visitor':
-        return const Color(0xFFCFFAFE);
+        return const Color(0xFFF1F5F9);
       default:
         return const Color(0xFFE0F2FE);
     }
@@ -110,22 +110,22 @@ class VoterWorkItem {
 
   Color get statusColor {
     final sLower = status.toLowerCase().trim();
-    if (isSolved) return const Color(0xFF16A34A);
+    if (isSolved) return const Color(0xFF0369A1);
     if (sLower == 'pending' || sLower == 'submitted') {
-      return const Color(0xFFD97706);
+      return const Color(0xFF334155);
     }
-    if (sLower == 'rejected') return const Color(0xFFDC2626);
+    if (sLower == 'rejected') return const Color(0xFF475569);
     return const Color(0xFF0284C7);
   }
 
   Color get statusBgColor {
     final sLower = status.toLowerCase().trim();
-    if (isSolved) return const Color(0xFFDCFCE7);
+    if (isSolved) return const Color(0xFFE0F2FE);
     if (sLower == 'pending' || sLower == 'submitted') {
-      return const Color(0xFFFEF3C7);
+      return const Color(0xFFF1F5F9);
     }
-    if (sLower == 'rejected') return const Color(0xFFFEE2E2);
-    return const Color(0xFFE0F2FE);
+    if (sLower == 'rejected') return const Color(0xFFF8FAFC);
+    return const Color(0xFFF0F9FF);
   }
 }
 

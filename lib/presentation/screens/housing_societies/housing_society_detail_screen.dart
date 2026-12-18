@@ -563,7 +563,7 @@ class _HousingSocietyDetailScreenState extends ConsumerState<HousingSocietyDetai
                                     hi: 'सोसायटी विवरण सफलतापूर्वक अपडेट किया गया!',
                                   ),
                                 ),
-                                backgroundColor: const Color(0xFF16A34A),
+                                backgroundColor: const Color(0xFF0284C7),
                               ),
                             );
                           },
@@ -791,10 +791,10 @@ class _HousingSocietyDetailScreenState extends ConsumerState<HousingSocietyDetai
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
-                            color: isActive ? const Color(0xFFECFDF5) : const Color(0xFFF1F5F9),
+                            color: isActive ? const Color(0xFFF0F9FF) : const Color(0xFFF1F5F9),
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(
-                              color: isActive ? const Color(0xFFA7F3D0) : const Color(0xFFCBD5E1),
+                              color: isActive ? const Color(0xFFBAE6FD) : const Color(0xFFCBD5E1),
                             ),
                           ),
                           child: Text(
@@ -802,7 +802,7 @@ class _HousingSocietyDetailScreenState extends ConsumerState<HousingSocietyDetai
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
-                              color: isActive ? const Color(0xFF047857) : const Color(0xFF64748B),
+                              color: isActive ? const Color(0xFF0369A1) : const Color(0xFF64748B),
                             ),
                           ),
                         ),
@@ -856,14 +856,14 @@ class _HousingSocietyDetailScreenState extends ConsumerState<HousingSocietyDetai
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFECFDF5),
+                            color: const Color(0xFFF0F9FF),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFA7F3D0)),
+                            border: Border.all(color: const Color(0xFFBAE6FD)),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.trending_up, size: 14, color: Color(0xFF059669)),
+                              const Icon(Icons.trending_up, size: 14, color: Color(0xFF0284C7)),
                               const SizedBox(width: 4),
                               Text(
                                 AppTranslations.pick(
@@ -872,7 +872,7 @@ class _HousingSocietyDetailScreenState extends ConsumerState<HousingSocietyDetai
                                   mr: '${AppTranslations.formatDigits(supportPct, lang)}% समर्थन',
                                   hi: '${AppTranslations.formatDigits(supportPct, lang)}% समर्थन',
                                 ),
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF059669)),
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
                               ),
                             ],
                           ),
@@ -888,7 +888,7 @@ class _HousingSocietyDetailScreenState extends ConsumerState<HousingSocietyDetai
                         value: _society.voterCount > 0 ? (_society.favourableVoterCount / _society.voterCount).clamp(0.0, 1.0) : 0.0,
                         minHeight: 12,
                         backgroundColor: const Color(0xFFE2E8F0),
-                        valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF10B981)),
+                        valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF0284C7)),
                       ),
                     ),
 
@@ -911,8 +911,8 @@ class _HousingSocietyDetailScreenState extends ConsumerState<HousingSocietyDetai
                             title: AppTranslations.pick(lang, en: 'Favourable Voters', mr: 'अनुकूल मतदार', hi: 'अनुकूल मतदाता'),
                             count: AppTranslations.formatDigits(_society.favourableVoterCount, lang),
                             icon: Icons.check_circle_outline,
-                            color: const Color(0xFF16A34A),
-                            bgColor: const Color(0xFFF0FDF4),
+                            color: const Color(0xFF0284C7),
+                            bgColor: const Color(0xFFF0F9FF),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -921,8 +921,8 @@ class _HousingSocietyDetailScreenState extends ConsumerState<HousingSocietyDetai
                             title: AppTranslations.pick(lang, en: 'Other / Neutral', mr: 'इतर / तटस्थ', hi: 'अन्य / तटस्थ'),
                             count: AppTranslations.formatDigits(_society.otherVotersCount, lang),
                             icon: Icons.pending_outlined,
-                            color: const Color(0xFFD97706),
-                            bgColor: const Color(0xFFFFFBEB),
+                            color: const Color(0xFF475569),
+                            bgColor: const Color(0xFFF8FAFC),
                           ),
                         ),
                       ],
@@ -973,8 +973,8 @@ class _HousingSocietyDetailScreenState extends ConsumerState<HousingSocietyDetai
                       role: chairmanRole,
                       name: _society.chairmanName,
                       phone: _society.chairmanMobile,
-                      roleColor: const Color(0xFF4F46E5),
-                      roleBg: const Color(0xFFEEF2FF),
+                      roleColor: const Color(0xFF0284C7),
+                      roleBg: const Color(0xFFF0F9FF),
                     ),
 
                     const SizedBox(height: 12),
@@ -1071,19 +1071,19 @@ class _HousingSocietyDetailScreenState extends ConsumerState<HousingSocietyDetai
                 width: double.infinity,
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFFBEB),
+                  color: const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: const [
                     BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2)),
                   ],
-                  border: Border.all(color: const Color(0xFFFDE68A)),
+                  border: Border.all(color: const Color(0xFFCBD5E1)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.report_problem_outlined, color: Color(0xFFB45309), size: 20),
+                        const Icon(Icons.report_problem_outlined, color: Color(0xFF334155), size: 20),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -1093,7 +1093,7 @@ class _HousingSocietyDetailScreenState extends ConsumerState<HousingSocietyDetai
                               mr: 'महत्त्वाच्या समस्या / मागण्या / नोंदी',
                               hi: 'प्रमुख समस्याएं / मांगें / नोट्स',
                             ),
-                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF92400E)),
+                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
                           ),
                         ),
                       ],
@@ -1105,7 +1105,7 @@ class _HousingSocietyDetailScreenState extends ConsumerState<HousingSocietyDetai
                         targetLanguage: lang,
                         style: const TextStyle(
                           fontSize: 13,
-                          color: Color(0xFF78350F),
+                          color: Color(0xFF334155),
                           height: 1.5,
                           fontWeight: FontWeight.w500,
                         ),
@@ -1120,7 +1120,7 @@ class _HousingSocietyDetailScreenState extends ConsumerState<HousingSocietyDetai
                         ),
                         style: const TextStyle(
                           fontSize: 13,
-                          color: Color(0xFF78350F),
+                          color: Color(0xFF334155),
                           height: 1.5,
                           fontWeight: FontWeight.w500,
                         ),
@@ -1256,8 +1256,8 @@ class _HousingSocietyDetailScreenState extends ConsumerState<HousingSocietyDetai
                       style: const TextStyle(fontSize: 12),
                     ),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF16A34A),
-                      side: const BorderSide(color: Color(0xFFBBF7D0)),
+                      foregroundColor: const Color(0xFF0284C7),
+                      side: const BorderSide(color: Color(0xFFBAE6FD)),
                       padding: const EdgeInsets.symmetric(vertical: 8),
                     ),
                   ),

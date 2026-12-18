@@ -694,14 +694,14 @@ class _BarCustomizationViewState extends ConsumerState<BarCustomizationView> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
             decoration: BoxDecoration(
-              color: const Color(0xFFF0FDF4),
+              color: const Color(0xFFF0F9FF),
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFFBBF7D0)),
+              border: Border.all(color: const Color(0xFFBAE6FD)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.cloud_done_rounded, size: 16, color: Color(0xFF16A34A)),
+                const Icon(Icons.cloud_done_rounded, size: 16, color: Color(0xFF0284C7)),
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(
@@ -715,7 +715,7 @@ class _BarCustomizationViewState extends ConsumerState<BarCustomizationView> {
                     style: const TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF15803D),
+                      color: Color(0xFF0369A1),
                     ),
                   ),
                 ),

@@ -207,7 +207,7 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView>
                                       hi: 'आवेदन विवरण अपडेट किया गया!',
                                     ),
                             ),
-                            backgroundColor: const Color(0xFF16A34A),
+                            backgroundColor: const Color(0xFF0284C7),
                           ),
                         );
                       } catch (e) {
@@ -437,18 +437,18 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView>
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFDCFCE7),
+                          color: const Color(0xFFE0F2FE),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFBBF7D0)),
+                          border: Border.all(color: const Color(0xFFBAE6FD)),
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF16A34A)),
+                            const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF0284C7)),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 '${AppTranslations.pick(lang, en: "Linked to Voter ID", mr: "मतदार ओळखपत्र क्र. शी लिंक केले", hi: "मतदाता पहचान पत्र क्र. से लिंक किया गया")}: ${AppTranslations.formatDigits(linkedVoterId, lang)}',
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF15803D)),
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF0369A1)),
                               ),
                             ),
                             TextButton(
@@ -460,7 +460,7 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView>
                               ),
                               child: Text(
                                 AppTranslations.pick(lang, en: 'Remove', mr: 'काढून टाका', hi: 'हटाएं'),
-                                style: const TextStyle(fontSize: 12, color: Color(0xFFDC2626), decoration: TextDecoration.underline),
+                                style: const TextStyle(fontSize: 12, color: Color(0xFF475569), decoration: TextDecoration.underline),
                               ),
                             ),
                           ],
@@ -958,10 +958,10 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView>
       _WebEciFormCardData(
         id: 'search',
         icon: Icons.search_rounded,
-        bg: const Color(0xFFFFF7ED),
-        border: const Color(0xFFFFEDD5),
-        iconBorder: const Color(0xFFFED7AA),
-        accentColor: const Color(0xFFEA580C),
+        bg: const Color(0xFFF8FAFC),
+        border: const Color(0xFFF1F5F9),
+        iconBorder: const Color(0xFFCBD5E1),
+        accentColor: const Color(0xFF0284C7),
         title: AppTranslations.pick(
           lang,
           en: 'Search in Electoral Roll',
@@ -1046,10 +1046,10 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView>
       _WebEciFormCardData(
         id: 'form7',
         icon: Icons.person_remove_alt_1_rounded,
-        bg: const Color(0xFFFEF2F2),
-        border: const Color(0xFFFEE2E2),
-        iconBorder: const Color(0xFFFECACA),
-        accentColor: const Color(0xFFDC2626),
+        bg: const Color(0xFFF8FAFC),
+        border: const Color(0xFFE2E8F0),
+        iconBorder: const Color(0xFFCBD5E1),
+        accentColor: const Color(0xFF334155),
         title: AppTranslations.pick(
           lang,
           en: 'Form 7: Objection / Deletion',
@@ -1081,10 +1081,10 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView>
       _WebEciFormCardData(
         id: 'form8',
         icon: Icons.how_to_reg_rounded,
-        bg: const Color(0xFFF0FDF4),
-        border: const Color(0xFFDCFCE7),
-        iconBorder: const Color(0xFFBBF7D0),
-        accentColor: const Color(0xFF16A34A),
+        bg: const Color(0xFFF0F9FF),
+        border: const Color(0xFFE0F2FE),
+        iconBorder: const Color(0xFFBAE6FD),
+        accentColor: const Color(0xFF0284C7),
         title: AppTranslations.pick(
           lang,
           en: 'Form 8: Correction of Entries',
@@ -1247,7 +1247,7 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView>
                           children: [
                             const Padding(
                               padding: EdgeInsets.only(top: 2),
-                              child: Icon(Icons.check_circle_outline_rounded, size: 15, color: Color(0xFF10B981)),
+                              child: Icon(Icons.check_circle_outline_rounded, size: 15, color: Color(0xFF0284C7)),
                             ),
                             const SizedBox(width: 8),
                             Expanded(
@@ -1325,10 +1325,10 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView>
                       Container(
                         padding: const EdgeInsets.all(9),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE0E7FF),
+                          color: const Color(0xFFE0F2FE),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.history_rounded, size: 20, color: Color(0xFF4338CA)),
+                        child: const Icon(Icons.history_rounded, size: 20, color: Color(0xFF0369A1)),
                       ),
                       const SizedBox(width: 12),
                       Column(

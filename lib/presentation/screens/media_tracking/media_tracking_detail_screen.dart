@@ -89,7 +89,7 @@ class _MediaTrackingDetailScreenState
               hi: 'समाचार पत्र कतरन में सफलतापूर्वक सहेजा गया!',
             ),
           ),
-          backgroundColor: const Color(0xFF16A34A),
+          backgroundColor: const Color(0xFF0284C7),
         ),
       );
     }
@@ -613,7 +613,7 @@ class _MediaTrackingDetailScreenState
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _article.isSavedToClipping
-                          ? const Color(0xFF16A34A)
+                          ? const Color(0xFF0284C7)
                           : const Color(0xFF0F172A),
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(

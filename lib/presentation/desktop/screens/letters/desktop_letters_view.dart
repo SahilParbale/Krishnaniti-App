@@ -533,13 +533,13 @@ class _DesktopLettersViewState extends ConsumerState<DesktopLettersView>
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF0FDF4),
+                      color: const Color(0xFFF0F9FF),
                       borderRadius: BorderRadius.circular(100),
-                      border: Border.all(color: const Color(0xFFBBF7D0)),
+                      border: Border.all(color: const Color(0xFFBAE6FD)),
                     ),
                     child: Text(
                       AppTranslations.getStatus(l.status, lang),
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF16A34A)),
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
                     ),
                   ),
                 ),
@@ -808,11 +808,11 @@ class _DesktopLettersViewState extends ConsumerState<DesktopLettersView>
 
     final statusLower = letter.status.toLowerCase();
     if (statusLower == 'approved') {
-      borderLeftColor = const Color(0xFF22C55E); // green-500
+      borderLeftColor = const Color(0xFF0284C7); // green-500
     } else if (statusLower == 'rejected') {
-      borderLeftColor = const Color(0xFFEF4444); // red-500
+      borderLeftColor = const Color(0xFF64748B); // slate-500
     } else if (statusLower == 'pending') {
-      borderLeftColor = const Color(0xFFF59E0B); // yellow-500
+      borderLeftColor = const Color(0xFF0EA5E9); // yellow-500
     }
 
     final dateStr = AppTranslations.formatDateTime(letter.createdAt, lang, datePattern: 'd MMM');
@@ -1267,7 +1267,7 @@ class _DesktopLettersViewState extends ConsumerState<DesktopLettersView>
                         icon: const Icon(Icons.check_circle_outline_rounded, size: 16),
                         label: Text(AppTranslations.pick(lang, en: 'Approve', mr: 'मंजूर करा', hi: 'स्वीकृत करें')),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF16A34A),
+                          backgroundColor: const Color(0xFF0284C7),
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -1282,8 +1282,8 @@ class _DesktopLettersViewState extends ConsumerState<DesktopLettersView>
                         icon: const Icon(Icons.cancel_outlined, size: 16),
                         label: Text(AppTranslations.pick(lang, en: 'Reject', mr: 'नाकारा', hi: 'अस्वीकार करें')),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFFDC2626),
-                          side: const BorderSide(color: Color(0xFFFCA5A5)),
+                          foregroundColor: const Color(0xFF475569),
+                          side: const BorderSide(color: Color(0xFFCBD5E1)),
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         ),
@@ -1330,14 +1330,14 @@ class _DesktopLettersViewState extends ConsumerState<DesktopLettersView>
     Color fg = const Color(0xFF475569);
     final lower = status.toLowerCase();
     if (lower == 'approved') {
-      bg = const Color(0xFFDCFCE7);
-      fg = const Color(0xFF16A34A);
+      bg = const Color(0xFFE0F2FE);
+      fg = const Color(0xFF0284C7);
     } else if (lower == 'rejected') {
-      bg = const Color(0xFFFEE2E2);
-      fg = const Color(0xFFDC2626);
+      bg = const Color(0xFFF1F5F9);
+        fg = const Color(0xFF475569);
     } else if (lower == 'pending') {
-      bg = const Color(0xFFFEF3C7);
-      fg = const Color(0xFFD97706);
+      bg = const Color(0xFFF1F5F9);
+      fg = const Color(0xFF475569);
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),

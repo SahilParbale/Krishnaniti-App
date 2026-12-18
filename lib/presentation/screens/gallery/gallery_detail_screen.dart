@@ -129,7 +129,7 @@ class _GalleryDetailScreenState extends ConsumerState<GalleryDetailScreen> {
             hi: 'विवरण क्लिपबोर्ड पर कॉपी किया गया!',
           ),
         ),
-        backgroundColor: const Color(0xFF059669),
+        backgroundColor: const Color(0xFF0284C7),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -168,7 +168,7 @@ class _GalleryDetailScreenState extends ConsumerState<GalleryDetailScreen> {
             IconButton(
               icon: Icon(
                 _item.isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                color: _item.isFavorite ? const Color(0xFFEF4444) : Colors.white,
+                color: _item.isFavorite ? const Color(0xFF38BDF8) : Colors.white,
               ),
               tooltip: AppTranslations.pick(
                 lang,
@@ -382,7 +382,7 @@ class _GalleryDetailScreenState extends ConsumerState<GalleryDetailScreen> {
                                 Icon(
                                   _copied ? Icons.check_circle_rounded : Icons.copy_rounded,
                                   size: 13,
-                                  color: _copied ? const Color(0xFF059669) : const Color(0xFF0284C7),
+                                  color: _copied ? const Color(0xFF0284C7) : const Color(0xFF0284C7),
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
@@ -402,7 +402,7 @@ class _GalleryDetailScreenState extends ConsumerState<GalleryDetailScreen> {
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold,
-                                    color: _copied ? const Color(0xFF059669) : const Color(0xFF0284C7),
+                                    color: _copied ? const Color(0xFF0284C7) : const Color(0xFF0284C7),
                                   ),
                                 ),
                               ],
@@ -482,7 +482,7 @@ class _GalleryDetailScreenState extends ConsumerState<GalleryDetailScreen> {
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF16A34A),
+                        backgroundColor: const Color(0xFF0284C7),
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

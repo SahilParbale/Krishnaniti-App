@@ -70,7 +70,7 @@ class QuickActionSheet extends ConsumerWidget {
           'प्रभागातील पत्र व आवक-जावक',
           'वार्ड पत्राचार व आवक-जावक',
         ),
-        gradient: const [Color(0xFF6366F1), Color(0xFF4F46E5)],
+        gradient: const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
         onTap: () {
           Navigator.pop(context);
           NewLetterBottomSheet.show(context);
@@ -84,7 +84,7 @@ class QuickActionSheet extends ConsumerWidget {
           'बूथ, कुटुंब व मतदार स्लिप',
           'बूथ, परिवार विवरण व मतदाता पर्ची',
         ),
-        gradient: const [Color(0xFF10B981), Color(0xFF059669)],
+        gradient: const [Color(0xFF0284C7), Color(0xFF0369A1)],
         onTap: () {
           Navigator.pop(context);
           ref.read(activeScreenProvider.notifier).setScreen('voters');
@@ -98,7 +98,7 @@ class QuickActionSheet extends ConsumerWidget {
           'दौरे, बैठका व नियोजित कार्यक्रम',
           'दौरे, बैठकें व तय कार्यक्रम',
         ),
-        gradient: const [Color(0xFFF59E0B), Color(0xFFD97706)],
+        gradient: const [Color(0xFF38BDF8), Color(0xFF0284C7)],
         onTap: () {
           Navigator.pop(context);
           ref.read(activeScreenProvider.notifier).setScreen('diary');
@@ -112,7 +112,7 @@ class QuickActionSheet extends ConsumerWidget {
           'कार्यालयात आलेले नागरिक व शिष्टमंडळ',
           'कार्यालय में आए नागरिक व शिष्टमंडल',
         ),
-        gradient: const [Color(0xFF8B5CF6), Color(0xFF7C3AED)],
+        gradient: const [Color(0xFF0284C7), Color(0xFF075985)],
         onTap: () {
           Navigator.pop(context);
           ref.read(activeScreenProvider.notifier).setScreen('visitors');
@@ -126,7 +126,7 @@ class QuickActionSheet extends ConsumerWidget {
           'भाषण, शुभेच्छा पत्र व सोशल पोस्ट',
           'भाषण, शुभकामना संदेश व सोशल पोस्ट',
         ),
-        gradient: const [Color(0xFFEC4899), Color(0xFFDB2777)],
+        gradient: const [Color(0xFF0EA5E9), Color(0xFF0369A1)],
         onTap: () {
           Navigator.pop(context);
           ref.read(activeScreenProvider.notifier).setScreen('ai_content');

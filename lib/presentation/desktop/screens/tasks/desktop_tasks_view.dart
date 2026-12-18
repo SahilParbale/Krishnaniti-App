@@ -1175,16 +1175,16 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView>
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: isDone ? const Color(0xFFDCFCE7) : const Color(0xFFF1F5F9),
+                    color: isDone ? const Color(0xFFE0F2FE) : const Color(0xFFF1F5F9),
                     borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: isDone ? const Color(0xFF86EFAC) : const Color(0xFFCBD5E1)),
+                    border: Border.all(color: isDone ? const Color(0xFFBAE6FD) : const Color(0xFFCBD5E1)),
                   ),
                   child: Text(
                     isDone ? AppTranslations.getStatus('completed', lang) : AppTranslations.getStatus('pending', lang),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: isDone ? const Color(0xFF16A34A) : const Color(0xFF475569),
+                      color: isDone ? const Color(0xFF0284C7) : const Color(0xFF475569),
                     ),
                   ),
                 ),
@@ -1280,15 +1280,15 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView>
   }
 
   Widget _buildPriorityBadge(String priority, String lang) {
-    Color bg = const Color(0xFFFEF3C7);
-    Color fg = const Color(0xFFD97706);
+    Color bg = const Color(0xFFF1F5F9);
+    Color fg = const Color(0xFF475569);
     final pLower = priority.toLowerCase();
     if (pLower == 'high') {
-      bg = const Color(0xFFFEE2E2);
-      fg = const Color(0xFFDC2626);
+      bg = const Color(0xFFE2E8F0);
+        fg = const Color(0xFF1E293B);
     } else if (pLower == 'low') {
-      bg = const Color(0xFFDCFCE7);
-      fg = const Color(0xFF16A34A);
+      bg = const Color(0xFFE0F2FE);
+      fg = const Color(0xFF0284C7);
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
@@ -1336,7 +1336,7 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView>
                     width: 12,
                     height: 12,
                     decoration: BoxDecoration(
-                      color: task.isCompleted ? const Color(0xFF16A34A) : const Color(0xFF0284C7),
+                      color: task.isCompleted ? const Color(0xFF0284C7) : const Color(0xFF0284C7),
                       shape: BoxShape.circle,
                     ),
                   ),

@@ -525,17 +525,17 @@ class _SocialAnalyticsScreenState extends ConsumerState<SocialAnalyticsScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFDCFCE7),
+                  color: const Color(0xFFE0F2FE),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const CircleAvatar(radius: 3, backgroundColor: Color(0xFF16A34A)),
+                    const CircleAvatar(radius: 3, backgroundColor: Color(0xFF0284C7)),
                     const SizedBox(width: 4),
                     Text(
                       lang == 'mr' ? 'थेट समक्रमित' : (lang == 'hi' ? 'लाइव सिंक' : 'Live Synced'),
-                      style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
+                      style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
                     ),
                   ],
                 ),
@@ -549,7 +549,7 @@ class _SocialAnalyticsScreenState extends ConsumerState<SocialAnalyticsScreen> {
               Expanded(
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1877F2),
+                    backgroundColor: const Color(0xFF0284C7),
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 9),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -579,7 +579,7 @@ class _SocialAnalyticsScreenState extends ConsumerState<SocialAnalyticsScreen> {
                 child: Container(
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF833AB4), Color(0xFFFD1D1D), Color(0xFFF77737)],
+                      colors: [Color(0xFF0369A1), Color(0xFF0369A1), Color(0xFF0EA5E9)],
                     ),
                     borderRadius: BorderRadius.circular(8),
                   ),
@@ -647,8 +647,8 @@ class _SocialAnalyticsScreenState extends ConsumerState<SocialAnalyticsScreen> {
                 marathi: lang == 'mr' ? 'पसंती' : (lang == 'hi' ? 'पसंद' : 'Likes'),
                 value: AppTranslations.formatDigits(likes.toLocaleString(), lang),
                 icon: Icons.thumb_up_alt_outlined,
-                color: const Color(0xFFE11D48),
-                bgColor: const Color(0xFFFFF1F2),
+                color: const Color(0xFF0369A1),
+                bgColor: const Color(0xFFF0F9FF),
                 subtitle: lang == 'mr' ? 'नागरिकांचा पाठिंबा' : (lang == 'hi' ? 'नागरिकों का समर्थन' : 'Constituent loves'),
               ),
             ),
@@ -663,8 +663,8 @@ class _SocialAnalyticsScreenState extends ConsumerState<SocialAnalyticsScreen> {
                 marathi: lang == 'mr' ? 'टिप्पण्या' : (lang == 'hi' ? 'टिप्पणियाँ' : 'Comments'),
                 value: AppTranslations.formatDigits(comments.toLocaleString(), lang),
                 icon: Icons.chat_bubble_outline_rounded,
-                color: const Color(0xFF9333EA),
-                bgColor: const Color(0xFFFAF5FF),
+                color: const Color(0xFF0284C7),
+                bgColor: const Color(0xFFF0F9FF),
                 subtitle: lang == 'mr' ? 'थेट अभिप्राय' : (lang == 'hi' ? 'सीधा फीडबैक' : 'Direct feedback'),
               ),
             ),
@@ -675,8 +675,8 @@ class _SocialAnalyticsScreenState extends ConsumerState<SocialAnalyticsScreen> {
                 marathi: lang == 'mr' ? 'शेअर्स' : (lang == 'hi' ? 'शेयर' : 'Shares'),
                 value: AppTranslations.formatDigits(shares.toLocaleString(), lang),
                 icon: Icons.share_outlined,
-                color: const Color(0xFF16A34A),
-                bgColor: const Color(0xFFF0FDF4),
+                color: const Color(0xFF0284C7),
+                bgColor: const Color(0xFFF0F9FF),
                 subtitle: lang == 'mr' ? 'माहिती प्रसार' : (lang == 'hi' ? 'सूचना प्रसार' : 'Word of mouth'),
               ),
             ),
@@ -815,7 +815,7 @@ class _SocialAnalyticsScreenState extends ConsumerState<SocialAnalyticsScreen> {
                     const SizedBox(width: 6),
                     Text(
                       lang == 'mr' ? '+१२%' : (lang == 'hi' ? '+१२%' : '+12%'),
-                      style: const TextStyle(color: Color(0xFF86EFAC), fontSize: 13, fontWeight: FontWeight.bold),
+                      style: const TextStyle(color: Color(0xFFBAE6FD), fontSize: 13, fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
@@ -866,10 +866,10 @@ class _SocialAnalyticsScreenState extends ConsumerState<SocialAnalyticsScreen> {
                   Container(
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFEF3C7),
+                      color: const Color(0xFFF1F5F9),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.cake_rounded, size: 16, color: Color(0xFFD97706)),
+                    child: const Icon(Icons.cake_rounded, size: 16, color: Color(0xFF475569)),
                   ),
                   const SizedBox(width: 8),
                   Text(
@@ -977,7 +977,7 @@ class _SocialAnalyticsScreenState extends ConsumerState<SocialAnalyticsScreen> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF25D366),
+                              color: const Color(0xFF0284C7),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Row(
@@ -1247,11 +1247,11 @@ class _SocialAnalyticsScreenState extends ConsumerState<SocialAnalyticsScreen> {
                 children: [
                   Row(
                     children: [
-                      _buildMetricChip(Icons.thumb_up_alt_outlined, AppTranslations.formatDigits(post.likes.toLocaleString(), lang), const Color(0xFFE11D48)),
+                      _buildMetricChip(Icons.thumb_up_alt_outlined, AppTranslations.formatDigits(post.likes.toLocaleString(), lang), const Color(0xFF0369A1)),
                       const SizedBox(width: 14),
-                      _buildMetricChip(Icons.chat_bubble_outline_rounded, AppTranslations.formatDigits(post.comments.toString(), lang), const Color(0xFF9333EA)),
+                      _buildMetricChip(Icons.chat_bubble_outline_rounded, AppTranslations.formatDigits(post.comments.toString(), lang), const Color(0xFF0284C7)),
                       const SizedBox(width: 14),
-                      _buildMetricChip(Icons.share_outlined, AppTranslations.formatDigits(post.shares.toString(), lang), const Color(0xFF16A34A)),
+                      _buildMetricChip(Icons.share_outlined, AppTranslations.formatDigits(post.shares.toString(), lang), const Color(0xFF0284C7)),
                     ],
                   ),
                   Row(

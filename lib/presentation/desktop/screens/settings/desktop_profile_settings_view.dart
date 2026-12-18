@@ -231,13 +231,13 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFFF0FDF4),
+                color: const Color(0xFFF0F9FF),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFBBF7D0)),
+                border: Border.all(color: const Color(0xFFBAE6FD)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.check_circle_outline_rounded, color: Color(0xFF16A34A), size: 20),
+                  const Icon(Icons.check_circle_outline_rounded, color: Color(0xFF0284C7), size: 20),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -247,7 +247,7 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
                         mr: 'कोणताही डेटा नष्ट होणार नाही: आपला सुपाबेस क्लाउड डेटाबेस, मतदार याद्या, कार्यकर्ते डेटा आणि चालू लॉगिन सुरक्षित राहील.',
                         hi: 'कोई डेटा नष्ट नहीं होगा: आपका सुपाबेस क्लाउड डेटाबेस, मतदाता सूची और सक्रिय लॉगिन सत्र सुरक्षित रहेगा।',
                       ),
-                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF15803D), height: 1.35),
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF0369A1), height: 1.35),
                     ),
                   ),
                 ],
@@ -267,7 +267,7 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
         setState(() => _isClearingCache = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            backgroundColor: const Color(0xFF16A34A),
+            backgroundColor: const Color(0xFF0284C7),
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             content: Row(
@@ -360,7 +360,7 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
                 hi: 'प्रोफ़ाइल विवरण सफलतापूर्वक अपडेट किया गया!',
               ),
             ),
-            backgroundColor: Colors.green,
+            backgroundColor: const Color(0xFF0284C7),
           ),
         );
       }
@@ -439,7 +439,7 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
                 hi: 'सहायता टिकट सफलतापूर्वक सबमिट किया गया।',
               ),
             ),
-            backgroundColor: Colors.green,
+            backgroundColor: const Color(0xFF0284C7),
           ),
         );
       }
@@ -769,15 +769,15 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                           decoration: BoxDecoration(
-                            color: _isSmsConnected ? Colors.green.withValues(alpha: 0.1) : Colors.red.withValues(alpha: 0.1),
+                            color: _isSmsConnected ? const Color(0xFF0284C7).withValues(alpha: 0.1) : Colors.red.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: _isSmsConnected ? Colors.green : Colors.red),
+                            border: Border.all(color: _isSmsConnected ? const Color(0xFF0284C7) : Colors.red),
                           ),
                           child: Row(
                             children: [
                               Icon(
                                 _isSmsConnected ? Icons.check_circle_rounded : Icons.error_outline_rounded,
-                                color: _isSmsConnected ? Colors.green : Colors.red,
+                                color: _isSmsConnected ? const Color(0xFF0284C7) : Colors.red,
                                 size: 14,
                               ),
                               const SizedBox(width: 6),
@@ -788,7 +788,7 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
-                                  color: _isSmsConnected ? Colors.green : Colors.red,
+                                  color: _isSmsConnected ? const Color(0xFF0284C7) : Colors.red,
                                 ),
                               ),
                             ],
@@ -1257,7 +1257,7 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
                                         Container(
                                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                           decoration: BoxDecoration(
-                                            color: statusStr == 'Resolved' ? Colors.green.withValues(alpha: 0.1) : Colors.amber.withValues(alpha: 0.1),
+                                            color: statusStr == 'Resolved' ? const Color(0xFF0284C7).withValues(alpha: 0.1) : const Color(0xFF475569).withValues(alpha: 0.1),
                                             borderRadius: BorderRadius.circular(6),
                                           ),
                                           child: Text(
@@ -1265,7 +1265,7 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
                                             style: TextStyle(
                                               fontSize: 11,
                                               fontWeight: FontWeight.bold,
-                                              color: statusStr == 'Resolved' ? Colors.green : Colors.amber.shade800,
+                                              color: statusStr == 'Resolved' ? const Color(0xFF0284C7) : const Color(0xFF475569),
                                             ),
                                           ),
                                         ),
@@ -1383,7 +1383,7 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: isCurrent ? Colors.green.withValues(alpha: 0.1) : AppColors.slate100,
+              color: isCurrent ? const Color(0xFF0284C7).withValues(alpha: 0.1) : AppColors.slate100,
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
@@ -1391,7 +1391,7 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
-                color: isCurrent ? Colors.green : AppColors.slate600,
+                color: isCurrent ? const Color(0xFF0284C7) : AppColors.slate600,
               ),
             ),
           ),
@@ -1518,7 +1518,7 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
                 Expanded(
                   child: Row(
                     children: [
-                      const Icon(Icons.bolt_rounded, color: Color(0xFFD97706), size: 22),
+                      const Icon(Icons.bolt_rounded, color: Color(0xFF475569), size: 22),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
@@ -1552,7 +1552,7 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
                 Expanded(
                   child: Row(
                     children: [
-                      const Icon(Icons.verified_user_rounded, color: Color(0xFF16A34A), size: 22),
+                      const Icon(Icons.verified_user_rounded, color: Color(0xFF0284C7), size: 22),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(

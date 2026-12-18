@@ -185,7 +185,7 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView>
                                         hi: 'बजट आवंटन सफलतापूर्वक जोड़ा गया',
                                       ),
                                     ),
-                                    backgroundColor: const Color(0xFF16A34A),
+                                    backgroundColor: const Color(0xFF0284C7),
                                   ),
                                 );
                               }
@@ -381,7 +381,7 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView>
                                         hi: 'व्यय सफलतापूर्वक अपडेट किया गया',
                                       ),
                                     ),
-                                    backgroundColor: const Color(0xFF16A34A),
+                                    backgroundColor: const Color(0xFF0284C7),
                                   ),
                                 );
                               }
@@ -767,8 +767,8 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView>
                 hi: 'जारी और पूर्ण हुए कार्य',
               ),
               icon: Icons.trending_up,
-              iconColor: const Color(0xFF16A34A),
-              iconBgColor: const Color(0xFFF0FDF4),
+              iconColor: const Color(0xFF0284C7),
+              iconBgColor: const Color(0xFFF0F9FF),
             ),
 
             // Card 3: Remaining Balance
@@ -782,8 +782,8 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView>
                 hi: 'योजनाबद्ध कार्यों के लिए उपलब्ध',
               ),
               icon: Icons.currency_rupee,
-              iconColor: const Color(0xFFD97706),
-              iconBgColor: const Color(0xFFFFFBEB),
+              iconColor: const Color(0xFF475569),
+              iconBgColor: const Color(0xFFF8FAFC),
             ),
 
             // Card 4: Utilization Rate
@@ -812,8 +812,8 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView>
                       ),
                       Container(
                         padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(color: const Color(0xFFF3E8FF), borderRadius: BorderRadius.circular(8)),
-                        child: const Icon(Icons.pie_chart_outline, size: 16, color: Color(0xFF7E22CE)),
+                        decoration: BoxDecoration(color: const Color(0xFFE0F2FE), borderRadius: BorderRadius.circular(8)),
+                        child: const Icon(Icons.pie_chart_outline, size: 16, color: Color(0xFF0369A1)),
                       ),
                     ],
                   ),
@@ -827,7 +827,7 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView>
                       value: (_utilizationRate / 100).clamp(0.0, 1.0),
                       backgroundColor: const Color(0xFFF1F5F9),
                       valueColor: AlwaysStoppedAnimation<Color>(
-                        _utilizationRate >= 80 ? const Color(0xFF16A34A) : (_utilizationRate >= 50 ? const Color(0xFFCA8A04) : const Color(0xFFDC2626)),
+                        _utilizationRate >= 80 ? const Color(0xFF0284C7) : (_utilizationRate >= 50 ? const Color(0xFF0EA5E9) : const Color(0xFF475569)),
                       ),
                       minHeight: 6,
                     ),

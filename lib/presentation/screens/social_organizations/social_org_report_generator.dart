@@ -80,12 +80,12 @@ class SocialOrgReportGenerator {
       ReportKpiItem(
         label: AppTranslations.pick(activeLang, en: 'Sports Clubs', mr: 'क्रीडा क्लब', hi: 'स्पोर्ट्स क्लब'),
         value: PdfTranslationHelper.formatNumber(sports, activeLang),
-        accentHex: '#0F766E',
+        accentHex: '#0284C7',
       ),
       ReportKpiItem(
         label: AppTranslations.pick(activeLang, en: 'Mandals', mr: 'मंडळे', hi: 'मंडल'),
         value: PdfTranslationHelper.formatNumber(mandals, activeLang),
-        accentHex: '#92400E',
+        accentHex: '#334155',
       ),
       ReportKpiItem(
         label: AppTranslations.pick(activeLang, en: 'Total Registered', mr: 'एकूण नोंदणी', hi: 'कुल पंजीकृत'),
@@ -199,7 +199,7 @@ class SocialOrgReportGenerator {
                       hi: 'स्पोर्ट्स क्लब',
                     ),
                     PdfTranslationHelper.formatNumber(sports, activeLang),
-                    highlightColor: PdfColors.teal700,
+                    highlightColor: PdfColors.lightBlue700,
                   ),
                   _buildSummaryItem(
                     AppTranslations.pick(
@@ -209,7 +209,7 @@ class SocialOrgReportGenerator {
                       hi: 'मंडल',
                     ),
                     PdfTranslationHelper.formatNumber(mandals, activeLang),
-                    highlightColor: PdfColors.amber800,
+                    highlightColor: PdfColors.blueGrey700,
                   ),
                   _buildSummaryItem(
                     AppTranslations.pick(

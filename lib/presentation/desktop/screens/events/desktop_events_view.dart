@@ -289,7 +289,7 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView>
                                             hi: 'कार्यक्रम अपडेट किया गया!',
                                           ),
                                   ),
-                                  backgroundColor: const Color(0xFF16A34A),
+                                  backgroundColor: const Color(0xFF0284C7),
                                   behavior: SnackBarBehavior.floating,
                                 ),
                               );
@@ -1282,7 +1282,7 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView>
                             style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF16A34A),
+                            backgroundColor: const Color(0xFF0284C7),
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                             minimumSize: const Size(0, 34),
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,

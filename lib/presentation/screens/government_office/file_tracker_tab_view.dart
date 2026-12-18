@@ -86,18 +86,18 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
   Color _getStatusColor(String status) {
     switch (status.toLowerCase()) {
       case 'pending':
-        return const Color(0xFFD97706);
+        return const Color(0xFF475569);
       case 'in progress':
       case 'inprogress':
         return const Color(0xFF0284C7);
       case 'approved':
-        return const Color(0xFF16A34A);
+        return const Color(0xFF0284C7);
       case 'completed':
-        return const Color(0xFF059669);
+        return const Color(0xFF0284C7);
       case 'delayed':
-        return const Color(0xFFEA580C);
+        return const Color(0xFF0284C7);
       case 'rejected':
-        return const Color(0xFFDC2626);
+        return const Color(0xFF475569);
       default:
         return const Color(0xFF64748B);
     }
@@ -106,18 +106,18 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
   Color _getStatusBgColor(String status) {
     switch (status.toLowerCase()) {
       case 'pending':
-        return const Color(0xFFFEF3C7);
+        return const Color(0xFFF1F5F9);
       case 'in progress':
       case 'inprogress':
         return const Color(0xFFE0F2FE);
       case 'approved':
-        return const Color(0xFFDCFCE7);
+        return const Color(0xFFE0F2FE);
       case 'completed':
-        return const Color(0xFFD1FAE5);
+        return const Color(0xFFE0F2FE);
       case 'delayed':
-        return const Color(0xFFFFF7ED);
+        return const Color(0xFFF8FAFC);
       case 'rejected':
-        return const Color(0xFFFEE2E2);
+        return const Color(0xFFF1F5F9);
       default:
         return const Color(0xFFF1F5F9);
     }
@@ -1331,7 +1331,7 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
                                             const SizedBox(width: 8),
                                           ],
                                           if (item.outwardNumber.isNotEmpty) ...[
-                                            const Icon(Icons.arrow_upward_rounded, size: 12, color: Color(0xFF16A34A)),
+                                            const Icon(Icons.arrow_upward_rounded, size: 12, color: Color(0xFF0284C7)),
                                             const SizedBox(width: 2),
                                             Text(
                                               '$outLabel: ${AppTranslations.formatDigits(item.outwardNumber, lang)}',

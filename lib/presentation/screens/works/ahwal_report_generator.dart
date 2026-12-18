@@ -251,7 +251,7 @@ class AhwalReportGenerator {
                         pw.SizedBox(height: 2),
                         pw.Text(
                           totalAmountStr,
-                          style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: const PdfColor.fromInt(0xFF15803D)),
+                          style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: const PdfColor.fromInt(0xFF0369A1)),
                         ),
                       ],
                     ),
@@ -355,7 +355,7 @@ class AhwalReportGenerator {
                           if (amountStr != null)
                             pw.Text(
                               amountStr,
-                              style: pw.TextStyle(fontSize: 9.5, fontWeight: pw.FontWeight.bold, color: const PdfColor.fromInt(0xFF15803D)),
+                              style: pw.TextStyle(fontSize: 9.5, fontWeight: pw.FontWeight.bold, color: const PdfColor.fromInt(0xFF0369A1)),
                             ),
                         ],
                       ),
@@ -418,7 +418,7 @@ class AhwalReportGenerator {
                 ${c.desc.isNotEmpty ? '<div style="font-size:9px;color:#1E293B;margin-bottom:6px;line-height:1.45;">${WebReportTheme.escapeHtml(c.desc)}</div>' : ''}
                 <div style="display:flex;justify-content:space-between;align-items:center;">
                   <span style="font-size:9px;font-weight:700;color:#0369A1;">${WebReportTheme.escapeHtml('$statusLabel: ${c.status}')}</span>
-                  ${c.amount != null ? '<span style="font-size:10px;font-weight:700;color:#15803D;">${WebReportTheme.escapeHtml(c.amount!)}</span>' : ''}
+                  ${c.amount != null ? '<span style="font-size:10px;font-weight:700;color:#0369A1;">${WebReportTheme.escapeHtml(c.amount!)}</span>' : ''}
                 </div>
               </div>
             ''').join();
@@ -436,7 +436,7 @@ class AhwalReportGenerator {
             <div style="font-size:8.5px;font-weight:700;color:#0369A1;">${WebReportTheme.escapeHtml(totalWorksHeading)}</div>
             <div style="font-size:16px;font-weight:700;color:#0C4A6E;">${WebReportTheme.escapeHtml(totalCountStr)}</div>
           </div>
-          ${totalAmount > 0 ? '<div><div style="font-size:8.5px;font-weight:700;color:#0369A1;">${WebReportTheme.escapeHtml(totalSpentLabel)}</div><div style="font-size:16px;font-weight:700;color:#15803D;">${WebReportTheme.escapeHtml(totalAmountStr)}</div></div>' : ''}
+          ${totalAmount > 0 ? '<div><div style="font-size:8.5px;font-weight:700;color:#0369A1;">${WebReportTheme.escapeHtml(totalSpentLabel)}</div><div style="font-size:16px;font-weight:700;color:#0369A1;">${WebReportTheme.escapeHtml(totalAmountStr)}</div></div>' : ''}
         </div>
         $cardsHtml
         <div class="sig-row">

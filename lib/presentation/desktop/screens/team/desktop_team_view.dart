@@ -350,7 +350,7 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                                   ? AppTranslations.pick(lang, en: 'New member added successfully!', mr: 'नवीन सदस्य यशस्वीरित्या जोडला गेला!', hi: 'नया सदस्य सफलतापूर्वक जोड़ा गया!')
                                   : AppTranslations.pick(lang, en: 'Member updated successfully!', mr: 'सदस्याची माहिती अद्यतनित केली!', hi: 'सदस्य की जानकारी अपडेट की गई!'),
                             ),
-                            backgroundColor: const Color(0xFF16A34A),
+                            backgroundColor: const Color(0xFF0284C7),
                           ),
                         );
                       } catch (e) {
@@ -759,8 +759,8 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                                       style: const TextStyle(fontSize: 11),
                                     ),
                                     visualDensity: VisualDensity.compact,
-                                    backgroundColor: const Color(0xFFFFF7ED),
-                                    side: const BorderSide(color: Color(0xFFFED7AA)),
+                                    backgroundColor: const Color(0xFFF8FAFC),
+                                    side: const BorderSide(color: Color(0xFFCBD5E1)),
                                     onPressed: () => setModalState(() => partyWingController.text = w.val),
                                   );
                                 }).toList(),
@@ -803,8 +803,8 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                                   return ActionChip(
                                     label: Text(localizedPost, style: const TextStyle(fontSize: 11)),
                                     visualDensity: VisualDensity.compact,
-                                    backgroundColor: const Color(0xFFFFF7ED),
-                                    side: const BorderSide(color: Color(0xFFFED7AA)),
+                                    backgroundColor: const Color(0xFFF8FAFC),
+                                    side: const BorderSide(color: Color(0xFFCBD5E1)),
                                     onPressed: () => setModalState(() => padController.text = localizedPost),
                                   );
                                 }).toList(),
@@ -865,9 +865,9 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                       width: double.infinity,
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEEF2FF).withValues(alpha: 0.6),
+                        color: const Color(0xFFF0F9FF).withValues(alpha: 0.6),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFE0E7FF)),
+                        border: Border.all(color: const Color(0xFFE0F2FE)),
                       ),
                       child: Wrap(
                         spacing: 8,
@@ -879,15 +879,15 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                               cat.label,
                               style: TextStyle(
                                 fontSize: 12,
-                                color: isChecked ? const Color(0xFF312E81) : const Color(0xFF334155),
+                                color: isChecked ? const Color(0xFF075985) : const Color(0xFF334155),
                                 fontWeight: isChecked ? FontWeight.w600 : FontWeight.w500,
                               ),
                             ),
                             selected: isChecked,
-                            selectedColor: const Color(0xFFC7D2FE),
-                            checkmarkColor: const Color(0xFF312E81),
+                            selectedColor: const Color(0xFFBAE6FD),
+                            checkmarkColor: const Color(0xFF075985),
                             backgroundColor: Colors.white,
-                            side: BorderSide(color: isChecked ? const Color(0xFF818CF8) : const Color(0xFFE2E8F0)),
+                            side: BorderSide(color: isChecked ? const Color(0xFF38BDF8) : const Color(0xFFE2E8F0)),
                             onSelected: (selected) {
                               setModalState(() {
                                 if (selected) {
@@ -1040,9 +1040,9 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFEF9C3),
+                        color: const Color(0xFFF1F5F9),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFFEF08A)),
+                        border: Border.all(color: const Color(0xFFCBD5E1)),
                       ),
                       child: InkWell(
                         onTap: () => setModalState(() => canAssignWork = !canAssignWork),
@@ -1061,7 +1061,7 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                                 children: [
                                   Text(
                                     AppTranslations.pick(lang, en: 'Assign Work to Other Staff', mr: 'इतर कर्मचाऱ्यांना काम सोपवण्याची परवानगी द्या', hi: 'अन्य कर्मचारियों को कार्य सौंपने की अनुमति दें'),
-                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF713F12)),
+                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
@@ -1071,7 +1071,7 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                                       mr: 'या युझरला इतर कर्मचाऱ्यांना तक्रारी व कार्ये वाटप करण्याचे अधिकार मिळतील.',
                                       hi: 'इस उपयोगकर्ता को अन्य कर्मचारियों को शिकायतें और कार्य आवंटित करने की अनुमति मिलेगी।',
                                     ),
-                                    style: const TextStyle(fontSize: 11.5, color: Color(0xFF854D0E)),
+                                    style: const TextStyle(fontSize: 11.5, color: Color(0xFF334155)),
                                   ),
                                 ],
                               ),
@@ -1659,28 +1659,28 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFFFF7ED),
+                                color: const Color(0xFFF8FAFC),
                                 borderRadius: BorderRadius.circular(999),
-                                border: Border.all(color: const Color(0xFFFED7AA)),
+                                border: Border.all(color: const Color(0xFFCBD5E1)),
                               ),
                               child: Text(
                                 item.pad != null && item.pad!.trim().isNotEmpty
                                     ? '${item.partyWing!.trim()} - ${item.pad!.trim()}'
                                     : item.partyWing!.trim(),
-                                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFFC2410C)),
+                                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF0369A1)),
                               ),
                             )
                           else if (item.pad != null && item.pad!.trim().isNotEmpty)
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFFFF7ED),
+                                color: const Color(0xFFF8FAFC),
                                 borderRadius: BorderRadius.circular(999),
-                                border: Border.all(color: const Color(0xFFFED7AA)),
+                                border: Border.all(color: const Color(0xFFCBD5E1)),
                               ),
                               child: Text(
                                 item.pad!.trim(),
-                                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFFC2410C)),
+                                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF0369A1)),
                               ),
                             ),
                         ],
@@ -1769,10 +1769,10 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                             decoration: BoxDecoration(
-                              color: permCount > 0 ? const Color(0xFFF0F9FF) : const Color(0xFFFEF2F2),
+                              color: permCount > 0 ? const Color(0xFFF0F9FF) : const Color(0xFFF1F5F9),
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(
-                                color: permCount > 0 ? const Color(0xFFBAE6FD) : const Color(0xFFFECACA),
+                                color: permCount > 0 ? const Color(0xFFBAE6FD) : const Color(0xFFCBD5E1),
                               ),
                             ),
                             child: Row(
@@ -1781,7 +1781,7 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                                 Icon(
                                   Icons.admin_panel_settings_outlined,
                                   size: 14,
-                                  color: permCount > 0 ? const Color(0xFF0284C7) : const Color(0xFFDC2626),
+                                  color: permCount > 0 ? const Color(0xFF0284C7) : const Color(0xFF64748B),
                                 ),
                                 const SizedBox(width: 6),
                                 Flexible(
@@ -1807,7 +1807,7 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
-                                      color: permCount > 0 ? const Color(0xFF0369A1) : const Color(0xFFDC2626),
+                                      color: permCount > 0 ? const Color(0xFF0369A1) : const Color(0xFF475569),
                                     ),
                                   ),
                                 ),
@@ -1967,7 +1967,7 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                                 hi: 'फीचर एक्सेस सफलतापूर्वक अपडेट किया गया!',
                               ),
                             ),
-                            backgroundColor: const Color(0xFF16A34A),
+                            backgroundColor: const Color(0xFF0284C7),
                           ),
                         );
                       } catch (e) {
@@ -2114,9 +2114,9 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFEF9C3),
+                        color: const Color(0xFFF1F5F9),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFFEF08A)),
+                        border: Border.all(color: const Color(0xFFCBD5E1)),
                       ),
                       child: InkWell(
                         onTap: () => setModalState(() => canAssignWork = !canAssignWork),
@@ -2140,7 +2140,7 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                                       mr: 'इतर कर्मचाऱ्यांना काम सोपवण्याची परवानगी द्या',
                                       hi: 'अन्य कर्मचारियों को कार्य सौंपने की अनुमति दें',
                                     ),
-                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF713F12)),
+                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
@@ -2150,7 +2150,7 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                                       mr: 'या युझरला इतर कर्मचाऱ्यांना तक्रारी व कार्ये वाटप करण्याचे अधिकार मिळतील.',
                                       hi: 'इस उपयोगकर्ता को अन्य कर्मचारियों को शिकायतें और कार्य आवंटित करने की अनुमति मिलेगी।',
                                     ),
-                                    style: const TextStyle(fontSize: 11.5, color: Color(0xFF854D0E)),
+                                    style: const TextStyle(fontSize: 11.5, color: Color(0xFF334155)),
                                   ),
                                 ],
                               ),
@@ -2163,7 +2163,7 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                       const SizedBox(height: 12),
                       Text(
                         formError!,
-                        style: const TextStyle(color: Color(0xFFDC2626), fontSize: 12.5, fontWeight: FontWeight.w600),
+                        style: const TextStyle(color: Color(0xFF0284C7), fontSize: 12.5, fontWeight: FontWeight.w600),
                       ),
                     ],
                   ],

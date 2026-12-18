@@ -261,20 +261,20 @@ class _VoterProfileScreenState extends ConsumerState<VoterProfileScreen> {
 
     switch (_voter.favour?.toLowerCase()) {
       case 'favourable':
-        favourColor = const Color(0xFF16A34A);
-        favourBg = const Color(0xFFDCFCE7);
+        favourColor = const Color(0xFF0284C7);
+        favourBg = const Color(0xFFE0F2FE);
         break;
       case 'against':
-        favourColor = const Color(0xFFDC2626);
-        favourBg = const Color(0xFFFEE2E2);
+        favourColor = const Color(0xFF475569);
+        favourBg = const Color(0xFFF1F5F9);
         break;
       case 'neutral':
         favourColor = const Color(0xFF0284C7);
         favourBg = const Color(0xFFE0F2FE);
         break;
       case 'swing':
-        favourColor = const Color(0xFFD97706);
-        favourBg = const Color(0xFFFEF3C7);
+        favourColor = const Color(0xFF475569);
+        favourBg = const Color(0xFFF1F5F9);
         break;
     }
 
@@ -318,7 +318,7 @@ class _VoterProfileScreenState extends ConsumerState<VoterProfileScreen> {
           IconButton(
             icon: Icon(
               _voter.isFriendRelative ? Icons.star_rounded : Icons.star_border_rounded,
-              color: _voter.isFriendRelative ? Colors.amberAccent : Colors.white,
+              color: _voter.isFriendRelative ? const Color(0xFF0EA5E9) : Colors.white,
             ),
             tooltip: _voter.isFriendRelative
                 ? AppTranslations.pick(
@@ -432,7 +432,7 @@ class _VoterProfileScreenState extends ConsumerState<VoterProfileScreen> {
                   ),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF25D366),
+                  backgroundColor: const Color(0xFF0284C7),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   elevation: 0,
@@ -526,13 +526,13 @@ class _VoterProfileScreenState extends ConsumerState<VoterProfileScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFEDE9FE),
+                              color: const Color(0xFFE0F2FE),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: AppTranslatedText(
                               _voter.caste!,
                               targetLanguage: lang,
-                              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF6D28D9)),
+                              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
                             ),
                           ),
                       ],
@@ -797,8 +797,8 @@ class _VoterProfileScreenState extends ConsumerState<VoterProfileScreen> {
       {
         'key': 'Favourable',
         'label': AppTranslations.pick(lang, en: 'Favourable', mr: 'अनुकूल', hi: 'अनुकूल'),
-        'color': const Color(0xFF16A34A),
-        'bg': const Color(0xFFDCFCE7),
+        'color': const Color(0xFF0284C7),
+        'bg': const Color(0xFFE0F2FE),
       },
       {
         'key': 'Neutral',
@@ -809,14 +809,14 @@ class _VoterProfileScreenState extends ConsumerState<VoterProfileScreen> {
       {
         'key': 'Against',
         'label': AppTranslations.pick(lang, en: 'Against', mr: 'प्रतिकूल', hi: 'प्रतिकूल'),
-        'color': const Color(0xFFDC2626),
-        'bg': const Color(0xFFFEE2E2),
+        'color': const Color(0xFF475569),
+          'bg': const Color(0xFFF1F5F9),
       },
       {
         'key': 'Swing',
         'label': AppTranslations.pick(lang, en: 'Undecided', mr: 'अनिश्चित', hi: 'अनिश्चित'),
-        'color': const Color(0xFFD97706),
-        'bg': const Color(0xFFFEF3C7),
+        'color': const Color(0xFF475569),
+        'bg': const Color(0xFFF1F5F9),
       },
     ];
 
@@ -1076,8 +1076,8 @@ class _VoterProfileScreenState extends ConsumerState<VoterProfileScreen> {
                                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                         decoration: BoxDecoration(
                                           color: m.favour == 'Favourable'
-                                              ? const Color(0xFFDCFCE7)
-                                              : (m.favour == 'Against' ? const Color(0xFFFEE2E2) : const Color(0xFFE0F2FE)),
+                                              ? const Color(0xFFE0F2FE)
+                                              : (m.favour == 'Against' ? const Color(0xFFF1F5F9) : const Color(0xFFE0F2FE)),
                                           borderRadius: BorderRadius.circular(6),
                                         ),
                                         child: Text(
@@ -1086,8 +1086,8 @@ class _VoterProfileScreenState extends ConsumerState<VoterProfileScreen> {
                                             fontSize: 10,
                                             fontWeight: FontWeight.bold,
                                             color: m.favour == 'Favourable'
-                                                ? const Color(0xFF16A34A)
-                                                : (m.favour == 'Against' ? const Color(0xFFDC2626) : const Color(0xFF0284C7)),
+                                                ? const Color(0xFF0284C7)
+                                                : (m.favour == 'Against' ? const Color(0xFF475569) : const Color(0xFF0284C7)),
                                           ),
                                         ),
                                       ),
@@ -1233,9 +1233,9 @@ class _VoterProfileScreenState extends ConsumerState<VoterProfileScreen> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF0FDF4),
+                    color: const Color(0xFFF0F9FF),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFDCFCE7)),
+                    border: Border.all(color: const Color(0xFFE0F2FE)),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -1245,7 +1245,7 @@ class _VoterProfileScreenState extends ConsumerState<VoterProfileScreen> {
                         style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF16A34A),
+                          color: Color(0xFF0284C7),
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -1259,7 +1259,7 @@ class _VoterProfileScreenState extends ConsumerState<VoterProfileScreen> {
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF15803D)),
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF0369A1)),
                         ),
                       ),
                     ],

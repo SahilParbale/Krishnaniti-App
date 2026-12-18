@@ -100,48 +100,48 @@ class WardProvisionModel {
   Color get statusColor {
     switch (status.toLowerCase()) {
       case 'approved':
-        return const Color(0xFF16A34A);
+        return const Color(0xFF0369A1);
       case 'partially approved':
       case 'partially_approved':
       case 'partial':
         return const Color(0xFF0284C7);
       case 'rejected':
-        return const Color(0xFFDC2626);
+        return const Color(0xFF475569);
       case 'pending':
       default:
-        return const Color(0xFFCA8A04);
+        return const Color(0xFF334155);
     }
   }
 
   Color get statusBgColor {
     switch (status.toLowerCase()) {
       case 'approved':
-        return const Color(0xFFF0FDF4);
+        return const Color(0xFFE0F2FE);
       case 'partially approved':
       case 'partially_approved':
       case 'partial':
-        return const Color(0xFFEFF6FF);
+        return const Color(0xFFF0F9FF);
       case 'rejected':
-        return const Color(0xFFFEF2F2);
+        return const Color(0xFFF1F5F9);
       case 'pending':
       default:
-        return const Color(0xFFFEFCE8);
+        return const Color(0xFFF8FAFC);
     }
   }
 
   Color get statusBorderColor {
     switch (status.toLowerCase()) {
       case 'approved':
-        return const Color(0xFFBBF7D0);
+        return const Color(0xFFBAE6FD);
       case 'partially approved':
       case 'partially_approved':
       case 'partial':
-        return const Color(0xFFBFDBFE);
+        return const Color(0xFFBAE6FD);
       case 'rejected':
-        return const Color(0xFFFECACA);
+        return const Color(0xFFCBD5E1);
       case 'pending':
       default:
-        return const Color(0xFFFEF08A);
+        return const Color(0xFFE2E8F0);
     }
   }
 

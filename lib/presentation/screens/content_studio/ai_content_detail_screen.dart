@@ -54,7 +54,7 @@ class _AiContentDetailScreenState extends ConsumerState<AiContentDetailScreen> {
             hi: 'सामग्री क्लिपबोर्ड पर कॉपी की गई!',
           ),
         ),
-        backgroundColor: const Color(0xFF059669),
+        backgroundColor: const Color(0xFF0284C7),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -175,7 +175,7 @@ class _AiContentDetailScreenState extends ConsumerState<AiContentDetailScreen> {
                 _item.isFavorite
                     ? Icons.star_rounded
                     : Icons.star_outline_rounded,
-                color: _item.isFavorite ? Colors.amberAccent : Colors.white,
+                color: _item.isFavorite ? const Color(0xFF0EA5E9) : Colors.white,
               ),
               tooltip: AppTranslations.pick(
                 lang,
@@ -474,7 +474,7 @@ class _AiContentDetailScreenState extends ConsumerState<AiContentDetailScreen> {
                       ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _copied
-                            ? const Color(0xFF059669)
+                            ? const Color(0xFF0284C7)
                             : const Color(0xFF0284C7),
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 14),
@@ -499,7 +499,7 @@ class _AiContentDetailScreenState extends ConsumerState<AiContentDetailScreen> {
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF16A34A),
+                      backgroundColor: const Color(0xFF0284C7),
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(
                         vertical: 14,

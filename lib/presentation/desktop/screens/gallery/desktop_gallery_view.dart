@@ -233,7 +233,7 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView>
                                             hi: 'फ़ोटो विवरण अपडेट किया गया!',
                                           ),
                                   ),
-                                  backgroundColor: const Color(0xFF16A34A),
+                                  backgroundColor: const Color(0xFF0284C7),
                                   behavior: SnackBarBehavior.floating,
                                 ),
                               );

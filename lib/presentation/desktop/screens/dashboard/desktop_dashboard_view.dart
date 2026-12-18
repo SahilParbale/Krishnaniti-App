@@ -307,8 +307,8 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
                         color: c.status.toLowerCase().contains('pending')
-                            ? const Color(0xFFFEE2E2)
-                            : (c.status.toLowerCase().contains('resolved') ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7)),
+                            ? const Color(0xFFF1F5F9)
+                            : (c.status.toLowerCase().contains('resolved') ? const Color(0xFFE0F2FE) : const Color(0xFFF1F5F9)),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
@@ -317,8 +317,8 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
                           color: c.status.toLowerCase().contains('pending')
-                              ? const Color(0xFFB91C1C)
-                              : (c.status.toLowerCase().contains('resolved') ? const Color(0xFF15803D) : const Color(0xFFB45309)),
+                              ? const Color(0xFF334155)
+                              : (c.status.toLowerCase().contains('resolved') ? const Color(0xFF0369A1) : const Color(0xFF334155)),
                         ),
                       ),
                     ),
@@ -547,9 +547,9 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
                       value: pending,
                       lang: lang,
                       icon: Icons.error_outline_rounded,
-                      accentBorder: const Color(0xFFFECACA),
-                      accentBg: const Color(0xFFFEF2F2),
-                      iconColor: const Color(0xFFB91C1C),
+                      accentBorder: const Color(0xFFCBD5E1),
+                      accentBg: const Color(0xFFF8FAFC),
+                      iconColor: const Color(0xFF334155),
                       onTap: canViewComplaints ? () => ref.read(activeScreenProvider.notifier).setScreen('complaints') : () {},
                     ),
                     _buildStatCard(
@@ -557,9 +557,9 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
                       value: inProgress,
                       lang: lang,
                       icon: Icons.show_chart_rounded,
-                      accentBorder: const Color(0xFFFDE68A),
-                      accentBg: const Color(0xFFFFFBEB),
-                      iconColor: const Color(0xFFB45309),
+                      accentBorder: const Color(0xFFCBD5E1),
+                      accentBg: const Color(0xFFF8FAFC),
+                      iconColor: const Color(0xFF334155),
                       onTap: canViewComplaints ? () => ref.read(activeScreenProvider.notifier).setScreen('complaints') : () {},
                     ),
                     _buildStatCard(
@@ -567,9 +567,9 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
                       value: resolved,
                       lang: lang,
                       icon: Icons.check_circle_outline_rounded,
-                      accentBorder: const Color(0xFFBBF7D0),
-                      accentBg: const Color(0xFFF0FDF4),
-                      iconColor: const Color(0xFF15803D),
+                      accentBorder: const Color(0xFFBAE6FD),
+                      accentBg: const Color(0xFFF0F9FF),
+                      iconColor: const Color(0xFF0369A1),
                       onTap: canViewComplaints ? () => ref.read(activeScreenProvider.notifier).setScreen('complaints') : () {},
                     ),
                   ],
@@ -986,7 +986,7 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
             count: pending,
             total: total,
             lang: lang,
-            barColor: const Color(0xFFEF4444),
+            barColor: const Color(0xFF475569),
           ),
           const SizedBox(height: 18),
           _buildBarChartRow(
@@ -994,7 +994,7 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
             count: inProgress,
             total: total,
             lang: lang,
-            barColor: const Color(0xFFF59E0B),
+            barColor: const Color(0xFF0EA5E9),
           ),
           const SizedBox(height: 18),
           _buildBarChartRow(
@@ -1002,7 +1002,7 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
             count: resolved,
             total: total,
             lang: lang,
-            barColor: const Color(0xFF16A34A),
+            barColor: const Color(0xFF0284C7),
           ),
 
           const SizedBox(height: 32),
@@ -1150,13 +1150,13 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFEE2E2),
+                    color: const Color(0xFFF1F5F9),
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFFECACA)),
+                    border: Border.all(color: const Color(0xFFCBD5E1)),
                   ),
                   child: Text(
                     '${AppTranslations.formatDigits(pendingCount, lang)} ${AppTranslations.getStatus('pending', lang)}',
-                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFFB91C1C)),
+                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF334155)),
                   ),
                 ),
               // Filter Buttons (Dashboard.tsx lines 376-401)
@@ -1207,10 +1207,10 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
                   child: Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: isPending ? const Color(0xFFFEF2F2) : AppColors.slate50,
+                      color: isPending ? const Color(0xFFF0F9FF) : AppColors.slate50,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                        color: isPending ? const Color(0xFFFECACA) : Colors.transparent,
+                        color: isPending ? const Color(0xFFBAE6FD) : Colors.transparent,
                       ),
                     ),
                     child: Row(
@@ -1223,10 +1223,10 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: isPending
-                                ? const Color(0xFFDC2626)
+                                ? const Color(0xFF0369A1)
                                 : (item.status.toLowerCase().contains('resolved')
-                                    ? const Color(0xFF16A34A)
-                                    : const Color(0xFFF59E0B)),
+                                    ? const Color(0xFF0284C7)
+                                    : const Color(0xFF0EA5E9)),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -1251,7 +1251,7 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
                                       style: TextStyle(
                                         fontSize: 13,
                                         fontWeight: isPending ? FontWeight.w800 : FontWeight.w600,
-                                        color: isPending ? const Color(0xFF7F1D1D) : AppColors.slate900,
+                                        color: isPending ? const Color(0xFF0F172A) : AppColors.slate900,
                                       ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
@@ -1262,13 +1262,13 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFFEE2E2),
+                                        color: const Color(0xFFE0F2FE),
                                         borderRadius: BorderRadius.circular(4),
-                                        border: Border.all(color: const Color(0xFFFECACA)),
+                                        border: Border.all(color: const Color(0xFFBAE6FD)),
                                       ),
                                       child: Text(
                                         AppTranslations.getStatus('pending', lang),
-                                        style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFFB91C1C)),
+                                        style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFF0369A1)),
                                       ),
                                     ),
                                   ],
@@ -1347,7 +1347,7 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: isSelected ? (isPendingTab ? const Color(0xFFEF4444) : Colors.white) : Colors.transparent,
+          color: isSelected ? (isPendingTab ? const Color(0xFF0284C7) : Colors.white) : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
           boxShadow: isSelected
               ? [

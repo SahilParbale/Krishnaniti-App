@@ -370,10 +370,10 @@ class _NewspaperClippingsScreenState
                                           child: Container(
                                             padding: const EdgeInsets.symmetric(vertical: 10.5),
                                             decoration: BoxDecoration(
-                                              color: sentiment == 'positive' ? const Color(0xFF16A34A) : const Color(0xFFF1F5F9),
+                                              color: sentiment == 'positive' ? const Color(0xFF0284C7) : const Color(0xFFF1F5F9),
                                               borderRadius: BorderRadius.circular(8),
                                               border: Border.all(
-                                                color: sentiment == 'positive' ? const Color(0xFF16A34A) : const Color(0xFFCBD5E1),
+                                                color: sentiment == 'positive' ? const Color(0xFF0284C7) : const Color(0xFFCBD5E1),
                                               ),
                                             ),
                                             alignment: Alignment.center,
@@ -395,10 +395,10 @@ class _NewspaperClippingsScreenState
                                           child: Container(
                                             padding: const EdgeInsets.symmetric(vertical: 10.5),
                                             decoration: BoxDecoration(
-                                              color: sentiment == 'negative' ? const Color(0xFFDC2626) : const Color(0xFFF1F5F9),
+                                              color: sentiment == 'negative' ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
                                               borderRadius: BorderRadius.circular(8),
                                               border: Border.all(
-                                                color: sentiment == 'negative' ? const Color(0xFFDC2626) : const Color(0xFFCBD5E1),
+                                                color: sentiment == 'negative' ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
                                               ),
                                             ),
                                             alignment: Alignment.center,
@@ -671,7 +671,7 @@ class _NewspaperClippingsScreenState
                                                     hi: 'समाचार कतरन सफलतापूर्वक जोड़ी गई!',
                                                   ),
                                                 ),
-                                                backgroundColor: const Color(0xFF16A34A),
+                                                backgroundColor: const Color(0xFF0284C7),
                                               ),
                                             );
                                           }
@@ -943,7 +943,7 @@ class _NewspaperClippingsScreenState
               id: 'positive',
               label: lang == 'mr' ? 'सकारात्मक' : (lang == 'hi' ? 'सकारात्मक' : 'Positive'),
               count: positiveCount,
-              activeColor: const Color(0xFF16A34A),
+              activeColor: const Color(0xFF0284C7),
               lang: lang,
             ),
           ),
@@ -952,7 +952,7 @@ class _NewspaperClippingsScreenState
               id: 'negative',
               label: lang == 'mr' ? 'नकारात्मक' : (lang == 'hi' ? 'नकारात्मक' : 'Negative'),
               count: negativeCount,
-              activeColor: const Color(0xFFDC2626),
+              activeColor: const Color(0xFF334155),
               lang: lang,
             ),
           ),

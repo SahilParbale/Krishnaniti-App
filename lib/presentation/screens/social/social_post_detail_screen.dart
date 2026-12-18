@@ -525,9 +525,9 @@ class _SocialPostDetailScreenState
                                 return Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFF0FDF4),
+                                    color: const Color(0xFFF0F9FF),
                                     borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(color: const Color(0xFFBBF7D0), width: 0.5),
+                                    border: Border.all(color: const Color(0xFFBAE6FD), width: 0.5),
                                   ),
                                   child: AppTranslatedText(
                                     tag,
@@ -535,7 +535,7 @@ class _SocialPostDetailScreenState
                                     style: const TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
-                                      color: Color(0xFF15803D),
+                                      color: Color(0xFF0369A1),
                                     ),
                                   ),
                                 );
@@ -583,8 +583,8 @@ class _SocialPostDetailScreenState
                       label: AppTranslations.pick(lang, en: 'Likes', mr: 'पसंती', hi: 'पसंद'),
                       value: AppTranslations.formatDigits(_currentPost.likes.toLocaleString(), lang),
                       icon: Icons.thumb_up_alt_outlined,
-                      color: const Color(0xFFE11D48),
-                      bgColor: const Color(0xFFFFF1F2),
+                      color: const Color(0xFF0369A1),
+                      bgColor: const Color(0xFFF0F9FF),
                     ),
                   ),
                 ],
@@ -597,8 +597,8 @@ class _SocialPostDetailScreenState
                       label: AppTranslations.pick(lang, en: 'Comments', mr: 'टिप्पण्या', hi: 'टिप्पणियाँ'),
                       value: AppTranslations.formatDigits(_currentPost.comments.toString(), lang),
                       icon: Icons.chat_bubble_outline_rounded,
-                      color: const Color(0xFF9333EA),
-                      bgColor: const Color(0xFFFAF5FF),
+                      color: const Color(0xFF0284C7),
+                      bgColor: const Color(0xFFF0F9FF),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -607,8 +607,8 @@ class _SocialPostDetailScreenState
                       label: AppTranslations.pick(lang, en: 'Shares', mr: 'शेअर्स', hi: 'शेयर'),
                       value: AppTranslations.formatDigits(_currentPost.shares.toString(), lang),
                       icon: Icons.share_outlined,
-                      color: const Color(0xFF16A34A),
-                      bgColor: const Color(0xFFF0FDF4),
+                      color: const Color(0xFF0284C7),
+                      bgColor: const Color(0xFFF0F9FF),
                     ),
                   ),
                 ],

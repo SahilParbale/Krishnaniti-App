@@ -227,7 +227,7 @@ class _DesktopSocialAnalyticsViewState extends ConsumerState<DesktopSocialAnalyt
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF1877F2),
+                backgroundColor: const Color(0xFF0284C7),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 elevation: 0,
@@ -242,7 +242,7 @@ class _DesktopSocialAnalyticsViewState extends ConsumerState<DesktopSocialAnalyt
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFE1306C),
+                backgroundColor: const Color(0xFF0369A1),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 elevation: 0,
@@ -286,16 +286,16 @@ class _DesktopSocialAnalyticsViewState extends ConsumerState<DesktopSocialAnalyt
               value: AppTranslations.formatDigits('8.4%', lang),
               subtitle: AppTranslations.pick(lang, en: 'High citizen interaction', mr: 'उत्कृष्ट नागरिक संवाद', hi: 'उच्च नागरिक संवाद'),
               icon: Icons.trending_up,
-              iconColor: const Color(0xFF16A34A),
-              iconBgColor: const Color(0xFFF0FDF4),
+              iconColor: const Color(0xFF0284C7),
+              iconBgColor: const Color(0xFFF0F9FF),
             ),
             _statCard(
               title: AppTranslations.pick(lang, en: 'Followers', mr: 'फॉलोअर्स', hi: 'फॉलोअर्स'),
               value: AppTranslations.formatDigits('+1,250', lang),
               subtitle: AppTranslations.pick(lang, en: 'Growing this month', mr: 'या महिन्यात सातत्याने वाढ', hi: 'इस महीने लगातार वृद्धि'),
               icon: Icons.group_outlined,
-              iconColor: const Color(0xFF7E22CE),
-              iconBgColor: const Color(0xFFFAF5FF),
+              iconColor: const Color(0xFF0369A1),
+              iconBgColor: const Color(0xFFF0F9FF),
             ),
             _statCard(
               title: AppTranslations.pick(lang, en: 'Total Likes & Shares', mr: 'एकूण लाईक्स व शेअर्स', hi: 'कुल लाइक्स और शेयर'),
@@ -307,8 +307,8 @@ class _DesktopSocialAnalyticsViewState extends ConsumerState<DesktopSocialAnalyt
                 hi: '$sharesStr शेयर • $commentsStr कमेंट्स',
               ),
               icon: Icons.thumb_up_alt_outlined,
-              iconColor: const Color(0xFFD97706),
-              iconBgColor: const Color(0xFFFFFBEB),
+              iconColor: const Color(0xFF475569),
+              iconBgColor: const Color(0xFFF8FAFC),
             ),
           ],
         );
@@ -366,16 +366,16 @@ class _DesktopSocialAnalyticsViewState extends ConsumerState<DesktopSocialAnalyt
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFFBEB),
+        color: const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFFDE68A)),
+        border: Border.all(color: const Color(0xFFCBD5E1)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.cake_outlined, size: 20, color: Color(0xFFD97706)),
+              const Icon(Icons.cake_outlined, size: 20, color: Color(0xFF475569)),
               const SizedBox(width: 8),
               Text(
                 AppTranslations.pick(
@@ -384,7 +384,7 @@ class _DesktopSocialAnalyticsViewState extends ConsumerState<DesktopSocialAnalyt
                   mr: 'आजचे मतदार वाढदिवस',
                   hi: 'आज के मतदाता जन्मदिन',
                 ),
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF92400E)),
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -398,7 +398,7 @@ class _DesktopSocialAnalyticsViewState extends ConsumerState<DesktopSocialAnalyt
                   textAlign: TextAlign.end,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, color: Color(0xFFB45309)),
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF334155)),
                 ),
               ),
             ],
@@ -413,7 +413,7 @@ class _DesktopSocialAnalyticsViewState extends ConsumerState<DesktopSocialAnalyt
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFFDE68A)),
+                  border: Border.all(color: const Color(0xFFCBD5E1)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -438,7 +438,7 @@ class _DesktopSocialAnalyticsViewState extends ConsumerState<DesktopSocialAnalyt
                         style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF16A34A),
+                        backgroundColor: const Color(0xFF0284C7),
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         minimumSize: Size.zero,
                         elevation: 0,
@@ -605,18 +605,18 @@ class _DesktopSocialAnalyticsViewState extends ConsumerState<DesktopSocialAnalyt
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(
-                              color: isFb ? const Color(0xFFF0F9FF) : const Color(0xFFFDF2F8),
+                              color: isFb ? const Color(0xFFF0F9FF) : const Color(0xFFF0F9FF),
                               borderRadius: BorderRadius.circular(100),
-                              border: Border.all(color: isFb ? const Color(0xFFBAE6FD) : const Color(0xFFFBCFE8)),
+                              border: Border.all(color: isFb ? const Color(0xFFBAE6FD) : const Color(0xFFE0F2FE)),
                             ),
                             child: Row(
                               children: [
-                                Icon(isFb ? Icons.facebook : Icons.camera_alt_outlined, size: 14, color: isFb ? const Color(0xFF1877F2) : const Color(0xFFE1306C)),
+                                Icon(isFb ? Icons.facebook : Icons.camera_alt_outlined, size: 14, color: isFb ? const Color(0xFF0284C7) : const Color(0xFF0369A1)),
                                 const SizedBox(width: 6),
                                 AppTranslatedText(
                                   item.platform,
                                   targetLanguage: lang,
-                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isFb ? const Color(0xFF1877F2) : const Color(0xFFE1306C)),
+                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isFb ? const Color(0xFF0284C7) : const Color(0xFF0369A1)),
                                 ),
                               ],
                             ),

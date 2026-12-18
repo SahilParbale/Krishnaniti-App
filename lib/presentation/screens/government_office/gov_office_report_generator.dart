@@ -131,7 +131,7 @@ class GovOfficeReportGenerator {
       ReportKpiItem(
         label: AppTranslations.pick(activeLang, en: 'Emergency 24x7', mr: 'आपत्कालीन २४x७', hi: 'आपातकालीन २४x७'),
         value: PdfTranslationHelper.formatNumber(emergencyCount, activeLang),
-        accentHex: '#B91C1C',
+        accentHex: '#334155',
       ),
       ReportKpiItem(
         label: AppTranslations.pick(activeLang, en: 'Municipal Centers', mr: 'मनपा केंद्रे', hi: 'नगर निगम केंद्र'),
@@ -226,7 +226,7 @@ class GovOfficeReportGenerator {
                 child: pw.Row(
                   children: [
                     _buildSummaryItem(officeKpiItems[0].label, officeKpiItems[0].value),
-                    _buildSummaryItem(officeKpiItems[1].label, officeKpiItems[1].value, highlightColor: PdfColors.red700),
+                    _buildSummaryItem(officeKpiItems[1].label, officeKpiItems[1].value, highlightColor: PdfColors.blueGrey700),
                     _buildSummaryItem(officeKpiItems[2].label, officeKpiItems[2].value, highlightColor: WebReportTheme.brand700),
                     _buildSummaryItem(officeKpiItems[3].label, officeKpiItems[3].value),
                   ],
@@ -411,17 +411,17 @@ class GovOfficeReportGenerator {
       ReportKpiItem(
         label: AppTranslations.pick(activeLang, en: 'In Process', mr: 'प्रक्रियेत', hi: 'प्रक्रिया में'),
         value: PdfTranslationHelper.formatNumber(inProcessCount, activeLang),
-        accentHex: '#92400E',
+        accentHex: '#334155',
       ),
       ReportKpiItem(
         label: AppTranslations.pick(activeLang, en: 'Completed', mr: 'पूर्ण', hi: 'पूर्ण'),
         value: PdfTranslationHelper.formatNumber(completedCount, activeLang),
-        accentHex: '#15803D',
+        accentHex: '#0369A1',
       ),
       ReportKpiItem(
         label: AppTranslations.pick(activeLang, en: 'Action Required', mr: 'कार्यवाही आवश्यक', hi: 'कार्रवाई आवश्यक'),
         value: PdfTranslationHelper.formatNumber(actionRequiredCount, activeLang),
-        accentHex: '#B91C1C',
+        accentHex: '#334155',
       ),
     ];
 
@@ -499,9 +499,9 @@ class GovOfficeReportGenerator {
                 child: pw.Row(
                   children: [
                     _buildSummaryItem(trackerKpiItems[0].label, trackerKpiItems[0].value),
-                    _buildSummaryItem(trackerKpiItems[1].label, trackerKpiItems[1].value, highlightColor: PdfColors.amber800),
-                    _buildSummaryItem(trackerKpiItems[2].label, trackerKpiItems[2].value, highlightColor: PdfColors.green700),
-                    _buildSummaryItem(trackerKpiItems[3].label, trackerKpiItems[3].value, highlightColor: PdfColors.red700),
+                    _buildSummaryItem(trackerKpiItems[1].label, trackerKpiItems[1].value, highlightColor: PdfColors.blueGrey700),
+                    _buildSummaryItem(trackerKpiItems[2].label, trackerKpiItems[2].value, highlightColor: PdfColors.lightBlue700),
+                    _buildSummaryItem(trackerKpiItems[3].label, trackerKpiItems[3].value, highlightColor: PdfColors.blueGrey700),
                   ],
                 ),
               ),

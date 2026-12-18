@@ -428,7 +428,7 @@ class _MediaTrackingScreenState extends ConsumerState<MediaTrackingScreen> {
                             IconButton(
                               icon: Icon(
                                 _showTelemetry ? Icons.terminal_rounded : Icons.terminal_outlined,
-                                color: _showTelemetry ? const Color(0xFF16A34A) : const Color(0xFF0284C7),
+                                color: _showTelemetry ? const Color(0xFF0284C7) : const Color(0xFF0284C7),
                                 size: 20,
                               ),
                               tooltip: AppTranslations.pick(
@@ -653,8 +653,8 @@ class _MediaTrackingScreenState extends ConsumerState<MediaTrackingScreen> {
                 marathi: '',
                 value: '${AppTranslations.formatDigits(ratio.toStringAsFixed(0), lang)}%',
                 icon: Icons.sentiment_very_satisfied_rounded,
-                color: const Color(0xFF16A34A),
-                bgColor: const Color(0xFFF0FDF4),
+                color: const Color(0xFF0284C7),
+                bgColor: const Color(0xFFF0F9FF),
                 subtext: '${AppTranslations.formatDigits(positive, lang)} ${lang == 'mr' ? 'सकारात्मक' : (lang == 'hi' ? 'सकारात्मक' : 'Positive')}',
               ),
             ),
@@ -669,8 +669,8 @@ class _MediaTrackingScreenState extends ConsumerState<MediaTrackingScreen> {
                 marathi: '',
                 value: AppTranslations.formatDigits(negative, lang),
                 icon: Icons.shield_outlined,
-                color: const Color(0xFFDC2626),
-                bgColor: const Color(0xFFFEF2F2),
+                color: const Color(0xFF475569),
+                bgColor: const Color(0xFFF1F5F9),
                 subtext: lang == 'mr' ? 'पाठपुरावा आवश्यक' : (lang == 'hi' ? 'अनुवर्ती आवश्यक' : 'Needs Follow-up'),
               ),
             ),
@@ -681,8 +681,8 @@ class _MediaTrackingScreenState extends ConsumerState<MediaTrackingScreen> {
                 marathi: '',
                 value: AppTranslations.formatDigits(reach.toLocaleString(), lang),
                 icon: Icons.remove_red_eye_outlined,
-                color: const Color(0xFF9333EA),
-                bgColor: const Color(0xFFFAF5FF),
+                color: const Color(0xFF0284C7),
+                bgColor: const Color(0xFFF0F9FF),
                 subtext: lang == 'mr' ? 'वेब इम्प्रेशन्स' : (lang == 'hi' ? 'वेब इम्प्रेशन्स' : 'Web Impressions'),
               ),
             ),
@@ -812,7 +812,7 @@ class _MediaTrackingScreenState extends ConsumerState<MediaTrackingScreen> {
               Expanded(
                 child: Row(
                   children: [
-                    const CircleAvatar(radius: 4, backgroundColor: Color(0xFF22C55E)),
+                    const CircleAvatar(radius: 4, backgroundColor: Color(0xFF0284C7)),
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(
@@ -825,7 +825,7 @@ class _MediaTrackingScreenState extends ConsumerState<MediaTrackingScreen> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          color: Color(0xFF86EFAC),
+                          color: Color(0xFFBAE6FD),
                           fontSize: 10.5,
                           fontWeight: FontWeight.bold,
                           letterSpacing: 0.5,
@@ -920,7 +920,7 @@ class _MediaTrackingScreenState extends ConsumerState<MediaTrackingScreen> {
               'positive',
               lang == 'mr' ? 'सकारात्मक' : (lang == 'hi' ? 'सकारात्मक' : 'Positive'),
               positive,
-              const Color(0xFF16A34A),
+              const Color(0xFF0284C7),
               lang,
             ),
           ),
@@ -929,7 +929,7 @@ class _MediaTrackingScreenState extends ConsumerState<MediaTrackingScreen> {
               'negative',
               lang == 'mr' ? 'महत्त्वाचे' : (lang == 'hi' ? 'महत्वपूर्ण' : 'Critical'),
               negative,
-              const Color(0xFFDC2626),
+              const Color(0xFF475569),
               lang,
             ),
           ),
@@ -1155,7 +1155,7 @@ class _MediaTrackingScreenState extends ConsumerState<MediaTrackingScreen> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFDCFCE7),
+                            color: const Color(0xFFE0F2FE),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
@@ -1165,7 +1165,7 @@ class _MediaTrackingScreenState extends ConsumerState<MediaTrackingScreen> {
                             style: const TextStyle(
                               fontSize: 9.5,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF16A34A),
+                              color: Color(0xFF0284C7),
                             ),
                           ),
                         )
@@ -1185,7 +1185,7 @@ class _MediaTrackingScreenState extends ConsumerState<MediaTrackingScreen> {
                                             ? 'समाचार पत्र कतरन में सहेजा गया!'
                                             : 'Saved to Newspaper Clippings!'),
                                   ),
-                                  backgroundColor: const Color(0xFF16A34A),
+                                  backgroundColor: const Color(0xFF0284C7),
                                 ),
                               );
                             }

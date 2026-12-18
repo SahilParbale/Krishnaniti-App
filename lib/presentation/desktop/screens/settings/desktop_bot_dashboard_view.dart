@@ -146,9 +146,9 @@ class _DesktopBotDashboardViewState extends ConsumerState<DesktopBotDashboardVie
   Color _getStatusTextColor() {
     switch (_status) {
       case 'connected':
-        return const Color(0xFF16A34A);
+        return const Color(0xFF0284C7);
       case 'scanning':
-        return const Color(0xFFEA580C);
+        return const Color(0xFF0284C7);
       case 'authenticated':
         return const Color(0xFF2563EB);
       case 'failed':
@@ -161,9 +161,9 @@ class _DesktopBotDashboardViewState extends ConsumerState<DesktopBotDashboardVie
   Color _getStatusBgColor() {
     switch (_status) {
       case 'connected':
-        return const Color(0xFFF0FDF4);
+        return const Color(0xFFF0F9FF);
       case 'scanning':
-        return const Color(0xFFFFF7ED);
+        return const Color(0xFFF8FAFC);
       case 'authenticated':
         return const Color(0xFFEFF6FF);
       case 'failed':
@@ -176,9 +176,9 @@ class _DesktopBotDashboardViewState extends ConsumerState<DesktopBotDashboardVie
   Color _getStatusBorderColor() {
     switch (_status) {
       case 'connected':
-        return const Color(0xFFBBF7D0);
+        return const Color(0xFFBAE6FD);
       case 'scanning':
-        return const Color(0xFFFED7AA);
+        return const Color(0xFFCBD5E1);
       case 'authenticated':
         return const Color(0xFFBFDBFE);
       case 'failed':
@@ -264,13 +264,13 @@ class _DesktopBotDashboardViewState extends ConsumerState<DesktopBotDashboardVie
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF0FDF4),
+                  color: const Color(0xFFF0F9FF),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFBBF7D0)),
+                  border: Border.all(color: const Color(0xFFBAE6FD)),
                 ),
                 child: const Icon(
                   Icons.smart_toy_outlined,
-                  color: Color(0xFF16A34A),
+                  color: Color(0xFF0284C7),
                   size: 24,
                 ),
               ),
@@ -378,11 +378,11 @@ class _DesktopBotDashboardViewState extends ConsumerState<DesktopBotDashboardVie
             child: Row(
               children: [
                 if (_status == 'connected')
-                  const Icon(Icons.check_circle_rounded, color: Color(0xFF16A34A), size: 22)
+                  const Icon(Icons.check_circle_rounded, color: Color(0xFF0284C7), size: 22)
                 else if (_status == 'scanning')
                   RotationTransition(
                     turns: _spinController,
-                    child: const Icon(Icons.sync_rounded, color: Color(0xFFEA580C), size: 22),
+                    child: const Icon(Icons.sync_rounded, color: Color(0xFF0284C7), size: 22),
                   )
                 else
                   const Icon(Icons.power_settings_new_rounded, color: Color(0xFF64748B), size: 22),
@@ -536,10 +536,10 @@ class _DesktopBotDashboardViewState extends ConsumerState<DesktopBotDashboardVie
             width: 72,
             height: 72,
             decoration: const BoxDecoration(
-              color: Color(0xFFDCFCE7),
+              color: Color(0xFFE0F2FE),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.check_circle_rounded, color: Color(0xFF16A34A), size: 44),
+            child: const Icon(Icons.check_circle_rounded, color: Color(0xFF0284C7), size: 44),
           ),
           const SizedBox(height: 16),
           Text(

@@ -52,7 +52,7 @@ class AppLoadMoreFooter extends StatelessWidget {
               children: [
                 Container(width: 28, height: 1, color: const Color(0xFFCBD5E1)),
                 const SizedBox(width: 10),
-                const Icon(Icons.check_circle_outline_rounded, size: 14, color: Color(0xFF10B981)),
+                const Icon(Icons.check_circle_outline_rounded, size: 14, color: Color(0xFF0284C7)),
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(

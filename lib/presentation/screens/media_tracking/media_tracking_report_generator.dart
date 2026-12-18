@@ -129,12 +129,12 @@ class MediaTrackingReportGenerator {
       ReportKpiItem(
         label: AppTranslations.pick(activeLang, en: 'Positive Press', mr: 'सकारात्मक कव्हरेज', hi: 'सकारात्मक कवरेज'),
         value: PdfTranslationHelper.formatNumber(positiveCount, activeLang),
-        accentHex: '#15803D',
+        accentHex: '#0369A1',
       ),
       ReportKpiItem(
         label: AppTranslations.pick(activeLang, en: 'Critical Issues', mr: 'दखलपात्र समस्या', hi: 'गंभीर मुद्दे'),
         value: PdfTranslationHelper.formatNumber(negativeCount, activeLang),
-        accentHex: '#B91C1C',
+        accentHex: '#334155',
       ),
       ReportKpiItem(
         label: AppTranslations.pick(activeLang, en: 'Est. Digital Reach', mr: 'अंदाजे डिजिटल पोहोच', hi: 'अनुमानित डिजिटल पहुंच'),
@@ -251,8 +251,8 @@ class MediaTrackingReportGenerator {
                 child: pw.Row(
                   children: [
                     _buildSummaryItem(kpiItems[0].label, kpiItems[0].value),
-                    _buildSummaryItem(kpiItems[1].label, kpiItems[1].value, highlightColor: PdfColors.green700),
-                    _buildSummaryItem(kpiItems[2].label, kpiItems[2].value, highlightColor: PdfColors.red700),
+                    _buildSummaryItem(kpiItems[1].label, kpiItems[1].value, highlightColor: PdfColors.lightBlue700),
+                    _buildSummaryItem(kpiItems[2].label, kpiItems[2].value, highlightColor: PdfColors.blueGrey700),
                     _buildSummaryItem(kpiItems[3].label, kpiItems[3].value, highlightColor: WebReportTheme.brand700),
                   ],
                 ),

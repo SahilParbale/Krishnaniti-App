@@ -40,11 +40,11 @@ class _DiaryDetailScreenState extends ConsumerState<DiaryDetailScreen> {
   Color get _priorityColor {
     switch (_task.priority.toLowerCase()) {
       case 'high':
-        return const Color(0xFFDC2626); // red-600
+        return const Color(0xFF1E293B);
       case 'medium':
-        return const Color(0xFFD97706); // amber-600
+        return const Color(0xFF475569); // amber-600
       case 'low':
-        return const Color(0xFF16A34A); // green-600
+        return const Color(0xFF0284C7); // green-600
       default:
         return const Color(0xFF0284C7);
     }
@@ -53,11 +53,11 @@ class _DiaryDetailScreenState extends ConsumerState<DiaryDetailScreen> {
   Color get _priorityBgColor {
     switch (_task.priority.toLowerCase()) {
       case 'high':
-        return const Color(0xFFFEF2F2);
+        return const Color(0xFFF1F5F9);
       case 'medium':
-        return const Color(0xFFFEFCE8);
+        return const Color(0xFFF8FAFC);
       case 'low':
-        return const Color(0xFFF0FDF4);
+        return const Color(0xFFF0F9FF);
       default:
         return const Color(0xFFF0F9FF);
     }
@@ -105,7 +105,7 @@ class _DiaryDetailScreenState extends ConsumerState<DiaryDetailScreen> {
                       hi: 'कार्य लंबित के रूप में चिह्नित',
                     ),
             ),
-            backgroundColor: newStatus == 'Completed' ? const Color(0xFF16A34A) : const Color(0xFF0284C7),
+            backgroundColor: newStatus == 'Completed' ? const Color(0xFF0284C7) : const Color(0xFF0284C7),
           ),
         );
       }
@@ -188,7 +188,7 @@ class _DiaryDetailScreenState extends ConsumerState<DiaryDetailScreen> {
                       content: Text(
                         AppTranslations.pick(lang, en: 'Task deleted', mr: 'कार्य हटवले गेले', hi: 'कार्य हटाया गया'),
                       ),
-                      backgroundColor: const Color(0xFF0F766E),
+                      backgroundColor: const Color(0xFF0284C7),
                     ),
                   );
                   Navigator.pop(context);
@@ -709,7 +709,7 @@ class _DiaryDetailScreenState extends ConsumerState<DiaryDetailScreen> {
                                         hi: 'कार्य सफलतापूर्वक अपडेट किया गया',
                                       ),
                                     ),
-                                    backgroundColor: const Color(0xFF0F766E),
+                                    backgroundColor: const Color(0xFF0284C7),
                                   ),
                                 );
                               }
@@ -889,10 +889,10 @@ class _DiaryDetailScreenState extends ConsumerState<DiaryDetailScreen> {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: _task.isCompleted ? const Color(0xFFDCFCE7) : const Color(0xFFFEF9C3),
+                                  color: _task.isCompleted ? const Color(0xFFE0F2FE) : const Color(0xFFF1F5F9),
                                   borderRadius: BorderRadius.circular(12),
                                   border: Border.all(
-                                    color: _task.isCompleted ? const Color(0xFF86EFAC) : const Color(0xFFFDE047),
+                                    color: _task.isCompleted ? const Color(0xFFBAE6FD) : const Color(0xFFCBD5E1),
                                   ),
                                 ),
                                 child: Text(
@@ -900,7 +900,7 @@ class _DiaryDetailScreenState extends ConsumerState<DiaryDetailScreen> {
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold,
-                                    color: _task.isCompleted ? const Color(0xFF166534) : const Color(0xFF854D0E),
+                                    color: _task.isCompleted ? const Color(0xFF0369A1) : const Color(0xFF334155),
                                   ),
                                 ),
                               ),
@@ -937,7 +937,7 @@ class _DiaryDetailScreenState extends ConsumerState<DiaryDetailScreen> {
                                 _buildMetaTag(
                                   icon: Icons.access_time_rounded,
                                   label: formattedTime,
-                                  color: const Color(0xFFD97706),
+                                  color: const Color(0xFF475569),
                                 ),
                               if (_task.address != null && _task.address!.isNotEmpty)
                                 _buildMetaTag(
@@ -960,10 +960,10 @@ class _DiaryDetailScreenState extends ConsumerState<DiaryDetailScreen> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: _task.isCompleted ? const Color(0xFFF0FDF4) : const Color(0xFFEFF6FF),
+                        color: _task.isCompleted ? const Color(0xFFF0F9FF) : const Color(0xFFEFF6FF),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: _task.isCompleted ? const Color(0xFFBBF7D0) : const Color(0xFFBFDBFE),
+                          color: _task.isCompleted ? const Color(0xFFBAE6FD) : const Color(0xFFBFDBFE),
                         ),
                       ),
                       child: Row(
@@ -974,7 +974,7 @@ class _DiaryDetailScreenState extends ConsumerState<DiaryDetailScreen> {
                               children: [
                                 Icon(
                                   _task.isCompleted ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                                  color: _task.isCompleted ? const Color(0xFF16A34A) : const Color(0xFF0284C7),
+                                  color: _task.isCompleted ? const Color(0xFF0284C7) : const Color(0xFF0284C7),
                                   size: 24,
                                 ),
                                 const SizedBox(width: 10),
@@ -999,7 +999,7 @@ class _DiaryDetailScreenState extends ConsumerState<DiaryDetailScreen> {
                                         style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.bold,
-                                          color: _task.isCompleted ? const Color(0xFF166534) : const Color(0xFF1E40AF),
+                                          color: _task.isCompleted ? const Color(0xFF0369A1) : const Color(0xFF1E40AF),
                                         ),
                                       ),
                                       Text(
@@ -1028,7 +1028,7 @@ class _DiaryDetailScreenState extends ConsumerState<DiaryDetailScreen> {
                           ElevatedButton(
                             onPressed: _toggleStatus,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: _task.isCompleted ? const Color(0xFF16A34A) : const Color(0xFF0284C7),
+                              backgroundColor: _task.isCompleted ? const Color(0xFF0284C7) : const Color(0xFF0284C7),
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

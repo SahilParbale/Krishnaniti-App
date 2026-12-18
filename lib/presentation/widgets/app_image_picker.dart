@@ -416,7 +416,7 @@ class _AppImagePickerFieldState extends State<AppImagePickerField> {
                               Container(
                                 padding: const EdgeInsets.all(7),
                                 decoration: const BoxDecoration(
-                                  color: Color(0xFFECFDF5),
+                                  color: Color(0xFFE0F2FE),
                                   shape: BoxShape.circle,
                                 ),
                                 child: (_isPicking && _pickingSource == 'gallery')
@@ -425,13 +425,13 @@ class _AppImagePickerFieldState extends State<AppImagePickerField> {
                                         height: 18,
                                         child: CircularProgressIndicator(
                                           strokeWidth: 2,
-                                          color: Color(0xFF059669),
+                                          color: Color(0xFF0284C7),
                                         ),
                                       )
                                     : const Icon(
                                         Icons.photo_library_outlined,
                                         size: 18,
-                                        color: Color(0xFF059669),
+                                        color: Color(0xFF0284C7),
                                       ),
                               ),
                               const SizedBox(width: 8),
@@ -552,19 +552,19 @@ class _AppImagePickerFieldState extends State<AppImagePickerField> {
                           child: Container(
                             width: 68,
                             height: 68,
-                            color: isPdf ? const Color(0xFFFEF2F2) : const Color(0xFFF1F5F9),
+                            color: isPdf ? const Color(0xFFF0F9FF) : const Color(0xFFF1F5F9),
                             child: isPdf
                                 ? Center(
                                     child: Column(
                                       mainAxisAlignment: MainAxisAlignment.center,
                                       children: [
-                                        const Icon(Icons.picture_as_pdf_rounded, size: 24, color: Color(0xFFDC2626)),
+                                        const Icon(Icons.picture_as_pdf_rounded, size: 24, color: Color(0xFF0284C7)),
                                         const SizedBox(height: 2),
                                         Padding(
                                           padding: const EdgeInsets.symmetric(horizontal: 4),
                                           child: Text(
                                             file.name,
-                                            style: const TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: Color(0xFF991B1B)),
+                                            style: const TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                           ),

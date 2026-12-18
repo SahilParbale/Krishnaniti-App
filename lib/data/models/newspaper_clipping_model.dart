@@ -34,10 +34,10 @@ class NewspaperClippingModel {
   bool get isPositive => sentiment.toLowerCase() == 'positive';
 
   Color get sentimentColor =>
-      isPositive ? const Color(0xFF16A34A) : const Color(0xFFDC2626);
+      isPositive ? const Color(0xFF0369A1) : const Color(0xFF475569);
 
   Color get sentimentBgColor =>
-      isPositive ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2);
+      isPositive ? const Color(0xFFE0F2FE) : const Color(0xFFF1F5F9);
 
   String get sentimentLabelMarathi =>
       isPositive ? 'सकारात्मक बातमी' : 'नकारात्मक बातमी';
@@ -73,16 +73,16 @@ class NewspaperClippingModel {
         return const Color(0xFF0284C7); // Blue
       case 'lokmat':
       case 'लोकमत':
-        return const Color(0xFFDC2626); // Red
+        return const Color(0xFF1E293B); // Slate
       case 'maharashtra times':
       case 'महाराष्ट्र टाइम्स':
-        return const Color(0xFFEA580C); // Orange
+        return const Color(0xFF0369A1); // Deep Blue
       case 'pudhari':
       case 'पुढारी':
-        return const Color(0xFFB91C1C); // Deep Red
+        return const Color(0xFF475569); // Muted Slate
       case 'loksatta':
       case 'लोकसत्ता':
-        return const Color(0xFF7C3AED); // Purple
+        return const Color(0xFF0284C7); // Sky Blue
       default:
         return const Color(0xFF334155); // Slate
     }

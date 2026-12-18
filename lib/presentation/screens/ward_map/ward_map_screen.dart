@@ -421,7 +421,7 @@ class _WardMapScreenState extends ConsumerState<WardMapScreen> {
                                         hi: 'वार्ड मानचित्र पर स्थान सफलतापूर्वक जोड़ा गया!',
                                       ),
                                     ),
-                                    backgroundColor: const Color(0xFF16A34A),
+                                    backgroundColor: const Color(0xFF0284C7),
                                   ),
                                 );
                               }
@@ -1316,7 +1316,7 @@ class _WardVectorGisPainter extends CustomPainter {
 
     // 2. Green Municipal Parks
     final parkPaint = Paint()
-      ..color = isSatellite ? const Color(0xFF14532D).withValues(alpha: 0.6) : const Color(0xFFE2F4DF)
+      ..color = isSatellite ? const Color(0xFF075985).withValues(alpha: 0.6) : const Color(0xFFF0F9FF)
       ..style = PaintingStyle.fill;
 
     // Top-left park
@@ -1340,7 +1340,7 @@ class _WardVectorGisPainter extends CustomPainter {
 
     // 3. Water Canal Lines
     final waterPaint = Paint()
-      ..color = isSatellite ? const Color(0xFF0369A1).withValues(alpha: 0.7) : const Color(0xFFD4EBF8)
+      ..color = isSatellite ? const Color(0xFF0369A1).withValues(alpha: 0.7) : const Color(0xFFE0F2FE)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 4.0
       ..strokeCap = StrokeCap.round;

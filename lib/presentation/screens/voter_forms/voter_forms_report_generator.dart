@@ -140,12 +140,12 @@ class VoterFormsReportGenerator {
       ReportKpiItem(
         label: AppTranslations.pick(activeLang, en: 'Approved', mr: 'मंजूर', hi: 'स्वीकृत'),
         value: PdfTranslationHelper.formatNumber(approved, activeLang),
-        accentHex: '#15803D',
+        accentHex: '#0369A1',
       ),
       ReportKpiItem(
         label: AppTranslations.pick(activeLang, en: 'Pending', mr: 'प्रलंबित', hi: 'लंबित'),
         value: PdfTranslationHelper.formatNumber(pending, activeLang),
-        accentHex: '#92400E',
+        accentHex: '#334155',
       ),
       ReportKpiItem(
         label: AppTranslations.pick(activeLang, en: 'Submitted', mr: 'दाखल केलेले', hi: 'प्रस्तुत'),
@@ -225,8 +225,8 @@ class VoterFormsReportGenerator {
                 child: pw.Row(
                   children: [
                     _buildSummaryItem(kpiItems[0].label, kpiItems[0].value),
-                    _buildSummaryItem(kpiItems[1].label, kpiItems[1].value, highlightColor: PdfColors.green700),
-                    _buildSummaryItem(kpiItems[2].label, kpiItems[2].value, highlightColor: PdfColors.amber800),
+                    _buildSummaryItem(kpiItems[1].label, kpiItems[1].value, highlightColor: PdfColors.lightBlue700),
+                    _buildSummaryItem(kpiItems[2].label, kpiItems[2].value, highlightColor: PdfColors.blueGrey700),
                     _buildSummaryItem(kpiItems[3].label, kpiItems[3].value, highlightColor: WebReportTheme.brand700),
                   ],
                 ),

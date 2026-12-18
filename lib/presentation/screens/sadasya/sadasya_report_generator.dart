@@ -198,7 +198,7 @@ class SadasyaReportGenerator {
                       hi: 'मतदाता सदस्य',
                     ),
                     PdfTranslationHelper.formatNumber(voterCount, activeLang),
-                    highlightColor: PdfColors.green700,
+                    highlightColor: PdfColors.lightBlue700,
                   ),
                   _buildSummaryItem(
                     AppTranslations.pick(

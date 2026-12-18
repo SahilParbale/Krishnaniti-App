@@ -756,7 +756,7 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
                                       content: Text(AppTranslations.pick(lang, en: 'Scheme added successfully!', mr: 'योजना यशस्वीरित्या जोडली!', hi: 'योजना सफलतापूर्वक जोड़ी गई!')),
-                                      backgroundColor: const Color(0xFF16A34A),
+                                      backgroundColor: const Color(0xFF0284C7),
                                     ),
                                   );
                                 }
@@ -879,10 +879,10 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                             final isSel = currentStatus.toLowerCase() == st.toLowerCase();
                             Color bg = isSel
                                 ? (st == 'Approved'
-                                    ? const Color(0xFF16A34A)
+                                    ? const Color(0xFF0284C7)
                                     : st == 'Rejected'
-                                        ? const Color(0xFFDC2626)
-                                        : const Color(0xFFD97706))
+                                        ? const Color(0xFF475569)
+                                        : const Color(0xFF475569))
                                 : const Color(0xFFF1F5F9);
                             Color text = isSel ? Colors.white : const Color(0xFF475569);
                             return Expanded(
@@ -1496,7 +1496,7 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                         },
                         child: Text(
                           AppTranslations.pick(lang, en: 'Clear all', mr: 'सर्व साफ करा', hi: 'सभी साफ़ करें'),
-                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFDC2626)),
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF0284C7)),
                         ),
                       ),
                     ],
@@ -1673,7 +1673,7 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                         // Benefits line
                         Row(
                           children: [
-                            const Icon(Icons.stars_rounded, size: 14, color: Color(0xFF16A34A)),
+                            const Icon(Icons.stars_rounded, size: 14, color: Color(0xFF0284C7)),
                             const SizedBox(width: 4),
                             Expanded(
                               child: AppTranslatedText(
@@ -1682,7 +1682,7 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                                 style: const TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFF15803D),
+                                  color: Color(0xFF0369A1),
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -1731,7 +1731,7 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                                                   hi: 'आवेदन सफलतापूर्वक जमा हो गया',
                                                 ),
                                               ),
-                                              backgroundColor: const Color(0xFF16A34A),
+                                              backgroundColor: const Color(0xFF0284C7),
                                             ),
                                           );
                                           _loadData(showLoading: false);
@@ -1801,11 +1801,11 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
   Color _appLeftBorderColor(String status) {
     switch (status.toLowerCase()) {
       case 'approved':
-        return const Color(0xFF16A34A);
+        return const Color(0xFF0284C7);
       case 'rejected':
-        return const Color(0xFFDC2626);
+        return const Color(0xFF475569);
       case 'pending':
-        return const Color(0xFFEAB308);
+        return const Color(0xFF0EA5E9);
       default:
         return const Color(0xFFCBD5E1);
     }
@@ -1895,7 +1895,7 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                         },
                         child: Text(
                           AppTranslations.pick(lang, en: 'Clear all', mr: 'सर्व साफ करा', hi: 'सभी साफ़ करें'),
-                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFDC2626)),
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF0284C7)),
                         ),
                       ),
                     ],
@@ -2117,24 +2117,24 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF0FDF4),
+                            color: const Color(0xFFF0F9FF),
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFFDCFCE7)),
+                            border: Border.all(color: const Color(0xFFE0F2FE)),
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.stars_rounded, color: Color(0xFF16A34A), size: 14),
+                              const Icon(Icons.stars_rounded, color: Color(0xFF0284C7), size: 14),
                               const SizedBox(width: 5),
                               Text(
                                 AppTranslations.pick(lang, en: 'Benefit:', mr: 'लाभ:', hi: 'लाभ:'),
-                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
+                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
                               ),
                               const SizedBox(width: 4),
                               Expanded(
                                 child: AppTranslatedText(
                                   app.benefit!,
                                   targetLanguage: lang,
-                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
+                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
                                 ),
                               ),
                             ],
@@ -2147,24 +2147,24 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFEF2F2),
+                            color: const Color(0xFFF1F5F9),
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFFFECACA)),
+                            border: Border.all(color: const Color(0xFFCBD5E1)),
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.error_outline_rounded, color: Color(0xFFDC2626), size: 14),
+                              const Icon(Icons.info_outline_rounded, color: Color(0xFF475569), size: 14),
                               const SizedBox(width: 5),
                               Text(
                                 AppTranslations.pick(lang, en: 'Reason:', mr: 'कारण:', hi: 'कारण:'),
-                                style: const TextStyle(fontSize: 11.5, color: Color(0xFFB91C1C), fontWeight: FontWeight.w600),
+                                style: const TextStyle(fontSize: 11.5, color: Color(0xFF334155), fontWeight: FontWeight.w600),
                               ),
                               const SizedBox(width: 4),
                               Expanded(
                                 child: AppTranslatedText(
                                   app.rejectionReason!,
                                   targetLanguage: lang,
-                                  style: const TextStyle(fontSize: 11.5, color: Color(0xFFB91C1C)),
+                                  style: const TextStyle(fontSize: 11.5, color: Color(0xFF334155)),
                                 ),
                               ),
                             ],
@@ -2203,11 +2203,11 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                                 child: Container(
                                   padding: const EdgeInsets.all(5),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFECFDF5),
+                                    color: const Color(0xFFF0F9FF),
                                     borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(color: const Color(0xFF6EE7B7)),
+                                    border: Border.all(color: const Color(0xFFBAE6FD)),
                                   ),
-                                  child: const Icon(Icons.chat_rounded, size: 14, color: Color(0xFF059669)),
+                                  child: const Icon(Icons.chat_rounded, size: 14, color: Color(0xFF0284C7)),
                                 ),
                               ),
                             ],

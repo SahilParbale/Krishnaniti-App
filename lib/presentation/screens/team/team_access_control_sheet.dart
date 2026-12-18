@@ -194,9 +194,9 @@ Future<void> showTeamAccessControlSheet({
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFEF9C3),
+                        color: const Color(0xFFF1F5F9),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFFEF08A)),
+                        border: Border.all(color: const Color(0xFFCBD5E1)),
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -218,7 +218,7 @@ Future<void> showTeamAccessControlSheet({
                                     mr: 'इतर कर्मचाऱ्यांना काम सोपवण्याची परवानगी द्या',
                                     hi: 'अन्य कर्मचारियों को कार्य सौंपने की अनुमति दें',
                                   ),
-                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF713F12)),
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
@@ -228,7 +228,7 @@ Future<void> showTeamAccessControlSheet({
                                     mr: 'या युझरला इतर कर्मचाऱ्यांना तक्रारी व कार्ये वाटप करण्याचे अधिकार मिळतील.',
                                     hi: 'इस उपयोगकर्ता को अन्य कर्मचारियों को शिकायतें और कार्य आवंटित करने की अनुमति मिलेगी।',
                                   ),
-                                  style: const TextStyle(fontSize: 11, color: Color(0xFF854D0E)),
+                                  style: const TextStyle(fontSize: 11, color: Color(0xFF334155)),
                                 ),
                               ],
                             ),
@@ -240,7 +240,7 @@ Future<void> showTeamAccessControlSheet({
                       const SizedBox(height: 12),
                       Text(
                         formError!,
-                        style: const TextStyle(color: Color(0xFFDC2626), fontSize: 12.5, fontWeight: FontWeight.w600),
+                        style: const TextStyle(color: Color(0xFF0284C7), fontSize: 12.5, fontWeight: FontWeight.w600),
                       ),
                     ],
                     const SizedBox(height: 16),
@@ -304,7 +304,7 @@ Future<void> showTeamAccessControlSheet({
                                           hi: 'फीचर एक्सेस सफलतापूर्वक अपडेट किया गया!',
                                         ),
                                       ),
-                                      backgroundColor: const Color(0xFF16A34A),
+                                      backgroundColor: const Color(0xFF0284C7),
                                     ),
                                   );
                                 } catch (e) {

@@ -264,13 +264,13 @@ class _NewspaperClippingDetailScreenState
                                                 vertical: 10.5),
                                             decoration: BoxDecoration(
                                               color: sentiment == 'positive'
-                                                  ? const Color(0xFF16A34A)
+                                                  ? const Color(0xFF0284C7)
                                                   : const Color(0xFFF1F5F9),
                                               borderRadius:
                                                   BorderRadius.circular(8),
                                               border: Border.all(
                                                 color: sentiment == 'positive'
-                                                    ? const Color(0xFF16A34A)
+                                                    ? const Color(0xFF0284C7)
                                                     : const Color(0xFFCBD5E1),
                                               ),
                                             ),
@@ -303,13 +303,13 @@ class _NewspaperClippingDetailScreenState
                                                 vertical: 10.5),
                                             decoration: BoxDecoration(
                                               color: sentiment == 'negative'
-                                                  ? const Color(0xFFDC2626)
+                                                  ? const Color(0xFF475569)
                                                   : const Color(0xFFF1F5F9),
                                               borderRadius:
                                                   BorderRadius.circular(8),
                                               border: Border.all(
                                                 color: sentiment == 'negative'
-                                                    ? const Color(0xFFDC2626)
+                                                    ? const Color(0xFF475569)
                                                     : const Color(0xFFCBD5E1),
                                               ),
                                             ),
@@ -588,7 +588,7 @@ class _NewspaperClippingDetailScreenState
                                               hi: 'कतरन सफलतापूर्वक अपडेट की गई!',
                                             ),
                                           ),
-                                          backgroundColor: const Color(0xFF16A34A),
+                                          backgroundColor: const Color(0xFF0284C7),
                                         ),
                                       );
                                     } catch (e) {
@@ -1043,8 +1043,8 @@ class _NewspaperClippingDetailScreenState
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: _clipping.isPositive
-                        ? const Color(0xFFBBF7D0)
-                        : const Color(0xFFFECACA),
+                        ? const Color(0xFFBAE6FD)
+                        : const Color(0xFFCBD5E1),
                     width: 1,
                   ),
                   boxShadow: [
@@ -1064,8 +1064,8 @@ class _NewspaperClippingDetailScreenState
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
                             color: _clipping.isPositive
-                                ? const Color(0xFFDCFCE7)
-                                : const Color(0xFFFEE2E2),
+                                ? const Color(0xFFE0F2FE)
+                                : const Color(0xFFF1F5F9),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Icon(

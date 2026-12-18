@@ -462,7 +462,7 @@ class _GbRegisterDetailScreenState extends ConsumerState<GbRegisterDetailScreen>
                                         hi: 'जीबी प्रविष्टि सफलतापूर्वक अपडेट की गई!',
                                       ),
                                     ),
-                                    backgroundColor: const Color(0xFF16A34A),
+                                    backgroundColor: const Color(0xFF0284C7),
                                     behavior: SnackBarBehavior.floating,
                                   ),
                                 );
@@ -760,10 +760,10 @@ class _GbRegisterDetailScreenState extends ConsumerState<GbRegisterDetailScreen>
                       width: double.infinity,
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: entry.response != null ? const Color(0xFFF0FDF4) : const Color(0xFFF8FAFC),
+                        color: entry.response != null ? const Color(0xFFF0F9FF) : const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: entry.response != null ? const Color(0xFFBBF7D0) : const Color(0xFFE2E8F0),
+                          color: entry.response != null ? const Color(0xFFBAE6FD) : const Color(0xFFE2E8F0),
                         ),
                       ),
                       child: Column(
@@ -774,7 +774,7 @@ class _GbRegisterDetailScreenState extends ConsumerState<GbRegisterDetailScreen>
                               Icon(
                                 entry.response != null ? Icons.verified_rounded : Icons.pending_actions_rounded,
                                 size: 20,
-                                color: entry.response != null ? const Color(0xFF16A34A) : const Color(0xFFCA8A04),
+                                color: entry.response != null ? const Color(0xFF0284C7) : const Color(0xFF475569),
                               ),
                               const SizedBox(width: 8),
                               Flexible(
@@ -788,7 +788,7 @@ class _GbRegisterDetailScreenState extends ConsumerState<GbRegisterDetailScreen>
                                   style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.bold,
-                                    color: entry.response != null ? const Color(0xFF14532D) : const Color(0xFF713F12),
+                                    color: entry.response != null ? const Color(0xFF075985) : const Color(0xFF334155),
                                   ),
                                 ),
                               ),
@@ -801,7 +801,7 @@ class _GbRegisterDetailScreenState extends ConsumerState<GbRegisterDetailScreen>
                               targetLanguage: lang,
                               style: const TextStyle(
                                 fontSize: 13.5,
-                                color: Color(0xFF166534),
+                                color: Color(0xFF0369A1),
                                 height: 1.5,
                                 fontWeight: FontWeight.w500,
                               ),
@@ -813,7 +813,7 @@ class _GbRegisterDetailScreenState extends ConsumerState<GbRegisterDetailScreen>
                                   '${AppTranslations.pick(lang, en: "Resolution Ref", mr: "ठराव संदर्भ", hi: "प्रस्ताव संदर्भ")}: ${entry.resolutionNo}',
                                   lang,
                                 ),
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0F766E)),
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
                               ),
                             ],
                           ] else ...[

@@ -239,7 +239,7 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
                                       hi: 'कॉन्फ्रेंस मीटिंग सफलतापूर्वक सहेजी गई!',
                                     ),
                                   ),
-                                  backgroundColor: const Color(0xFF16A34A),
+                                  backgroundColor: const Color(0xFF0284C7),
                                 ),
                               );
                               _showInviteVoterModal(created);
@@ -416,16 +416,16 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
                           Container(
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF0FDF4),
+                              color: const Color(0xFFF0F9FF),
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: const Color(0xFFBBF7D0)),
+                              border: Border.all(color: const Color(0xFFBAE6FD)),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
                                   children: [
-                                    const Icon(Icons.check_circle_rounded, color: Color(0xFF16A34A), size: 16),
+                                    const Icon(Icons.check_circle_rounded, color: Color(0xFF0284C7), size: 16),
                                     const SizedBox(width: 6),
                                     Text(
                                       AppTranslations.pick(
@@ -435,7 +435,7 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
                                         hi: 'मीटिंग लिंक बन गई',
                                       ),
                                       style: const TextStyle(
-                                        color: Color(0xFF15803D),
+                                        color: Color(0xFF0369A1),
                                         fontWeight: FontWeight.bold,
                                         fontSize: 12,
                                         letterSpacing: 0.5,
@@ -449,7 +449,7 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
                                   decoration: BoxDecoration(
                                     color: Colors.white,
                                     borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: const Color(0xFFDCFCE7)),
+                                    border: Border.all(color: const Color(0xFFE0F2FE)),
                                   ),
                                   child: Row(
                                     children: [
@@ -467,7 +467,7 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
                                         icon: Icon(
                                           copiedInDlg ? Icons.check_rounded : Icons.copy_rounded,
                                           size: 18,
-                                          color: copiedInDlg ? const Color(0xFF16A34A) : const Color(0xFF64748B),
+                                          color: copiedInDlg ? const Color(0xFF0284C7) : const Color(0xFF64748B),
                                         ),
                                         tooltip: AppTranslations.pick(lang, en: 'Copy Link', mr: 'लिंक कॉपी करा', hi: 'लिंक कॉपी करें'),
                                         onPressed: () {
@@ -659,7 +659,7 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
                   const SizedBox(width: 12),
                   DesktopModalDialog.primaryButton(
                     isLoading: isSending,
-                    backgroundColor: const Color(0xFF25D366),
+                    backgroundColor: const Color(0xFF0284C7),
                     icon: Icons.send_rounded,
                     text: AppTranslations.pick(
                       lang,
@@ -721,7 +721,7 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
                               hi: '$countStr नागरिकों को मीटिंग का निमंत्रण भेजा गया!',
                             ),
                           ),
-                          backgroundColor: const Color(0xFF16A34A),
+                          backgroundColor: const Color(0xFF0284C7),
                         ),
                       );
                     },
@@ -1053,7 +1053,7 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
                     AppTranslations.pick(lang, en: 'Scheduled / Active', mr: 'नियोजित / सुरू', hi: 'निर्धारित / सक्रिय'),
                     AppTranslations.formatDigits(activeMeetings, lang),
                     Icons.video_camera_front_rounded,
-                    const Color(0xFF10B981),
+                    const Color(0xFF0284C7),
                   ),
                 ),
                 const SizedBox(width: 16),
@@ -1062,7 +1062,7 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
                     AppTranslations.pick(lang, en: 'Total Invited', mr: 'एकूण आमंत्रित', hi: 'कुल आमंत्रित'),
                     AppTranslations.formatDigits(totalInvited, lang),
                     Icons.people_alt_rounded,
-                    Colors.amber.shade800,
+                    const Color(0xFF475569),
                   ),
                 ),
               ],
@@ -1258,7 +1258,7 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isActive ? Colors.green.shade400 : AppColors.slate200,
+            color: isActive ? const Color(0xFF0284C7) : AppColors.slate200,
             width: isActive ? 1.5 : 1,
           ),
         ),
@@ -1272,7 +1272,7 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                   decoration: BoxDecoration(
                     color: isActive
-                        ? Colors.green.withValues(alpha: 0.1)
+                        ? const Color(0xFF0284C7).withValues(alpha: 0.1)
                         : isScheduled
                             ? AppColors.brandPrimary.withValues(alpha: 0.1)
                             : AppColors.slate100,
@@ -1282,7 +1282,7 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (isActive) ...[
-                        Container(width: 6, height: 6, decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.green)),
+                        Container(width: 6, height: 6, decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF0284C7))),
                         const SizedBox(width: 4),
                       ],
                       Text(
@@ -1294,7 +1294,7 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
-                          color: isActive ? Colors.green : isScheduled ? AppColors.brandPrimary : AppColors.slate500,
+                          color: isActive ? const Color(0xFF0284C7) : isScheduled ? AppColors.brandPrimary : AppColors.slate500,
                         ),
                       ),
                     ],
@@ -1378,7 +1378,7 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
                       child: Icon(
                         isCopied ? Icons.check_rounded : Icons.copy_rounded,
                         size: 15,
-                        color: isCopied ? const Color(0xFF16A34A) : AppColors.slate400,
+                        color: isCopied ? const Color(0xFF0284C7) : AppColors.slate400,
                       ),
                     ),
                   ),
@@ -1393,7 +1393,7 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
                 Expanded(
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: isActive ? Colors.green : AppColors.brandPrimary,
+                      backgroundColor: isActive ? const Color(0xFF0284C7) : AppColors.brandPrimary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -1411,7 +1411,7 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
                 Expanded(
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF25D366),
+                      backgroundColor: const Color(0xFF0284C7),
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -1530,7 +1530,7 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
                               onPressed: () => _launchUrl(m.meetLink),
                             ),
                             IconButton(
-                              icon: const Icon(Icons.send_rounded, size: 16, color: Color(0xFF25D366)),
+                              icon: const Icon(Icons.send_rounded, size: 16, color: Color(0xFF0284C7)),
                               tooltip: AppTranslations.pick(lang, en: 'Send Invites', mr: 'आमंत्रण पाठवा', hi: 'निमंत्रण भेजें'),
                               onPressed: () => _showInviteVoterModal(m),
                             ),

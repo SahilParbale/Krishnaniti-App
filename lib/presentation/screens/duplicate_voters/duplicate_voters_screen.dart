@@ -189,7 +189,7 @@ class _DuplicateVotersScreenState extends ConsumerState<DuplicateVotersScreen> {
               hi: '$tName का डुप्लिकेट रिकॉर्ड सफलतापूर्वक हटा दिया गया।',
             ),
           ),
-          backgroundColor: const Color(0xFF16A34A),
+          backgroundColor: const Color(0xFF0284C7),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -383,9 +383,9 @@ class _DuplicateVotersScreenState extends ConsumerState<DuplicateVotersScreen> {
               title: AppTranslations.pick(lang, en: 'Affected Voters', mr: 'प्रभावित मतदार', hi: 'प्रभावित मतदाता'),
               subtitle: AppTranslations.pick(lang, en: 'Affected Voters', mr: 'एकूण नोंदी', hi: 'कुल प्रविष्टियाँ'),
               count: AppTranslations.formatDigits(totalAffected, lang),
-              color: const Color(0xFFDC2626),
-              bgColor: const Color(0xFFFEF2F2),
-              borderColor: const Color(0xFFFECACA),
+              color: const Color(0xFF0369A1),
+                    bgColor: const Color(0xFFF0F9FF),
+                    borderColor: const Color(0xFFBAE6FD),
             ),
             _buildStatCard(
               title: AppTranslations.pick(lang, en: 'Extra Records', mr: 'अतिरिक्त नोंदी', hi: 'अतिरिक्त रिकॉर्ड'),
@@ -612,9 +612,9 @@ class _DuplicateVotersScreenState extends ConsumerState<DuplicateVotersScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFEF2F2),
+                      color: const Color(0xFFE0F2FE),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFFECACA)),
+                      border: Border.all(color: const Color(0xFFBAE6FD)),
                     ),
                     child: Text(
                       AppTranslations.pick(
@@ -623,7 +623,7 @@ class _DuplicateVotersScreenState extends ConsumerState<DuplicateVotersScreen> {
                         mr: '$countStr दुबार',
                         hi: '$countStr डुप्लिकेट',
                       ),
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFDC2626)),
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -720,7 +720,7 @@ class _DuplicateVotersScreenState extends ConsumerState<DuplicateVotersScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: isFirst ? const Color(0xFFA7F3D0) : const Color(0xFFCBD5E1),
+          color: isFirst ? const Color(0xFFBAE6FD) : const Color(0xFFCBD5E1),
           width: isFirst ? 1.5 : 1,
         ),
         boxShadow: const [
@@ -737,10 +737,10 @@ class _DuplicateVotersScreenState extends ConsumerState<DuplicateVotersScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: isFirst ? const Color(0xFFECFDF5) : const Color(0xFFF1F5F9),
+                  color: isFirst ? const Color(0xFFF0F9FF) : const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(6),
                   border: Border.all(
-                    color: isFirst ? const Color(0xFFA7F3D0) : const Color(0xFFE2E8F0),
+                    color: isFirst ? const Color(0xFFBAE6FD) : const Color(0xFFE2E8F0),
                   ),
                 ),
                 child: Text(
@@ -755,7 +755,7 @@ class _DuplicateVotersScreenState extends ConsumerState<DuplicateVotersScreen> {
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
-                    color: isFirst ? const Color(0xFF047857) : const Color(0xFF64748B),
+                    color: isFirst ? const Color(0xFF0369A1) : const Color(0xFF64748B),
                   ),
                 ),
               ),
@@ -765,7 +765,7 @@ class _DuplicateVotersScreenState extends ConsumerState<DuplicateVotersScreen> {
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
-                    color: voter.favour == 'Favourable' ? const Color(0xFF16A34A) : const Color(0xFF64748B),
+                    color: voter.favour == 'Favourable' ? const Color(0xFF0284C7) : const Color(0xFF64748B),
                   ),
                 ),
             ],
@@ -972,10 +972,10 @@ class _DuplicateVotersScreenState extends ConsumerState<DuplicateVotersScreen> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: const BoxDecoration(
-              color: Color(0xFFECFDF5),
+              color: Color(0xFFF0F9FF),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.verified_user_rounded, size: 48, color: Color(0xFF10B981)),
+            child: const Icon(Icons.verified_user_rounded, size: 48, color: Color(0xFF0284C7)),
           ),
           const SizedBox(height: 16),
           Text(

@@ -118,7 +118,7 @@ class _VisitorDetailScreenState extends ConsumerState<VisitorDetailScreen> {
                           hi: 'आगंतुक रिकॉर्ड हटाया गया',
                         ),
                       ),
-                      backgroundColor: const Color(0xFF0F766E),
+                      backgroundColor: const Color(0xFF0284C7),
                     ),
                   );
                   Navigator.pop(context);
@@ -526,7 +526,7 @@ class _VisitorDetailScreenState extends ConsumerState<VisitorDetailScreen> {
                                         hi: 'आगंतुक विवरण सफलतापूर्वक अपडेट किया गया!',
                                       ),
                                     ),
-                                    backgroundColor: const Color(0xFF0F766E),
+                                    backgroundColor: const Color(0xFF0284C7),
                                   ),
                                 );
                               }
@@ -787,7 +787,7 @@ class _VisitorDetailScreenState extends ConsumerState<VisitorDetailScreen> {
                                       style: const TextStyle(fontWeight: FontWeight.bold),
                                     ),
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF25D366),
+                                      backgroundColor: const Color(0xFF0284C7),
                                       foregroundColor: Colors.white,
                                       padding: const EdgeInsets.symmetric(vertical: 9),
                                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

@@ -759,7 +759,7 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
                                                       hi: 'विवरण सफलतापूर्वक अपडेट किया गया!',
                                                     ),
                                             ),
-                                            backgroundColor: const Color(0xFF16A34A),
+                                            backgroundColor: const Color(0xFF0284C7),
                                           ),
                                         );
                                       } catch (e) {
@@ -1132,8 +1132,8 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
               title: AppTranslations.pick(lang, en: 'Total Societies', mr: 'एकूण सोसायट्या', hi: 'कुल सोसायटियां'),
               count: AppTranslations.formatDigits(total, lang),
               icon: Icons.apartment_rounded,
-              color: const Color(0xFF4F46E5),
-              bgColor: const Color(0xFFEEF2FF),
+              color: const Color(0xFF0284C7),
+              bgColor: const Color(0xFFF0F9FF),
             ),
             _buildStatCard(
               title: AppTranslations.pick(lang, en: 'Total Voters', mr: 'एकूण मतदार', hi: 'कुल मतदाता'),
@@ -1146,15 +1146,15 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
               title: AppTranslations.pick(lang, en: 'Favourable Voters', mr: 'अनुकूल मतदार', hi: 'अनुकूल मतदाता'),
               count: AppTranslations.formatDigits(fav, lang),
               icon: Icons.check_circle_rounded,
-              color: const Color(0xFF10B981),
-              bgColor: const Color(0xFFECFDF5),
+              color: const Color(0xFF0284C7),
+              bgColor: const Color(0xFFF0F9FF),
             ),
             _buildStatCard(
               title: AppTranslations.pick(lang, en: 'Estimated Support', mr: 'अंदाजे समर्थन', hi: 'अनुमानित समर्थन'),
               count: '${AppTranslations.formatDigits(pct, lang)}%',
               icon: Icons.trending_up_rounded,
-              color: const Color(0xFFD97706),
-              bgColor: const Color(0xFFFFFBEB),
+              color: const Color(0xFF475569),
+              bgColor: const Color(0xFFF8FAFC),
             ),
           ],
         );
@@ -1602,9 +1602,9 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF0FDF4),
+                  color: const Color(0xFFF0F9FF),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFBBF7D0)),
+                  border: Border.all(color: const Color(0xFFBAE6FD)),
                 ),
                 child: Column(
                   children: [
@@ -1632,7 +1632,7 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
                               mr: 'अनुकूल: ${AppTranslations.formatDigits(soc.favourableVoterCount, lang)}',
                               hi: 'अनुकूल: ${AppTranslations.formatDigits(soc.favourableVoterCount, lang)}',
                             ),
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF16A34A)),
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -1644,7 +1644,7 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
                             mr: '${AppTranslations.formatDigits(supportPct, lang)}% समर्थन',
                             hi: '${AppTranslations.formatDigits(supportPct, lang)}% समर्थन',
                           ),
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF059669)),
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
                         ),
                       ],
                     ),
@@ -1655,7 +1655,7 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
                         value: soc.voterCount > 0 ? (soc.favourableVoterCount / soc.voterCount).clamp(0.0, 1.0) : 0.0,
                         minHeight: 6,
                         backgroundColor: const Color(0xFFE2E8F0),
-                        valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF10B981)),
+                        valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF0284C7)),
                       ),
                     ),
                   ],
@@ -1689,10 +1689,10 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: isActive ? const Color(0xFFECFDF5) : const Color(0xFFF1F5F9),
+                      color: isActive ? const Color(0xFFF0F9FF) : const Color(0xFFF1F5F9),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: isActive ? const Color(0xFFA7F3D0) : const Color(0xFFCBD5E1),
+                        color: isActive ? const Color(0xFFBAE6FD) : const Color(0xFFCBD5E1),
                       ),
                     ),
                     child: Text(
@@ -1700,7 +1700,7 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
-                        color: isActive ? const Color(0xFF047857) : const Color(0xFF64748B),
+                        color: isActive ? const Color(0xFF0369A1) : const Color(0xFF64748B),
                       ),
                     ),
                   ),
@@ -1714,20 +1714,20 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
                   width: double.infinity,
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFFBEB),
+                    color: const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFFDE68A)),
+                    border: Border.all(color: const Color(0xFFCBD5E1)),
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.info_outline, size: 13, color: Color(0xFFB45309)),
+                      const Icon(Icons.info_outline, size: 13, color: Color(0xFF334155)),
                       const SizedBox(width: 6),
                       Expanded(
                         child: AppTranslatedText(
                           soc.notes,
                           targetLanguage: lang,
-                          style: const TextStyle(fontSize: 11, color: Color(0xFF78350F), fontWeight: FontWeight.w500),
+                          style: const TextStyle(fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.w500),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -1868,17 +1868,17 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
                             : const Text('-')),
                   ),
                   DataCell(Text(AppTranslations.formatDigits(soc.voterCount, lang), style: const TextStyle(fontWeight: FontWeight.bold))),
-                  DataCell(Text(AppTranslations.formatDigits(soc.favourableVoterCount, lang), style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF16A34A)))),
+                  DataCell(Text(AppTranslations.formatDigits(soc.favourableVoterCount, lang), style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0284C7)))),
                   DataCell(
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFECFDF5),
+                        color: const Color(0xFFF0F9FF),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
                         '${AppTranslations.formatDigits(soc.supportPercentage, lang)}%',
-                        style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF059669)),
+                        style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
                       ),
                     ),
                   ),
@@ -1886,7 +1886,7 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: isActive ? const Color(0xFFECFDF5) : const Color(0xFFF1F5F9),
+                        color: isActive ? const Color(0xFFF0F9FF) : const Color(0xFFF1F5F9),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
@@ -1894,7 +1894,7 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
-                          color: isActive ? const Color(0xFF047857) : const Color(0xFF64748B),
+                          color: isActive ? const Color(0xFF0369A1) : const Color(0xFF64748B),
                         ),
                       ),
                     ),

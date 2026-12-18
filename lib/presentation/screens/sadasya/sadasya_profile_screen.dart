@@ -157,10 +157,10 @@ class SadasyaProfileScreen extends ConsumerWidget {
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                   decoration: BoxDecoration(
-                                    color: member.isVoter ? const Color(0xFFDCFCE7) : const Color(0xFFE0F2FE),
+                                    color: member.isVoter ? const Color(0xFFE0F2FE) : const Color(0xFFE0F2FE),
                                     borderRadius: BorderRadius.circular(6),
                                     border: Border.all(
-                                      color: member.isVoter ? const Color(0xFF86EFAC) : const Color(0xFFBAE6FD),
+                                      color: member.isVoter ? const Color(0xFFBAE6FD) : const Color(0xFFBAE6FD),
                                     ),
                                   ),
                                   child: Text(
@@ -170,7 +170,7 @@ class SadasyaProfileScreen extends ConsumerWidget {
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.bold,
-                                      color: member.isVoter ? const Color(0xFF15803D) : const Color(0xFF0284C7),
+                                      color: member.isVoter ? const Color(0xFF0369A1) : const Color(0xFF0284C7),
                                     ),
                                   ),
                                 ),
@@ -232,7 +232,7 @@ class SadasyaProfileScreen extends ConsumerWidget {
                             style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF16A34A),
+                            backgroundColor: const Color(0xFF0284C7),
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                           ),
@@ -342,13 +342,13 @@ class SadasyaProfileScreen extends ConsumerWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF0FDF4),
+                          color: const Color(0xFFF0F9FF),
                           borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: const Color(0xFFBBF7D0)),
+                          border: Border.all(color: const Color(0xFFBAE6FD)),
                         ),
                         child: Text(
                           '${AppTranslations.formatDigits('2', lang)} ${AppTranslations.pick(lang, en: 'Active Tasks', mr: 'सक्रिय कामे', hi: 'सक्रिय कार्य')}',
-                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
+                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
                         ),
                       ),
                     ],
@@ -364,8 +364,8 @@ class SadasyaProfileScreen extends ConsumerWidget {
                     ),
                     date: AppTranslations.formatDate(DateTime(2025, 2, 10), lang, pattern: 'dd MMM yyyy'),
                     status: AppTranslations.getStatus('Completed', lang),
-                    statusColor: const Color(0xFF16A34A),
-                    statusBg: const Color(0xFFDCFCE7),
+                    statusColor: const Color(0xFF0284C7),
+                    statusBg: const Color(0xFFE0F2FE),
                   ),
                   const SizedBox(height: 8),
                   _buildTaskTile(
@@ -377,8 +377,8 @@ class SadasyaProfileScreen extends ConsumerWidget {
                     ),
                     date: AppTranslations.formatDate(DateTime(2025, 2, 18), lang, pattern: 'dd MMM yyyy'),
                     status: AppTranslations.getStatus('In Progress', lang),
-                    statusColor: const Color(0xFFD97706),
-                    statusBg: const Color(0xFFFEF3C7),
+                    statusColor: const Color(0xFF475569),
+                    statusBg: const Color(0xFFF1F5F9),
                   ),
                 ],
               ),

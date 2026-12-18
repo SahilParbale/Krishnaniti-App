@@ -546,9 +546,9 @@ class _ResultAnalysisScreenState extends ConsumerState<ResultAnalysisScreen> {
             hi: 'कुल वार्ड मतों का प्रतिशत',
           ),
           icon: Icons.pie_chart_rounded,
-          iconColor: const Color(0xFFA855F7),
-          cardBg: const Color(0xFFFAF5FF),
-          borderColor: const Color(0xFFE9D5FF),
+          iconColor: const Color(0xFF0EA5E9),
+          cardBg: const Color(0xFFF0F9FF),
+          borderColor: const Color(0xFFBAE6FD),
           progressPercent: voteShare / 100,
         );
 
@@ -557,9 +557,9 @@ class _ResultAnalysisScreenState extends ConsumerState<ResultAnalysisScreen> {
           value: AppTranslations.formatDigits('$winningBooths', lang),
           subtitle: AppTranslations.pick(lang, en: 'Strongholds', mr: 'बालेकिल्ले / भक्कम केंद्र', hi: 'मजबूत बूथ'),
           icon: Icons.check_circle_rounded,
-          iconColor: const Color(0xFF16A34A),
-          cardBg: const Color(0xFFF0FDF4),
-          borderColor: const Color(0xFFBBF7D0),
+          iconColor: const Color(0xFF0284C7),
+          cardBg: const Color(0xFFF0F9FF),
+          borderColor: const Color(0xFFBAE6FD),
         );
 
         final cardLosing = _buildKpiCard(
@@ -567,9 +567,9 @@ class _ResultAnalysisScreenState extends ConsumerState<ResultAnalysisScreen> {
           value: AppTranslations.formatDigits('$losingBooths', lang),
           subtitle: AppTranslations.pick(lang, en: 'Needs Work / Trailing', mr: 'लक्ष आवश्यक / पिछाडीवर', hi: 'सुधार आवश्यक / पीछे'),
           icon: Icons.cancel_rounded,
-          iconColor: const Color(0xFFDC2626),
-          cardBg: const Color(0xFFFEF2F2),
-          borderColor: const Color(0xFFFECACA),
+          iconColor: const Color(0xFF475569),
+                      cardBg: const Color(0xFFF1F5F9),
+                      borderColor: const Color(0xFFCBD5E1),
         );
 
         if (isWide) {
@@ -888,7 +888,7 @@ class _ResultAnalysisScreenState extends ConsumerState<ResultAnalysisScreen> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
             side: BorderSide(
-              color: isWin ? const Color(0xFFBBF7D0) : const Color(0xFFE2E8F0),
+              color: isWin ? const Color(0xFFBAE6FD) : const Color(0xFFE2E8F0),
               width: isWin ? 1.5 : 1,
             ),
           ),
@@ -925,10 +925,10 @@ class _ResultAnalysisScreenState extends ConsumerState<ResultAnalysisScreen> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
-                            color: isWin ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2),
+                            color: isWin ? const Color(0xFFE0F2FE) : const Color(0xFFF1F5F9),
                             borderRadius: BorderRadius.circular(6),
                             border: Border.all(
-                              color: isWin ? const Color(0xFF86EFAC) : const Color(0xFFFCA5A5),
+                              color: isWin ? const Color(0xFFBAE6FD) : const Color(0xFFCBD5E1),
                             ),
                           ),
                           child: Row(
@@ -937,7 +937,7 @@ class _ResultAnalysisScreenState extends ConsumerState<ResultAnalysisScreen> {
                               Icon(
                                 isWin ? Icons.check_circle_rounded : Icons.info_outline_rounded,
                                 size: 14,
-                                color: isWin ? const Color(0xFF15803D) : const Color(0xFFB91C1C),
+                                color: isWin ? const Color(0xFF0369A1) : const Color(0xFF475569),
                               ),
                               const SizedBox(width: 4),
                               isWin
@@ -946,7 +946,7 @@ class _ResultAnalysisScreenState extends ConsumerState<ResultAnalysisScreen> {
                                       style: const TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.bold,
-                                        color: Color(0xFF15803D),
+                                        color: Color(0xFF0369A1),
                                       ),
                                     )
                                   : Flexible(
@@ -958,7 +958,7 @@ class _ResultAnalysisScreenState extends ConsumerState<ResultAnalysisScreen> {
                                             style: const TextStyle(
                                               fontSize: 11,
                                               fontWeight: FontWeight.bold,
-                                              color: Color(0xFFB91C1C),
+                                              color: Color(0xFF475569),
                                             ),
                                           ),
                                           Flexible(
@@ -971,7 +971,7 @@ class _ResultAnalysisScreenState extends ConsumerState<ResultAnalysisScreen> {
                                               style: const TextStyle(
                                                 fontSize: 11,
                                                 fontWeight: FontWeight.bold,
-                                                color: Color(0xFFB91C1C),
+                                                color: Color(0xFF475569),
                                               ),
                                             ),
                                           ),
@@ -980,7 +980,7 @@ class _ResultAnalysisScreenState extends ConsumerState<ResultAnalysisScreen> {
                                             style: TextStyle(
                                               fontSize: 11,
                                               fontWeight: FontWeight.bold,
-                                              color: Color(0xFFB91C1C),
+                                              color: Color(0xFF475569),
                                             ),
                                           ),
                                         ],
@@ -1071,7 +1071,7 @@ class _ResultAnalysisScreenState extends ConsumerState<ResultAnalysisScreen> {
                       value: (voteShare / 100).clamp(0.0, 1.0),
                       backgroundColor: const Color(0xFFF1F5F9),
                       valueColor: AlwaysStoppedAnimation<Color>(
-                        isWin ? const Color(0xFF16A34A) : const Color(0xFF0284C7),
+                        isWin ? const Color(0xFF0284C7) : const Color(0xFF0284C7),
                       ),
                       minHeight: 6,
                     ),
@@ -1090,7 +1090,7 @@ class _ResultAnalysisScreenState extends ConsumerState<ResultAnalysisScreen> {
                               '${AppTranslations.pick(lang, en: 'Winner', mr: 'विजेता', hi: 'विजेता')}: ',
                               style: TextStyle(
                                 fontSize: 11,
-                                color: isWin ? const Color(0xFF15803D) : const Color(0xFF64748B),
+                                color: isWin ? const Color(0xFF0369A1) : const Color(0xFF64748B),
                                 fontWeight: isWin ? FontWeight.bold : FontWeight.w500,
                               ),
                             ),
@@ -1103,7 +1103,7 @@ class _ResultAnalysisScreenState extends ConsumerState<ResultAnalysisScreen> {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: isWin ? const Color(0xFF15803D) : const Color(0xFF64748B),
+                                  color: isWin ? const Color(0xFF0369A1) : const Color(0xFF64748B),
                                   fontWeight: isWin ? FontWeight.bold : FontWeight.w500,
                                 ),
                               ),
@@ -1205,7 +1205,7 @@ class _ResultAnalysisScreenState extends ConsumerState<ResultAnalysisScreen> {
 
               return DataRow(
                 color: WidgetStateProperty.resolveWith<Color?>((states) {
-                  if (isWin) return const Color(0xFFF0FDF4).withOpacity(0.4);
+                  if (isWin) return const Color(0xFFF0F9FF).withOpacity(0.4);
                   return null;
                 }),
                 cells: [
@@ -1236,7 +1236,7 @@ class _ResultAnalysisScreenState extends ConsumerState<ResultAnalysisScreen> {
                     FontWeight fontWeight = FontWeight.normal;
 
                     if (isCandidateWinner) {
-                      textColor = const Color(0xFF15803D);
+                      textColor = const Color(0xFF0369A1);
                       fontWeight = FontWeight.bold;
                     } else if (isCandidateSelected) {
                       textColor = const Color(0xFF0284C7);
@@ -1248,7 +1248,7 @@ class _ResultAnalysisScreenState extends ConsumerState<ResultAnalysisScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
                           color: isCandidateWinner
-                              ? const Color(0xFFDCFCE7)
+                              ? const Color(0xFFE0F2FE)
                               : (isCandidateSelected ? const Color(0xFFE0F2FE) : Colors.transparent),
                           borderRadius: BorderRadius.circular(4),
                         ),
@@ -1272,7 +1272,7 @@ class _ResultAnalysisScreenState extends ConsumerState<ResultAnalysisScreen> {
                       isName: true,
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
-                        color: booth.isWinner(_selectedCandidate) ? const Color(0xFF15803D) : const Color(0xFF475569),
+                        color: booth.isWinner(_selectedCandidate) ? const Color(0xFF0369A1) : const Color(0xFF475569),
                       ),
                     ),
                   ),
@@ -1411,7 +1411,7 @@ class _ResultAnalysisScreenState extends ConsumerState<ResultAnalysisScreen> {
                                 child: Row(
                                   children: [
                                     if (isWinner)
-                                      const Icon(Icons.stars_rounded, size: 16, color: Color(0xFF16A34A)),
+                                      const Icon(Icons.stars_rounded, size: 16, color: Color(0xFF0284C7)),
                                     if (isWinner) const SizedBox(width: 4),
                                     Flexible(
                                       child: AppTranslatedText(
@@ -1424,7 +1424,7 @@ class _ResultAnalysisScreenState extends ConsumerState<ResultAnalysisScreen> {
                                           fontSize: 13,
                                           fontWeight: isWinner || isSelected ? FontWeight.bold : FontWeight.w500,
                                           color: isWinner
-                                              ? const Color(0xFF15803D)
+                                              ? const Color(0xFF0369A1)
                                               : (isSelected ? const Color(0xFF0284C7) : const Color(0xFF334155)),
                                         ),
                                       ),
@@ -1438,7 +1438,7 @@ class _ResultAnalysisScreenState extends ConsumerState<ResultAnalysisScreen> {
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.bold,
-                                  color: isWinner ? const Color(0xFF15803D) : const Color(0xFF334155),
+                                  color: isWinner ? const Color(0xFF0369A1) : const Color(0xFF334155),
                                 ),
                               ),
                             ],
@@ -1451,7 +1451,7 @@ class _ResultAnalysisScreenState extends ConsumerState<ResultAnalysisScreen> {
                               backgroundColor: const Color(0xFFF1F5F9),
                               valueColor: AlwaysStoppedAnimation<Color>(
                                 isWinner
-                                    ? const Color(0xFF16A34A)
+                                    ? const Color(0xFF0284C7)
                                     : (isSelected ? const Color(0xFF0284C7) : const Color(0xFF94A3B8)),
                               ),
                               minHeight: 6,

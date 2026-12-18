@@ -192,18 +192,18 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen>
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
           decoration: BoxDecoration(
-            color: const Color(0xFFDCFCE7),
+            color: const Color(0xFFE0F2FE),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFBBF7D0)),
+            border: Border.all(color: const Color(0xFFBAE6FD)),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.check_circle_rounded, size: 12, color: Color(0xFF16A34A)),
+              const Icon(Icons.check_circle_rounded, size: 12, color: Color(0xFF0284C7)),
               const SizedBox(width: 4),
               Text(
                 AppTranslations.getStatus('completed', lang),
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
               ),
             ],
           ),
@@ -232,18 +232,18 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen>
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
           decoration: BoxDecoration(
-            color: const Color(0xFFF3F4F6),
+            color: const Color(0xFFF1F5F9),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFE5E7EB)),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.access_time_rounded, size: 12, color: Color(0xFF6B7280)),
+              const Icon(Icons.access_time_rounded, size: 12, color: Color(0xFF64748B)),
               const SizedBox(width: 4),
               Text(
                 AppTranslations.getStatus('planned', lang),
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF374151)),
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
               ),
             ],
           ),
@@ -629,7 +629,7 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen>
                                             ScaffoldMessenger.of(context).showSnackBar(
                                               SnackBar(
                                                 content: Text(AppTranslations.t('work_history.work_added', lang: lang)),
-                                                backgroundColor: const Color(0xFF16A34A),
+                                                backgroundColor: const Color(0xFF0284C7),
                                               ),
                                             );
                                           }
@@ -1355,18 +1355,18 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen>
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: item.status == 'Completed'
-                    ? const Color(0xFFF0FDF4)
+                    ? const Color(0xFFF0F9FF)
                     : item.status == 'InProgress'
-                        ? const Color(0xFFFEFCE8)
+                        ? const Color(0xFFF8FAFC)
                         : Colors.white,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: isSelected
                       ? const Color(0xFF0284C7)
                       : item.status == 'Completed'
-                          ? const Color(0xFFBBF7D0)
+                          ? const Color(0xFFBAE6FD)
                           : item.status == 'InProgress'
-                              ? const Color(0xFFFEF08A)
+                              ? const Color(0xFFCBD5E1)
                               : const Color(0xFFE2E8F0),
                   width: isSelected ? 2 : 1,
                 ),
@@ -1502,7 +1502,7 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen>
                       if (item.amount != null)
                         Text(
                           AppTranslations.formatDigits('₹ ${item.amount!.toStringAsFixed(0)}', lang),
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF16A34A)),
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
                         ),
                     ],
                   ),
@@ -1653,7 +1653,7 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen>
                         item.amount != null
                             ? AppTranslations.formatDigits('₹ ${item.amount!.toStringAsFixed(0)}', lang)
                             : '--',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF16A34A)),
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
                       ),
                     ),
                   ],

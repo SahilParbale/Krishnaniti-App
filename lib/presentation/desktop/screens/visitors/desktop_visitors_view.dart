@@ -1144,7 +1144,7 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView>
                   children: [
                     if (visitor.isInvitation) ...[
                       IconButton(
-                        icon: const Icon(Icons.mark_email_read_outlined, size: 16, color: Color(0xFF7C3AED)),
+                        icon: const Icon(Icons.mark_email_read_outlined, size: 16, color: Color(0xFF0284C7)),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
                         tooltip: AppTranslations.pick(
@@ -1195,22 +1195,22 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView>
     final pLower = purpose.toLowerCase();
     String label = purpose;
     if (pLower == 'complaint') {
-      bg = const Color(0xFFFEE2E2);
-      fg = const Color(0xFFDC2626);
+      bg = const Color(0xFFF1F5F9);
+        fg = const Color(0xFF334155);
       label = lang == 'mr' ? 'तक्रार' : (lang == 'hi' ? 'शिकायत' : 'Complaint');
     } else if (pLower == 'meeting') {
       bg = const Color(0xFFE0F2FE);
       fg = const Color(0xFF0369A1);
       label = lang == 'mr' ? 'भेट / चर्चा' : (lang == 'hi' ? 'बैठक / चर्चा' : 'Meeting');
     } else if (pLower == 'greeting' || pLower == 'invitation') {
-      bg = const Color(0xFFF3E8FF);
-      fg = const Color(0xFF7E22CE);
+      bg = const Color(0xFFE0F2FE);
+      fg = const Color(0xFF0369A1);
       label = pLower == 'invitation'
           ? (lang == 'mr' ? 'निमंत्रण' : (lang == 'hi' ? 'निमंत्रण' : 'Invitation'))
           : (lang == 'mr' ? 'निमंत्रण' : (lang == 'hi' ? 'निमंत्रण' : 'Greeting'));
     } else if (pLower == 'donation' || pLower == 'help') {
-      bg = const Color(0xFFDCFCE7);
-      fg = const Color(0xFF16A34A);
+      bg = const Color(0xFFE0F2FE);
+      fg = const Color(0xFF0284C7);
       label = pLower == 'donation'
           ? (lang == 'mr' ? 'देणगी' : (lang == 'hi' ? 'दान' : 'Donation'))
           : (lang == 'mr' ? 'मदत' : (lang == 'hi' ? 'सहायता' : 'Help'));
@@ -1256,7 +1256,7 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView>
                   children: [
                     if (v.isInvitation) ...[
                       IconButton(
-                        icon: const Icon(Icons.mark_email_read_outlined, size: 16, color: Color(0xFF7C3AED)),
+                        icon: const Icon(Icons.mark_email_read_outlined, size: 16, color: Color(0xFF0284C7)),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
                         tooltip: AppTranslations.pick(

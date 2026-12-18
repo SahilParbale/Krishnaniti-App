@@ -277,7 +277,7 @@ class TeamReportGenerator {
                       hi: 'पार्टी कार्यकर्ता',
                     ),
                     PdfTranslationHelper.formatNumber(partyCount, activeLang),
-                    highlightColor: PdfColors.indigo700,
+                    highlightColor: PdfColors.blue800,
                   ),
                   _buildSummaryItem(
                     AppTranslations.pick(
@@ -287,7 +287,7 @@ class TeamReportGenerator {
                       hi: 'सहकारी / शासकीय',
                     ),
                     PdfTranslationHelper.formatNumber(coopCount, activeLang),
-                    highlightColor: PdfColors.teal700,
+                    highlightColor: PdfColors.lightBlue700,
                   ),
                 ],
               ),

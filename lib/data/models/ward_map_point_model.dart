@@ -30,15 +30,15 @@ class WardMapPointModel {
   Color get color {
     switch (category.toLowerCase()) {
       case 'booth':
-        return const Color(0xFF2563EB); // Blue
+        return const Color(0xFF1D4ED8);
       case 'civilworks':
-        return const Color(0xFFEA580C); // Orange
+        return const Color(0xFF0369A1);
       case 'amenity':
-        return const Color(0xFF16A34A); // Green
+        return const Color(0xFF0284C7);
       case 'problemspot':
-        return const Color(0xFFDC2626); // Red
+        return const Color(0xFF334155);
       case 'office':
-        return const Color(0xFF7C3AED); // Purple
+        return const Color(0xFF075985);
       default:
         return const Color(0xFF0284C7); // Sky Blue
     }

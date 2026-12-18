@@ -200,7 +200,7 @@ class DuplicateVotersReportGenerator {
                     _buildSummaryItem(
                       AppTranslations.pick(activeLang, en: 'Total Affected', mr: 'एकूण प्रभावित', hi: 'कुल प्रभावित'),
                       PdfTranslationHelper.formatNumber(totalAffectedVoters, activeLang),
-                      highlightColor: PdfColors.red700,
+                      highlightColor: PdfColors.blueGrey700,
                     ),
                     _buildSummaryItem(
                       AppTranslations.pick(activeLang, en: 'Est. Extra Records', mr: 'अंदाजे अतिरिक्त नोंदी', hi: 'अनुमानित अतिरिक्त रिकॉर्ड'),
@@ -244,7 +244,7 @@ class DuplicateVotersReportGenerator {
                                 ),
                               ),
                               pw.SizedBox(width: 8),
-                              pw.Text(g.extraText, style: const pw.TextStyle(fontSize: 8, color: PdfColors.red700)),
+                              pw.Text(g.extraText, style: const pw.TextStyle(fontSize: 8, color: PdfColors.blueGrey700)),
                             ],
                           ),
                         ),
@@ -306,7 +306,7 @@ class DuplicateVotersReportGenerator {
         </div>
         <div class="kpi-grid">
           <div class="kpi-card"><div class="kpi-label">${WebReportTheme.escapeHtml(AppTranslations.pick(activeLang, en: 'Duplicate Groups', mr: 'दुबार गट', hi: 'डुप्लिकेट समूह'))}</div><div class="kpi-val">${WebReportTheme.escapeHtml(PdfTranslationHelper.formatNumber(duplicateGroups.length, activeLang))}</div></div>
-          <div class="kpi-card"><div class="kpi-label">${WebReportTheme.escapeHtml(AppTranslations.pick(activeLang, en: 'Total Affected', mr: 'एकूण प्रभावित', hi: 'कुल प्रभावित'))}</div><div class="kpi-val" style="color:#B91C1C">${WebReportTheme.escapeHtml(PdfTranslationHelper.formatNumber(totalAffectedVoters, activeLang))}</div></div>
+          <div class="kpi-card"><div class="kpi-label">${WebReportTheme.escapeHtml(AppTranslations.pick(activeLang, en: 'Total Affected', mr: 'एकूण प्रभावित', hi: 'कुल प्रभावित'))}</div><div class="kpi-val" style="color:#334155">${WebReportTheme.escapeHtml(PdfTranslationHelper.formatNumber(totalAffectedVoters, activeLang))}</div></div>
           <div class="kpi-card"><div class="kpi-label">${WebReportTheme.escapeHtml(AppTranslations.pick(activeLang, en: 'Est. Extra Records', mr: 'अंदाजे अतिरिक्त नोंदी', hi: 'अनुमानित अतिरिक्त रिकॉर्ड'))}</div><div class="kpi-val" style="color:#0369A1">${WebReportTheme.escapeHtml(PdfTranslationHelper.formatNumber(estExtraRecords, activeLang))}</div></div>
         </div>
       ''');
@@ -324,7 +324,7 @@ class DuplicateVotersReportGenerator {
             <div class="card" style="padding:0;overflow:hidden;margin-bottom:12px;">
               <div style="background:#F0F9FF;padding:6px 10px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #BAE6FD;">
                 <strong style="color:#0C4A6E;font-size:10px;">${WebReportTheme.escapeHtml(g.title)}</strong>
-                <span style="color:#B91C1C;font-size:8.5px;font-weight:700;">${WebReportTheme.escapeHtml(g.extraText)}</span>
+                <span style="color:#334155;font-size:8.5px;font-weight:700;">${WebReportTheme.escapeHtml(g.extraText)}</span>
               </div>
               <table style="margin-top:0;"><thead><tr>$th</tr></thead><tbody>$trs</tbody></table>
             </div>

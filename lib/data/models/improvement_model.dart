@@ -106,45 +106,45 @@ class ImprovementModel {
   Color get statusColor {
     switch (status.toLowerCase()) {
       case 'complete':
-        return const Color(0xFF16A34A);
+        return const Color(0xFF0369A1);
       case 'in progress':
       case 'inprogress':
         return const Color(0xFF0284C7);
       case 'planned':
-        return const Color(0xFF7E22CE);
+        return const Color(0xFF334155);
       case 'pending':
       default:
-        return const Color(0xFFEA580C);
+        return const Color(0xFF475569);
     }
   }
 
   Color get statusBgColor {
     switch (status.toLowerCase()) {
       case 'complete':
-        return const Color(0xFFF0FDF4);
+        return const Color(0xFFE0F2FE);
       case 'in progress':
       case 'inprogress':
-        return const Color(0xFFEFF6FF);
+        return const Color(0xFFF0F9FF);
       case 'planned':
-        return const Color(0xFFFAF5FF);
+        return const Color(0xFFF1F5F9);
       case 'pending':
       default:
-        return const Color(0xFFFFF7ED);
+        return const Color(0xFFF8FAFC);
     }
   }
 
   Color get statusBorderColor {
     switch (status.toLowerCase()) {
       case 'complete':
-        return const Color(0xFFBBF7D0);
+        return const Color(0xFFBAE6FD);
       case 'in progress':
       case 'inprogress':
-        return const Color(0xFFBFDBFE);
+        return const Color(0xFFBAE6FD);
       case 'planned':
-        return const Color(0xFFE9D5FF);
+        return const Color(0xFFCBD5E1);
       case 'pending':
       default:
-        return const Color(0xFFFED7AA);
+        return const Color(0xFFE2E8F0);
     }
   }
 

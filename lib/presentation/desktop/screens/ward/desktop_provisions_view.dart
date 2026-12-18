@@ -189,7 +189,7 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView>
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(AppTranslations.t('ward_provision.success_add', lang: lang)),
-                                    backgroundColor: const Color(0xFF16A34A),
+                                    backgroundColor: const Color(0xFF0284C7),
                                   ),
                                 );
                               }
@@ -515,7 +515,7 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView>
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(AppTranslations.t('ward_provision.success_update', lang: lang)),
-                                    backgroundColor: const Color(0xFF16A34A),
+                                    backgroundColor: const Color(0xFF0284C7),
                                   ),
                                 );
                               }
@@ -1223,9 +1223,9 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView>
     IconData icon;
 
     if (status == 'Approved') {
-      bg = const Color(0xFFF0FDF4);
-      text = const Color(0xFF15803D);
-      border = const Color(0xFFBBF7D0);
+      bg = const Color(0xFFF0F9FF);
+      text = const Color(0xFF0369A1);
+      border = const Color(0xFFBAE6FD);
       icon = Icons.check_circle_outline;
     } else if (status == 'Partially Approved') {
       bg = const Color(0xFFF0F9FF);
@@ -1233,14 +1233,14 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView>
       border = const Color(0xFFBAE6FD);
       icon = Icons.check_circle_outline;
     } else if (status == 'Rejected') {
-      bg = const Color(0xFFFEF2F2);
-      text = const Color(0xFFB91C1C);
-      border = const Color(0xFFFECACA);
+      bg = const Color(0xFFF1F5F9);
+        text = const Color(0xFF475569);
+        border = const Color(0xFFCBD5E1);
       icon = Icons.cancel_outlined;
     } else {
-      bg = const Color(0xFFFEFCE8);
-      text = const Color(0xFFA16207);
-      border = const Color(0xFFFEF08A);
+      bg = const Color(0xFFF8FAFC);
+      text = const Color(0xFF334155);
+      border = const Color(0xFFCBD5E1);
       icon = Icons.access_time;
     }
 

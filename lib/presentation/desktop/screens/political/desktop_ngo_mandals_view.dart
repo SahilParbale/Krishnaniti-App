@@ -92,7 +92,7 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
             hi: 'मोबाइल नंबर कॉपी किया गया!',
           ),
         ),
-        backgroundColor: const Color(0xFF16A34A),
+        backgroundColor: const Color(0xFF0284C7),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -182,26 +182,26 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
         );
       case 'sports_cricket':
         return const _OrgTheme(
-          headerBg: Color(0xFFECFDF5),
-          border: Color(0xFFD1FAE5),
-          iconBg: Color(0xFFD1FAE5),
-          iconColor: Color(0xFF059669),
+          headerBg: Color(0xFFF0F9FF),
+          border: Color(0xFFE0F2FE),
+          iconBg: Color(0xFFE0F2FE),
+          iconColor: Color(0xFF0284C7),
           icon: Icons.sports_cricket_outlined,
         );
       case 'ganpati_mandal':
         return const _OrgTheme(
-          headerBg: Color(0xFFFFFBEB),
-          border: Color(0xFFFEF3C7),
-          iconBg: Color(0xFFFEF3C7),
-          iconColor: Color(0xFFD97706),
+          headerBg: Color(0xFFF8FAFC),
+          border: Color(0xFFF1F5F9),
+          iconBg: Color(0xFFF1F5F9),
+          iconColor: Color(0xFF475569),
           icon: Icons.auto_awesome_outlined,
         );
       case 'navratri_mandal':
         return const _OrgTheme(
-          headerBg: Color(0xFFFFF1F2),
-          border: Color(0xFFFFE4E6),
-          iconBg: Color(0xFFFFE4E6),
-          iconColor: Color(0xFFE11D48),
+          headerBg: Color(0xFFF0F9FF),
+          border: Color(0xFFE0F2FE),
+          iconBg: Color(0xFFE0F2FE),
+          iconColor: Color(0xFF0369A1),
           icon: Icons.outlined_flag_rounded,
         );
       default:
@@ -371,7 +371,7 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
                                     hi: 'विवरण सफलतापूर्वक अपडेट किया गया!',
                                   ),
                           ),
-                          backgroundColor: const Color(0xFF16A34A),
+                          backgroundColor: const Color(0xFF0284C7),
                         ),
                       );
                     } catch (e) {
@@ -1243,19 +1243,19 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
         label: AppTranslations.pick(lang, en: 'Cricket / Sports', mr: 'क्रीडा व क्रिकेट क्लब', hi: 'खेल / क्रिकेट क्लब'),
         value: AppTranslations.formatDigits(sports, lang),
         icon: Icons.sports_cricket_outlined,
-        iconBg: const Color(0xFFECFDF5),
-        iconColor: const Color(0xFF059669),
-        labelColor: const Color(0xFF34D399),
-        valueColor: const Color(0xFF065F46),
+        iconBg: const Color(0xFFF0F9FF),
+        iconColor: const Color(0xFF0284C7),
+        labelColor: const Color(0xFF38BDF8),
+        valueColor: const Color(0xFF0369A1),
       ),
       _StatCardData(
         label: AppTranslations.pick(lang, en: 'Festival Mandals', mr: 'उत्सव मंडळे', hi: 'उत्सव मंडल'),
         value: AppTranslations.formatDigits(mandals, lang),
         icon: Icons.auto_awesome_outlined,
-        iconBg: const Color(0xFFFFFBEB),
-        iconColor: const Color(0xFFD97706),
-        labelColor: const Color(0xFFFBBF24),
-        valueColor: const Color(0xFF92400E),
+        iconBg: const Color(0xFFF8FAFC),
+        iconColor: const Color(0xFF475569),
+        labelColor: const Color(0xFF38BDF8),
+        valueColor: const Color(0xFF334155),
       ),
     ];
 
@@ -1718,7 +1718,7 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
                                                     child: Icon(
                                                       isCopied ? Icons.check_rounded : Icons.copy_rounded,
                                                       size: 13,
-                                                      color: isCopied ? const Color(0xFF10B981) : const Color(0xFF94A3B8),
+                                                      color: isCopied ? const Color(0xFF0284C7) : const Color(0xFF94A3B8),
                                                     ),
                                                   ),
                                                 ),
@@ -1836,10 +1836,10 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                   decoration: BoxDecoration(
-                                    color: isActive ? const Color(0xFFECFDF5) : const Color(0xFFF1F5F9),
+                                    color: isActive ? const Color(0xFFF0F9FF) : const Color(0xFFF1F5F9),
                                     borderRadius: BorderRadius.circular(999),
                                     border: Border.all(
-                                      color: isActive ? const Color(0xFFD1FAE5) : const Color(0xFFE2E8F0),
+                                      color: isActive ? const Color(0xFFE0F2FE) : const Color(0xFFE2E8F0),
                                     ),
                                   ),
                                   child: Text(
@@ -1849,7 +1849,7 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
                                     style: TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.bold,
-                                      color: isActive ? const Color(0xFF047857) : const Color(0xFF475569),
+                                      color: isActive ? const Color(0xFF0369A1) : const Color(0xFF475569),
                                     ),
                                   ),
                                 ),
@@ -1864,16 +1864,16 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
                               width: double.infinity,
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF5F3FF).withValues(alpha: 0.65),
+                                color: const Color(0xFFF0F9FF).withValues(alpha: 0.65),
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFFEDE9FE)),
+                                border: Border.all(color: const Color(0xFFE0F2FE)),
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Row(
                                     children: [
-                                      const Icon(Icons.workspace_premium_outlined, size: 14, color: Color(0xFF6D28D9)),
+                                      const Icon(Icons.workspace_premium_outlined, size: 14, color: Color(0xFF0369A1)),
                                       const SizedBox(width: 5),
                                       Expanded(
                                         child: Text(
@@ -1887,7 +1887,7 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
                                             fontSize: 9.5,
                                             fontWeight: FontWeight.w800,
                                             letterSpacing: 0.5,
-                                            color: Color(0xFF6D28D9),
+                                            color: Color(0xFF0369A1),
                                           ),
                                         ),
                                       ),
@@ -1900,7 +1900,7 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
                                     style: const TextStyle(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w500,
-                                      color: Color(0xFF4C1D95),
+                                      color: Color(0xFF075985),
                                       height: 1.4,
                                     ),
                                   ),

@@ -696,7 +696,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
                                               hi: 'नया कार्यक्रम सफलतापूर्वक बनाया गया!',
                                             ),
                                           ),
-                                          backgroundColor: const Color(0xFF16A34A),
+                                          backgroundColor: const Color(0xFF0284C7),
                                         ),
                                       );
                                     }
@@ -1277,7 +1277,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
                             style: TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.bold,
-                              color: event.isCompleted ? const Color(0xFF15803D) : const Color(0xFFB45309),
+                              color: event.isCompleted ? const Color(0xFF0369A1) : const Color(0xFF334155),
                             ),
                           ),
                         ],
@@ -1350,7 +1350,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFDCFCE7),
+                    color: const Color(0xFFE0F2FE),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
@@ -1360,7 +1360,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
                     style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF15803D),
+                      color: Color(0xFF0369A1),
                     ),
                   ),
                 ),
@@ -1387,7 +1387,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
                           style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
                         ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF16A34A),
+                          backgroundColor: const Color(0xFF0284C7),
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
                           minimumSize: const Size(0, 36),
@@ -1577,14 +1577,14 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
                 DataCell(
                   Text(
                     '${AppTranslations.formatDigits(event.goingCount, lang)} / ${AppTranslations.formatDigits(event.totalRsvps, lang)}',
-                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
+                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
                   ),
                 ),
                 DataCell(
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: event.isCompleted ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
+                      color: event.isCompleted ? const Color(0xFFE0F2FE) : const Color(0xFFF1F5F9),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
@@ -1599,7 +1599,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.bold,
-                        color: event.isCompleted ? const Color(0xFF15803D) : const Color(0xFFB45309),
+                        color: event.isCompleted ? const Color(0xFF0369A1) : const Color(0xFF334155),
                       ),
                     ),
                   ),

@@ -79,7 +79,7 @@ class _SchemeDetailScreenState extends ConsumerState<SchemeDetailScreen> {
                   hi: 'आवेदन सफलतापूर्वक दर्ज किया गया!',
                 ),
               ),
-              backgroundColor: const Color(0xFF16A34A),
+              backgroundColor: const Color(0xFF0284C7),
             ),
           );
           if (widget.onSchemeUpdated != null) widget.onSchemeUpdated!();
@@ -288,7 +288,7 @@ class _SchemeDetailScreenState extends ConsumerState<SchemeDetailScreen> {
                                       ScaffoldMessenger.of(context).showSnackBar(
                                         SnackBar(
                                           content: Text(AppTranslations.pick(lang, en: 'Scheme updated successfully!', mr: 'योजना माहिती अद्यतनित केली!', hi: 'योजना विवरण सफलतापूर्वक अपडेट किया गया!')),
-                                          backgroundColor: const Color(0xFF16A34A),
+                                          backgroundColor: const Color(0xFF0284C7),
                                         ),
                                       );
                                       if (widget.onSchemeUpdated != null) widget.onSchemeUpdated!();
@@ -510,9 +510,9 @@ class _SchemeDetailScreenState extends ConsumerState<SchemeDetailScreen> {
               // Benefits & Entitlements Box
               _DetailSectionCard(
                 icon: Icons.stars_rounded,
-                iconColor: const Color(0xFF16A34A),
-                borderColor: const Color(0xFFBBF7D0),
-                bgColor: const Color(0xFFF0FDF4),
+                iconColor: const Color(0xFF0284C7),
+                borderColor: const Color(0xFFBAE6FD),
+                bgColor: const Color(0xFFF0F9FF),
                 title: AppTranslations.pick(lang, en: 'Financial Benefits & Entitlements', mr: 'योजनेचे लाभ व अनुदान', hi: 'वित्तीय लाभ और पात्रता'),
                 content: _scheme.localizedBenefitsFor(lang),
               ),
@@ -534,9 +534,9 @@ class _SchemeDetailScreenState extends ConsumerState<SchemeDetailScreen> {
               // Documents Required Box
               _DetailSectionCard(
                 icon: Icons.checklist_rounded,
-                iconColor: const Color(0xFFD97706),
-                borderColor: const Color(0xFFFDE68A),
-                bgColor: const Color(0xFFFFFBEB),
+                iconColor: const Color(0xFF475569),
+                borderColor: const Color(0xFFCBD5E1),
+                bgColor: const Color(0xFFF8FAFC),
                 title: AppTranslations.pick(lang, en: 'Required Documents Checklist', mr: 'आवश्यक कागदपत्रे', hi: 'आवश्यक दस्तावेज़ सूची'),
                 content: _scheme.localizedDocumentsFor(lang),
               ),
@@ -1124,13 +1124,13 @@ class _SchemeApplicationSheetState extends ConsumerState<SchemeApplicationSheet>
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF0FDF4),
+                      color: const Color(0xFFF0F9FF),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFBBF7D0)),
+                      border: Border.all(color: const Color(0xFFBAE6FD)),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.check_circle_outline_rounded, size: 17, color: Color(0xFF16A34A)),
+                        const Icon(Icons.check_circle_outline_rounded, size: 17, color: Color(0xFF0284C7)),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -1140,7 +1140,7 @@ class _SchemeApplicationSheetState extends ConsumerState<SchemeApplicationSheet>
                               mr: 'मतदार क्रमांक जोडला: $_selectedVoterId',
                               hi: 'मतदाता आईडी से लिंक: $_selectedVoterId',
                             ),
-                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF15803D)),
+                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF0369A1)),
                           ),
                         ),
                         TextButton(
@@ -1153,7 +1153,7 @@ class _SchemeApplicationSheetState extends ConsumerState<SchemeApplicationSheet>
                             });
                           },
                           style: TextButton.styleFrom(
-                            foregroundColor: const Color(0xFF15803D),
+                            foregroundColor: const Color(0xFF0369A1),
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                             minimumSize: Size.zero,
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,

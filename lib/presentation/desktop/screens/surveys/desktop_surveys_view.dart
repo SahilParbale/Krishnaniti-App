@@ -282,7 +282,7 @@ class _DesktopSurveysViewState extends ConsumerState<DesktopSurveysView>
                                             hi: 'सर्वेक्षण अपडेट किया गया!',
                                           ),
                                   ),
-                                  backgroundColor: const Color(0xFF16A34A),
+                                  backgroundColor: const Color(0xFF0284C7),
                                   behavior: SnackBarBehavior.floating,
                                 ),
                               );
@@ -864,8 +864,8 @@ class _DesktopSurveysViewState extends ConsumerState<DesktopSurveysView>
             ),
             AppTranslations.formatDigits(activeCount, lang),
             Icons.check_circle_outline_rounded,
-            const Color(0xFF16A34A),
-            const Color(0xFFF0FDF4),
+            const Color(0xFF0284C7),
+            const Color(0xFFF0F9FF),
           ),
         ),
         const SizedBox(width: 16),
@@ -1133,12 +1133,12 @@ class _DesktopSurveysViewState extends ConsumerState<DesktopSurveysView>
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: isActive ? const Color(0xFFDCFCE7) : const Color(0xFFF1F5F9),
+                      color: isActive ? const Color(0xFFE0F2FE) : const Color(0xFFF1F5F9),
                       borderRadius: BorderRadius.circular(100),
                     ),
                     child: Text(
                       AppTranslations.getStatus(item.status, lang),
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isActive ? const Color(0xFF15803D) : const Color(0xFF64748B)),
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isActive ? const Color(0xFF0369A1) : const Color(0xFF64748B)),
                     ),
                   ),
                 ),
@@ -1187,7 +1187,7 @@ class _DesktopSurveysViewState extends ConsumerState<DesktopSurveysView>
                           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
                         ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF16A34A),
+                          backgroundColor: const Color(0xFF0284C7),
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                           elevation: 0,

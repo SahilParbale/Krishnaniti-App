@@ -459,16 +459,16 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
                         Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF0FDF4),
+                            color: const Color(0xFFF0F9FF),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFBBF7D0)),
+                            border: Border.all(color: const Color(0xFFBAE6FD)),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(
                                 children: [
-                                  const Icon(Icons.check_circle_rounded, color: Color(0xFF16A34A), size: 16),
+                                  const Icon(Icons.check_circle_rounded, color: Color(0xFF0284C7), size: 16),
                                   const SizedBox(width: 6),
                                   Text(
                                     AppTranslations.pick(
@@ -478,7 +478,7 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
                                       hi: 'मीटिंग लिंक बन गई',
                                     ),
                                     style: const TextStyle(
-                                      color: Color(0xFF15803D),
+                                      color: Color(0xFF0369A1),
                                       fontWeight: FontWeight.bold,
                                       fontSize: 12,
                                       letterSpacing: 0.5,
@@ -492,7 +492,7 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
                                 decoration: BoxDecoration(
                                   color: Colors.white,
                                   borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: const Color(0xFFDCFCE7)),
+                                  border: Border.all(color: const Color(0xFFE0F2FE)),
                                 ),
                                 child: Row(
                                   children: [
@@ -510,7 +510,7 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
                                       icon: Icon(
                                         isCopied ? Icons.check_rounded : Icons.copy_rounded,
                                         size: 18,
-                                        color: isCopied ? const Color(0xFF16A34A) : const Color(0xFF64748B),
+                                        color: isCopied ? const Color(0xFF0284C7) : const Color(0xFF64748B),
                                       ),
                                       tooltip: AppTranslations.pick(
                                         lang,
@@ -1241,7 +1241,7 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
                                           hi: '$countStr नागरिकों को मीटिंग का निमंत्रण भेजा गया!',
                                         ),
                                       ),
-                                      backgroundColor: const Color(0xFF16A34A),
+                                      backgroundColor: const Color(0xFF0284C7),
                                     ),
                                   );
                                 }
@@ -1263,7 +1263,7 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                         ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF25D366),
+                          backgroundColor: const Color(0xFF0284C7),
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                           elevation: 0,
@@ -1286,7 +1286,7 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
   Color _getStatusBg(String status) {
     switch (status.toLowerCase()) {
       case 'active':
-        return const Color(0xFFDCFCE7);
+        return const Color(0xFFE0F2FE);
       case 'ended':
         return const Color(0xFFF1F5F9);
       case 'scheduled':
@@ -1298,7 +1298,7 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
   Color _getStatusTextColor(String status) {
     switch (status.toLowerCase()) {
       case 'active':
-        return const Color(0xFF15803D);
+        return const Color(0xFF0369A1);
       case 'ended':
         return const Color(0xFF475569);
       case 'scheduled':
@@ -1822,7 +1822,7 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
                         child: Icon(
                           _copiedMeetingId == meeting.id ? Icons.check_rounded : Icons.copy_rounded,
                           size: 15,
-                          color: _copiedMeetingId == meeting.id ? const Color(0xFF16A34A) : const Color(0xFF94A3B8),
+                          color: _copiedMeetingId == meeting.id ? const Color(0xFF0284C7) : const Color(0xFF94A3B8),
                         ),
                       ),
                     ),
@@ -1861,7 +1861,7 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
                     child: ElevatedButton.icon(
                       onPressed: () => _showInviteVoterModal(meeting),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF25D366),
+                        backgroundColor: const Color(0xFF0284C7),
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 10),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -2164,7 +2164,7 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
                                 icon: Icon(
                                   _copiedMeetingId == meeting.id ? Icons.check_rounded : Icons.copy_rounded,
                                   size: 14,
-                                  color: _copiedMeetingId == meeting.id ? const Color(0xFF16A34A) : const Color(0xFF64748B),
+                                  color: _copiedMeetingId == meeting.id ? const Color(0xFF0284C7) : const Color(0xFF64748B),
                                 ),
                                 tooltip: AppTranslations.pick(
                                   lang,
@@ -2187,7 +2187,7 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
                                 onPressed: () => _joinMeeting(meeting.meetLink),
                               ),
                               IconButton(
-                                icon: const Icon(Icons.send_rounded, size: 16, color: Color(0xFF25D366)),
+                                icon: const Icon(Icons.send_rounded, size: 16, color: Color(0xFF0284C7)),
                                 tooltip: AppTranslations.pick(
                                   lang,
                                   en: 'Invite Voters',

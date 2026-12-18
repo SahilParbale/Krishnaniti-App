@@ -255,7 +255,7 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
                                       hi: 'सरकारी कार्यालय सफलतापूर्वक जोड़ा गया!',
                                     ),
                                   ),
-                                  backgroundColor: const Color(0xFF16A34A),
+                                  backgroundColor: const Color(0xFF0284C7),
                                   behavior: SnackBarBehavior.floating,
                                 ),
                               );
@@ -819,7 +819,7 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
                                             hi: 'कर्मचारी सफलतापूर्वक जोड़ा गया!',
                                           ),
                                   ),
-                                  backgroundColor: const Color(0xFF16A34A),
+                                  backgroundColor: const Color(0xFF0284C7),
                                   behavior: SnackBarBehavior.floating,
                                 ),
                               );
@@ -1352,7 +1352,7 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
             final catStyle = TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.bold,
-              color: item.isEmergency ? const Color(0xFFB91C1C) : const Color(0xFF0369A1),
+              color: const Color(0xFF0369A1),
             );
             final isDefaultOfficer =
                 item.officerName.trim().toLowerCase() == 'officer in-charge';
@@ -1376,9 +1376,9 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
-                            color: item.isEmergency ? const Color(0xFFFEF2F2) : const Color(0xFFF0F9FF),
+                            color: item.isEmergency ? const Color(0xFFE0F2FE) : const Color(0xFFF0F9FF),
                             borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: item.isEmergency ? const Color(0xFFFECACA) : const Color(0xFFBAE6FD)),
+                            border: Border.all(color: const Color(0xFFBAE6FD)),
                           ),
                           child: knownCat != null
                               ? Text(knownCat, maxLines: 1, overflow: TextOverflow.ellipsis, style: catStyle)
@@ -1479,17 +1479,17 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF0FDF4),
+                              color: const Color(0xFFF0F9FF),
                               borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: const Color(0xFFBBF7D0)),
+                              border: Border.all(color: const Color(0xFFBAE6FD)),
                             ),
                             child: Row(
                               children: [
-                                const Icon(Icons.phone, size: 13, color: Color(0xFF16A34A)),
+                                const Icon(Icons.phone, size: 13, color: Color(0xFF0284C7)),
                                 const SizedBox(width: 6),
                                 Text(
                                   AppTranslations.formatDigits(item.contactNumber, lang),
-                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
+                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
                                 ),
                               ],
                             ),

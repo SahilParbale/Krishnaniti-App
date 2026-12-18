@@ -484,7 +484,7 @@ class DiaryReportGenerator {
                           fontSize: 9.5,
                           fontWeight: pw.FontWeight.bold,
                           color: task.priority.toLowerCase() == 'urgent' || task.priority.toLowerCase() == 'high'
-                              ? PdfColors.red800
+                              ? PdfColors.blueGrey700
                               : WebReportTheme.slate800,
                         ),
                       ),

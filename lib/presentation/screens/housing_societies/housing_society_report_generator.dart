@@ -79,7 +79,7 @@ class HousingSocietyReportGenerator {
       ReportKpiItem(
         label: AppTranslations.pick(activeLang, en: 'Favourable', mr: 'अनुकूल मतदार', hi: 'अनुकूल मतदाता'),
         value: PdfTranslationHelper.formatNumber(totalFavourable, activeLang),
-        accentHex: '#15803D',
+        accentHex: '#0369A1',
       ),
       ReportKpiItem(
         label: AppTranslations.pick(activeLang, en: 'Support Rating', mr: 'समर्थन टक्केवारी', hi: 'समर्थन प्रतिशत'),
@@ -175,7 +175,7 @@ class HousingSocietyReportGenerator {
                   children: [
                     _buildSummaryItem(kpiItems[0].label, kpiItems[0].value),
                     _buildSummaryItem(kpiItems[1].label, kpiItems[1].value, highlightColor: WebReportTheme.brand700),
-                    _buildSummaryItem(kpiItems[2].label, kpiItems[2].value, highlightColor: PdfColors.green700),
+                    _buildSummaryItem(kpiItems[2].label, kpiItems[2].value, highlightColor: PdfColors.lightBlue700),
                     _buildSummaryItem(kpiItems[3].label, kpiItems[3].value, highlightColor: WebReportTheme.brand600),
                   ],
                 ),

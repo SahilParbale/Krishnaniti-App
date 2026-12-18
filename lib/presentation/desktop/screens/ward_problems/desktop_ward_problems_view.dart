@@ -256,7 +256,7 @@ class _DesktopWardProblemsViewState extends ConsumerState<DesktopWardProblemsVie
           children: [
             Row(
               children: [
-                const Icon(Icons.warning_amber_rounded, size: 26, color: Color(0xFFD97706)),
+                const Icon(Icons.warning_amber_rounded, size: 26, color: Color(0xFF475569)),
                 const SizedBox(width: 10),
                 Text(
                   AppTranslations.getNavTitle('ward_problems', lang),
@@ -638,15 +638,15 @@ class _DesktopWardProblemsViewState extends ConsumerState<DesktopWardProblemsVie
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFFF7ED), // orange-50
+                      color: const Color(0xFFF8FAFC), // orange-50
                       borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: const Color(0xFFFED7AA)), // orange-200
+                      border: Border.all(color: const Color(0xFFCBD5E1)), // orange-200
                     ),
                     child: Text(
                       AppTranslations.getComplaintType(problem.category, lang),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFFC2410C)),
+                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF0369A1)),
                     ),
                   ),
                 ),
@@ -747,17 +747,17 @@ class _DesktopWardProblemsViewState extends ConsumerState<DesktopWardProblemsVie
     Color fg = const Color(0xFF475569);
     final lower = status.toLowerCase();
     if (lower == 'pending') {
-      bg = const Color(0xFFFEE2E2);
-      fg = const Color(0xFFDC2626);
+      bg = const Color(0xFFF1F5F9);
+        fg = const Color(0xFF334155);
     } else if (lower == 'assigned') {
-      bg = const Color(0xFFE0E7FF);
-      fg = const Color(0xFF4338CA);
+      bg = const Color(0xFFE0F2FE);
+      fg = const Color(0xFF0369A1);
     } else if (lower == 'inprogress') {
-      bg = const Color(0xFFFEF3C7);
-      fg = const Color(0xFFD97706);
+      bg = const Color(0xFFF1F5F9);
+      fg = const Color(0xFF475569);
     } else if (lower == 'resolved') {
-      bg = const Color(0xFFDCFCE7);
-      fg = const Color(0xFF16A34A);
+      bg = const Color(0xFFE0F2FE);
+      fg = const Color(0xFF0284C7);
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),

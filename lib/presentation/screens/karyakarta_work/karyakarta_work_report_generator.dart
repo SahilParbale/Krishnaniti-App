@@ -107,7 +107,7 @@ class KaryakartaWorkReportGenerator {
       ReportKpiItem(
         label: AppTranslations.pick(activeLang, en: 'Pending', mr: 'प्रलंबित', hi: 'लंबित'),
         value: PdfTranslationHelper.formatNumber(pendingLoad, activeLang),
-        accentHex: '#92400E',
+        accentHex: '#334155',
       ),
       ReportKpiItem(
         label: AppTranslations.pick(activeLang, en: 'In Progress', mr: 'काम चालू', hi: 'प्रगति पर'),
@@ -117,7 +117,7 @@ class KaryakartaWorkReportGenerator {
       ReportKpiItem(
         label: AppTranslations.pick(activeLang, en: 'Completed', mr: 'पूर्ण', hi: 'पूर्ण'),
         value: PdfTranslationHelper.formatNumber(completedLoad, activeLang),
-        accentHex: '#15803D',
+        accentHex: '#0369A1',
       ),
     ];
 
@@ -213,9 +213,9 @@ class KaryakartaWorkReportGenerator {
                 child: pw.Row(
                   children: [
                     _buildSummaryItem(kpiItems[0].label, kpiItems[0].value),
-                    _buildSummaryItem(kpiItems[1].label, kpiItems[1].value, highlightColor: PdfColors.amber800),
+                    _buildSummaryItem(kpiItems[1].label, kpiItems[1].value, highlightColor: PdfColors.blueGrey700),
                     _buildSummaryItem(kpiItems[2].label, kpiItems[2].value, highlightColor: WebReportTheme.brand700),
-                    _buildSummaryItem(kpiItems[3].label, kpiItems[3].value, highlightColor: PdfColors.green700),
+                    _buildSummaryItem(kpiItems[3].label, kpiItems[3].value, highlightColor: PdfColors.lightBlue700),
                   ],
                 ),
               ),

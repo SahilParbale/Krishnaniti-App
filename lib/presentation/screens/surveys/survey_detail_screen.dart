@@ -211,10 +211,10 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: widget.survey.isActive ? const Color(0xFFDCFCE7) : const Color(0xFFF1F5F9),
+                  color: widget.survey.isActive ? const Color(0xFFE0F2FE) : const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(6),
                   border: Border.all(
-                    color: widget.survey.isActive ? const Color(0xFF86EFAC) : const Color(0xFFCBD5E1),
+                    color: widget.survey.isActive ? const Color(0xFFBAE6FD) : const Color(0xFFCBD5E1),
                   ),
                 ),
                 child: Row(
@@ -223,7 +223,7 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                     Icon(
                       widget.survey.isActive ? Icons.check_circle_rounded : Icons.lock_clock_rounded,
                       size: 13,
-                      color: widget.survey.isActive ? const Color(0xFF15803D) : const Color(0xFF475569),
+                      color: widget.survey.isActive ? const Color(0xFF0369A1) : const Color(0xFF475569),
                     ),
                     const SizedBox(width: 4),
                     Text(
@@ -238,7 +238,7 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
-                        color: widget.survey.isActive ? const Color(0xFF15803D) : const Color(0xFF475569),
+                        color: widget.survey.isActive ? const Color(0xFF0369A1) : const Color(0xFF475569),
                       ),
                     ),
                   ],
@@ -372,9 +372,9 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: const Color(0xFFF0FDF4),
+              color: const Color(0xFFF0F9FF),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFBBF7D0)),
+              border: Border.all(color: const Color(0xFFBAE6FD)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -390,13 +390,13 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                           mr: 'नमुना पूर्णता',
                           hi: 'नमूना पूर्णता',
                         ),
-                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF166534)),
+                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     const SizedBox(width: 4),
-                    const Icon(Icons.pie_chart_rounded, size: 18, color: Color(0xFF16A34A)),
+                    const Icon(Icons.pie_chart_rounded, size: 18, color: Color(0xFF0284C7)),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -405,7 +405,7 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     '$rateStr%',
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Color(0xFF14532D)),
+                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Color(0xFF075985)),
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -413,8 +413,8 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                   borderRadius: BorderRadius.circular(4),
                   child: LinearProgressIndicator(
                     value: (completionRate / 100).clamp(0.0, 1.0),
-                    backgroundColor: const Color(0xFFDCFCE7),
-                    valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF16A34A)),
+                    backgroundColor: const Color(0xFFE0F2FE),
+                    valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF0284C7)),
                     minHeight: 5,
                   ),
                 ),
@@ -529,7 +529,7 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.thumb_up_alt_rounded, size: 14, color: Color(0xFF16A34A)),
+                  const Icon(Icons.thumb_up_alt_rounded, size: 14, color: Color(0xFF0284C7)),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
@@ -539,7 +539,7 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                         mr: 'होय: $yesCountStr मते ($yesPercStr%)',
                         hi: 'हाँ: $yesCountStr वोट ($yesPercStr%)',
                       ),
-                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
                     ),
                   ),
                 ],
@@ -550,7 +550,7 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.thumb_down_alt_rounded, size: 14, color: Color(0xFFDC2626)),
+                  const Icon(Icons.thumb_down_alt_rounded, size: 14, color: Color(0xFF475569)),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
@@ -560,7 +560,7 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                         mr: 'नाही: $noCountStr मते ($noPercStr%)',
                         hi: 'नहीं: $noCountStr वोट ($noPercStr%)',
                       ),
-                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFFB91C1C)),
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
                     ),
                   ),
                 ],
@@ -575,11 +575,11 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
             children: [
               Expanded(
                 flex: yesPerc > 0 ? yesPerc : 1,
-                child: Container(height: 8, color: const Color(0xFF16A34A)),
+                child: Container(height: 8, color: const Color(0xFF0284C7)),
               ),
               Expanded(
                 flex: noPerc > 0 ? noPerc : 1,
-                child: Container(height: 8, color: const Color(0xFFDC2626)),
+                child: Container(height: 8, color: const Color(0xFF475569)),
               ),
             ],
           ),
@@ -678,18 +678,18 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: const Color(0xFFFFFBEB),
+            color: const Color(0xFFF8FAFC),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFFDE68A)),
+            border: Border.all(color: const Color(0xFFCBD5E1)),
           ),
           child: Column(
             children: [
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(avgStr, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFFB45309))),
+                  Text(avgStr, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF334155))),
                   const SizedBox(width: 4),
-                  const Icon(Icons.star_rounded, size: 22, color: Color(0xFFF59E0B)),
+                  const Icon(Icons.star_rounded, size: 22, color: Color(0xFF0EA5E9)),
                 ],
               ),
               const SizedBox(height: 2),
@@ -700,7 +700,7 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                   mr: '$totalStr मते',
                   hi: '$totalStr वोट',
                 ),
-                style: const TextStyle(fontSize: 10, color: Color(0xFF92400E)),
+                style: const TextStyle(fontSize: 10, color: Color(0xFF334155)),
               ),
             ],
           ),
@@ -729,7 +729,7 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                         child: LinearProgressIndicator(
                           value: perc.clamp(0.0, 1.0),
                           backgroundColor: const Color(0xFFF1F5F9),
-                          valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFF59E0B)),
+                          valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF0EA5E9)),
                           minHeight: 5,
                         ),
                       ),
@@ -855,7 +855,7 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                                   ChoiceChip(
                                     label: Text(AppTranslations.pick(lang, en: 'No', mr: 'नाही', hi: 'नहीं')),
                                     selected: localAnswers[q.id] == 'No',
-                                    selectedColor: const Color(0xFFDC2626),
+                                    selectedColor: const Color(0xFF334155),
                                     labelStyle: TextStyle(
                                       color: localAnswers[q.id] == 'No' ? Colors.white : const Color(0xFF334155),
                                       fontWeight: FontWeight.bold,
@@ -893,7 +893,7 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                                   return IconButton(
                                     icon: Icon(
                                       isSel ? Icons.star_rounded : Icons.star_outline_rounded,
-                                      color: isSel ? const Color(0xFFF59E0B) : const Color(0xFFCBD5E1),
+                                      color: isSel ? const Color(0xFF0EA5E9) : const Color(0xFFCBD5E1),
                                       size: 30,
                                     ),
                                     onPressed: () {
@@ -936,7 +936,7 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                                     hi: 'नागरिक प्रतिक्रिया सफलतापूर्वक दर्ज की गई!',
                                   ),
                                 ),
-                                backgroundColor: const Color(0xFF16A34A),
+                                backgroundColor: const Color(0xFF0284C7),
                               ),
                             );
                           }

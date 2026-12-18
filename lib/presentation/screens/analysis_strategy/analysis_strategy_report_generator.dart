@@ -148,7 +148,7 @@ class AnalysisStrategyReportGenerator {
                   _buildSummaryItem(
                     AppTranslations.pick(activeLang, en: 'Supporters', mr: 'समर्थक', hi: 'समर्थक'),
                     PdfTranslationHelper.formatNumber(reportData.supportersCount, activeLang),
-                    highlightColor: PdfColors.green700,
+                    highlightColor: PdfColors.lightBlue700,
                   ),
                   _buildSummaryItem(
                     AppTranslations.pick(activeLang, en: 'Mobile Reach', mr: 'मोबाईल पोहोच', hi: 'मोबाइल पहुंच'),
@@ -527,7 +527,7 @@ class AnalysisStrategyReportGenerator {
         <div class="kpi-grid">
           <div class="kpi-card"><div class="kpi-label">${WebReportTheme.escapeHtml(totalVotersLabel)}</div><div class="kpi-val">${WebReportTheme.escapeHtml(totalVotersFormatted)}</div></div>
           <div class="kpi-card"><div class="kpi-label">${WebReportTheme.escapeHtml(AppTranslations.pick(activeLang, en: 'Karyakartas', mr: 'कार्यकर्ते', hi: 'कार्यकर्ता'))}</div><div class="kpi-val" style="color:#0369A1">${WebReportTheme.escapeHtml(PdfTranslationHelper.formatNumber(reportData.staffCount, activeLang))}</div></div>
-          <div class="kpi-card"><div class="kpi-label">${WebReportTheme.escapeHtml(AppTranslations.pick(activeLang, en: 'Supporters', mr: 'समर्थक', hi: 'समर्थक'))}</div><div class="kpi-val" style="color:#15803D">${WebReportTheme.escapeHtml(PdfTranslationHelper.formatNumber(reportData.supportersCount, activeLang))}</div></div>
+          <div class="kpi-card"><div class="kpi-label">${WebReportTheme.escapeHtml(AppTranslations.pick(activeLang, en: 'Supporters', mr: 'समर्थक', hi: 'समर्थक'))}</div><div class="kpi-val" style="color:#0369A1">${WebReportTheme.escapeHtml(PdfTranslationHelper.formatNumber(reportData.supportersCount, activeLang))}</div></div>
           <div class="kpi-card"><div class="kpi-label">${WebReportTheme.escapeHtml(AppTranslations.pick(activeLang, en: 'Mobile Reach', mr: 'मोबाईल पोहोच', hi: 'मोबाइल पहुंच'))}</div><div class="kpi-val" style="color:#0284C7">${WebReportTheme.escapeHtml('${PdfTranslationHelper.formatNumber(reportData.mobileReach, activeLang)}%')}</div></div>
         </div>
         <div class="card">

@@ -225,7 +225,7 @@ class _DesktopDuplicateVotersViewState extends ConsumerState<DesktopDuplicateVot
             children: [
               Row(
                 children: [
-                  const Icon(Icons.warning_amber_rounded, size: 28, color: Color(0xFFD97706)),
+                  const Icon(Icons.warning_amber_rounded, size: 28, color: Color(0xFF475569)),
                   const SizedBox(width: 8),
                   Text(
                     AppTranslations.pick(
@@ -287,8 +287,8 @@ class _DesktopDuplicateVotersViewState extends ConsumerState<DesktopDuplicateVot
             AppTranslations.pick(lang, en: 'Duplicate Clusters', mr: 'दुबार गट', hi: 'डुप्लीकेट समूह'),
             AppTranslations.formatDigits(groupsCount, lang),
             Icons.group_work_outlined,
-            const Color(0xFFD97706),
-            const Color(0xFFFFFBEB),
+            const Color(0xFF475569),
+            const Color(0xFFF8FAFC),
           ),
         ),
         const SizedBox(width: 16),
@@ -297,8 +297,8 @@ class _DesktopDuplicateVotersViewState extends ConsumerState<DesktopDuplicateVot
             AppTranslations.pick(lang, en: 'Total Affected Voters', mr: 'एकूण बाधित मतदार', hi: 'कुल प्रभावित मतदाता'),
             AppTranslations.formatDigits(affectedCount, lang),
             Icons.people_outline_rounded,
-            const Color(0xFFDC2626),
-            const Color(0xFFFEF2F2),
+            const Color(0xFF0369A1),
+            const Color(0xFFF0F9FF),
           ),
         ),
         const SizedBox(width: 16),
@@ -476,8 +476,8 @@ class _DesktopDuplicateVotersViewState extends ConsumerState<DesktopDuplicateVot
                     children: [
                       Container(
                         padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(8)),
-                        child: const Icon(Icons.warning_rounded, color: Color(0xFFD97706), size: 18),
+                        decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(8)),
+                        child: const Icon(Icons.warning_rounded, color: Color(0xFF475569), size: 18),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -518,9 +518,9 @@ class _DesktopDuplicateVotersViewState extends ConsumerState<DesktopDuplicateVot
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFEF2F2),
+                          color: const Color(0xFFE0F2FE),
                           borderRadius: BorderRadius.circular(100),
-                          border: Border.all(color: const Color(0xFFFECACA)),
+                          border: Border.all(color: const Color(0xFFBAE6FD)),
                         ),
                         child: Text(
                           AppTranslations.pick(
@@ -529,7 +529,7 @@ class _DesktopDuplicateVotersViewState extends ConsumerState<DesktopDuplicateVot
                             mr: '$countStr नोंदी',
                             hi: '$countStr रिकॉर्ड',
                           ),
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFDC2626)),
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -594,7 +594,7 @@ class _DesktopDuplicateVotersViewState extends ConsumerState<DesktopDuplicateVot
                                 decoration: BoxDecoration(
                                   color: Colors.white,
                                   borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(color: isFirst ? const Color(0xFF86EFAC) : const Color(0xFFE2E8F0)),
+                                  border: Border.all(color: isFirst ? const Color(0xFFBAE6FD) : const Color(0xFFE2E8F0)),
                                 ),
                                 padding: const EdgeInsets.all(14),
                                 child: Column(
@@ -617,10 +617,10 @@ class _DesktopDuplicateVotersViewState extends ConsumerState<DesktopDuplicateVot
                                           const SizedBox(width: 6),
                                           Container(
                                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                            decoration: BoxDecoration(color: const Color(0xFFDCFCE7), borderRadius: BorderRadius.circular(4)),
+                                            decoration: BoxDecoration(color: const Color(0xFFE0F2FE), borderRadius: BorderRadius.circular(4)),
                                             child: Text(
                                               AppTranslations.pick(lang, en: 'Primary', mr: 'मुख्य', hi: 'प्राथमिक'),
-                                              style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
+                                              style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
                                             ),
                                           ),
                                         ],
@@ -705,7 +705,7 @@ class _DesktopDuplicateVotersViewState extends ConsumerState<DesktopDuplicateVot
       ),
       child: Column(
         children: [
-          const Icon(Icons.verified_outlined, size: 48, color: Color(0xFF16A34A)),
+          const Icon(Icons.verified_outlined, size: 48, color: Color(0xFF0284C7)),
           const SizedBox(height: 12),
           Text(
             AppTranslations.pick(
@@ -714,7 +714,7 @@ class _DesktopDuplicateVotersViewState extends ConsumerState<DesktopDuplicateVot
               mr: 'दुबार मतदार आढळले नाहीत',
               hi: 'कोई डुप्लीकेट मतदाता नहीं मिला',
             ),
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
           ),
           const SizedBox(height: 6),
           Text(

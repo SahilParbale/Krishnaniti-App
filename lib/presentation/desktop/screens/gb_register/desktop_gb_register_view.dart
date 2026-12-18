@@ -259,7 +259,7 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView>
                                         ? AppTranslations.pick(lang, en: 'Entry added successfully!', mr: 'नोंद यशस्वीरीत्या जतन केली!', hi: 'प्रविष्टि सफलतापूर्वक सहेजी गई!')
                                         : AppTranslations.pick(lang, en: 'Entry updated successfully!', mr: 'नोंद यशस्वीरीत्या अद्ययावत केली!', hi: 'प्रविष्टि सफलतापूर्वक अपडेट की गई!'),
                                   ),
-                                  backgroundColor: const Color(0xFF16A34A),
+                                  backgroundColor: const Color(0xFF0284C7),
                                 ),
                               );
                             }
@@ -1272,17 +1272,17 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView>
 
     final s = status.toLowerCase();
     if (s == 'resolved') {
-      bg = const Color(0xFFDCFCE7);
-      text = const Color(0xFF15803D);
+      bg = const Color(0xFFE0F2FE);
+      text = const Color(0xFF0369A1);
     } else if (s == 'action taken') {
-      bg = const Color(0xFFF3E8FF);
-      text = const Color(0xFF7E22CE);
+      bg = const Color(0xFFE0F2FE);
+      text = const Color(0xFF0369A1);
     } else if (s == 'in discussion') {
       bg = const Color(0xFFE0F2FE);
       text = const Color(0xFF0369A1);
     } else {
-      bg = const Color(0xFFFEF3C7);
-      text = const Color(0xFF92400E);
+      bg = const Color(0xFFF1F5F9);
+      text = const Color(0xFF334155);
     }
 
     return Container(

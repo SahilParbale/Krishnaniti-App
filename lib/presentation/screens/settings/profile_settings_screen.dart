@@ -158,13 +158,13 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF0FDF4),
+                color: const Color(0xFFF0F9FF),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFBBF7D0)),
+                border: Border.all(color: const Color(0xFFBAE6FD)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.check_circle_outline_rounded, color: Color(0xFF16A34A), size: 18),
+                  const Icon(Icons.check_circle_outline_rounded, color: Color(0xFF0284C7), size: 18),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -174,7 +174,7 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
                         mr: 'आपला सुपाबेस डेटाबेस, मतदार यादी आणि लॉगिन खाते सुरक्षित राहील.',
                         hi: 'आपका डेटाबेस, मतदाता सूची और लॉगिन सुरक्षित रहेगा।',
                       ),
-                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF15803D)),
+                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF0369A1)),
                     ),
                   ),
                 ],
@@ -219,7 +219,7 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
         setState(() => _isClearingCache = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            backgroundColor: const Color(0xFF16A34A),
+            backgroundColor: const Color(0xFF0284C7),
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             content: Row(
@@ -3174,10 +3174,10 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
                                           Container(
                                             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                             decoration: BoxDecoration(
-                                              color: isFailed ? const Color(0xFFFEF2F2) : const Color(0xFFF0FDF4),
+                                              color: isFailed ? const Color(0xFFFEF2F2) : const Color(0xFFF0F9FF),
                                               borderRadius: BorderRadius.circular(4),
                                               border: Border.all(
-                                                color: isFailed ? const Color(0xFFFECACA) : const Color(0xFFBBF7D0),
+                                                color: isFailed ? const Color(0xFFFECACA) : const Color(0xFFBAE6FD),
                                               ),
                                             ),
                                             child: Text(
@@ -3185,7 +3185,7 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
                                               style: TextStyle(
                                                 fontSize: 9.5,
                                                 fontWeight: FontWeight.bold,
-                                                color: isFailed ? const Color(0xFFDC2626) : const Color(0xFF16A34A),
+                                                color: isFailed ? const Color(0xFFDC2626) : const Color(0xFF0284C7),
                                               ),
                                             ),
                                           ),
@@ -3253,10 +3253,10 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFEF3C7),
+                          color: const Color(0xFFF1F5F9),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.report_problem_rounded, color: Color(0xFFD97706), size: 18),
+                        child: const Icon(Icons.report_problem_rounded, color: Color(0xFF475569), size: 18),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -3383,17 +3383,17 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
                       _buildPriorityChoice(
                         'Low',
                         AppTranslations.pick(lang, en: 'Low', mr: 'कमी (Low)', hi: 'कम (Low)'),
-                        const Color(0xFF10B981),
+                        const Color(0xFF0284C7),
                       ),
                       _buildPriorityChoice(
                         'Medium',
                         AppTranslations.pick(lang, en: 'Medium', mr: 'मध्यम (Med)', hi: 'मध्यम (Med)'),
-                        const Color(0xFFF59E0B),
+                        const Color(0xFF0EA5E9),
                       ),
                       _buildPriorityChoice(
                         'High',
                         AppTranslations.pick(lang, en: 'High', mr: 'तातडीचे (High)', hi: 'अति आवश्यक (High)'),
-                        const Color(0xFFEF4444),
+                        const Color(0xFF0F172A),
                       ),
                     ],
                   ),
@@ -3528,25 +3528,25 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
                         Color statusBg;
                         Color statusText;
                         if (status.toLowerCase() == 'resolved') {
-                          statusBg = const Color(0xFFDCFCE7);
-                          statusText = const Color(0xFF15803D);
+                          statusBg = const Color(0xFFE0F2FE);
+                          statusText = const Color(0xFF0369A1);
                         } else if (status.toLowerCase() == 'inprogress' || status.toLowerCase() == 'in progress') {
-                          statusBg = const Color(0xFFFEF3C7);
-                          statusText = const Color(0xFFB45309);
+                          statusBg = const Color(0xFFF1F5F9);
+                          statusText = const Color(0xFF334155);
                         } else {
-                          statusBg = const Color(0xFFFEF2F2);
-                          statusText = const Color(0xFFB91C1C);
+                          statusBg = const Color(0xFFF1F5F9);
+                          statusText = const Color(0xFF334155);
                         }
                         final statusLabel = AppTranslations.getStatus(status, lang);
 
                         Color priorityBg;
                         Color priorityText;
                         if (priority.toLowerCase() == 'high') {
-                          priorityBg = const Color(0xFFFFE4E6);
-                          priorityText = const Color(0xFFE11D48);
+                          priorityBg = const Color(0xFFE0F2FE);
+                          priorityText = const Color(0xFF0369A1);
                         } else if (priority.toLowerCase() == 'medium') {
-                          priorityBg = const Color(0xFFFEF3C7);
-                          priorityText = const Color(0xFFD97706);
+                          priorityBg = const Color(0xFFF1F5F9);
+                          priorityText = const Color(0xFF475569);
                         } else {
                           priorityBg = const Color(0xFFF1F5F9);
                           priorityText = const Color(0xFF475569);

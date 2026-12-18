@@ -354,7 +354,7 @@ class SchemeReportGenerator {
             // Eligibility Box
             _buildFlyerSection(
               title: AppTranslations.pick(activeLang, en: 'Eligibility', mr: 'पात्रता', hi: 'पात्रता'),
-              accentColor: PdfColors.green700,
+              accentColor: PdfColors.lightBlue700,
               content: resolvedElig,
             ),
             pw.SizedBox(height: 12),
@@ -362,7 +362,7 @@ class SchemeReportGenerator {
             // Benefits Box
             _buildFlyerSection(
               title: AppTranslations.pick(activeLang, en: 'Benefits', mr: 'फायदे / लाभ', hi: 'लाभ / फायदे'),
-              accentColor: PdfColors.amber700,
+              accentColor: PdfColors.blueGrey700,
               content: resolvedBen,
             ),
             pw.SizedBox(height: 12),
@@ -370,7 +370,7 @@ class SchemeReportGenerator {
             // Required Documents Box
             _buildFlyerSection(
               title: AppTranslations.pick(activeLang, en: 'Required Documents', mr: 'आवश्यक कागदपत्रे', hi: 'आवश्यक दस्तावेज़'),
-              accentColor: PdfColors.purple700,
+              accentColor: PdfColors.blue700,
               content: resolvedDoc,
             ),
           ];
@@ -393,9 +393,9 @@ class SchemeReportGenerator {
           <span class="badge badge-blue">${WebReportTheme.escapeHtml(resolvedCategory)}</span>
         </div>
         ${sec(AppTranslations.pick(activeLang, en: 'Description', mr: 'माहिती / वर्णन', hi: 'विवरण / जानकारी'), '#0284C7', resolvedDesc)}
-        ${sec(AppTranslations.pick(activeLang, en: 'Eligibility', mr: 'पात्रता', hi: 'पात्रता'), '#15803D', resolvedElig)}
-        ${sec(AppTranslations.pick(activeLang, en: 'Benefits', mr: 'फायदे / लाभ', hi: 'लाभ / फायदे'), '#B45309', resolvedBen)}
-        ${sec(AppTranslations.pick(activeLang, en: 'Required Documents', mr: 'आवश्यक कागदपत्रे', hi: 'आवश्यक दस्तावेज़'), '#6D28D9', resolvedDoc)}
+        ${sec(AppTranslations.pick(activeLang, en: 'Eligibility', mr: 'पात्रता', hi: 'पात्रता'), '#0369A1', resolvedElig)}
+        ${sec(AppTranslations.pick(activeLang, en: 'Benefits', mr: 'फायदे / लाभ', hi: 'लाभ / फायदे'), '#334155', resolvedBen)}
+        ${sec(AppTranslations.pick(activeLang, en: 'Required Documents', mr: 'आवश्यक कागदपत्रे', hi: 'आवश्यक दस्तावेज़'), '#0369A1', resolvedDoc)}
         <div class="report-footer">${WebReportTheme.escapeHtml(AppTranslations.formatDigits(AppTranslations.t('common.generated_by', lang: activeLang), activeLang))}</div>
       ''';
       return WebReportTheme.generateCustomHtmlPdfBytes(
@@ -501,9 +501,9 @@ class SchemeReportGenerator {
 
     final benKpiItems = [
       ReportKpiItem(label: totalAppsLabel, value: PdfTranslationHelper.formatNumber(total, effectiveLang)),
-      ReportKpiItem(label: approvedLabel, value: PdfTranslationHelper.formatNumber(approved, effectiveLang), accentHex: '#15803D'),
-      ReportKpiItem(label: pendingLabel, value: PdfTranslationHelper.formatNumber(pending, effectiveLang), accentHex: '#92400E'),
-      ReportKpiItem(label: rejectedLabel, value: PdfTranslationHelper.formatNumber(rejected, effectiveLang), accentHex: '#B91C1C'),
+      ReportKpiItem(label: approvedLabel, value: PdfTranslationHelper.formatNumber(approved, effectiveLang), accentHex: '#0369A1'),
+      ReportKpiItem(label: pendingLabel, value: PdfTranslationHelper.formatNumber(pending, effectiveLang), accentHex: '#334155'),
+      ReportKpiItem(label: rejectedLabel, value: PdfTranslationHelper.formatNumber(rejected, effectiveLang), accentHex: '#334155'),
     ];
 
     final benEmptyMsg = AppTranslations.pick(
@@ -579,9 +579,9 @@ class SchemeReportGenerator {
                 child: pw.Row(
                   children: [
                     _buildSummaryItem(benKpiItems[0].label, benKpiItems[0].value),
-                    _buildSummaryItem(benKpiItems[1].label, benKpiItems[1].value, highlightColor: PdfColors.green700),
-                    _buildSummaryItem(benKpiItems[2].label, benKpiItems[2].value, highlightColor: PdfColors.amber800),
-                    _buildSummaryItem(benKpiItems[3].label, benKpiItems[3].value, highlightColor: PdfColors.red700),
+                    _buildSummaryItem(benKpiItems[1].label, benKpiItems[1].value, highlightColor: PdfColors.lightBlue700),
+                    _buildSummaryItem(benKpiItems[2].label, benKpiItems[2].value, highlightColor: PdfColors.blueGrey700),
+                    _buildSummaryItem(benKpiItems[3].label, benKpiItems[3].value, highlightColor: PdfColors.blueGrey700),
                   ],
                 ),
               ),

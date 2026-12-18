@@ -124,7 +124,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
               hi: 'कार्य स्थिति अपडेट की गई: $statusLabel',
             ),
           ),
-          backgroundColor: const Color(0xFF047857),
+          backgroundColor: const Color(0xFF0369A1),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -174,7 +174,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
               hi: 'शिकायत स्थिति अपडेट की गई: $statusLabel',
             ),
           ),
-          backgroundColor: const Color(0xFF047857),
+          backgroundColor: const Color(0xFF0369A1),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -398,11 +398,11 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
   Color _getTabColor(String tab) {
     switch (tab) {
       case 'Office':
-        return const Color(0xFF6D28D9); // Violet
+        return const Color(0xFF0369A1); // Violet
       case 'Cooperative':
         return const Color(0xFF0284C7); // Sky
       case 'Party':
-        return const Color(0xFFF97316); // Brand / Orange
+        return const Color(0xFF0284C7); // Brand / Orange
       default:
         return const Color(0xFF0284C7);
     }
@@ -411,11 +411,11 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
   Color _getTabBg(String tab) {
     switch (tab) {
       case 'Office':
-        return const Color(0xFFEDE9FE);
+        return const Color(0xFFE0F2FE);
       case 'Cooperative':
         return const Color(0xFFE0F2FE);
       case 'Party':
-        return const Color(0xFFFFEDD5);
+        return const Color(0xFFF1F5F9);
       default:
         return const Color(0xFFE0F2FE);
     }
@@ -606,7 +606,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
         'id': 'Office',
         'title': AppTranslations.pick(lang, en: 'Office Team', mr: 'कार्यालय टीम', hi: 'कार्यालय टीम'),
         'icon': Icons.apartment_outlined,
-        'color': const Color(0xFF6D28D9),
+        'color': const Color(0xFF0369A1),
       },
       {
         'id': 'Cooperative',
@@ -618,7 +618,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
         'id': 'Party',
         'title': AppTranslations.pick(lang, en: 'Party Cadre', mr: 'पक्ष संघटना', hi: 'पार्टी कार्यकर्ता'),
         'icon': Icons.flag_outlined,
-        'color': const Color(0xFFF97316),
+        'color': const Color(0xFF0284C7),
       },
     ];
 
@@ -804,8 +804,8 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
           title: AppTranslations.pick(lang, en: 'Pending', mr: 'प्रलंबित', hi: 'लंबित'),
           value: AppTranslations.formatDigits(_summary.pendingLoad, lang),
           subtitle: AppTranslations.pick(lang, en: 'Needs Attention', mr: 'लक्ष आवश्यक', hi: 'ध्यान आवश्यक'),
-          bg: const Color(0xFFFFFBEB),
-          textColor: const Color(0xFFB45309),
+          bg: const Color(0xFFF8FAFC),
+          textColor: const Color(0xFF334155),
         ),
         const SizedBox(width: 8),
         _buildMetricTile(
@@ -820,8 +820,8 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
           title: AppTranslations.pick(lang, en: 'Completed', mr: 'पूर्ण', hi: 'पूर्ण'),
           value: AppTranslations.formatDigits(_summary.completedLoad, lang),
           subtitle: AppTranslations.pick(lang, en: 'Resolved & Closed', mr: 'निराकरण व बंद', hi: 'समाधान व बंद'),
-          bg: const Color(0xFFECFDF5),
-          textColor: const Color(0xFF047857),
+          bg: const Color(0xFFF0F9FF),
+          textColor: const Color(0xFF0369A1),
         ),
       ],
     );
@@ -1012,7 +1012,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: workload.tasksPending > 0 ? const Color(0xFFFFFBEB) : const Color(0xFFF1F5F9),
+                    color: workload.tasksPending > 0 ? const Color(0xFFF8FAFC) : const Color(0xFFF1F5F9),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(
@@ -1026,7 +1026,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.bold,
-                          color: workload.tasksPending > 0 ? const Color(0xFFB45309) : const Color(0xFF64748B),
+                          color: workload.tasksPending > 0 ? const Color(0xFF334155) : const Color(0xFF64748B),
                         ),
                       ),
                       Text(
@@ -1084,7 +1084,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
                           ),
                           Text(
                             '${AppTranslations.formatDigits(workload.progressPct, lang)}%',
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF047857)),
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
                           ),
                         ],
                       ),
@@ -1095,7 +1095,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
                           value: workload.progressPct / 100.0,
                           minHeight: 5,
                           backgroundColor: const Color(0xFFE2E8F0),
-                          valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF10B981)),
+                          valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF0284C7)),
                         ),
                       ),
                     ],
@@ -1290,12 +1290,12 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
                 _buildMiniStat(
                   AppTranslations.pick(lang, en: 'Pending', mr: 'प्रलंबित', hi: 'लंबित'),
                   AppTranslations.formatDigits(workload.totalPending, lang),
-                  const Color(0xFFD97706),
+                  const Color(0xFF475569),
                 ),
                 _buildMiniStat(
                   AppTranslations.pick(lang, en: 'Done', mr: 'पूर्ण', hi: 'पूर्ण'),
                   AppTranslations.formatDigits(workload.totalCompleted, lang),
-                  const Color(0xFF047857),
+                  const Color(0xFF0369A1),
                 ),
                 _buildMiniStat(
                   AppTranslations.pick(lang, en: 'Progress', mr: 'प्रगती', hi: 'प्रगति'),
@@ -1437,24 +1437,24 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
       Color priorityBg = const Color(0xFFF1F5F9);
       Color priorityColor = const Color(0xFF64748B);
       if (task.priority.toLowerCase() == 'high') {
-        priorityBg = const Color(0xFFFEE2E2);
-        priorityColor = const Color(0xFFDC2626);
+        priorityBg = const Color(0xFFE2E8F0);
+        priorityColor = const Color(0xFF1E293B);
       } else if (task.priority.toLowerCase() == 'medium') {
-        priorityBg = const Color(0xFFFEF3C7);
-        priorityColor = const Color(0xFFD97706);
+        priorityBg = const Color(0xFFF1F5F9);
+        priorityColor = const Color(0xFF475569);
       }
 
       Color statusBg = const Color(0xFFF1F5F9);
       Color statusColor = const Color(0xFF64748B);
       if (task.isCompleted) {
-        statusBg = const Color(0xFFECFDF5);
-        statusColor = const Color(0xFF047857);
+        statusBg = const Color(0xFFF0F9FF);
+        statusColor = const Color(0xFF0369A1);
       } else if (task.isInProgress) {
         statusBg = const Color(0xFFEFF6FF);
         statusColor = const Color(0xFF1D4ED8);
       } else {
-        statusBg = const Color(0xFFFFFBEB);
-        statusColor = const Color(0xFFB45309);
+        statusBg = const Color(0xFFF8FAFC);
+        statusColor = const Color(0xFF334155);
       }
 
       return Container(
@@ -1636,14 +1636,14 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
       Color statusBg = const Color(0xFFF1F5F9);
       Color statusColor = const Color(0xFF64748B);
       if (complaint.isResolved) {
-        statusBg = const Color(0xFFECFDF5);
-        statusColor = const Color(0xFF047857);
+        statusBg = const Color(0xFFF0F9FF);
+        statusColor = const Color(0xFF0369A1);
       } else if (complaint.isInProgress) {
         statusBg = const Color(0xFFEFF6FF);
         statusColor = const Color(0xFF1D4ED8);
       } else {
-        statusBg = const Color(0xFFFFFBEB);
-        statusColor = const Color(0xFFB45309);
+        statusBg = const Color(0xFFF8FAFC);
+        statusColor = const Color(0xFF334155);
       }
 
       return Container(
@@ -1820,9 +1820,9 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
 
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFFFFFBEB),
+        color: const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFFDE68A)),
+        border: Border.all(color: const Color(0xFFCBD5E1)),
         boxShadow: const [BoxShadow(color: Color(0x08000000), blurRadius: 4, offset: Offset(0, 2))],
       ),
       child: Column(
@@ -1833,7 +1833,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
-                const Icon(Icons.warning_amber_rounded, color: Color(0xFFD97706), size: 22),
+                const Icon(Icons.warning_amber_rounded, color: Color(0xFF475569), size: 22),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(
@@ -1846,7 +1846,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
                           mr: 'न नेमलेल्या कामांचा विभाग',
                           hi: 'असाइन न किए गए कार्य',
                         ),
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF92400E)),
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
                       ),
                       Text(
                         AppTranslations.pick(
@@ -1855,7 +1855,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
                           mr: '$tasksLen कामे आणि $complaintsLen तक्रारी नेमण्यासाठी प्रलंबित',
                           hi: '$tasksLen कार्य और $complaintsLen शिकायतें असाइन करने के लिए लंबित',
                         ),
-                        style: const TextStyle(fontSize: 11, color: Color(0xFFB45309)),
+                        style: const TextStyle(fontSize: 11, color: Color(0xFF334155)),
                       ),
                     ],
                   ),
@@ -1863,7 +1863,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
               ],
             ),
           ),
-          const Divider(height: 1, color: Color(0xFFFDE68A)),
+          const Divider(height: 1, color: Color(0xFFCBD5E1)),
 
           // Unassigned Tasks
           if (_unassignedTasks.isNotEmpty) ...[
@@ -1876,7 +1876,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
                   mr: 'न नेमलेली कामे ($tasksLen):',
                   hi: 'असाइन न किए गए कार्य ($tasksLen):',
                 ),
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF92400E)),
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
               ),
             ),
             ..._unassignedTasks.map((t) => _buildUnassignedTaskRow(t, lang)),
@@ -1893,7 +1893,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
                   mr: 'न नेमलेल्या तक्रारी ($complaintsLen):',
                   hi: 'असाइन न की गई शिकायतें ($complaintsLen):',
                 ),
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF92400E)),
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
               ),
             ),
             ..._unassignedComplaints.map((c) => _buildUnassignedComplaintRow(c, lang)),
@@ -1913,7 +1913,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFFDE68A)),
+        border: Border.all(color: const Color(0xFFCBD5E1)),
       ),
       child: Row(
         children: [
@@ -1932,7 +1932,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                       decoration: BoxDecoration(
-                        color: task.priority.toLowerCase() == 'high' ? const Color(0xFFFEE2E2) : const Color(0xFFFEF3C7),
+                        color: task.priority.toLowerCase() == 'high' ? const Color(0xFFE2E8F0) : const Color(0xFFF1F5F9),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
@@ -1940,7 +1940,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
                         style: TextStyle(
                           fontSize: 9,
                           fontWeight: FontWeight.bold,
-                          color: task.priority.toLowerCase() == 'high' ? const Color(0xFFDC2626) : const Color(0xFFD97706),
+                          color: task.priority.toLowerCase() == 'high' ? const Color(0xFF1E293B) : const Color(0xFF475569),
                         ),
                       ),
                     ),
@@ -1962,8 +1962,8 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
             value: '',
             height: 32,
             isExpanded: false,
-            backgroundColor: const Color(0xFFF0FDF4),
-            borderColor: const Color(0xFF86EFAC),
+            backgroundColor: const Color(0xFFF0F9FF),
+            borderColor: const Color(0xFFBAE6FD),
             hintText: assignLabel,
             items: [
               DropdownMenuItem(value: '', child: Text(assignLabel, style: const TextStyle(color: Color(0xFF94A3B8)))),
@@ -2006,7 +2006,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFFDE68A)),
+        border: Border.all(color: const Color(0xFFCBD5E1)),
       ),
       child: Row(
         children: [
@@ -2041,8 +2041,8 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
             value: '',
             height: 32,
             isExpanded: false,
-            backgroundColor: const Color(0xFFF0FDF4),
-            borderColor: const Color(0xFF86EFAC),
+            backgroundColor: const Color(0xFFF0F9FF),
+            borderColor: const Color(0xFFBAE6FD),
             hintText: assignLabel,
             items: [
               DropdownMenuItem(value: '', child: Text(assignLabel, style: const TextStyle(color: Color(0xFF94A3B8)))),
@@ -2200,7 +2200,7 @@ class _QuickTaskAssignmentSheetState extends ConsumerState<_QuickTaskAssignmentS
                 hi: '$localizedStaffName को कार्य सफलतापूर्वक सौंपा गया!',
               ),
             ),
-            backgroundColor: const Color(0xFF047857),
+            backgroundColor: const Color(0xFF0369A1),
           ),
         );
       }

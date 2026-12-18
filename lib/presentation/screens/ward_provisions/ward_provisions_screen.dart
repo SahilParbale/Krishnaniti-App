@@ -83,39 +83,39 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen>
   Color _getStatusBg(String status) {
     switch (status) {
       case 'Approved':
-        return const Color(0xFFF0FDF4);
+        return const Color(0xFFF0F9FF);
       case 'Partially Approved':
         return const Color(0xFFEFF6FF);
       case 'Rejected':
-        return const Color(0xFFFEF2F2);
+        return const Color(0xFFF1F5F9);
       default:
-        return const Color(0xFFFEFCE8);
+        return const Color(0xFFF8FAFC);
     }
   }
 
   Color _getStatusTextColor(String status) {
     switch (status) {
       case 'Approved':
-        return const Color(0xFF15803D);
+        return const Color(0xFF0369A1);
       case 'Partially Approved':
         return const Color(0xFF1D4ED8);
       case 'Rejected':
-        return const Color(0xFFB91C1C);
+        return const Color(0xFF475569);
       default:
-        return const Color(0xFFA16207);
+        return const Color(0xFF334155);
     }
   }
 
   Color _getStatusBorderColor(String status) {
     switch (status) {
       case 'Approved':
-        return const Color(0xFFBBF7D0);
+        return const Color(0xFFBAE6FD);
       case 'Partially Approved':
         return const Color(0xFFBFDBFE);
       case 'Rejected':
-        return const Color(0xFFFECACA);
+        return const Color(0xFFCBD5E1);
       default:
-        return const Color(0xFFFEF08A);
+        return const Color(0xFFCBD5E1);
     }
   }
 
@@ -525,7 +525,7 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen>
                                         ScaffoldMessenger.of(context).showSnackBar(
                                           SnackBar(
                                             content: Text(AppTranslations.t('ward_provision.success_add', lang: lang)),
-                                            backgroundColor: const Color(0xFF16A34A),
+                                            backgroundColor: const Color(0xFF0284C7),
                                           ),
                                         );
                                       }
@@ -799,7 +799,7 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen>
                                         hi: 'स्वीकृति विवरण सफलतापूर्वक अपडेट किए गए!',
                                       ),
                                     ),
-                                    backgroundColor: const Color(0xFF16A34A),
+                                    backgroundColor: const Color(0xFF0284C7),
                                   ),
                                 );
                               }
@@ -1108,7 +1108,7 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen>
                               padding: const EdgeInsets.all(16),
                               decoration: BoxDecoration(
                                 gradient: const LinearGradient(
-                                  colors: [Colors.white, Color(0xFFF0FDF4)],
+                                  colors: [Colors.white, Color(0xFFF0F9FF)],
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
                                 ),
@@ -1140,11 +1140,11 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen>
                                       Container(
                                         padding: const EdgeInsets.all(6),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFFF0FDF4),
+                                          color: const Color(0xFFF0F9FF),
                                           borderRadius: BorderRadius.circular(8),
-                                          border: Border.all(color: const Color(0xFFBBF7D0)),
+                                          border: Border.all(color: const Color(0xFFBAE6FD)),
                                         ),
-                                        child: const Icon(Icons.currency_rupee_rounded, size: 16, color: Color(0xFF16A34A)),
+                                        child: const Icon(Icons.currency_rupee_rounded, size: 16, color: Color(0xFF0284C7)),
                                       ),
                                     ],
                                   ),

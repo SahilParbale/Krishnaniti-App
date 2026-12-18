@@ -874,7 +874,7 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView>
                           AppTranslations.pick(lang, en: 'Eligibility:', mr: 'पात्रता:', hi: 'पात्रता:'),
                           elig,
                           Icons.check_circle_outline_rounded,
-                          const Color(0xFF16A34A),
+                          const Color(0xFF0284C7),
                           lang,
                         ),
                         const SizedBox(height: 14),
@@ -894,7 +894,7 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView>
                           AppTranslations.pick(lang, en: 'Documents:', mr: 'कागदपत्रे:', hi: 'दस्तावेज़:'),
                           docs,
                           Icons.attachment_rounded,
-                          const Color(0xFFD97706),
+                          const Color(0xFF475569),
                           lang,
                         ),
                         const SizedBox(height: 14),
@@ -1258,14 +1258,14 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView>
                         width: double.infinity,
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF0FDF4),
+                          color: const Color(0xFFF0F9FF),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFBBF7D0)),
+                          border: Border.all(color: const Color(0xFFBAE6FD)),
                         ),
                         child: AppTranslatedText(
                           '${AppTranslations.pick(lang, en: 'Benefit', mr: 'लाभ', hi: 'लाभ')}: ${app.benefit}',
                           targetLanguage: lang,
-                          style: const TextStyle(fontSize: 12, color: Color(0xFF15803D)),
+                          style: const TextStyle(fontSize: 12, color: Color(0xFF0369A1)),
                         ),
                       ),
                     ],
@@ -1613,7 +1613,7 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView>
                                     hi: 'आवेदन सफलतापूर्वक जमा हो गया',
                                   ),
                                 ),
-                                backgroundColor: const Color(0xFF16A34A),
+                                backgroundColor: const Color(0xFF0284C7),
                               ),
                             );
                             setState(() => _activeTab = 'applications');
@@ -1951,13 +1951,13 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView>
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF0FDF4),
+                      color: const Color(0xFFF0F9FF),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFBBF7D0)),
+                      border: Border.all(color: const Color(0xFFBAE6FD)),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.check_circle_outline_rounded, size: 17, color: Color(0xFF16A34A)),
+                        const Icon(Icons.check_circle_outline_rounded, size: 17, color: Color(0xFF0284C7)),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -1967,7 +1967,7 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView>
                               mr: 'मतदार क्रमांक जोडला: $selectedVoterId',
                               hi: 'मतदाता आईडी से लिंक: $selectedVoterId',
                             ),
-                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF15803D)),
+                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF0369A1)),
                           ),
                         ),
                         TextButton(
@@ -1980,7 +1980,7 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView>
                             });
                           },
                           style: TextButton.styleFrom(
-                            foregroundColor: const Color(0xFF15803D),
+                            foregroundColor: const Color(0xFF0369A1),
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                             minimumSize: Size.zero,
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,

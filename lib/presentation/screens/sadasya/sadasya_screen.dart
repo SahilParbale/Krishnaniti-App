@@ -626,10 +626,10 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen>
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                   decoration: BoxDecoration(
-                                    color: member.isVoter ? const Color(0xFFDCFCE7) : const Color(0xFFEFF6FF),
+                                    color: member.isVoter ? const Color(0xFFE0F2FE) : const Color(0xFFEFF6FF),
                                     borderRadius: BorderRadius.circular(4),
                                     border: Border.all(
-                                      color: member.isVoter ? const Color(0xFF86EFAC) : const Color(0xFFBFDBFE),
+                                      color: member.isVoter ? const Color(0xFFBAE6FD) : const Color(0xFFBFDBFE),
                                     ),
                                   ),
                                   child: Text(
@@ -642,7 +642,7 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen>
                                     style: TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.bold,
-                                      color: member.isVoter ? const Color(0xFF15803D) : const Color(0xFF0284C7),
+                                      color: member.isVoter ? const Color(0xFF0369A1) : const Color(0xFF0284C7),
                                     ),
                                   ),
                                 ),
@@ -822,12 +822,12 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen>
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFDCFCE7),
+                                color: const Color(0xFFE0F2FE),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(Icons.chat_bubble_outline_rounded, size: 13, color: Color(0xFF16A34A)),
+                                  const Icon(Icons.chat_bubble_outline_rounded, size: 13, color: Color(0xFF0284C7)),
                                   const SizedBox(width: 4),
                                   Text(
                                     AppTranslations.pick(
@@ -836,7 +836,7 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen>
                                       mr: 'व्हॉट्सअॅप',
                                       hi: 'व्हाट्सऐप',
                                     ),
-                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF16A34A)),
+                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
                                   ),
                                 ],
                               ),
@@ -948,7 +948,7 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen>
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: m.isVoter ? const Color(0xFFDCFCE7) : const Color(0xFFE0F2FE),
+                        color: m.isVoter ? const Color(0xFFE0F2FE) : const Color(0xFFE0F2FE),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
@@ -961,7 +961,7 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen>
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
-                          color: m.isVoter ? const Color(0xFF15803D) : const Color(0xFF0284C7),
+                          color: m.isVoter ? const Color(0xFF0369A1) : const Color(0xFF0284C7),
                         ),
                       ),
                     ),
@@ -1490,7 +1490,7 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen>
                                           hi: 'सदस्य विवरण सफलतापूर्वक अपडेट किया गया!',
                                         ),
                                       ),
-                                      backgroundColor: const Color(0xFF16A34A),
+                                      backgroundColor: const Color(0xFF0284C7),
                                     ),
                                   );
                                 } catch (e) {
@@ -2316,7 +2316,7 @@ class _AddSadasyaModalState extends ConsumerState<_AddSadasyaModal> with SingleT
                 hi: '$tName पार्टी सदस्य के रूप में पंजीकृत हो गए!',
               ),
             ),
-            backgroundColor: const Color(0xFF16A34A),
+            backgroundColor: const Color(0xFF0284C7),
           ),
         );
       }
@@ -2425,7 +2425,7 @@ class _AddSadasyaModalState extends ConsumerState<_AddSadasyaModal> with SingleT
                 hi: '$tName नए पार्टी सदस्य के रूप में पंजीकृत हो गए!',
               ),
             ),
-            backgroundColor: const Color(0xFF16A34A),
+            backgroundColor: const Color(0xFF0284C7),
           ),
         );
       }

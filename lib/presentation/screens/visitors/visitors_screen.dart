@@ -669,7 +669,7 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen>
                                           hi: 'आगंतुक पंजीकरण सफलतापूर्वक सहेजा गया!',
                                         ),
                                       ),
-                                      backgroundColor: const Color(0xFF0F766E),
+                                      backgroundColor: const Color(0xFF0284C7),
                                     ),
                                   );
                                   if (effectiveVisitor.isInvitation) {
@@ -1182,7 +1182,7 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen>
                               style: const TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFFDC2626),
+                                color: Color(0xFF0284C7),
                               ),
                             ),
                           ),
@@ -1599,8 +1599,8 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen>
                     _buildTag(
                       Icons.currency_rupee_rounded,
                       AppTranslations.formatCurrency(visitor.amount!, lang),
-                      const Color(0xFF16A34A),
-                      const Color(0xFFF0FDF4),
+                      const Color(0xFF0284C7),
+                      const Color(0xFFF0F9FF),
                     ),
                   if (visitor.isInvitation &&
                       visitor.invitationType != null &&
@@ -1611,15 +1611,15 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen>
                         visitor.invitationType,
                         lang,
                       ),
-                      const Color(0xFF7C3AED),
-                      const Color(0xFFF5F3FF),
+                      const Color(0xFF0284C7),
+                      const Color(0xFFF0F9FF),
                     ),
                   if (visitor.reference != null && visitor.reference!.isNotEmpty)
                     _buildTranslatedTag(
                       Icons.person_pin_circle_outlined,
                       visitor.reference!,
-                      const Color(0xFF6B21A8),
-                      const Color(0xFFFAF5FF),
+                      const Color(0xFF0369A1),
+                      const Color(0xFFF0F9FF),
                       prefix: '$refPrefix ',
                       isName: true,
                       lang: lang,
@@ -1670,18 +1670,18 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen>
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF0FDF4),
+                                color: const Color(0xFFF0F9FF),
                                 borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: const Color(0xFFBBF7D0)),
+                                border: Border.all(color: const Color(0xFFBAE6FD)),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.chat_bubble_outline_rounded, size: 13, color: Color(0xFF16A34A)),
+                                  const Icon(Icons.chat_bubble_outline_rounded, size: 13, color: Color(0xFF0284C7)),
                                   const SizedBox(width: 4),
                                   Text(
                                     AppTranslations.pick(lang, en: 'WhatsApp', mr: 'व्हॉट्सॲप', hi: 'व्हाट्सऐप'),
-                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF16A34A)),
+                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
                                   ),
                                 ],
                               ),
@@ -1701,18 +1701,18 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen>
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFF5F3FF),
+                                  color: const Color(0xFFF0F9FF),
                                   borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: const Color(0xFFDDD6FE)),
+                                  border: Border.all(color: const Color(0xFFBAE6FD)),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(Icons.mark_email_read_outlined, size: 13, color: Color(0xFF7C3AED)),
+                                    const Icon(Icons.mark_email_read_outlined, size: 13, color: Color(0xFF0284C7)),
                                     const SizedBox(width: 4),
                                     Text(
                                       AppTranslations.pick(lang, en: 'Letter', mr: 'आभार पत्र', hi: 'धन्यवाद पत्र'),
-                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF7C3AED)),
+                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
                                     ),
                                   ],
                                 ),

@@ -412,7 +412,7 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen>
                                                   hi: 'मतदाता सफलतापूर्वक लिंक किया गया!',
                                                 ),
                                               ),
-                                              backgroundColor: const Color(0xFF16A34A),
+                                              backgroundColor: const Color(0xFF0284C7),
                                               duration: const Duration(seconds: 2),
                                             ),
                                           );
@@ -433,25 +433,25 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen>
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFDCFCE7),
+                            color: const Color(0xFFE0F2FE),
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFFBBF7D0)),
+                            border: Border.all(color: const Color(0xFFBAE6FD)),
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF16A34A)),
+                              const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF0284C7)),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   '${AppTranslations.pick(lang, en: "Linked to Voter ID", mr: "मतदार ओळखपत्र क्र. शी लिंक केले", hi: "मतदाता पहचान पत्र क्र. से लिंक किया गया")}: ${AppTranslations.formatDigits(linkedVoterId, lang)}',
-                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
+                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
                                 ),
                               ),
                               InkWell(
                                 onTap: () => setModalState(() => linkedVoterId = null),
                                 child: Text(
                                   AppTranslations.pick(lang, en: 'Remove', mr: 'काढून टाका', hi: 'हटाएं'),
-                                  style: const TextStyle(fontSize: 11, color: Color(0xFFDC2626), decoration: TextDecoration.underline),
+                                  style: const TextStyle(fontSize: 11, color: Color(0xFF475569), decoration: TextDecoration.underline),
                                 ),
                               ),
                             ],
@@ -762,7 +762,7 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen>
                                                       hi: 'आवेदन विवरण अपडेट किया गया!',
                                                     ),
                                             ),
-                                            backgroundColor: const Color(0xFF16A34A),
+                                            backgroundColor: const Color(0xFF0284C7),
                                           ),
                                         );
                                       } catch (e) {
@@ -1188,9 +1188,9 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen>
               ),
             ],
             icon: Icons.search_rounded,
-            color: const Color(0xFFD97706),
-            bgColor: const Color(0xFFFFFBEB),
-            borderColor: const Color(0xFFFDE68A),
+            color: const Color(0xFF475569),
+            bgColor: const Color(0xFFF8FAFC),
+            borderColor: const Color(0xFFCBD5E1),
             buttonText: AppTranslations.pick(
               lang,
               en: 'Search Official Roll',
@@ -1304,9 +1304,9 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen>
               ),
             ],
             icon: Icons.person_remove_alt_1_rounded,
-            color: const Color(0xFFDC2626),
-            bgColor: const Color(0xFFFEF2F2),
-            borderColor: const Color(0xFFFECACA),
+            color: const Color(0xFF334155),
+            bgColor: const Color(0xFFF8FAFC),
+            borderColor: const Color(0xFFCBD5E1),
             buttonText: AppTranslations.pick(
               lang,
               en: 'Fill Form 7 Online',
@@ -1359,9 +1359,9 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen>
               ),
             ],
             icon: Icons.how_to_reg_rounded,
-            color: const Color(0xFF059669),
-            bgColor: const Color(0xFFECFDF5),
-            borderColor: const Color(0xFFA7F3D0),
+            color: const Color(0xFF0284C7),
+            bgColor: const Color(0xFFF0F9FF),
+            borderColor: const Color(0xFFBAE6FD),
             buttonText: AppTranslations.pick(
               lang,
               en: 'Fill Form 8 Online',
@@ -1475,7 +1475,7 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen>
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(Icons.check_circle_rounded, size: 14, color: Color(0xFF10B981)),
+                        const Icon(Icons.check_circle_rounded, size: 14, color: Color(0xFF0284C7)),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -1539,7 +1539,7 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen>
                   mr: 'मंजुरी दर: $rateStr%',
                   hi: 'स्वीकृति दर: $rateStr%',
                 ),
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF16A34A)),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF0284C7)),
               ),
               AppPdfButton.icon(
                 tooltip: AppTranslations.getDownloadReport(lang),
@@ -1612,22 +1612,22 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen>
               AppTranslations.pick(lang, en: 'Total Applications', mr: 'एकूण अर्ज', hi: 'कुल आवेदन'),
               AppTranslations.formatDigits(total, lang),
               Icons.assignment_outlined,
-              const Color(0xFF4F46E5),
-              const Color(0xFFEEF2FF),
+              const Color(0xFF0284C7),
+              const Color(0xFFF0F9FF),
             ),
             _buildStatCard(
               AppTranslations.pick(lang, en: 'Approved', mr: 'मंजूर', hi: 'स्वीकृत'),
               AppTranslations.formatDigits(approved, lang),
               Icons.check_circle_outlined,
-              const Color(0xFF10B981),
-              const Color(0xFFECFDF5),
+              const Color(0xFF0284C7),
+              const Color(0xFFF0F9FF),
             ),
             _buildStatCard(
               AppTranslations.pick(lang, en: 'Pending', mr: 'प्रलंबित', hi: 'लंबित'),
               AppTranslations.formatDigits(pending, lang),
               Icons.hourglass_top_outlined,
-              const Color(0xFFD97706),
-              const Color(0xFFFFFBEB),
+              const Color(0xFF475569),
+              const Color(0xFFF8FAFC),
             ),
             _buildStatCard(
               AppTranslations.pick(lang, en: 'Submitted', mr: 'दाखल', hi: 'जमा किए गए'),
@@ -1982,8 +1982,8 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen>
                       style: const TextStyle(fontSize: 11),
                     ),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF16A34A),
-                      side: const BorderSide(color: Color(0xFFBBF7D0)),
+                      foregroundColor: const Color(0xFF0284C7),
+                      side: const BorderSide(color: Color(0xFFBAE6FD)),
                       padding: const EdgeInsets.symmetric(vertical: 6),
                     ),
                   ),

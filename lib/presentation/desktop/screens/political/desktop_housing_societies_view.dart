@@ -70,7 +70,7 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
             hi: 'मोबाइल नंबर कॉपी किया गया!',
           ),
         ),
-        backgroundColor: const Color(0xFF16A34A),
+        backgroundColor: const Color(0xFF0284C7),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -298,7 +298,7 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
                                     hi: 'विवरण सफलतापूर्वक अपडेट किया गया!',
                                   ),
                           ),
-                          backgroundColor: const Color(0xFF16A34A),
+                          backgroundColor: const Color(0xFF0284C7),
                         ),
                       );
                     } catch (e) {
@@ -992,8 +992,8 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
         label: AppTranslations.pick(lang, en: 'Total Societies', mr: 'एकूण सोसायट्या', hi: 'कुल सोसायटियाँ'),
         value: AppTranslations.formatDigits(totalSoc, lang),
         icon: Icons.apartment_rounded,
-        iconBg: const Color(0xFFEEF2FF),
-        iconColor: const Color(0xFF4F46E5),
+        iconBg: const Color(0xFFF0F9FF),
+        iconColor: const Color(0xFF0284C7),
         labelColor: const Color(0xFF94A3B8),
         valueColor: const Color(0xFF1E293B),
       ),
@@ -1010,10 +1010,10 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
         label: AppTranslations.pick(lang, en: 'Favourable Voters', mr: 'फेवर मतदार', hi: 'अनुकूल मतदाता'),
         value: AppTranslations.formatDigits(favVoters, lang),
         icon: Icons.check_circle_outline_rounded,
-        iconBg: const Color(0xFFECFDF5),
-        iconColor: const Color(0xFF059669),
-        labelColor: const Color(0xFF34D399),
-        valueColor: const Color(0xFF065F46),
+        iconBg: const Color(0xFFF0F9FF),
+        iconColor: const Color(0xFF0284C7),
+        labelColor: const Color(0xFF38BDF8),
+        valueColor: const Color(0xFF0369A1),
       ),
       _SocietyStatData(
         label: AppTranslations.pick(lang, en: 'Support Rating', mr: 'अंदाजे पाठिंबा', hi: 'अनुमानित समर्थन'),
@@ -1273,7 +1273,7 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
                         gradient: LinearGradient(
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
-                          colors: [Color(0xFFEEF2FF), Colors.white],
+                          colors: [Color(0xFFF0F9FF), Colors.white],
                         ),
                         border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9))),
                       ),
@@ -1294,11 +1294,11 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
                                     width: 40,
                                     height: 40,
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFEEF2FF),
+                                      color: const Color(0xFFF0F9FF),
                                       borderRadius: BorderRadius.circular(12),
                                       border: Border.all(color: Colors.white),
                                     ),
-                                    child: const Icon(Icons.home_outlined, size: 20, color: Color(0xFF4F46E5)),
+                                    child: const Icon(Icons.home_outlined, size: 20, color: Color(0xFF0284C7)),
                                   ),
                                   const SizedBox(width: 12),
                                   Expanded(
@@ -1428,7 +1428,7 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
                                                 fontSize: 12,
                                                 fontFamily: 'monospace',
                                                 fontWeight: FontWeight.bold,
-                                                color: Color(0xFF4F46E5),
+                                                color: Color(0xFF0284C7),
                                               ),
                                             ),
                                           ),
@@ -1441,7 +1441,7 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
                                               child: Icon(
                                                 chairCopied ? Icons.check_rounded : Icons.copy_rounded,
                                                 size: 13,
-                                                color: chairCopied ? const Color(0xFF10B981) : const Color(0xFF94A3B8),
+                                                color: chairCopied ? const Color(0xFF0284C7) : const Color(0xFF94A3B8),
                                               ),
                                             ),
                                           ),
@@ -1509,7 +1509,7 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
                                                 fontSize: 12,
                                                 fontFamily: 'monospace',
                                                 fontWeight: FontWeight.bold,
-                                                color: Color(0xFF4F46E5),
+                                                color: Color(0xFF0284C7),
                                               ),
                                             ),
                                           ),
@@ -1522,7 +1522,7 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
                                               child: Icon(
                                                 secCopied ? Icons.check_rounded : Icons.copy_rounded,
                                                 size: 13,
-                                                color: secCopied ? const Color(0xFF10B981) : const Color(0xFF94A3B8),
+                                                color: secCopied ? const Color(0xFF0284C7) : const Color(0xFF94A3B8),
                                               ),
                                             ),
                                           ),
@@ -1541,9 +1541,9 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
                           Container(
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFEEF2FF).withValues(alpha: 0.35),
+                              color: const Color(0xFFF0F9FF).withValues(alpha: 0.35),
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: const Color(0xFFE0E7FF).withValues(alpha: 0.7)),
+                              border: Border.all(color: const Color(0xFFE0F2FE).withValues(alpha: 0.7)),
                             ),
                             child: Column(
                               children: [
@@ -1571,11 +1571,11 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
                                   children: [
                                     Row(
                                       children: [
-                                        const Icon(Icons.check_circle_outline_rounded, size: 14, color: Color(0xFF10B981)),
+                                        const Icon(Icons.check_circle_outline_rounded, size: 14, color: Color(0xFF0284C7)),
                                         const SizedBox(width: 5),
                                         Text(
                                           AppTranslations.pick(lang, en: 'Favourable Support', mr: 'फेवर मतदार', hi: 'अनुकूल समर्थन'),
-                                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF047857)),
+                                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
                                         ),
                                       ],
                                     ),
@@ -1585,7 +1585,7 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
                                         fontSize: 13.5,
                                         fontFamily: 'monospace',
                                         fontWeight: FontWeight.bold,
-                                        color: Color(0xFF047857),
+                                        color: Color(0xFF0369A1),
                                       ),
                                     ),
                                   ],
@@ -1600,7 +1600,7 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
                                     ),
                                     Text(
                                       pctStr,
-                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF047857)),
+                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF0369A1)),
                                     ),
                                   ],
                                 ),
@@ -1610,7 +1610,7 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
                                   child: LinearProgressIndicator(
                                     value: item.voterCount > 0 ? (item.favourableVoterCount / item.voterCount).clamp(0.0, 1.0) : 0,
                                     backgroundColor: const Color(0xFFE2E8F0),
-                                    valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF10B981)),
+                                    valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF0284C7)),
                                     minHeight: 8,
                                   ),
                                 ),
@@ -1655,10 +1655,10 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                   decoration: BoxDecoration(
-                                    color: isActive ? const Color(0xFFEEF2FF) : const Color(0xFFF1F5F9),
+                                    color: isActive ? const Color(0xFFF0F9FF) : const Color(0xFFF1F5F9),
                                     borderRadius: BorderRadius.circular(999),
                                     border: Border.all(
-                                      color: isActive ? const Color(0xFFE0E7FF) : const Color(0xFFE2E8F0),
+                                      color: isActive ? const Color(0xFFE0F2FE) : const Color(0xFFE2E8F0),
                                     ),
                                   ),
                                   child: Text(
@@ -1668,7 +1668,7 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
                                     style: TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.bold,
-                                      color: isActive ? const Color(0xFF4338CA) : const Color(0xFF475569),
+                                      color: isActive ? const Color(0xFF0369A1) : const Color(0xFF475569),
                                     ),
                                   ),
                                 ),
@@ -1683,16 +1683,16 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
                               width: double.infinity,
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFFFFBEB).withValues(alpha: 0.7),
+                                color: const Color(0xFFF8FAFC).withValues(alpha: 0.7),
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFFFEF3C7)),
+                                border: Border.all(color: const Color(0xFFF1F5F9)),
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Row(
                                     children: [
-                                      const Icon(Icons.info_outline_rounded, size: 14, color: Color(0xFFB45309)),
+                                      const Icon(Icons.info_outline_rounded, size: 14, color: Color(0xFF334155)),
                                       const SizedBox(width: 6),
                                       Expanded(
                                         child: Text(
@@ -1706,7 +1706,7 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
                                             fontSize: 9.5,
                                             fontWeight: FontWeight.w800,
                                             letterSpacing: 0.5,
-                                            color: Color(0xFFB45309),
+                                            color: Color(0xFF334155),
                                           ),
                                         ),
                                       ),
@@ -1719,7 +1719,7 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
                                     style: const TextStyle(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w500,
-                                      color: Color(0xFF78350F),
+                                      color: Color(0xFF334155),
                                       height: 1.4,
                                     ),
                                   ),

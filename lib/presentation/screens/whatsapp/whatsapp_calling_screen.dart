@@ -13,9 +13,9 @@ import '../../navigation/app_drawer.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_pdf_button.dart';
 
-const _kWaGreen = Color(0xFF25D366);
-const _kWaDark = Color(0xFF075E54);
-const _kWaLight = Color(0xFFE8F5E9);
+const _kWaGreen = Color(0xFF0284C7);
+const _kWaDark = Color(0xFF0369A1);
+const _kWaLight = Color(0xFFF0F9FF);
 
 class WhatsAppCallingScreen extends ConsumerStatefulWidget {
   const WhatsAppCallingScreen({super.key});

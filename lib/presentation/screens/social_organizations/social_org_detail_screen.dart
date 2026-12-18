@@ -169,23 +169,23 @@ class _SocialOrgDetailScreenState extends ConsumerState<SocialOrgDetailScreen> {
         };
       case 'sports_cricket':
         return {
-          'color': const Color(0xFF059669),
-          'bg': const Color(0xFFECFDF5),
-          'border': const Color(0xFFA7F3D0),
+          'color': const Color(0xFF0284C7),
+          'bg': const Color(0xFFF0F9FF),
+          'border': const Color(0xFFBAE6FD),
           'icon': Icons.sports_cricket_rounded,
         };
       case 'ganpati_mandal':
         return {
-          'color': const Color(0xFFD97706),
-          'bg': const Color(0xFFFFFBEB),
-          'border': const Color(0xFFFDE68A),
+          'color': const Color(0xFF475569),
+          'bg': const Color(0xFFF8FAFC),
+          'border': const Color(0xFFCBD5E1),
           'icon': Icons.auto_awesome_rounded,
         };
       case 'navratri_mandal':
         return {
-          'color': const Color(0xFFE11D48),
-          'bg': const Color(0xFFFFF1F2),
-          'border': const Color(0xFFFECDD3),
+          'color': const Color(0xFF0369A1),
+          'bg': const Color(0xFFF0F9FF),
+          'border': const Color(0xFFBAE6FD),
           'icon': Icons.festival_rounded,
         };
       default:
@@ -381,7 +381,7 @@ class _SocialOrgDetailScreenState extends ConsumerState<SocialOrgDetailScreen> {
                                 hi: 'कार्यक्रम सफलतापूर्वक जोड़ा गया!',
                               ),
                             ),
-                            backgroundColor: const Color(0xFF16A34A),
+                            backgroundColor: const Color(0xFF0284C7),
                           ),
                         );
                       },
@@ -853,7 +853,7 @@ class _SocialOrgDetailScreenState extends ConsumerState<SocialOrgDetailScreen> {
                                   hi: 'विवरण अपडेट किया गया!',
                                 ),
                               ),
-                              backgroundColor: const Color(0xFF16A34A),
+                              backgroundColor: const Color(0xFF0284C7),
                             ),
                           );
                         },
@@ -1001,10 +1001,10 @@ class _SocialOrgDetailScreenState extends ConsumerState<SocialOrgDetailScreen> {
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                     decoration: BoxDecoration(
-                                      color: isActive ? const Color(0xFFECFDF5) : const Color(0xFFF1F5F9),
+                                      color: isActive ? const Color(0xFFF0F9FF) : const Color(0xFFF1F5F9),
                                       borderRadius: BorderRadius.circular(6),
                                       border: Border.all(
-                                        color: isActive ? const Color(0xFFA7F3D0) : const Color(0xFFCBD5E1),
+                                        color: isActive ? const Color(0xFFBAE6FD) : const Color(0xFFCBD5E1),
                                       ),
                                     ),
                                     child: Text(
@@ -1012,7 +1012,7 @@ class _SocialOrgDetailScreenState extends ConsumerState<SocialOrgDetailScreen> {
                                       style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.bold,
-                                        color: isActive ? const Color(0xFF047857) : const Color(0xFF64748B),
+                                        color: isActive ? const Color(0xFF0369A1) : const Color(0xFF64748B),
                                       ),
                                     ),
                                   ),
@@ -1185,16 +1185,16 @@ class _SocialOrgDetailScreenState extends ConsumerState<SocialOrgDetailScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF5F3FF),
+                  color: const Color(0xFFF0F9FF),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFDDD6FE)),
+                  border: Border.all(color: const Color(0xFFBAE6FD)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.workspace_premium_rounded, size: 20, color: Color(0xFF7C3AED)),
+                        const Icon(Icons.workspace_premium_rounded, size: 20, color: Color(0xFF0284C7)),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -1204,7 +1204,7 @@ class _SocialOrgDetailScreenState extends ConsumerState<SocialOrgDetailScreen> {
                               mr: 'नगरसेवक मदत व प्रायोजकत्व नोंद',
                               hi: 'नगरसेवक सहायता एवं प्रायोजन इतिहास',
                             ),
-                            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: Color(0xFF5B21B6)),
+                            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
                           ),
                         ),
                       ],
@@ -1217,7 +1217,7 @@ class _SocialOrgDetailScreenState extends ConsumerState<SocialOrgDetailScreen> {
                         style: const TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w500,
-                          color: Color(0xFF4C1D95),
+                          color: Color(0xFF075985),
                           height: 1.4,
                         ),
                       )
@@ -1232,7 +1232,7 @@ class _SocialOrgDetailScreenState extends ConsumerState<SocialOrgDetailScreen> {
                         style: const TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w500,
-                          color: Color(0xFF6B7280),
+                          color: Color(0xFF64748B),
                           height: 1.4,
                         ),
                       ),

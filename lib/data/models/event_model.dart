@@ -98,17 +98,17 @@ extension EventTypeX on EventType {
       case EventType.publicMeeting:
         return const Color(0xFF0284C7); // Sky Blue
       case EventType.inauguration:
-        return const Color(0xFF8B5CF6); // Purple
+        return const Color(0xFF0369A1); // Deep Sky Blue
       case EventType.rally:
-        return const Color(0xFFD97706); // Amber
+        return const Color(0xFF0EA5E9); // Bright Sky Blue
       case EventType.healthCamp:
-        return const Color(0xFF059669); // Emerald Green
+        return const Color(0xFF075985); // Dark Sky Blue
       case EventType.doorToDoor:
-        return const Color(0xFF2563EB); // Royal Blue
+        return const Color(0xFF1D4ED8); // Brand Blue
       case EventType.cultural:
-        return const Color(0xFFE11D48); // Rose
+        return const Color(0xFF334155); // Slate
       case EventType.other:
-        return const Color(0xFF64748B); // Slate
+        return const Color(0xFF64748B); // Muted Slate
     }
   }
 }
@@ -160,11 +160,11 @@ extension RsvpStatusX on RsvpStatus {
   Color get color {
     switch (this) {
       case RsvpStatus.going:
-        return const Color(0xFF16A34A);
+        return const Color(0xFF0284C7);
       case RsvpStatus.notGoing:
-        return const Color(0xFFDC2626);
+        return const Color(0xFF64748B);
       case RsvpStatus.maybe:
-        return const Color(0xFFD97706);
+        return const Color(0xFF0369A1);
     }
   }
 

@@ -503,7 +503,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
                                                   hi: 'फ़ोटो गैलरी में सफलतापूर्वक जोड़ी गई!',
                                                 ),
                                               ),
-                                              backgroundColor: const Color(0xFF16A34A),
+                                              backgroundColor: const Color(0xFF0284C7),
                                             ),
                                           );
                                         }
@@ -985,7 +985,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
                         child: const Icon(
                           Icons.favorite_rounded,
                           size: 12,
-                          color: Color(0xFFEF4444),
+                          color: Color(0xFF0284C7),
                         ),
                       ),
                     ),

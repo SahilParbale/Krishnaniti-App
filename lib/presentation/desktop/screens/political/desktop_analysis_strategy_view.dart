@@ -209,7 +209,7 @@ class _DesktopAnalysisStrategyViewState
             hi: 'रिपोर्ट सारांश क्लिपबोर्ड पर कॉपी हो गया! WhatsApp में पेस्ट करें।',
           ),
         ),
-        backgroundColor: const Color(0xFF16A34A),
+        backgroundColor: const Color(0xFF0284C7),
       ),
     );
   }
@@ -336,7 +336,7 @@ class _DesktopAnalysisStrategyViewState
                     icon: const Icon(
                       Icons.share_rounded,
                       size: 16,
-                      color: Color(0xFF16A34A),
+                      color: Color(0xFF0284C7),
                     ),
                     label: Text(
                       AppTranslations.pick(
@@ -346,13 +346,13 @@ class _DesktopAnalysisStrategyViewState
                         hi: 'WhatsApp शेयर',
                       ),
                       style: const TextStyle(
-                        color: Color(0xFF16A34A),
+                        color: Color(0xFF0284C7),
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     style: OutlinedButton.styleFrom(
-                      backgroundColor: const Color(0xFFF0FDF4),
-                      side: const BorderSide(color: Color(0xFFBBF7D0)),
+                      backgroundColor: const Color(0xFFF0F9FF),
+                      side: const BorderSide(color: Color(0xFFBAE6FD)),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
                         vertical: 10,
@@ -804,7 +804,7 @@ class _DesktopAnalysisStrategyViewState
                             : Icons.radio_button_checked_rounded,
                         size: 16,
                         color: done
-                            ? const Color(0xFF16A34A)
+                            ? const Color(0xFF0284C7)
                             : (active
                                 ? AppColors.brandPrimary
                                 : AppColors.slate300),
@@ -877,7 +877,7 @@ class _DesktopAnalysisStrategyViewState
                 AppTranslations.pick(lang, en: 'Supporters', mr: 'समर्थक', hi: 'समर्थक'),
                 AppTranslations.formatDigits('${m.supportersCount}', lang),
                 Icons.check_circle_rounded,
-                const Color(0xFF16A34A),
+                const Color(0xFF0284C7),
               ),
             ),
             const SizedBox(width: 16),
@@ -886,7 +886,7 @@ class _DesktopAnalysisStrategyViewState
                 AppTranslations.pick(lang, en: 'Supporter Density', mr: 'समर्थक प्रमाण', hi: 'समर्थक घनत्व'),
                 AppTranslations.formatDigits('$supporterDensity%', lang),
                 Icons.trending_up_rounded,
-                const Color(0xFF0D9488),
+                const Color(0xFF0284C7),
               ),
             ),
           ],
@@ -935,7 +935,7 @@ class _DesktopAnalysisStrategyViewState
                               _buildDemographicBar(
                                 '${AppTranslations.pick(lang, en: 'Youth (18-35)', mr: 'तरुण (१८-३५)', hi: 'युवा (18-35)')} (${m.age18_35})',
                                 age1Pct,
-                                Colors.purple,
+                                const Color(0xFF0284C7),
                                 lang,
                               ),
                               const SizedBox(height: 12),
@@ -949,7 +949,7 @@ class _DesktopAnalysisStrategyViewState
                               _buildDemographicBar(
                                 '${AppTranslations.pick(lang, en: 'Seniors (60+)', mr: 'ज्येष्ठ (६०+)', hi: 'वरिष्ठ (60+)')} (${m.age61Plus})',
                                 age3Pct,
-                                Colors.indigo,
+                                const Color(0xFF0369A1),
                                 lang,
                               ),
                             ],
@@ -1038,7 +1038,7 @@ class _DesktopAnalysisStrategyViewState
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.warning_amber_rounded, size: 18, color: Color(0xFFD97706)),
+                        const Icon(Icons.warning_amber_rounded, size: 18, color: Color(0xFF475569)),
                         const SizedBox(width: 8),
                         Text(
                           AppTranslations.pick(
@@ -1057,22 +1057,22 @@ class _DesktopAnalysisStrategyViewState
                         _buildMiniStatTile(
                           AppTranslations.pick(lang, en: 'Solved', mr: 'सोडवलेल्या', hi: 'हल'),
                           '${m.solvedComplaints}',
-                          const Color(0xFF16A34A),
-                          const Color(0xFFF0FDF4),
+                          const Color(0xFF0284C7),
+                          const Color(0xFFF0F9FF),
                         ),
                         const SizedBox(width: 10),
                         _buildMiniStatTile(
                           AppTranslations.pick(lang, en: 'Ongoing', mr: 'सुरू', hi: 'जारी'),
                           '${m.ongoingComplaints}',
-                          const Color(0xFFD97706),
-                          const Color(0xFFFFFBEB),
+                          const Color(0xFF475569),
+                          const Color(0xFFF8FAFC),
                         ),
                         const SizedBox(width: 10),
                         _buildMiniStatTile(
                           AppTranslations.pick(lang, en: 'Assigned', mr: 'नियुक्त', hi: 'नियुक्त'),
                           '${m.assignedComplaints}',
-                          const Color(0xFF7C3AED),
-                          const Color(0xFFF5F3FF),
+                          const Color(0xFF0284C7),
+                          const Color(0xFFF0F9FF),
                         ),
                       ],
                     ),
@@ -1118,15 +1118,15 @@ class _DesktopAnalysisStrategyViewState
                         _buildMiniStatTile(
                           AppTranslations.pick(lang, en: 'Completed', mr: 'पूर्ण', hi: 'पूर्ण'),
                           '${m.solvedRequests}',
-                          const Color(0xFF16A34A),
-                          const Color(0xFFF0FDF4),
+                          const Color(0xFF0284C7),
+                          const Color(0xFFF0F9FF),
                         ),
                         const SizedBox(width: 10),
                         _buildMiniStatTile(
                           AppTranslations.pick(lang, en: 'Pending', mr: 'प्रलंबित', hi: 'लंबित'),
                           '${m.pendingRequests}',
-                          const Color(0xFFDC2626),
-                          const Color(0xFFFEF2F2),
+                          const Color(0xFF475569),
+                          const Color(0xFFF1F5F9),
                         ),
                       ],
                     ),
@@ -1392,7 +1392,7 @@ class _DesktopAnalysisStrategyViewState
                     _buildDemographicBar(
                       '${AppTranslations.getGender('Female', lang)} (${m.genderFemale})',
                       femalePct,
-                      const Color(0xFFEC4899),
+                      const Color(0xFF0284C7),
                       lang,
                     ),
                     const SizedBox(height: 12),
@@ -1408,21 +1408,21 @@ class _DesktopAnalysisStrategyViewState
                     _buildDemographicBar(
                       '18–35 (${m.age18_35})',
                       age1Pct,
-                      Colors.indigo,
+                      const Color(0xFF0369A1),
                       lang,
                     ),
                     const SizedBox(height: 12),
                     _buildDemographicBar(
                       '36–60 (${m.age36_60})',
                       age2Pct,
-                      Colors.teal,
+                      const Color(0xFF0284C7),
                       lang,
                     ),
                     const SizedBox(height: 12),
                     _buildDemographicBar(
                       '61+ (${m.age61Plus})',
                       age3Pct,
-                      Colors.amber.shade700,
+                      const Color(0xFF0369A1),
                       lang,
                     ),
                   ],

@@ -432,7 +432,7 @@ class _GovernmentOfficeDetailScreenState extends ConsumerState<GovernmentOfficeD
                                         hi: 'कार्यालय विवरण सफलतापूर्वक अपडेट किया गया!',
                                       ),
                                     ),
-                                    backgroundColor: const Color(0xFF16A34A),
+                                    backgroundColor: const Color(0xFF0284C7),
                                     behavior: SnackBarBehavior.floating,
                                   ),
                                 );
@@ -609,9 +609,9 @@ class _GovernmentOfficeDetailScreenState extends ConsumerState<GovernmentOfficeD
                                           Container(
                                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                             decoration: BoxDecoration(
-                                              color: const Color(0xFFFEF2F2),
+                                              color: const Color(0xFFE0F2FE),
                                               borderRadius: BorderRadius.circular(6),
-                                              border: Border.all(color: const Color(0xFFFECACA)),
+                                              border: Border.all(color: const Color(0xFFBAE6FD)),
                                             ),
                                             child: Text(
                                               AppTranslations.pick(
@@ -620,7 +620,7 @@ class _GovernmentOfficeDetailScreenState extends ConsumerState<GovernmentOfficeD
                                                 mr: '२४x७ हेल्पलाईन',
                                                 hi: '२४x७ हेल्पलाइन',
                                               ),
-                                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFFDC2626)),
+                                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
                                             ),
                                           ),
                                       ],
@@ -649,7 +649,7 @@ class _GovernmentOfficeDetailScreenState extends ConsumerState<GovernmentOfficeD
                               Expanded(
                                 child: ElevatedButton.icon(
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF16A34A),
+                                    backgroundColor: const Color(0xFF0284C7),
                                     foregroundColor: Colors.white,
                                     padding: const EdgeInsets.symmetric(vertical: 12),
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),

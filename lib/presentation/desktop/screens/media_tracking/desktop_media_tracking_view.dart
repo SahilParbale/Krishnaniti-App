@@ -32,14 +32,14 @@ class DesktopMediaTrackingView extends ConsumerWidget {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEEF2FF),
+                  color: const Color(0xFFF0F9FF),
                   shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFFE0E7FF)),
+                  border: Border.all(color: const Color(0xFFE0F2FE)),
                 ),
                 child: const Icon(
                   Icons.public,
                   size: 64,
-                  color: Color(0xFF4F46E5),
+                  color: Color(0xFF0284C7),
                 ),
               ),
               const SizedBox(height: 24),
@@ -83,14 +83,14 @@ class DesktopMediaTrackingView extends ConsumerWidget {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFFBEB),
+                  color: const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFFEF3C7)),
+                  border: Border.all(color: const Color(0xFFF1F5F9)),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.shield_outlined, size: 20, color: Color(0xFFD97706)),
+                    const Icon(Icons.shield_outlined, size: 20, color: Color(0xFF475569)),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -106,7 +106,7 @@ class DesktopMediaTrackingView extends ConsumerWidget {
                             style: const TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF92400E),
+                              color: Color(0xFF334155),
                               letterSpacing: 0.5,
                             ),
                           ),
@@ -120,7 +120,7 @@ class DesktopMediaTrackingView extends ConsumerWidget {
                             ),
                             style: const TextStyle(
                               fontSize: 12,
-                              color: Color(0xFFB45309),
+                              color: Color(0xFF334155),
                               height: 1.4,
                             ),
                           ),

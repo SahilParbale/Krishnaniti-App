@@ -16,10 +16,10 @@ import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
 
 // WhatsApp brand colors
-const _kWaGreen = Color(0xFF25D366);
-const _kWaDark = Color(0xFF075E54);
-const _kWaLight = Color(0xFFE8F5E9);
-const _kWaLightBorder = Color(0xFFA5D6A7);
+const _kWaGreen = Color(0xFF0284C7);
+const _kWaDark = Color(0xFF0369A1);
+const _kWaLight = Color(0xFFF0F9FF);
+const _kWaLightBorder = Color(0xFFBAE6FD);
 
 class WhatsAppCommunicationScreen extends ConsumerStatefulWidget {
   const WhatsAppCommunicationScreen({super.key});
@@ -331,7 +331,7 @@ class _WhatsAppCommunicationScreenState
                           mr: 'अधिकृत व्हॉट्सॲप (wa.me)',
                           hi: 'आधिकारिक व्हाट्सएप (wa.me)',
                         ),
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF047857)),
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
                       ),
                     ],
                   ),
@@ -949,7 +949,7 @@ class _WhatsAppCommunicationScreenState
                   // WhatsApp bubble-style compose area
                   Container(
                     decoration: BoxDecoration(
-                      color: const Color(0xFFECFDF5),
+                      color: const Color(0xFFF0F9FF),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: _kWaLightBorder),
                     ),
@@ -1419,7 +1419,7 @@ class _WhatsAppCommunicationScreenState
                     child: Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: isSelected ? const Color(0xFFF0FDF4) : Colors.white,
+                        color: isSelected ? const Color(0xFFF0F9FF) : Colors.white,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: isSelected ? _kWaGreen : const Color(0xFFE2E8F0),
@@ -1689,7 +1689,7 @@ class _WhatsAppCommunicationScreenState
           AppTranslations.pick(lang, en: 'Delivered', mr: 'वितरित', hi: 'वितरित'),
           AppTranslations.formatDigits(totalDelivered, lang),
           Icons.check_circle_rounded,
-          const Color(0xFF047857),
+          const Color(0xFF0369A1),
         ),
         const SizedBox(width: 8),
         _buildKpiCard(
@@ -1762,8 +1762,8 @@ class _WhatsAppCommunicationScreenState
       statusBg = const Color(0xFFFEF2F2);
       statusColor = const Color(0xFFDC2626);
     } else if (broadcast.isSending) {
-      statusBg = const Color(0xFFFFFBEB);
-      statusColor = const Color(0xFFD97706);
+      statusBg = const Color(0xFFF8FAFC);
+      statusColor = const Color(0xFF475569);
     }
 
     return Container(
@@ -1840,7 +1840,7 @@ class _WhatsAppCommunicationScreenState
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFFF0FDF4),
+              color: const Color(0xFFF0F9FF),
               borderRadius: const BorderRadius.only(
                 topRight: Radius.circular(10),
                 bottomLeft: Radius.circular(10),
@@ -1878,7 +1878,7 @@ class _WhatsAppCommunicationScreenState
               _buildMiniStat(
                 AppTranslations.pick(lang, en: 'Delivered', mr: 'वितरित', hi: 'वितरित'),
                 AppTranslations.formatDigits(broadcast.deliveredCount, lang),
-                const Color(0xFF047857),
+                const Color(0xFF0369A1),
               ),
               _buildMiniStat(
                 AppTranslations.pick(lang, en: 'Failed', mr: 'अयशस्वी', hi: 'विफल'),

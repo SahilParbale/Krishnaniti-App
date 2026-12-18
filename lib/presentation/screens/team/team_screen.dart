@@ -617,7 +617,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
                         children: TeamRepository.partyWingsOptions.take(6).map((w) {
                           return ActionChip(
                             label: Text(AppTranslations.pick(lang, en: w.en, mr: w.mr, hi: w.hi), style: const TextStyle(fontSize: 11)),
-                            backgroundColor: const Color(0xFFFFF7ED),
+                            backgroundColor: const Color(0xFFF8FAFC),
                             onPressed: () => setModalState(() => partyWingCtrl.text = w.val),
                           );
                         }).toList(),
@@ -642,7 +642,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
                           final label = AppTranslations.pick(lang, en: p.en, mr: p.mr, hi: p.hi);
                           return ActionChip(
                             label: Text(label, style: const TextStyle(fontSize: 11)),
-                            backgroundColor: const Color(0xFFFFF7ED),
+                            backgroundColor: const Color(0xFFF8FAFC),
                             onPressed: () => setModalState(() => padCtrl.text = label),
                           );
                         }).toList(),
@@ -678,9 +678,9 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEEF2FF),
+                          color: const Color(0xFFF0F9FF),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFFE0E7FF)),
+                          border: Border.all(color: const Color(0xFFE0F2FE)),
                         ),
                         child: Wrap(
                           spacing: 10,
@@ -689,10 +689,10 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
                             final catId = cat.id;
                             final isChecked = selectedCategories.contains(catId);
                             return FilterChip(
-                              label: Text(cat.label, style: TextStyle(fontSize: 12, color: isChecked ? Colors.indigo.shade900 : const Color(0xFF334155))),
+                              label: Text(cat.label, style: TextStyle(fontSize: 12, color: isChecked ? const Color(0xFF075985) : const Color(0xFF334155))),
                               selected: isChecked,
-                              selectedColor: const Color(0xFFC7D2FE),
-                              checkmarkColor: Colors.indigo.shade900,
+                              selectedColor: const Color(0xFFBAE6FD),
+                              checkmarkColor: const Color(0xFF075985),
                               onSelected: (selected) {
                                 setModalState(() {
                                   if (selected) {
@@ -826,9 +826,9 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFEF9C3),
+                          color: const Color(0xFFF1F5F9),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFFFEF08A)),
+                          border: Border.all(color: const Color(0xFFCBD5E1)),
                         ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -845,7 +845,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
                                 children: [
                                   Text(
                                     AppTranslations.pick(lang, en: 'Assign Work to Other Staff', mr: 'इतर कर्मचाऱ्यांना काम सोपवण्याची परवानगी द्या', hi: 'अन्य कर्मचारियों को कार्य सौंपने की अनुमति दें'),
-                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF713F12)),
+                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
@@ -855,7 +855,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
                                       mr: 'या युझरला इतर कर्मचाऱ्यांना तक्रारी व कार्ये वाटप करण्याचे अधिकार मिळतील.',
                                       hi: 'इस उपयोगकर्ता को अन्य कर्मचारियों को शिकायतें और कार्य आवंटित करने की अनुमति मिलेगी।',
                                     ),
-                                    style: const TextStyle(fontSize: 11, color: Color(0xFF854D0E)),
+                                    style: const TextStyle(fontSize: 11, color: Color(0xFF334155)),
                                   ),
                                 ],
                               ),
@@ -870,7 +870,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
                           margin: const EdgeInsets.only(bottom: 14),
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFEF2F2),
+                            color: const Color(0xFFF1F5F9),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(color: const Color(0xFFFECACA)),
                           ),
@@ -1102,7 +1102,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
                                                   ? AppTranslations.pick(lang, en: 'Member updated successfully!', mr: 'सदस्याची माहिती अद्यतनित केली!', hi: 'सदस्य की जानकारी अपडेट की गई!')
                                                   : AppTranslations.pick(lang, en: 'New member added successfully!', mr: 'नवीन सदस्य यशस्वीरित्या जोडला गेला!', hi: 'नया सदस्य सफलतापूर्वक जोड़ा गया!'),
                                             ),
-                                            backgroundColor: const Color(0xFF16A34A),
+                                            backgroundColor: const Color(0xFF0284C7),
                                           ),
                                         );
                                       } catch (e) {
@@ -1276,8 +1276,8 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
             value: AppTranslations.formatDigits('$party', lang),
             subtitle: AppTranslations.pick(lang, en: 'Wings & Cells', mr: 'आघाडी व सेल', hi: 'प्रकोष्ठ व सेल'),
             icon: Icons.flag_rounded,
-            color: const Color(0xFFD97706),
-            bg: const Color(0xFFFEF3C7),
+            color: const Color(0xFF475569),
+            bg: const Color(0xFFF1F5F9),
           ),
         ),
         const SizedBox(width: 8),
@@ -1287,8 +1287,8 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
             value: AppTranslations.formatDigits('$coop', lang),
             subtitle: AppTranslations.pick(lang, en: 'Municipal & Orgs', mr: 'महापालिका व संस्था', hi: 'नगर निगम व संस्थाएं'),
             icon: Icons.handshake_rounded,
-            color: const Color(0xFF7C3AED),
-            bg: const Color(0xFFEDE9FE),
+            color: const Color(0xFF0284C7),
+            bg: const Color(0xFFE0F2FE),
           ),
         ),
       ],
@@ -1482,11 +1482,11 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
     Color catBg = const Color(0xFFE0F2FE);
 
     if (member.category == 'Party') {
-      catColor = const Color(0xFFD97706);
-      catBg = const Color(0xFFFEF3C7);
+      catColor = const Color(0xFF475569);
+      catBg = const Color(0xFFF1F5F9);
     } else if (member.category == 'Cooperative') {
-      catColor = const Color(0xFF7C3AED);
-      catBg = const Color(0xFFEDE9FE);
+      catColor = const Color(0xFF0284C7);
+      catBg = const Color(0xFFE0F2FE);
     }
 
     final primaryName = member.displayNameFor(lang);
@@ -1618,13 +1618,13 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Row(
                     children: [
-                      const Icon(Icons.flag_outlined, size: 13, color: Color(0xFFD97706)),
+                      const Icon(Icons.flag_outlined, size: 13, color: Color(0xFF475569)),
                       const SizedBox(width: 4),
                       Expanded(
                         child: AppTranslatedText(
                           '${member.partyWing!} ${member.pad != null ? "• ${member.pad}" : ""}',
                           targetLanguage: lang,
-                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF92400E)),
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -1638,7 +1638,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Row(
                     children: [
-                      const Icon(Icons.apartment_rounded, size: 13, color: Color(0xFF7C3AED)),
+                      const Icon(Icons.apartment_rounded, size: 13, color: Color(0xFF0284C7)),
                       const SizedBox(width: 4),
                       Expanded(
                         child: AppTranslatedText(
@@ -1647,7 +1647,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
                           isName: true,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF5B21B6)),
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF0369A1)),
                         ),
                       ),
                     ],
@@ -1723,12 +1723,12 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
                       decoration: BoxDecoration(
                         color: (member.permissions ?? const []).isNotEmpty
                             ? const Color(0xFFF0F9FF)
-                            : const Color(0xFFFEF2F2),
+                            : const Color(0xFFF1F5F9),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
                           color: (member.permissions ?? const []).isNotEmpty
                               ? const Color(0xFFBAE6FD)
-                              : const Color(0xFFFECACA),
+                              : const Color(0xFFCBD5E1),
                         ),
                       ),
                       child: Row(
@@ -1739,7 +1739,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
                             size: 14,
                             color: (member.permissions ?? const []).isNotEmpty
                                 ? const Color(0xFF0284C7)
-                                : const Color(0xFFDC2626),
+                                : const Color(0xFF475569),
                           ),
                           const SizedBox(width: 4),
                           Text(
@@ -1757,7 +1757,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
                               fontWeight: FontWeight.bold,
                               color: (member.permissions ?? const []).isNotEmpty
                                   ? const Color(0xFF0369A1)
-                                  : const Color(0xFFDC2626),
+                                  : const Color(0xFF475569),
                             ),
                           ),
                         ],
@@ -1789,7 +1789,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
                       style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF25D366),
+                      backgroundColor: const Color(0xFF0284C7),
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       elevation: 0,
@@ -1887,7 +1887,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
                       decoration: BoxDecoration(
                         color: m.category == 'Office'
                             ? const Color(0xFFE0F2FE)
-                            : (m.category == 'Party' ? const Color(0xFFFEF3C7) : const Color(0xFFEDE9FE)),
+                            : (m.category == 'Party' ? const Color(0xFFF1F5F9) : const Color(0xFFE0F2FE)),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
@@ -1897,7 +1897,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
                           fontWeight: FontWeight.bold,
                           color: m.category == 'Office'
                               ? const Color(0xFF0284C7)
-                              : (m.category == 'Party' ? const Color(0xFFD97706) : const Color(0xFF7C3AED)),
+                              : (m.category == 'Party' ? const Color(0xFF475569) : const Color(0xFF0284C7)),
                         ),
                       ),
                     ),
@@ -1936,7 +1936,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
                           onPressed: () => _callMember(m),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.send_rounded, size: 15, color: Color(0xFF25D366)),
+                          icon: const Icon(Icons.send_rounded, size: 15, color: Color(0xFF0284C7)),
                           onPressed: () => _messageOnWhatsApp(m, lang),
                         ),
                       ],

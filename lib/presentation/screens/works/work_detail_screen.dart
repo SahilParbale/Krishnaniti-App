@@ -378,7 +378,7 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
                                         hi: 'परियोजना सफलतापूर्वक अपडेट की गई!',
                                       ),
                                     ),
-                                    backgroundColor: const Color(0xFF16A34A),
+                                    backgroundColor: const Color(0xFF0284C7),
                                   ),
                                 );
                               }
@@ -487,7 +487,7 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
                               return IconButton(
                                 icon: Icon(
                                   starIndex <= rating ? Icons.star_rounded : Icons.star_outline_rounded,
-                                  color: Colors.amber,
+                                  color: const Color(0xFF0EA5E9),
                                   size: 32,
                                 ),
                                 onPressed: () => setModalState(() => rating = starIndex),
@@ -562,7 +562,7 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
                                           hi: 'प्रतिक्रिया सफलतापूर्वक जोड़ी गई!',
                                         ),
                                       ),
-                                      backgroundColor: const Color(0xFF16A34A),
+                                      backgroundColor: const Color(0xFF0284C7),
                                     ),
                                   );
                                 }
@@ -690,7 +690,7 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
                           color: w.status.toLowerCase() == 'completed'
-                              ? const Color(0xFFBBF7D0)
+                              ? const Color(0xFFBAE6FD)
                               : w.status.toLowerCase().contains('progress')
                                   ? const Color(0xFFBAE6FD)
                                   : const Color(0xFFE2E8F0),
@@ -801,7 +801,7 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
                               Expanded(
                                 child: _metaInfoTile(
                                   icon: Icons.place_outlined,
-                                  iconColor: Colors.red.shade600,
+                                  iconColor: const Color(0xFF0284C7),
                                   label: AppTranslations.pick(lang, en: 'Location', mr: 'ठिकाण', hi: 'स्थान'),
                                   value: w.location.isNotEmpty
                                       ? w.location
@@ -830,7 +830,7 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
                               Expanded(
                                 child: _metaInfoTile(
                                   icon: Icons.people_alt_outlined,
-                                  iconColor: Colors.purple.shade600,
+                                  iconColor: const Color(0xFF0369A1),
                                   label: AppTranslations.pick(lang, en: 'Benefited Citizens', mr: 'लाभार्थी नागरिक', hi: 'लाभान्वित नागरिक'),
                                   value: w.peopleBenefited != null
                                       ? AppTranslations.formatDigits(NumberFormat.decimalPattern().format(w.peopleBenefited), lang)
@@ -842,7 +842,7 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
                               Expanded(
                                 child: _metaInfoTile(
                                   icon: Icons.currency_rupee_rounded,
-                                  iconColor: const Color(0xFF16A34A),
+                                  iconColor: const Color(0xFF0284C7),
                                   label: AppTranslations.pick(lang, en: 'Expenditure', mr: 'सार्वजनिक खर्च', hi: 'सार्वजनिक व्यय'),
                                   value: w.amount != null
                                       ? AppTranslations.formatDigits(numFormat.format(w.amount), lang)
@@ -882,7 +882,7 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
                               Expanded(
                                 child: Row(
                                   children: [
-                                    const Icon(Icons.star_rounded, color: Colors.amber, size: 24),
+                                    const Icon(Icons.star_rounded, color: Color(0xFF0EA5E9), size: 24),
                                     const SizedBox(width: 6),
                                     Flexible(
                                       child: Text(
@@ -936,7 +936,7 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
                                     ),
                                     Row(
                                       children: List.generate(5, (index) {
-                                        return const Icon(Icons.star_rounded, color: Colors.amber, size: 16);
+                                        return const Icon(Icons.star_rounded, color: Color(0xFF0EA5E9), size: 16);
                                       }),
                                     ),
                                     const SizedBox(height: 2),
@@ -963,7 +963,7 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
                                       children: [
                                         Row(
                                           children: [
-                                            const Icon(Icons.auto_awesome, size: 14, color: Colors.purple),
+                                            const Icon(Icons.auto_awesome, size: 14, color: Color(0xFF0284C7)),
                                             const SizedBox(width: 4),
                                             Flexible(
                                               child: Text(
@@ -971,7 +971,7 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
                                                 style: const TextStyle(
                                                   fontSize: 11,
                                                   fontWeight: FontWeight.bold,
-                                                  color: Color(0xFF6B21A8),
+                                                  color: Color(0xFF0369A1),
                                                 ),
                                               ),
                                             ),
@@ -1060,7 +1060,7 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
                                           ),
                                           Row(
                                             children: List.generate(fb.rating, (_) {
-                                              return const Icon(Icons.star_rounded, color: Colors.amber, size: 14);
+                                              return const Icon(Icons.star_rounded, color: Color(0xFF0EA5E9), size: 14);
                                             }),
                                           ),
                                         ],

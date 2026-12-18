@@ -68,13 +68,13 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
       case 'INC':
         return const Color(0xFF0284C7);
       case 'NCP':
-        return const Color(0xFF10B981);
+        return const Color(0xFF0284C7);
       case 'UBT':
-        return const Color(0xFFF97316);
+        return const Color(0xFF0284C7);
       case 'MNS':
-        return const Color(0xFF8B5CF6);
+        return const Color(0xFF0284C7);
       case 'BJP':
-        return const Color(0xFFEA580C);
+        return const Color(0xFF0284C7);
       default:
         return const Color(0xFF64748B);
     }
@@ -83,15 +83,15 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
   Color _getCandidacyStatusColor(String? status) {
     switch (status) {
       case 'Won':
-        return const Color(0xFF16A34A);
+        return const Color(0xFF0284C7);
       case 'Lost':
         return const Color(0xFF64748B);
       case 'Withdrawn':
-        return const Color(0xFFDC2626);
+        return const Color(0xFF475569);
       case 'Contesting':
         return const Color(0xFF0284C7);
       default:
-        return const Color(0xFFD97706);
+        return const Color(0xFF475569);
     }
   }
 
@@ -351,7 +351,7 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                                     hi: 'गतिविधि सफलतापूर्वक दर्ज की गई!',
                                   ),
                                 ),
-                                backgroundColor: const Color(0xFF16A34A),
+                                backgroundColor: const Color(0xFF0284C7),
                               ),
                             );
                           }
@@ -481,7 +481,7 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                                           style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
                                         ),
                                       ),
-                                      const Icon(Icons.calendar_today_rounded, size: 16, color: Color(0xFFDC2626)),
+                                      const Icon(Icons.calendar_today_rounded, size: 16, color: Color(0xFF0284C7)),
                                     ],
                                   ),
                                 ),
@@ -573,7 +573,7 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                                   _buildSeverityOption(
                                     'High',
                                     AppTranslations.pick(lang, en: 'High', mr: 'उच्च', hi: 'उच्च'),
-                                    const Color(0xFFDC2626),
+                                    const Color(0xFF1E293B),
                                     severity,
                                     (val) => setModalState(() => severity = val),
                                   ),
@@ -581,7 +581,7 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                                   _buildSeverityOption(
                                     'Medium',
                                     AppTranslations.pick(lang, en: 'Med', mr: 'मध्यम', hi: 'मध्यम'),
-                                    const Color(0xFFD97706),
+                                    const Color(0xFF475569),
                                     severity,
                                     (val) => setModalState(() => severity = val),
                                   ),
@@ -712,7 +712,7 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                                           hi: 'विवरण अपडेट किए गए!',
                                         ),
                                 ),
-                                backgroundColor: const Color(0xFF16A34A),
+                                backgroundColor: const Color(0xFF0284C7),
                               ),
                             );
                           }
@@ -983,7 +983,7 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                                               hi: 'कार्यकर्ता सफलतापूर्वक टीम से जोड़ा गया!',
                                             ),
                                           ),
-                                          backgroundColor: const Color(0xFF16A34A),
+                                          backgroundColor: const Color(0xFF0284C7),
                                         ),
                                       );
                                     }
@@ -1180,7 +1180,7 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                                       hi: 'नया कार्यकर्ता बनाकर सफलतापूर्वक जोड़ा गया!',
                                     ),
                                   ),
-                                  backgroundColor: const Color(0xFF16A34A),
+                                  backgroundColor: const Color(0xFF0284C7),
                                 ),
                               );
                             }
@@ -1409,24 +1409,24 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF0FDF4),
+                        color: const Color(0xFFF0F9FF),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFFBBF7D0)),
+                        border: Border.all(color: const Color(0xFFBAE6FD)),
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.groups_rounded, size: 15, color: Color(0xFF16A34A)),
+                          const Icon(Icons.groups_rounded, size: 15, color: Color(0xFF0284C7)),
                           const SizedBox(width: 6),
                           Text(
                             '${AppTranslations.pick(lang, en: 'Candidate Team', mr: 'उमेदवाराची टीम', hi: 'उम्मीदवार की टीम')}: ',
-                            style: const TextStyle(fontSize: 11.5, color: Color(0xFF166534)),
+                            style: const TextStyle(fontSize: 11.5, color: Color(0xFF0369A1)),
                           ),
                           Expanded(
                             child: AppTranslatedText(
                               repo.getCandidateName(_member.candidateId!),
                               targetLanguage: lang,
                               isName: true,
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF166534)),
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
                             ),
                           ),
                         ],
@@ -1762,7 +1762,7 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.lightbulb_outline_rounded, size: 16, color: Color(0xFFD97706)),
+                        const Icon(Icons.lightbulb_outline_rounded, size: 16, color: Color(0xFF475569)),
                         const SizedBox(width: 6),
                         Text(
                           AppTranslations.pick(
@@ -1795,7 +1795,7 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFFECACA)),
+                border: Border.all(color: const Color(0xFFCBD5E1)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1806,13 +1806,13 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                       Expanded(
                         child: Row(
                           children: [
-                            const Icon(Icons.warning_amber_rounded, size: 20, color: Color(0xFFDC2626)),
+                            const Icon(Icons.warning_amber_rounded, size: 20, color: Color(0xFF334155)),
                             const SizedBox(width: 6),
                             Flexible(
                               child: Text(
                                 '${AppTranslations.pick(lang, en: 'Controversies & Issues', mr: 'वादग्रस्त प्रकरणे आणि मुद्दे', hi: 'विवाद और मुद्दे')} (${AppTranslations.formatDigits('${_member.negativeStories.length}', lang)})',
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF991B1B)),
+                                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
                               ),
                             ),
                           ],
@@ -1824,13 +1824,13 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFEF2F2),
+                            color: const Color(0xFFF0F9FF),
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFFFECACA)),
+                            border: Border.all(color: const Color(0xFFBAE6FD)),
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.add, size: 14, color: Color(0xFFDC2626)),
+                              const Icon(Icons.add, size: 14, color: Color(0xFF0284C7)),
                               const SizedBox(width: 4),
                               Text(
                                 AppTranslations.pick(
@@ -1839,7 +1839,7 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                                   mr: 'प्रकरण नोंदवा',
                                   hi: 'प्रकरण दर्ज करें',
                                 ),
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFDC2626)),
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
                               ),
                             ],
                           ),
@@ -1892,11 +1892,11 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                                 Color badgeColor = const Color(0xFF64748B);
                                 Color cardBg = const Color(0xFFF8FAFC);
                                 if (story.severity == 'High') {
-                                  badgeColor = const Color(0xFFDC2626);
-                                  cardBg = const Color(0xFFFEF2F2);
+                                  badgeColor = const Color(0xFF0F172A);
+                                  cardBg = const Color(0xFFF1F5F9);
                                 } else if (story.severity == 'Medium') {
-                                  badgeColor = const Color(0xFFD97706);
-                                  cardBg = const Color(0xFFFFFBEB);
+                                  badgeColor = const Color(0xFF475569);
+                                  cardBg = const Color(0xFFF8FAFC);
                                 } else {
                                   badgeColor = const Color(0xFF0284C7);
                                   cardBg = const Color(0xFFF0F9FF);

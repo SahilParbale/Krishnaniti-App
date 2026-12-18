@@ -401,7 +401,7 @@ class _DesktopVoterProfileViewState
                               : Icons.star_border_rounded,
                           size: 16,
                           color: _voter.isFriendRelative
-                              ? const Color(0xFFD97706)
+                              ? const Color(0xFF475569)
                               : const Color(0xFF64748B),
                         ),
                         label: Text(
@@ -571,10 +571,10 @@ class _DesktopVoterProfileViewState
                             color: Color(0xFF64748B),
                           ),
                         ),
-                        _stanceChip('Favourable', AppTranslations.pick(lang, en: 'Favourable', mr: 'अनुकूल', hi: 'अनुकूल'), const Color(0xFF16A34A)),
+                        _stanceChip('Favourable', AppTranslations.pick(lang, en: 'Favourable', mr: 'अनुकूल', hi: 'अनुकूल'), const Color(0xFF0284C7)),
                         _stanceChip('Neutral', AppTranslations.pick(lang, en: 'Neutral', mr: 'तटस्थ', hi: 'तटस्थ'), const Color(0xFF0284C7)),
-                        _stanceChip('Against', AppTranslations.pick(lang, en: 'Against', mr: 'प्रतिकूल', hi: 'प्रतिकूल'), const Color(0xFFDC2626)),
-                        _stanceChip('Swing', AppTranslations.pick(lang, en: 'Undecided', mr: 'अनिश्चित', hi: 'अनिश्चित'), const Color(0xFFD97706)),
+                        _stanceChip('Against', AppTranslations.pick(lang, en: 'Against', mr: 'प्रतिकूल', hi: 'प्रतिकूल'), const Color(0xFF475569)),
+                        _stanceChip('Swing', AppTranslations.pick(lang, en: 'Undecided', mr: 'अनिश्चित', hi: 'अनिश्चित'), const Color(0xFF475569)),
                       ],
                     ),
                   ],
@@ -652,7 +652,7 @@ class _DesktopVoterProfileViewState
                                   style: const TextStyle(
                                     fontSize: 26,
                                     fontWeight: FontWeight.w700,
-                                    color: Color(0xFF16A34A),
+                                    color: Color(0xFF0284C7),
                                   ),
                                 ),
                                 const SizedBox(height: 4),

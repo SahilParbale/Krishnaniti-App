@@ -107,7 +107,7 @@ class _DesktopAiContentViewState extends ConsumerState<DesktopAiContentView>
               hi: 'कंटेंट तैयार कर सहेजा गया!',
             ),
           ),
-          backgroundColor: const Color(0xFF16A34A),
+          backgroundColor: const Color(0xFF0284C7),
         ),
       );
     } catch (e) {
@@ -461,7 +461,7 @@ class _DesktopAiContentViewState extends ConsumerState<DesktopAiContentView>
             children: [
               Row(
                 children: [
-                  const Icon(Icons.check_circle_outline, size: 18, color: Color(0xFF16A34A)),
+                  const Icon(Icons.check_circle_outline, size: 18, color: Color(0xFF0284C7)),
                   const SizedBox(width: 8),
                   Text(
                     AppTranslations.pick(lang, en: 'Generated Content', mr: 'तयार केलेला मजकूर', hi: 'तैयार किया गया कंटेंट'),
@@ -479,9 +479,9 @@ class _DesktopAiContentViewState extends ConsumerState<DesktopAiContentView>
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _copied ? Colors.white : const Color(0xFF0284C7)),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _copied ? const Color(0xFF16A34A) : const Color(0xFFF0F9FF),
+                  backgroundColor: _copied ? const Color(0xFF0284C7) : const Color(0xFFF0F9FF),
                   elevation: 0,
-                  side: BorderSide(color: _copied ? const Color(0xFF16A34A) : const Color(0xFFBAE6FD)),
+                  side: BorderSide(color: _copied ? const Color(0xFF0284C7) : const Color(0xFFBAE6FD)),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),

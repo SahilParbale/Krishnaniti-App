@@ -158,7 +158,7 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen>
                         hi: 'विवरण तैयार करने के लिए पहले विषय दर्ज करें',
                       ),
                     ),
-                    backgroundColor: const Color(0xFFCA8A04),
+                    backgroundColor: const Color(0xFF475569),
                   ),
                 );
                 return;
@@ -664,7 +664,7 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen>
                                                   hi: 'प्रविष्टि सफलतापूर्वक सहेजी गई!',
                                                 ),
                                               ),
-                                              backgroundColor: const Color(0xFF16A34A),
+                                              backgroundColor: const Color(0xFF0284C7),
                                               behavior: SnackBarBehavior.floating,
                                             ),
                                           );
@@ -1367,16 +1367,16 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen>
                     width: double.infinity,
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF0FDF4),
+                      color: const Color(0xFFF0F9FF),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFFBBF7D0)),
+                      border: Border.all(color: const Color(0xFFBAE6FD)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.verified_rounded, size: 14, color: Color(0xFF16A34A)),
+                            const Icon(Icons.verified_rounded, size: 14, color: Color(0xFF0284C7)),
                             const SizedBox(width: 4),
                             Text(
                               AppTranslations.pick(
@@ -1385,7 +1385,7 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen>
                                 mr: 'प्रशासकीय कार्यवाही उत्तर:',
                                 hi: 'प्रशासनिक कार्रवाई उत्तर:',
                               ),
-                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
                             ),
                             if (item.resolutionNo != null) ...[
                               const Spacer(),
@@ -1400,7 +1400,7 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen>
                         AppTranslatedText(
                           item.response!,
                           targetLanguage: lang,
-                          style: const TextStyle(fontSize: 12, color: Color(0xFF166534), height: 1.35),
+                          style: const TextStyle(fontSize: 12, color: Color(0xFF0369A1), height: 1.35),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),

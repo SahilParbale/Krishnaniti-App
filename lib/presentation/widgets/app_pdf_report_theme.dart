@@ -487,13 +487,13 @@ class WebReportTheme {
   .card { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; page-break-inside: avoid; }
   .box-slate { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; page-break-inside: avoid; }
   .box-blue { background: #F0F9FF; border: 1px solid #BAE6FD; border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; page-break-inside: avoid; }
-  .box-green { background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; page-break-inside: avoid; }
+  .box-green { background: #F0F9FF; border: 1px solid #BAE6FD; border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; page-break-inside: avoid; }
   .section-label { font-size: 8.5px; font-weight: 700; color: #0369A1; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 4px; }
   .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
   .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 8.5px; font-weight: 700; border: 1px solid #CBD5E1; background: #F8FAFC; color: #334155; }
   .badge-blue { background: #E0F2FE; border-color: #BAE6FD; color: #0369A1; }
-  .badge-green { background: #DCFCE7; border-color: #BBF7D0; color: #166534; }
-  .badge-amber { background: #FEF3C7; border-color: #FDE68A; color: #92400E; }
+  .badge-green { background: #E0F2FE; border-color: #BAE6FD; color: #0369A1; }
+  .badge-amber { background: #F1F5F9; border-color: #CBD5E1; color: #334155; }
   .sig-row { display: flex; justify-content: flex-end; margin-top: 26px; page-break-inside: avoid; }
   .sig-box { border-top: 1px solid #94A3B8; padding-top: 4px; min-width: 170px; text-align: center; font-size: 9px; color: #475569; }
   .report-footer { margin-top: 18px; padding-top: 6px; border-top: 0.5px solid #E2E8F0; font-size: 8.5px; color: #94A3B8; font-style: italic; }

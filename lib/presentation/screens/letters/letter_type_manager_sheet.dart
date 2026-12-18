@@ -1028,20 +1028,20 @@ class _LetterTypeManagerSheetState extends ConsumerState<LetterTypeManagerSheet>
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                         decoration: BoxDecoration(
-                                          color: hasTemplate ? const Color(0xFFF0FDF4) : const Color(0xFFFEFCE8),
+                                          color: hasTemplate ? const Color(0xFFF0F9FF) : const Color(0xFFF8FAFC),
                                           borderRadius: BorderRadius.circular(12),
-                                          border: Border.all(color: hasTemplate ? const Color(0xFFBBF7D0) : const Color(0xFFFEF08A)),
+                                          border: Border.all(color: hasTemplate ? const Color(0xFFBAE6FD) : const Color(0xFFCBD5E1)),
                                         ),
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            Icon(hasTemplate ? Icons.check_circle_rounded : Icons.info_outline_rounded, size: 12, color: hasTemplate ? const Color(0xFF16A34A) : const Color(0xFFCA8A04)),
+                                            Icon(hasTemplate ? Icons.check_circle_rounded : Icons.info_outline_rounded, size: 12, color: hasTemplate ? const Color(0xFF0284C7) : const Color(0xFF475569)),
                                             const SizedBox(width: 4),
                                             Text(
                                               hasTemplate
                                                   ? AppTranslations.pick(lang, en: 'Yes', mr: 'होय', hi: 'हाँ')
                                                   : AppTranslations.pick(lang, en: 'No', mr: 'नाही', hi: 'नहीं'),
-                                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: hasTemplate ? const Color(0xFF16A34A) : const Color(0xFFCA8A04)),
+                                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: hasTemplate ? const Color(0xFF0284C7) : const Color(0xFF475569)),
                                             ),
                                           ],
                                         ),

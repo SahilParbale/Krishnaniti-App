@@ -83,7 +83,7 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
                     ? 'पत्र नाकारले!'
                     : (lang == 'hi' ? 'पत्र अस्वीकृत कर दिया गया!' : 'Letter request rejected!')),
           ),
-          backgroundColor: newStatus == 'Approved' ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+          backgroundColor: newStatus == 'Approved' ? const Color(0xFF0284C7) : const Color(0xFFDC2626),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -688,18 +688,18 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
   Color get _cardBgColor {
     if (_letter.isIncoming) return const Color(0xFFF0F9FF); // bg-blue-50
     final s = _letter.status.toLowerCase();
-    if (s == 'approved') return const Color(0xFFF0FDF4); // bg-green-50
-    if (s == 'rejected') return const Color(0xFFFEF2F2); // bg-red-50
-    if (s == 'pending') return const Color(0xFFFEFCE8); // bg-yellow-50
+    if (s == 'approved') return const Color(0xFFF0F9FF); // bg-green-50
+    if (s == 'rejected') return const Color(0xFFF1F5F9); // slate-100
+    if (s == 'pending') return const Color(0xFFF8FAFC); // bg-yellow-50
     return Colors.white;
   }
 
   Color get _cardBorderColor {
     if (_letter.isIncoming) return const Color(0xFFBAE6FD); // border-blue-200
     final s = _letter.status.toLowerCase();
-    if (s == 'approved') return const Color(0xFF86EFAC); // border-green-300
-    if (s == 'rejected') return const Color(0xFFFCA5A5); // border-red-300
-    if (s == 'pending') return const Color(0xFFFDE047); // border-yellow-300
+    if (s == 'approved') return const Color(0xFFBAE6FD); // border-green-300
+    if (s == 'rejected') return const Color(0xFFCBD5E1); // slate-300
+    if (s == 'pending') return const Color(0xFFCBD5E1); // border-yellow-300
     return const Color(0xFFE2E8F0);
   }
 
@@ -895,7 +895,7 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
                           tooltip: AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएँ'),
                           style: IconButton.styleFrom(
                             backgroundColor: const Color(0xFFFEF2F2),
-                            side: const BorderSide(color: Color(0xFFFECACA)),
+                            side: const BorderSide(color: Color(0xFFCBD5E1)),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           ),
                         ),
@@ -989,7 +989,7 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: _letter.isIncoming ? const Color(0xFFE0F2FE) : const Color(0xFFF3E8FF),
+                        color: _letter.isIncoming ? const Color(0xFFE0F2FE) : const Color(0xFFE0F2FE),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: AppTranslatedText(
@@ -998,7 +998,7 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w700,
-                          color: _letter.isIncoming ? const Color(0xFF0369A1) : const Color(0xFF7E22CE),
+                          color: _letter.isIncoming ? const Color(0xFF0369A1) : const Color(0xFF0369A1),
                         ),
                       ),
                     ),
@@ -1221,7 +1221,7 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
             width: double.infinity,
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: const Color(0xFFFAFAF9),
+              color: const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: const Color(0xFFE2E8F0)),
               boxShadow: const [
@@ -1375,11 +1375,11 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(4),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF0FDF4),
+                            color: const Color(0xFFF0F9FF),
                             borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: const Color(0xFF86EFAC)),
+                            border: Border.all(color: const Color(0xFFBAE6FD)),
                           ),
-                          child: const Icon(Icons.phone_rounded, size: 12, color: Color(0xFF16A34A)),
+                          child: const Icon(Icons.phone_rounded, size: 12, color: Color(0xFF0284C7)),
                         ),
                       ),
                     ],
@@ -1459,8 +1459,8 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFFDC2626),
-                  side: const BorderSide(color: Color(0xFFFCA5A5)),
+                  foregroundColor: const Color(0xFF475569),
+                  side: const BorderSide(color: Color(0xFFCBD5E1)),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
@@ -1476,7 +1476,7 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF16A34A),
+                  backgroundColor: const Color(0xFF0284C7),
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -1491,16 +1491,16 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: isApproved ? const Color(0xFFF0FDF4) : const Color(0xFFFEF2F2),
+          color: isApproved ? const Color(0xFFF0F9FF) : const Color(0xFFF1F5F9),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: isApproved ? const Color(0xFF86EFAC) : const Color(0xFFFCA5A5)),
+          border: Border.all(color: isApproved ? const Color(0xFFBAE6FD) : const Color(0xFFCBD5E1)),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
               isApproved ? Icons.check_circle_rounded : Icons.cancel_rounded,
-              color: isApproved ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+              color: isApproved ? const Color(0xFF0284C7) : const Color(0xFF475569),
               size: 20,
             ),
             const SizedBox(width: 8),
@@ -1521,7 +1521,7 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
-                color: isApproved ? const Color(0xFF166534) : const Color(0xFF991B1B),
+                color: isApproved ? const Color(0xFF0369A1) : const Color(0xFF334155),
               ),
             ),
           ],
@@ -1616,7 +1616,7 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
                 ),
                 child: Column(
                   children: [
-                    const Icon(Icons.picture_as_pdf_rounded, size: 48, color: Color(0xFFDC2626)),
+                    const Icon(Icons.picture_as_pdf_rounded, size: 48, color: Color(0xFF0284C7)),
                     const SizedBox(height: 10),
                     Text(
                       AppTranslations.pick(
@@ -1774,14 +1774,14 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
 
     switch (status.toLowerCase()) {
       case 'approved':
-        bg = const Color(0xFFDCFCE7);
-        border = const Color(0xFFBBF7D0);
-        text = const Color(0xFF166534);
+        bg = const Color(0xFFE0F2FE);
+        border = const Color(0xFFBAE6FD);
+        text = const Color(0xFF0369A1);
         break;
       case 'rejected':
-        bg = const Color(0xFFFEF2F2);
-        border = const Color(0xFFFECACA);
-        text = const Color(0xFFB91C1C);
+        bg = const Color(0xFFF1F5F9);
+        border = const Color(0xFFCBD5E1);
+        text = const Color(0xFF475569);
         break;
       case 'received':
         bg = const Color(0xFFDBEAFE);
@@ -1789,9 +1789,9 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
         text = const Color(0xFF1E40AF);
         break;
       default:
-        bg = const Color(0xFFFEFCE8);
-        border = const Color(0xFFFDE047);
-        text = const Color(0xFF854D0E);
+        bg = const Color(0xFFF8FAFC);
+        border = const Color(0xFFCBD5E1);
+        text = const Color(0xFF334155);
     }
 
     final label = AppTranslations.getStatus(status, lang);

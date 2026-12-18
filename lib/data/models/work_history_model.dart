@@ -171,7 +171,7 @@ class WorkHistoryModel {
   Color get statusColor {
     switch (status.toLowerCase()) {
       case 'completed':
-        return const Color(0xFF16A34A);
+        return const Color(0xFF0369A1);
       case 'inprogress':
       case 'in_progress':
         return const Color(0xFF0284C7);
@@ -184,10 +184,10 @@ class WorkHistoryModel {
   Color get statusBgColor {
     switch (status.toLowerCase()) {
       case 'completed':
-        return const Color(0xFFDCFCE7);
+        return const Color(0xFFE0F2FE);
       case 'inprogress':
       case 'in_progress':
-        return const Color(0xFFE0F2FE);
+        return const Color(0xFFF0F9FF);
       case 'planned':
       default:
         return const Color(0xFFF1F5F9);

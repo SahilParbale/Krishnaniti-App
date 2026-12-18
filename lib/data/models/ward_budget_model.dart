@@ -32,27 +32,27 @@ class WardBudgetModel {
 
   Color get progressColor {
     final pct = utilizationPercentage;
-    if (pct >= 80.0) return const Color(0xFF16A34A); // Green
-    if (pct >= 50.0) return const Color(0xFFCA8A04); // Yellow / Amber
-    return const Color(0xFFDC2626); // Red / Low utilization
+    if (pct >= 80.0) return const Color(0xFF0369A1);
+    if (pct >= 50.0) return const Color(0xFF0284C7);
+    return const Color(0xFF475569);
   }
 
   Color get progressBgColor {
     final pct = utilizationPercentage;
-    if (pct >= 80.0) return const Color(0xFFF0FDF4);
-    if (pct >= 50.0) return const Color(0xFFFEFCE8);
-    return const Color(0xFFFEF2F2);
+    if (pct >= 80.0) return const Color(0xFFE0F2FE);
+    if (pct >= 50.0) return const Color(0xFFF0F9FF);
+    return const Color(0xFFF1F5F9);
   }
 
   Color get progressBorderColor {
     final pct = utilizationPercentage;
-    if (pct >= 80.0) return const Color(0xFFBBF7D0);
-    if (pct >= 50.0) return const Color(0xFFFEF08A);
-    return const Color(0xFFFECACA);
+    if (pct >= 80.0) return const Color(0xFFBAE6FD);
+    if (pct >= 50.0) return const Color(0xFFBAE6FD);
+    return const Color(0xFFCBD5E1);
   }
 
-  Color get statusColor => status == 'Active' ? const Color(0xFF16A34A) : const Color(0xFF64748B);
-  Color get statusBgColor => status == 'Active' ? const Color(0xFFF0FDF4) : const Color(0xFFF1F5F9);
+  Color get statusColor => status == 'Active' ? const Color(0xFF0284C7) : const Color(0xFF64748B);
+  Color get statusBgColor => status == 'Active' ? const Color(0xFFF0F9FF) : const Color(0xFFF1F5F9);
 
   factory WardBudgetModel.fromJson(Map<String, dynamic> json) {
     return WardBudgetModel(

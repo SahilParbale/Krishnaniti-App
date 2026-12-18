@@ -757,7 +757,7 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen>
                                           hi: 'डायरी कार्य सफलतापूर्वक जोड़ा गया!',
                                         ),
                                       ),
-                                      backgroundColor: const Color(0xFF0F766E),
+                                      backgroundColor: const Color(0xFF0284C7),
                                     ),
                                   );
                                 }
@@ -1219,7 +1219,7 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen>
                               style: const TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFFDC2626),
+                                color: Color(0xFF0284C7),
                               ),
                             ),
                           ),
@@ -1540,16 +1540,16 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen>
     Color priorityBg;
     switch (task.priority.toLowerCase()) {
       case 'high':
-        priorityColor = const Color(0xFFDC2626);
-        priorityBg = const Color(0xFFFEF2F2);
+        priorityColor = const Color(0xFF1E293B);
+        priorityBg = const Color(0xFFE2E8F0);
         break;
       case 'medium':
-        priorityColor = const Color(0xFFD97706);
-        priorityBg = const Color(0xFFFEFCE8);
+        priorityColor = const Color(0xFF475569);
+        priorityBg = const Color(0xFFF8FAFC);
         break;
       default:
-        priorityColor = const Color(0xFF16A34A);
-        priorityBg = const Color(0xFFF0FDF4);
+        priorityColor = const Color(0xFF0284C7);
+        priorityBg = const Color(0xFFF0F9FF);
     }
 
     final formattedTime = _formatTaskTime(task, lang);
@@ -1560,7 +1560,7 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen>
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: task.isCompleted ? const Color(0xFFBBF7D0) : const Color(0xFFE2E8F0),
+          color: task.isCompleted ? const Color(0xFFBAE6FD) : const Color(0xFFE2E8F0),
           width: task.isCompleted ? 1.2 : 1.0,
         ),
         boxShadow: const [
@@ -1597,7 +1597,7 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen>
                       padding: const EdgeInsets.only(right: 10, top: 2),
                       child: Icon(
                         task.isCompleted ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
-                        color: task.isCompleted ? const Color(0xFF16A34A) : const Color(0xFF94A3B8),
+                        color: task.isCompleted ? const Color(0xFF0284C7) : const Color(0xFF94A3B8),
                         size: 22,
                       ),
                     ),
@@ -1676,8 +1676,8 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen>
                     _buildPill(
                       Icons.business_outlined,
                       task.officeName!,
-                      const Color(0xFF6B21A8),
-                      const Color(0xFFFAF5FF),
+                      const Color(0xFF0369A1),
+                      const Color(0xFFF0F9FF),
                       translate: true,
                       lang: lang,
                     ),
@@ -1694,8 +1694,8 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen>
                     _buildPill(
                       Icons.person_outline,
                       task.meetPersonName!,
-                      const Color(0xFF0F766E),
-                      const Color(0xFFF0FDFA),
+                      const Color(0xFF0284C7),
+                      const Color(0xFFF0F9FF),
                       translate: true,
                       isName: true,
                       lang: lang,

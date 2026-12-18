@@ -985,7 +985,7 @@ class VisitorThanksgivingLetterHelper {
               width: double.infinity,
               padding: const pw.EdgeInsets.all(24),
               decoration: pw.BoxDecoration(
-                color: const PdfColor.fromInt(0xFFFAFAFA),
+                color: const PdfColor.fromInt(0xFFF8FAFC),
                 borderRadius: pw.BorderRadius.circular(12),
                 border: pw.Border.all(color: WebReportTheme.slate200),
               ),
@@ -1139,16 +1139,16 @@ class VisitorThanksgivingLetterHelper {
                       Container(
                         padding: const EdgeInsets.fromLTRB(18, 16, 12, 14),
                         decoration: const BoxDecoration(
-                          color: Color(0xFFF5F3FF),
+                          color: Color(0xFFF0F9FF),
                           borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-                          border: Border(bottom: BorderSide(color: Color(0xFFDDD6FE))),
+                          border: Border(bottom: BorderSide(color: Color(0xFFBAE6FD))),
                         ),
                         child: Row(
                           children: [
                             Container(
                               padding: const EdgeInsets.all(9),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF7C3AED),
+                                color: const Color(0xFF0284C7),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: const Icon(Icons.mark_email_read_rounded, color: Colors.white, size: 20),
@@ -1181,7 +1181,7 @@ class VisitorThanksgivingLetterHelper {
                                           overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
                                             fontSize: 12,
-                                            color: Color(0xFF6D28D9),
+                                            color: Color(0xFF0369A1),
                                             fontWeight: FontWeight.w600,
                                           ),
                                         ),
@@ -1276,7 +1276,7 @@ class VisitorThanksgivingLetterHelper {
                         width: double.infinity,
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFAFAFA),
+                          color: const Color(0xFFF8FAFC),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: const Color(0xFFE2E8F0)),
                         ),
@@ -1434,7 +1434,7 @@ class VisitorThanksgivingLetterHelper {
                               style: const TextStyle(fontWeight: FontWeight.w700),
                             ),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF16A34A),
+                              backgroundColor: const Color(0xFF0284C7),
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -1488,11 +1488,11 @@ class InvitationFieldsSection extends StatelessWidget {
       fillColor: Colors.white,
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFFDDD6FE), width: 1),
+        borderSide: const BorderSide(color: Color(0xFFBAE6FD), width: 1),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFF7C3AED), width: 1.5),
+        borderSide: const BorderSide(color: Color(0xFF0284C7), width: 1.5),
       ),
     );
   }
@@ -1508,16 +1508,16 @@ class InvitationFieldsSection extends StatelessWidget {
       margin: const EdgeInsets.only(top: 14),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFF5F3FF),
+        color: const Color(0xFFF0F9FF),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFDDD6FE)),
+        border: Border.all(color: const Color(0xFFBAE6FD)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.celebration_rounded, size: 17, color: Color(0xFF7C3AED)),
+              const Icon(Icons.celebration_rounded, size: 17, color: Color(0xFF0284C7)),
               const SizedBox(width: 8),
               Text(
                 AppTranslations.pick(
@@ -1529,7 +1529,7 @@ class InvitationFieldsSection extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFF5B21B6),
+                  color: Color(0xFF0369A1),
                 ),
               ),
             ],
@@ -1551,7 +1551,7 @@ class InvitationFieldsSection extends StatelessWidget {
             value: dropdownValue,
             height: 44,
             backgroundColor: Colors.white,
-            borderColor: const Color(0xFFDDD6FE),
+            borderColor: const Color(0xFFBAE6FD),
             items: VisitorModel.invitationTypes
                 .map(
                   (t) => DropdownMenuItem<String>(
@@ -1656,7 +1656,7 @@ class InvitationFieldsSection extends StatelessWidget {
                           mr: 'वर्ष-महिना-दिनांक',
                           hi: 'वर्ष-माह-दिनांक',
                         ),
-                        suffixIcon: const Icon(Icons.calendar_today_outlined, size: 16, color: Color(0xFF7C3AED)),
+                        suffixIcon: const Icon(Icons.calendar_today_outlined, size: 16, color: Color(0xFF0284C7)),
                       ),
                     ),
                   ],
@@ -1690,7 +1690,7 @@ class InvitationFieldsSection extends StatelessWidget {
                       },
                       decoration: _inputDec(
                         AppTranslations.pick(lang, en: 'e.g. 06:30 PM', mr: 'उदा. सायं. ६:३०', hi: 'उदा. शाम 06:30'),
-                        suffixIcon: const Icon(Icons.access_time_rounded, size: 16, color: Color(0xFF7C3AED)),
+                        suffixIcon: const Icon(Icons.access_time_rounded, size: 16, color: Color(0xFF0284C7)),
                       ),
                     ),
                   ],
@@ -1789,10 +1789,10 @@ class _VisitorThanksgivingActionCardState extends State<VisitorThanksgivingActio
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFDDD6FE)),
+        border: Border.all(color: const Color(0xFFBAE6FD)),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF7C3AED).withValues(alpha: 0.05),
+            color: const Color(0xFF0284C7).withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -1806,10 +1806,10 @@ class _VisitorThanksgivingActionCardState extends State<VisitorThanksgivingActio
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF5F3FF),
+                  color: const Color(0xFFF0F9FF),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.mark_email_read_rounded, size: 18, color: Color(0xFF7C3AED)),
+                child: const Icon(Icons.mark_email_read_rounded, size: 18, color: Color(0xFF0284C7)),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -1834,7 +1834,7 @@ class _VisitorThanksgivingActionCardState extends State<VisitorThanksgivingActio
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF7C3AED),
+                        color: Color(0xFF0284C7),
                       ),
                     ),
                   ],
@@ -1965,7 +1965,7 @@ class _VisitorThanksgivingActionCardState extends State<VisitorThanksgivingActio
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF16A34A),
+                    backgroundColor: const Color(0xFF0284C7),
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 11),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),

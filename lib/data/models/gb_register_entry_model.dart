@@ -123,17 +123,17 @@ class GbRegisterEntryModel {
       case 'action taken':
       case 'action_taken':
       case 'sanctioned':
-        return const Color(0xFF16A34A);
+        return const Color(0xFF0369A1);
       case 'resolved':
-        return const Color(0xFF059669);
+        return const Color(0xFF0284C7);
       case 'in discussion':
       case 'in_discussion':
         return const Color(0xFF0284C7);
       case 'rejected':
-        return const Color(0xFFDC2626);
+        return const Color(0xFF475569);
       case 'raised':
       default:
-        return const Color(0xFFCA8A04);
+        return const Color(0xFF334155);
     }
   }
 
@@ -142,17 +142,17 @@ class GbRegisterEntryModel {
       case 'action taken':
       case 'action_taken':
       case 'sanctioned':
-        return const Color(0xFFF0FDF4);
+        return const Color(0xFFE0F2FE);
       case 'resolved':
-        return const Color(0xFFECFDF5);
+        return const Color(0xFFF0F9FF);
       case 'in discussion':
       case 'in_discussion':
-        return const Color(0xFFEFF6FF);
+        return const Color(0xFFF0F9FF);
       case 'rejected':
-        return const Color(0xFFFEF2F2);
+        return const Color(0xFFF1F5F9);
       case 'raised':
       default:
-        return const Color(0xFFFEFCE8);
+        return const Color(0xFFF8FAFC);
     }
   }
 
@@ -161,17 +161,17 @@ class GbRegisterEntryModel {
       case 'action taken':
       case 'action_taken':
       case 'sanctioned':
-        return const Color(0xFFBBF7D0);
+        return const Color(0xFFBAE6FD);
       case 'resolved':
-        return const Color(0xFFA7F3D0);
+        return const Color(0xFFBAE6FD);
       case 'in discussion':
       case 'in_discussion':
-        return const Color(0xFFBFDBFE);
+        return const Color(0xFFBAE6FD);
       case 'rejected':
-        return const Color(0xFFFECACA);
+        return const Color(0xFFCBD5E1);
       case 'raised':
       default:
-        return const Color(0xFFFEF08A);
+        return const Color(0xFFE2E8F0);
     }
   }
 
@@ -273,23 +273,23 @@ class GbRegisterEntryModel {
     switch (meetingType.toLowerCase()) {
       case 'summer adhiveshan':
       case 'summer':
-        return const Color(0xFFD97706); // Warm Amber
+        return const Color(0xFF0369A1);
       case 'monsoon adhiveshan':
       case 'monsoon':
-        return const Color(0xFF0284C7); // Monsoon Sky Blue
+        return const Color(0xFF0284C7);
       case 'winter adhiveshan':
       case 'winter':
-        return const Color(0xFF4338CA); // Winter Indigo
+        return const Color(0xFF075985);
       case 'gb':
-        return const Color(0xFF4338CA); // Indigo
+        return const Color(0xFF0369A1);
       case 'standing committee':
       case 'standing':
-        return const Color(0xFF7E22CE); // Purple
+        return const Color(0xFF0284C7);
       case 'ward committee':
       case 'ward':
-        return const Color(0xFF0284C7); // Sky Blue
+        return const Color(0xFF0284C7);
       case 'special gb':
-        return const Color(0xFFC026D3); // Fuchsia
+        return const Color(0xFF075985);
       default:
         return const Color(0xFF475569); // Slate
     }
@@ -299,23 +299,23 @@ class GbRegisterEntryModel {
     switch (meetingType.toLowerCase()) {
       case 'summer adhiveshan':
       case 'summer':
-        return const Color(0xFFFFFBEB);
+        return const Color(0xFFF0F9FF);
       case 'monsoon adhiveshan':
       case 'monsoon':
-        return const Color(0xFFEFF6FF);
+        return const Color(0xFFE0F2FE);
       case 'winter adhiveshan':
       case 'winter':
-        return const Color(0xFFEEF2FF);
+        return const Color(0xFFF0F9FF);
       case 'gb':
-        return const Color(0xFFEEF2FF);
+        return const Color(0xFFF0F9FF);
       case 'standing committee':
       case 'standing':
-        return const Color(0xFFFAF5FF);
+        return const Color(0xFFE0F2FE);
       case 'ward committee':
       case 'ward':
-        return const Color(0xFFEFF6FF);
+        return const Color(0xFFF0F9FF);
       case 'special gb':
-        return const Color(0xFFFDF4FF);
+        return const Color(0xFFE0F2FE);
       default:
         return const Color(0xFFF1F5F9);
     }

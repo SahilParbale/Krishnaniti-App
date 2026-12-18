@@ -142,7 +142,7 @@ class SurveyReportGenerator {
       ReportKpiItem(
         label: AppTranslations.getStatus('Active', activeLang),
         value: PdfTranslationHelper.formatNumber(activeCount, activeLang),
-        accentHex: '#15803D',
+        accentHex: '#0369A1',
       ),
       ReportKpiItem(
         label: AppTranslations.getStatus('Closed', activeLang),
@@ -260,7 +260,7 @@ class SurveyReportGenerator {
                 child: pw.Row(
                   children: [
                     _buildSummaryItem(kpiItems[0].label, kpiItems[0].value),
-                    _buildSummaryItem(kpiItems[1].label, kpiItems[1].value, highlightColor: PdfColors.green700),
+                    _buildSummaryItem(kpiItems[1].label, kpiItems[1].value, highlightColor: PdfColors.lightBlue700),
                     _buildSummaryItem(kpiItems[2].label, kpiItems[2].value, highlightColor: WebReportTheme.slate600),
                     _buildSummaryItem(kpiItems[3].label, kpiItems[3].value, highlightColor: WebReportTheme.brand700),
                   ],

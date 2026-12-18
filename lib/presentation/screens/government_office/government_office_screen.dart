@@ -547,7 +547,7 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
                                                     hi: 'सरकारी कार्यालय सफलतापूर्वक जोड़ा गया!',
                                                   ),
                                                 ),
-                                                backgroundColor: const Color(0xFF16A34A),
+                                                backgroundColor: const Color(0xFF0284C7),
                                                 behavior: SnackBarBehavior.floating,
                                               ),
                                             );
@@ -875,7 +875,7 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
                                                           hi: 'कर्मचारी सफलतापूर्वक जोड़ा गया!',
                                                         ),
                                                 ),
-                                                backgroundColor: const Color(0xFF16A34A),
+                                                backgroundColor: const Color(0xFF0284C7),
                                                 behavior: SnackBarBehavior.floating,
                                               ),
                                             );
@@ -2052,7 +2052,7 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.call, size: 12, color: Color(0xFF16A34A)),
+                          const Icon(Icons.call, size: 12, color: Color(0xFF0284C7)),
                           const SizedBox(width: 4),
                           Text(
                             AppTranslations.formatDigits(item.contactNumber, lang),
@@ -2074,7 +2074,7 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         IconButton(
-                          icon: const Icon(Icons.phone_forwarded, size: 16, color: Color(0xFF16A34A)),
+                          icon: const Icon(Icons.phone_forwarded, size: 16, color: Color(0xFF0284C7)),
                           tooltip: AppTranslations.pick(lang, en: 'Call', mr: 'कॉल करा', hi: 'कॉल करें'),
                           onPressed: () => _makePhoneCall(item.contactNumber),
                         ),

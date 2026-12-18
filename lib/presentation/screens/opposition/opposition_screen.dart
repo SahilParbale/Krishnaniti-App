@@ -84,13 +84,13 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen>
       case 'INC':
         return const Color(0xFF0284C7);
       case 'NCP':
-        return const Color(0xFF10B981);
+        return const Color(0xFF0284C7);
       case 'UBT':
-        return const Color(0xFFF97316);
+        return const Color(0xFF0284C7);
       case 'MNS':
-        return const Color(0xFF8B5CF6);
+        return const Color(0xFF0284C7);
       case 'BJP':
-        return const Color(0xFFEA580C);
+        return const Color(0xFF0284C7);
       default:
         return const Color(0xFF64748B);
     }
@@ -99,15 +99,15 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen>
   Color _getCandidacyStatusColor(String? status) {
     switch (status) {
       case 'Won':
-        return const Color(0xFF16A34A);
+        return const Color(0xFF0284C7);
       case 'Lost':
         return const Color(0xFF64748B);
       case 'Withdrawn':
-        return const Color(0xFFDC2626);
+        return const Color(0xFF475569);
       case 'Contesting':
         return const Color(0xFF0284C7);
       default:
-        return const Color(0xFFD97706);
+        return const Color(0xFF475569);
     }
   }
 
@@ -668,7 +668,7 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen>
                                               ? AppTranslations.pick(lang, en: 'Opposition member added successfully!', mr: 'विरोधी सदस्य यशस्वीरित्या जोडला!', hi: 'विपक्षी सदस्य सफलतापूर्वक जोड़ा गया!')
                                               : AppTranslations.pick(lang, en: 'Details updated!', mr: 'तपशील अद्यतनित केले!', hi: 'विवरण अपडेट किए गए!'),
                                         ),
-                                        backgroundColor: const Color(0xFF16A34A),
+                                        backgroundColor: const Color(0xFF0284C7),
                                       ),
                                     );
                                   }
@@ -1301,8 +1301,8 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen>
                     onTap: () => _openWhatsApp(member.mobile),
                     child: Container(
                       padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(color: const Color(0xFFDCFCE7), borderRadius: BorderRadius.circular(6)),
-                      child: const Icon(Icons.chat_bubble_outline_rounded, size: 13, color: Color(0xFF16A34A)),
+                      decoration: BoxDecoration(color: const Color(0xFFE0F2FE), borderRadius: BorderRadius.circular(6)),
+                      child: const Icon(Icons.chat_bubble_outline_rounded, size: 13, color: Color(0xFF0284C7)),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -1364,18 +1364,18 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen>
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFEF2F2),
+                            color: const Color(0xFFF1F5F9),
                             borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: const Color(0xFFFECACA)),
+                            border: Border.all(color: const Color(0xFFCBD5E1)),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.warning_amber_rounded, size: 12, color: Color(0xFFDC2626)),
+                              const Icon(Icons.warning_amber_rounded, size: 12, color: Color(0xFF334155)),
                               const SizedBox(width: 4),
                               Text(
                                 '${AppTranslations.formatDigits('${member.negativeStories.length}', lang)} ${AppTranslations.pick(lang, en: 'Controversies', mr: 'वादग्रस्त प्रकरणे', hi: 'विवाद')}',
-                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFFDC2626)),
+                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
                               ),
                             ],
                           ),
@@ -1507,7 +1507,7 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen>
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
-                        color: m.negativeStories.isNotEmpty ? const Color(0xFFDC2626) : const Color(0xFF64748B),
+                        color: m.negativeStories.isNotEmpty ? const Color(0xFF334155) : const Color(0xFF64748B),
                       ),
                     ),
                   ),

@@ -69,7 +69,7 @@ class _WardBudgetDetailScreenState extends ConsumerState<WardBudgetDetailScreen>
               hi: 'बजट व्यय सफलतापूर्वक अपडेट किया गया!',
             ),
           ),
-          backgroundColor: const Color(0xFF16A34A),
+          backgroundColor: const Color(0xFF0284C7),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -379,7 +379,7 @@ class _WardBudgetDetailScreenState extends ConsumerState<WardBudgetDetailScreen>
                                         hi: 'बजट आवंटन सफलतापूर्वक अपडेट किया गया!',
                                       ),
                                     ),
-                                    backgroundColor: const Color(0xFF16A34A),
+                                    backgroundColor: const Color(0xFF0284C7),
                                   ),
                                 );
                               }
@@ -585,7 +585,7 @@ class _WardBudgetDetailScreenState extends ConsumerState<WardBudgetDetailScreen>
                               _kpiPill(
                                 label: AppTranslations.t('budget.remaining', lang: lang),
                                 amount: AppTranslations.formatDigits(numFormat.format(budget.remainingAmount), lang),
-                                color: const Color(0xFF16A34A),
+                                color: const Color(0xFF0284C7),
                               ),
                             ],
                           ),

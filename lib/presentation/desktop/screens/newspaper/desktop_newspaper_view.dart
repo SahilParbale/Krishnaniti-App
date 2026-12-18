@@ -263,7 +263,7 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView>
                                             hi: 'समाचार कतरन अपडेट की गई!',
                                           ),
                                   ),
-                                  backgroundColor: const Color(0xFF16A34A),
+                                  backgroundColor: const Color(0xFF0284C7),
                                   behavior: SnackBarBehavior.floating,
                                 ),
                               );
@@ -314,17 +314,17 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView>
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(vertical: 11),
                                       decoration: BoxDecoration(
-                                        color: selectedSentiment == 'positive' ? const Color(0xFFF0FDF4) : Colors.white,
+                                        color: selectedSentiment == 'positive' ? const Color(0xFFF0F9FF) : Colors.white,
                                         borderRadius: BorderRadius.circular(8),
                                         border: Border.all(
-                                          color: selectedSentiment == 'positive' ? const Color(0xFF16A34A) : const Color(0xFFCBD5E1),
+                                          color: selectedSentiment == 'positive' ? const Color(0xFF0284C7) : const Color(0xFFCBD5E1),
                                           width: selectedSentiment == 'positive' ? 2 : 1,
                                         ),
                                       ),
                                       alignment: Alignment.center,
                                       child: Text(
                                         AppTranslations.pick(lang, en: 'Positive News', mr: 'सकारात्मक', hi: 'सकारात्मक'),
-                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF16A34A)),
+                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
                                       ),
                                     ),
                                   ),
@@ -337,17 +337,17 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView>
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(vertical: 11),
                                       decoration: BoxDecoration(
-                                        color: selectedSentiment == 'negative' ? const Color(0xFFFEF2F2) : Colors.white,
+                                        color: selectedSentiment == 'negative' ? const Color(0xFFF1F5F9) : Colors.white,
                                         borderRadius: BorderRadius.circular(8),
                                         border: Border.all(
-                                          color: selectedSentiment == 'negative' ? const Color(0xFFDC2626) : const Color(0xFFCBD5E1),
+                                          color: selectedSentiment == 'negative' ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
                                           width: selectedSentiment == 'negative' ? 2 : 1,
                                         ),
                                       ),
                                       alignment: Alignment.center,
                                       child: Text(
                                         AppTranslations.pick(lang, en: 'Negative News', mr: 'नकारात्मक', hi: 'नकारात्मक'),
-                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFFDC2626)),
+                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
                                       ),
                                     ),
                                   ),
@@ -864,9 +864,9 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView>
           ),
           count: _positiveCount,
           key: 'positive',
-          color: const Color(0xFF16A34A),
-          activeBg: const Color(0xFFF0FDF4),
-          activeBorder: const Color(0xFFBBF7D0),
+          color: const Color(0xFF0284C7),
+          activeBg: const Color(0xFFF0F9FF),
+          activeBorder: const Color(0xFFBAE6FD),
           lang: lang,
         ),
         const SizedBox(width: 14),
@@ -879,9 +879,9 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView>
           ),
           count: _negativeCount,
           key: 'negative',
-          color: const Color(0xFFDC2626),
-          activeBg: const Color(0xFFFEF2F2),
-          activeBorder: const Color(0xFFFECACA),
+          color: const Color(0xFF334155),
+                      activeBg: const Color(0xFFF1F5F9),
+                      activeBorder: const Color(0xFFCBD5E1),
           lang: lang,
         ),
       ],
@@ -1234,7 +1234,7 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView>
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
-                              color: item.isPositive ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+                              color: item.isPositive ? const Color(0xFF0284C7) : const Color(0xFF475569),
                             ),
                           ),
                           Row(
@@ -1370,14 +1370,14 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView>
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: item.isPositive ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2),
+                      color: item.isPositive ? const Color(0xFFE0F2FE) : const Color(0xFFF1F5F9),
                       borderRadius: BorderRadius.circular(100),
                     ),
                     child: Text(
                       item.isPositive
                           ? AppTranslations.pick(lang, en: 'Positive', mr: 'सकारात्मक', hi: 'सकारात्मक')
                           : AppTranslations.pick(lang, en: 'Issue', mr: 'समस्या', hi: 'मुद्दा'),
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: item.isPositive ? const Color(0xFF15803D) : const Color(0xFFB91C1C)),
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: item.isPositive ? const Color(0xFF0369A1) : const Color(0xFF475569)),
                     ),
                   ),
                 ),

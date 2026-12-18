@@ -171,51 +171,51 @@ class _WardProblemsScreenState extends ConsumerState<WardProblemsScreen>
   Color _getStatusBg(String status) {
     switch (status.toLowerCase()) {
       case 'resolved':
-        return const Color(0xFFDCFCE7);
+        return const Color(0xFFE0F2FE);
       case 'closed':
-        return const Color(0xFFF3F4F6);
+        return const Color(0xFFF1F5F9);
       case 'pending':
-        return const Color(0xFFFEF2F2);
+        return const Color(0xFFF1F5F9);
       case 'assigned':
         return const Color(0xFFEFF6FF);
       case 'inprogress':
-        return const Color(0xFFFEF9C3);
+        return const Color(0xFFF1F5F9);
       default:
-        return const Color(0xFFF3F4F6);
+        return const Color(0xFFF1F5F9);
     }
   }
 
   Color _getStatusTextColor(String status) {
     switch (status.toLowerCase()) {
       case 'resolved':
-        return const Color(0xFF166534);
+        return const Color(0xFF0369A1);
       case 'closed':
-        return const Color(0xFF1F2937);
+        return const Color(0xFF1E293B);
       case 'pending':
-        return const Color(0xFFB91C1C);
+        return const Color(0xFF334155);
       case 'assigned':
         return const Color(0xFF1D4ED8);
       case 'inprogress':
-        return const Color(0xFFA16207);
+        return const Color(0xFF334155);
       default:
-        return const Color(0xFF1F2937);
+        return const Color(0xFF1E293B);
     }
   }
 
   Color _getStatusBorderColor(String status) {
     switch (status.toLowerCase()) {
       case 'resolved':
-        return const Color(0xFFBBF7D0);
+        return const Color(0xFFBAE6FD);
       case 'closed':
-        return const Color(0xFFE5E7EB);
+        return const Color(0xFFE2E8F0);
       case 'pending':
-        return const Color(0xFFFEE2E2);
+        return const Color(0xFFCBD5E1);
       case 'assigned':
         return const Color(0xFFDBEAFE);
       case 'inprogress':
-        return const Color(0xFFFEF08A);
+        return const Color(0xFFCBD5E1);
       default:
-        return const Color(0xFFE5E7EB);
+        return const Color(0xFFE2E8F0);
     }
   }
 
@@ -223,17 +223,17 @@ class _WardProblemsScreenState extends ConsumerState<WardProblemsScreen>
       AppTranslations.getStatus(status, lang);
 
   Color _getTypeBg(String type) {
-    if (type == 'SelfIdentified') return const Color(0xFFFFF7ED);
+    if (type == 'SelfIdentified') return const Color(0xFFF8FAFC);
     return const Color(0xFFF0F9FF);
   }
 
   Color _getTypeTextColor(String type) {
-    if (type == 'SelfIdentified') return const Color(0xFFC2410C);
+    if (type == 'SelfIdentified') return const Color(0xFF0369A1);
     return const Color(0xFF0369A1);
   }
 
   Color _getTypeBorderColor(String type) {
-    if (type == 'SelfIdentified') return const Color(0xFFFFEDD5);
+    if (type == 'SelfIdentified') return const Color(0xFFF1F5F9);
     return const Color(0xFFE0F2FE);
   }
 

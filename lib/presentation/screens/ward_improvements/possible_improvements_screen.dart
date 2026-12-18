@@ -180,7 +180,7 @@ class _PossibleImprovementsScreenState extends ConsumerState<PossibleImprovement
               hi: 'आपका मत सफलतापूर्वक दर्ज किया गया!',
             ),
           ),
-          backgroundColor: const Color(0xFF16A34A),
+          backgroundColor: const Color(0xFF0284C7),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -195,9 +195,9 @@ class _PossibleImprovementsScreenState extends ConsumerState<PossibleImprovement
 
     switch (status) {
       case 'Complete':
-        bg = const Color(0xFFF0FDF4);
-        text = const Color(0xFF15803D);
-        border = const Color(0xFFBBF7D0);
+        bg = const Color(0xFFF0F9FF);
+        text = const Color(0xFF0369A1);
+        border = const Color(0xFFBAE6FD);
         label = AppTranslations.pick(lang, en: 'Complete', mr: 'पूर्ण', hi: 'पूर्ण');
         break;
       case 'In Progress':
@@ -207,15 +207,15 @@ class _PossibleImprovementsScreenState extends ConsumerState<PossibleImprovement
         label = AppTranslations.pick(lang, en: 'In Progress', mr: 'सुरू', hi: 'प्रगति पर');
         break;
       case 'Planned':
-        bg = const Color(0xFFFAF5FF);
-        text = const Color(0xFF7E22CE);
-        border = const Color(0xFFE9D5FF);
+        bg = const Color(0xFFF0F9FF);
+        text = const Color(0xFF0369A1);
+        border = const Color(0xFFBAE6FD);
         label = AppTranslations.pick(lang, en: 'Planned', mr: 'नियोजित', hi: 'नियोजित');
         break;
       default:
-        bg = const Color(0xFFFFF7ED);
-        text = const Color(0xFFC2410C);
-        border = const Color(0xFFFFEDD5);
+        bg = const Color(0xFFF8FAFC);
+        text = const Color(0xFF0369A1);
+        border = const Color(0xFFF1F5F9);
         label = AppTranslations.pick(lang, en: 'Pending', mr: 'प्रलंबित', hi: 'लंबित');
     }
 
@@ -586,7 +586,7 @@ class _PossibleImprovementsScreenState extends ConsumerState<PossibleImprovement
                                         ScaffoldMessenger.of(context).showSnackBar(
                                           SnackBar(
                                             content: Text(AppTranslations.t('improvements.success_add', lang: lang)),
-                                            backgroundColor: const Color(0xFF16A34A),
+                                            backgroundColor: const Color(0xFF0284C7),
                                           ),
                                         );
                                       }

@@ -108,43 +108,43 @@ class GovernmentOfficeModel {
   Color get categoryColor {
     switch (category.toLowerCase()) {
       case 'police':
-        return const Color(0xFF1E40AF); // Dark Blue
+        return const Color(0xFF0369A1);
       case 'fire & disaster':
       case 'emergency':
-        return const Color(0xFFDC2626); // Red
+        return const Color(0xFF334155);
       case 'msedcl electricity':
       case 'electricity':
-        return const Color(0xFFD97706); // Amber
+        return const Color(0xFF0284C7);
       case 'water supply':
-        return const Color(0xFF0284C7); // Sky Blue
+        return const Color(0xFF0284C7);
       case 'health & hospital':
       case 'health':
-        return const Color(0xFF16A34A); // Green
+        return const Color(0xFF0369A1);
       case 'revenue & post':
-        return const Color(0xFF7C3AED); // Purple
+        return const Color(0xFF475569);
       case 'municipal pmc':
       default:
-        return const Color(0xFF0369A1); // Cyan Blue
+        return const Color(0xFF0369A1);
     }
   }
 
   Color get categoryBgColor {
     switch (category.toLowerCase()) {
       case 'police':
-        return const Color(0xFFEFF6FF);
+        return const Color(0xFFE0F2FE);
       case 'fire & disaster':
       case 'emergency':
-        return const Color(0xFFFEF2F2);
+        return const Color(0xFFF1F5F9);
       case 'msedcl electricity':
       case 'electricity':
-        return const Color(0xFFFFFBEB);
+        return const Color(0xFFF0F9FF);
       case 'water supply':
         return const Color(0xFFF0F9FF);
       case 'health & hospital':
       case 'health':
-        return const Color(0xFFF0FDF4);
+        return const Color(0xFFE0F2FE);
       case 'revenue & post':
-        return const Color(0xFFF5F3FF);
+        return const Color(0xFFF1F5F9);
       case 'municipal pmc':
       default:
         return const Color(0xFFE0F2FE);

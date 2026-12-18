@@ -103,17 +103,17 @@ extension AiContentTypeX on AiContentType {
   Color get color {
     switch (this) {
       case AiContentType.speech:
-        return const Color(0xFF8B5CF6); // Purple
+        return const Color(0xFF0369A1); // Deep Sky Blue
       case AiContentType.socialMediaCaption:
         return const Color(0xFF0284C7); // Sky Blue
       case AiContentType.pressRelease:
-        return const Color(0xFF059669); // Emerald Green
+        return const Color(0xFF0EA5E9); // Bright Sky Blue
       case AiContentType.letterNotice:
-        return const Color(0xFFD97706); // Amber
+        return const Color(0xFF334155); // Slate
       case AiContentType.email:
-        return const Color(0xFF2563EB); // Royal Blue
+        return const Color(0xFF1D4ED8); // Brand Blue
       case AiContentType.workReport:
-        return const Color(0xFFDC2626); // Crimson
+        return const Color(0xFF075985); // Dark Sky Blue
     }
   }
 }

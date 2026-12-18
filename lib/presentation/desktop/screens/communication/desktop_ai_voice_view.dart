@@ -141,7 +141,7 @@ class _DesktopAiVoiceViewState extends ConsumerState<DesktopAiVoiceView> {
               hi: 'AI वॉइस अभियान सफलतापूर्वक शुरू हुआ ($countText कॉल कतार में हैं)',
             ),
           ),
-          backgroundColor: Colors.green,
+          backgroundColor: const Color(0xFF0284C7),
         ),
       );
       _callMessageController.clear();

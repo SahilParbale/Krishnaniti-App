@@ -240,10 +240,10 @@ class WardBudgetReportGenerator {
                   child: pw.Container(
                     padding: const pw.EdgeInsets.all(10),
                     decoration: pw.BoxDecoration(
-                      color: const PdfColor.fromInt(0xFFF0FDF4),
+                      color: const PdfColor.fromInt(0xFFF0F9FF),
                       borderRadius: pw.BorderRadius.circular(6),
                       border: pw.Border.all(
-                        color: const PdfColor.fromInt(0xFFBBF7D0),
+                        color: const PdfColor.fromInt(0xFFBAE6FD),
                         width: 0.5,
                       ),
                     ),
@@ -255,7 +255,7 @@ class WardBudgetReportGenerator {
                           style: pw.TextStyle(
                             fontSize: 7.5,
                             fontWeight: pw.FontWeight.bold,
-                            color: const PdfColor.fromInt(0xFF15803D),
+                            color: const PdfColor.fromInt(0xFF0369A1),
                           ),
                         ),
                         pw.SizedBox(height: 3),
@@ -264,7 +264,7 @@ class WardBudgetReportGenerator {
                           style: pw.TextStyle(
                             fontSize: 12,
                             fontWeight: pw.FontWeight.bold,
-                            color: const PdfColor.fromInt(0xFF14532D),
+                            color: const PdfColor.fromInt(0xFF075985),
                           ),
                         ),
                       ],

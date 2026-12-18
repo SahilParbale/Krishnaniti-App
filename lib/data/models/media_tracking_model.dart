@@ -39,15 +39,15 @@ class MediaTrackingArticleModel {
   bool get isNegative => sentiment.toLowerCase() == 'negative';
 
   Color get sentimentColor {
-    if (isPositive) return const Color(0xFF16A34A);
-    if (isNegative) return const Color(0xFFDC2626);
+    if (isPositive) return const Color(0xFF0369A1);
+    if (isNegative) return const Color(0xFF475569);
     return const Color(0xFF0284C7);
   }
 
   Color get sentimentBgColor {
-    if (isPositive) return const Color(0xFFDCFCE7);
-    if (isNegative) return const Color(0xFFFEE2E2);
-    return const Color(0xFFE0F2FE);
+    if (isPositive) return const Color(0xFFE0F2FE);
+    if (isNegative) return const Color(0xFFF1F5F9);
+    return const Color(0xFFF0F9FF);
   }
 
   String get sentimentLabelMarathi {
@@ -86,12 +86,12 @@ class MediaTrackingArticleModel {
 
   Color get sourceBrandColor {
     final lower = source.toLowerCase();
-    if (lower.contains('abp')) return const Color(0xFFE11D48);
+    if (lower.contains('abp')) return const Color(0xFF0369A1);
     if (lower.contains('tv9')) return const Color(0xFF0284C7);
-    if (lower.contains('lokmat')) return const Color(0xFFDC2626);
+    if (lower.contains('lokmat')) return const Color(0xFF1E293B);
     if (lower.contains('sakal')) return const Color(0xFF0369A1);
-    if (lower.contains('maharashtra times') || lower.contains('mt')) return const Color(0xFFEA580C);
-    if (lower.contains('zee')) return const Color(0xFF9333EA);
+    if (lower.contains('maharashtra times') || lower.contains('mt')) return const Color(0xFF334155);
+    if (lower.contains('zee')) return const Color(0xFF0284C7);
     if (lower.contains('twitter') || lower.contains('x')) return const Color(0xFF0F172A);
     return const Color(0xFF475569);
   }

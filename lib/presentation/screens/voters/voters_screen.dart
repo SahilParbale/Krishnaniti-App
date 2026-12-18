@@ -1284,7 +1284,7 @@ class _VotersScreenState extends ConsumerState<VotersScreen>
                                                 hi: 'नया मतदाता सफलतापूर्वक जोड़ा गया!',
                                               ),
                                             ),
-                                            backgroundColor: const Color(0xFF16A34A),
+                                            backgroundColor: const Color(0xFF0284C7),
                                           ),
                                         );
                                       } catch (e) {
@@ -1499,8 +1499,8 @@ class _VotersScreenState extends ConsumerState<VotersScreen>
             value: AppTranslations.formatDigits(fav, lang),
             subtitle: AppTranslations.pick(lang, en: 'Aligned with Party', mr: 'पक्षाशी संलग्न', hi: 'पार्टी से जुड़े'),
             icon: Icons.thumb_up_alt_rounded,
-            color: const Color(0xFF16A34A),
-            bg: const Color(0xFFDCFCE7),
+            color: const Color(0xFF0284C7),
+            bg: const Color(0xFFE0F2FE),
           ),
         ),
         const SizedBox(width: 8),
@@ -1510,8 +1510,8 @@ class _VotersScreenState extends ConsumerState<VotersScreen>
             value: AppTranslations.formatDigits(neutral, lang),
             subtitle: AppTranslations.pick(lang, en: 'Follow-up Required', mr: 'पाठपुरावा आवश्यक', hi: 'संपर्क आवश्यक'),
             icon: Icons.change_circle_outlined,
-            color: const Color(0xFFD97706),
-            bg: const Color(0xFFFEF3C7),
+            color: const Color(0xFF475569),
+            bg: const Color(0xFFF1F5F9),
           ),
         ),
         const SizedBox(width: 8),
@@ -1521,8 +1521,8 @@ class _VotersScreenState extends ConsumerState<VotersScreen>
             value: AppTranslations.formatDigits(booths, lang),
             subtitle: AppTranslations.pick(lang, en: 'Total Booths', mr: 'एकूण बूथ', hi: 'कुल बूथ'),
             icon: Icons.location_city_rounded,
-            color: const Color(0xFF7C3AED),
-            bg: const Color(0xFFEDE9FE),
+            color: const Color(0xFF0284C7),
+            bg: const Color(0xFFE0F2FE),
           ),
         ),
       ],
@@ -1697,7 +1697,7 @@ class _VotersScreenState extends ConsumerState<VotersScreen>
       {
         'key': 'Favourable',
         'label': AppTranslations.pick(lang, en: 'Favourable', mr: 'अनुकूल', hi: 'अनुकूल'),
-        'color': const Color(0xFF16A34A),
+        'color': const Color(0xFF0284C7),
       },
       {
         'key': 'Neutral',
@@ -1707,12 +1707,12 @@ class _VotersScreenState extends ConsumerState<VotersScreen>
       {
         'key': 'Against',
         'label': AppTranslations.pick(lang, en: 'Against', mr: 'प्रतिकूल', hi: 'प्रतिकूल'),
-        'color': const Color(0xFFDC2626),
+        'color': const Color(0xFF475569),
       },
       {
         'key': 'Swing',
         'label': AppTranslations.pick(lang, en: 'Undecided', mr: 'अनिश्चित', hi: 'अनिश्चित'),
-        'color': const Color(0xFFD97706),
+        'color': const Color(0xFF475569),
       },
     ];
 
@@ -1829,12 +1829,12 @@ class _VotersScreenState extends ConsumerState<VotersScreen>
 
     switch (voter.favour?.toLowerCase()) {
       case 'favourable':
-        favourColor = const Color(0xFF16A34A);
-        favourBg = const Color(0xFFDCFCE7);
+        favourColor = const Color(0xFF0284C7);
+        favourBg = const Color(0xFFE0F2FE);
         break;
       case 'against':
-        favourColor = const Color(0xFFDC2626);
-        favourBg = const Color(0xFFFEE2E2);
+        favourColor = const Color(0xFF475569);
+        favourBg = const Color(0xFFF1F5F9);
         break;
       case 'neutral':
         favourColor = const Color(0xFF0284C7);
@@ -1842,8 +1842,8 @@ class _VotersScreenState extends ConsumerState<VotersScreen>
         break;
       case 'swing':
       case 'doubtful':
-        favourColor = const Color(0xFFD97706);
-        favourBg = const Color(0xFFFEF3C7);
+        favourColor = const Color(0xFF475569);
+        favourBg = const Color(0xFFF1F5F9);
         break;
     }
 
@@ -1907,7 +1907,7 @@ class _VotersScreenState extends ConsumerState<VotersScreen>
                               ),
                             ),
                             if (voter.isFriendRelative)
-                              const Icon(Icons.star_rounded, size: 16, color: Colors.amber),
+                              const Icon(Icons.star_rounded, size: 16, color: Color(0xFF0EA5E9)),
                           ],
                         ),
                         const SizedBox(height: 3),
@@ -2048,7 +2048,7 @@ class _VotersScreenState extends ConsumerState<VotersScreen>
                       style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF25D366),
+                      backgroundColor: const Color(0xFF0284C7),
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       elevation: 0,
@@ -2237,8 +2237,8 @@ class _VotersScreenState extends ConsumerState<VotersScreen>
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
                               color: m.favour == 'Favourable'
-                                  ? const Color(0xFFDCFCE7)
-                                  : (m.favour == 'Against' ? const Color(0xFFFEE2E2) : const Color(0xFFE0F2FE)),
+                                  ? const Color(0xFFE0F2FE)
+                                  : (m.favour == 'Against' ? const Color(0xFFF1F5F9) : const Color(0xFFE0F2FE)),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -2247,8 +2247,8 @@ class _VotersScreenState extends ConsumerState<VotersScreen>
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.bold,
                                 color: m.favour == 'Favourable'
-                                    ? const Color(0xFF16A34A)
-                                    : (m.favour == 'Against' ? const Color(0xFFDC2626) : const Color(0xFF0284C7)),
+                                    ? const Color(0xFF0284C7)
+                                    : (m.favour == 'Against' ? const Color(0xFF475569) : const Color(0xFF0284C7)),
                               ),
                             ),
                           ),
@@ -2396,8 +2396,8 @@ class _VotersScreenState extends ConsumerState<VotersScreen>
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
                         color: v.favour == 'Favourable'
-                            ? const Color(0xFF16A34A)
-                            : (v.favour == 'Against' ? const Color(0xFFDC2626) : const Color(0xFF0284C7)),
+                            ? const Color(0xFF0284C7)
+                            : (v.favour == 'Against' ? const Color(0xFF475569) : const Color(0xFF0284C7)),
                       ),
                     ),
                   ),
@@ -2411,7 +2411,7 @@ class _VotersScreenState extends ConsumerState<VotersScreen>
                           onPressed: () => VoterSlipGenerator.printVoterSlip(v, lang: lang),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.send_rounded, size: 15, color: Color(0xFF25D366)),
+                          icon: const Icon(Icons.send_rounded, size: 15, color: Color(0xFF0284C7)),
                           tooltip: AppTranslations.pick(lang, en: 'WhatsApp', mr: 'व्हॉट्सअॅप', hi: 'व्हाट्सऐप'),
                           onPressed: () => _shareSlipOnWhatsApp(v, lang),
                         ),

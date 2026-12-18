@@ -280,7 +280,7 @@ class _DesktopOppositionViewState extends ConsumerState<DesktopOppositionView>
                                       hi: 'विपक्षी सदस्य की जानकारी अपडेट की गई!',
                                     ),
                             ),
-                            backgroundColor: const Color(0xFF16A34A),
+                            backgroundColor: const Color(0xFF0284C7),
                           ),
                         );
                       } catch (e) {
@@ -853,9 +853,9 @@ class _DesktopOppositionViewState extends ConsumerState<DesktopOppositionView>
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFEF2F2),
+                      color: const Color(0xFFE0F2FE),
                       borderRadius: BorderRadius.circular(100),
-                      border: Border.all(color: const Color(0xFFFECACA)),
+                      border: Border.all(color: const Color(0xFFBAE6FD)),
                     ),
                     child: Text(
                       AppTranslations.pick(
@@ -864,7 +864,7 @@ class _DesktopOppositionViewState extends ConsumerState<DesktopOppositionView>
                         mr: 'एकूण: $countStr',
                         hi: 'कुल: $countStr',
                       ),
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFFDC2626)),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
                     ),
                   ),
                 ],
@@ -968,8 +968,8 @@ class _DesktopOppositionViewState extends ConsumerState<DesktopOppositionView>
             AppTranslations.pick(lang, en: 'Candidates', mr: 'उमेदवार', hi: 'उम्मीदवार'),
             AppTranslations.formatDigits(candidates, lang),
             Icons.campaign_rounded,
-            const Color(0xFFDC2626),
-            const Color(0xFFFEF2F2),
+            const Color(0xFF0369A1),
+            const Color(0xFFF0F9FF),
           ),
         ),
         const SizedBox(width: 16),
@@ -978,8 +978,8 @@ class _DesktopOppositionViewState extends ConsumerState<DesktopOppositionView>
             AppTranslations.pick(lang, en: 'Key Workers', mr: 'प्रमुख कार्यकर्ते', hi: 'प्रमुख कार्यकर्ता'),
             AppTranslations.formatDigits(workers, lang),
             Icons.person_pin_circle_outlined,
-            const Color(0xFFD97706),
-            const Color(0xFFFFFBEB),
+            const Color(0xFF475569),
+            const Color(0xFFF8FAFC),
           ),
         ),
       ],
@@ -1228,7 +1228,7 @@ class _DesktopOppositionViewState extends ConsumerState<DesktopOppositionView>
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: item.isCandidate ? const Color(0xFFFECACA) : const Color(0xFFE2E8F0)),
+                    border: Border.all(color: item.isCandidate ? const Color(0xFFBAE6FD) : const Color(0xFFE2E8F0)),
                     boxShadow: const [BoxShadow(color: Color(0x04000000), blurRadius: 4, offset: Offset(0, 1))],
                   ),
                   padding: const EdgeInsets.all(20),
@@ -1260,12 +1260,12 @@ class _DesktopOppositionViewState extends ConsumerState<DesktopOppositionView>
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
-                              color: item.isCandidate ? const Color(0xFFFEF2F2) : const Color(0xFFF1F5F9),
+                              color: item.isCandidate ? const Color(0xFFE0F2FE) : const Color(0xFFF1F5F9),
                               borderRadius: BorderRadius.circular(100),
                             ),
                             child: Text(
                               item.typeLabel(lang),
-                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: item.isCandidate ? const Color(0xFFDC2626) : const Color(0xFF64748B)),
+                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: item.isCandidate ? const Color(0xFF0369A1) : const Color(0xFF64748B)),
                             ),
                           ),
                         ],
@@ -1322,12 +1322,12 @@ class _DesktopOppositionViewState extends ConsumerState<DesktopOppositionView>
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFFEF3C7),
+                                  color: const Color(0xFFF1F5F9),
                                   borderRadius: BorderRadius.circular(5),
                                 ),
                                 child: Text(
                                   item.candidacyStatusLabel(lang),
-                                  style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF92400E)),
+                                  style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
                                 ),
                               ),
                             if (item.constituency != null && item.constituency!.trim().isNotEmpty)
@@ -1403,7 +1403,7 @@ class _DesktopOppositionViewState extends ConsumerState<DesktopOppositionView>
                             if (item.negativeStories.isNotEmpty)
                               Text(
                                 '${AppTranslations.formatDigits('${item.negativeStories.length}', lang)} ${AppTranslations.pick(lang, en: 'Controversies', mr: 'वादग्रस्त प्रकरणे', hi: 'विवाद')}',
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFDC2626)),
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
                               ),
                           ],
                         ),

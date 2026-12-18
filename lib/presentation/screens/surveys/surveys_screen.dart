@@ -550,8 +550,8 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen>
             value: _formatIndianInt(_sampleSizeTarget, lang),
             subtitle: lang == 'mr' ? 'प्रमाणित नमुना आकार' : (lang == 'hi' ? 'मानक नमूना आकार' : 'Standard Sample Size'),
             icon: Icons.pie_chart_rounded,
-            iconBg: const Color(0xFFDCFCE7),
-            iconColor: const Color(0xFF16A34A),
+            iconBg: const Color(0xFFE0F2FE),
+            iconColor: const Color(0xFF0284C7),
           ),
         ),
         const SizedBox(width: 8),
@@ -561,8 +561,8 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen>
             value: AppTranslations.formatDigits(activeCount, lang),
             subtitle: '${lang == 'mr' ? 'एकूण प्रतिसाद' : (lang == 'hi' ? 'कुल प्रतिक्रियाएं' : 'Total Responses')}: ${AppTranslations.formatDigits(_totalResponsesAcrossAll, lang)}',
             icon: Icons.assignment_rounded,
-            iconBg: const Color(0xFFFEF3C7),
-            iconColor: const Color(0xFFD97706),
+            iconBg: const Color(0xFFF1F5F9),
+            iconColor: const Color(0xFF475569),
           ),
         ),
       ],
@@ -605,7 +605,7 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen>
                 ),
                 child: Icon(icon, size: 16, color: iconColor),
               ),
-              const Icon(Icons.trending_up_rounded, size: 14, color: Colors.green),
+              const Icon(Icons.trending_up_rounded, size: 14, color: Color(0xFF0284C7)),
             ],
           ),
           const SizedBox(height: 8),
@@ -855,17 +855,17 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen>
 
     switch (survey.status.toLowerCase()) {
       case 'active':
-        statusColor = const Color(0xFF16A34A);
-        statusBg = const Color(0xFFDCFCE7);
+        statusColor = const Color(0xFF0284C7);
+        statusBg = const Color(0xFFE0F2FE);
         break;
       case 'draft':
-        statusColor = const Color(0xFFD97706);
-        statusBg = const Color(0xFFFEF3C7);
+        statusColor = const Color(0xFF475569);
+        statusBg = const Color(0xFFF1F5F9);
         break;
       case 'closed':
       default:
-        statusColor = const Color(0xFFDC2626);
-        statusBg = const Color(0xFFFEE2E2);
+        statusColor = const Color(0xFF475569);
+        statusBg = const Color(0xFFF1F5F9);
         break;
     }
 
@@ -1174,7 +1174,7 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen>
                     ),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF25D366),
+                    backgroundColor: const Color(0xFF0284C7),
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     elevation: 0,
@@ -1242,8 +1242,8 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen>
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
                         color: s.status.toLowerCase() == 'active'
-                            ? const Color(0xFFDCFCE7)
-                            : (s.status.toLowerCase() == 'draft' ? const Color(0xFFFEF3C7) : const Color(0xFFFEE2E2)),
+                            ? const Color(0xFFE0F2FE)
+                            : (s.status.toLowerCase() == 'draft' ? const Color(0xFFF1F5F9) : const Color(0xFFE2E8F0)),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
@@ -1252,8 +1252,8 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen>
                           fontSize: 10.5,
                           fontWeight: FontWeight.bold,
                           color: s.status.toLowerCase() == 'active'
-                              ? const Color(0xFF16A34A)
-                              : (s.status.toLowerCase() == 'draft' ? const Color(0xFFD97706) : const Color(0xFFDC2626)),
+                              ? const Color(0xFF0284C7)
+                              : (s.status.toLowerCase() == 'draft' ? const Color(0xFF475569) : const Color(0xFF334155)),
                         ),
                       ),
                     ),
@@ -1288,7 +1288,7 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen>
                           },
                         ),
                         IconButton(
-                          icon: const Icon(Icons.send_rounded, size: 16, color: Color(0xFF25D366)),
+                          icon: const Icon(Icons.send_rounded, size: 16, color: Color(0xFF0284C7)),
                           tooltip: lang == 'mr' ? 'व्हॉट्सअ‍ॅप शेअर' : (lang == 'hi' ? 'व्हाट्सएप शेयर' : 'WhatsApp Share'),
                           onPressed: () => _openWhatsAppShareModal(s),
                         ),
@@ -1576,7 +1576,7 @@ class _WhatsAppShareModalState extends ConsumerState<_WhatsAppShareModal> {
               hi: '$cntStr मतदाताओं को व्हाट्सऐप सर्वेक्षण लिंक भेजा गया!',
             ),
           ),
-          backgroundColor: const Color(0xFF25D366),
+          backgroundColor: const Color(0xFF0284C7),
         ),
       );
     }
@@ -1621,10 +1621,10 @@ class _WhatsAppShareModalState extends ConsumerState<_WhatsAppShareModal> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF25D366).withOpacity(0.12),
+                    color: const Color(0xFF0284C7).withOpacity(0.12),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(Icons.send_rounded, color: Color(0xFF25D366)),
+                  child: const Icon(Icons.send_rounded, color: Color(0xFF0284C7)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -1675,7 +1675,7 @@ class _WhatsAppShareModalState extends ConsumerState<_WhatsAppShareModal> {
                   hi: 'नाम या मोबाइल नंबर से खोजें...',
                 ),
                 hintStyle: TextStyle(fontSize: 13, color: Colors.grey.shade400),
-                prefixIcon: const Icon(Icons.search, size: 20, color: Color(0xFF25D366)),
+                prefixIcon: const Icon(Icons.search, size: 20, color: Color(0xFF0284C7)),
                 isDense: true,
                 filled: true,
                 fillColor: const Color(0xFFF8FAFC),
@@ -1705,7 +1705,7 @@ class _WhatsAppShareModalState extends ConsumerState<_WhatsAppShareModal> {
                   children: [
                     Checkbox(
                       value: allSelected,
-                      activeColor: const Color(0xFF25D366),
+                      activeColor: const Color(0xFF0284C7),
                       onChanged: (_) => _toggleSelectAll(),
                     ),
                     Flexible(
@@ -1723,7 +1723,7 @@ class _WhatsAppShareModalState extends ConsumerState<_WhatsAppShareModal> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF25D366).withOpacity(0.12),
+                        color: const Color(0xFF0284C7).withOpacity(0.12),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
@@ -1736,7 +1736,7 @@ class _WhatsAppShareModalState extends ConsumerState<_WhatsAppShareModal> {
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF25D366),
+                          color: Color(0xFF0284C7),
                         ),
                       ),
                     ),
@@ -1751,7 +1751,7 @@ class _WhatsAppShareModalState extends ConsumerState<_WhatsAppShareModal> {
           // Voters List
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator(color: Color(0xFF25D366)))
+                ? const Center(child: CircularProgressIndicator(color: Color(0xFF0284C7)))
                 : filtered.isEmpty
                     ? Center(
                         child: Text(
@@ -1786,7 +1786,7 @@ class _WhatsAppShareModalState extends ConsumerState<_WhatsAppShareModal> {
                                 children: [
                                   Checkbox(
                                     value: isChecked,
-                                    activeColor: const Color(0xFF25D366),
+                                    activeColor: const Color(0xFF0284C7),
                                     onChanged: (val) {
                                       setState(() {
                                         if (val == true) {
@@ -1897,7 +1897,7 @@ class _WhatsAppShareModalState extends ConsumerState<_WhatsAppShareModal> {
                     style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF25D366),
+                    backgroundColor: const Color(0xFF0284C7),
                     disabledBackgroundColor: Colors.grey.shade300,
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

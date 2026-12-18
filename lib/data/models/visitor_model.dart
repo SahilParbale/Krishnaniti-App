@@ -73,15 +73,15 @@ class VisitorModel {
   Color get purposeColor {
     switch (purpose.toLowerCase()) {
       case 'complaint':
-        return const Color(0xFFDC2626); // red-600
+        return const Color(0xFF334155);
       case 'meeting':
-        return const Color(0xFF0284C7); // blue-600
+        return const Color(0xFF0284C7);
       case 'greeting':
       case 'invitation':
-        return const Color(0xFF7C3AED); // purple-600
+        return const Color(0xFF0369A1);
       case 'donation':
       case 'help':
-        return const Color(0xFF16A34A); // green-600
+        return const Color(0xFF0284C7);
       default:
         return const Color(0xFF475569); // slate-600
     }
@@ -90,15 +90,15 @@ class VisitorModel {
   Color get purposeBgColor {
     switch (purpose.toLowerCase()) {
       case 'complaint':
-        return const Color(0xFFFEF2F2);
+        return const Color(0xFFF1F5F9);
       case 'meeting':
         return const Color(0xFFF0F9FF);
       case 'greeting':
       case 'invitation':
-        return const Color(0xFFF5F3FF);
+        return const Color(0xFFE0F2FE);
       case 'donation':
       case 'help':
-        return const Color(0xFFF0FDF4);
+        return const Color(0xFFF0F9FF);
       default:
         return const Color(0xFFF8FAFC);
     }

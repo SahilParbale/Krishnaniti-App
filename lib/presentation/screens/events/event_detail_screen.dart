@@ -282,7 +282,7 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF16A34A),
+                    backgroundColor: const Color(0xFF0284C7),
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -386,8 +386,8 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                           decoration: BoxDecoration(
                             color: _event.isCompleted
-                                ? const Color(0xFFDCFCE7)
-                                : const Color(0xFFFEF3C7),
+                                ? const Color(0xFFE0F2FE)
+                                : const Color(0xFFF1F5F9),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
@@ -403,8 +403,8 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
                               fontSize: 10.5,
                               fontWeight: FontWeight.bold,
                               color: _event.isCompleted
-                                  ? const Color(0xFF15803D)
-                                  : const Color(0xFFB45309),
+                                  ? const Color(0xFF0369A1)
+                                  : const Color(0xFF334155),
                             ),
                           ),
                         ),
@@ -508,8 +508,8 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
           RsvpStatus.going.title(lang),
           AppTranslations.formatDigits(_event.goingCount, lang),
           '${AppTranslations.formatDigits(_event.goingPercentage.toStringAsFixed(0), lang)}% ${AppTranslations.pick(lang, en: "response", mr: "प्रतिसाद", hi: "प्रतिक्रिया")}',
-          const Color(0xFF16A34A),
-          const Color(0xFFDCFCE7),
+          const Color(0xFF0284C7),
+          const Color(0xFFE0F2FE),
           Icons.check_circle_rounded,
         ),
         const SizedBox(width: 8),
@@ -522,8 +522,8 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
             mr: 'संभाव्य उपस्थिती',
             hi: 'संभावित उपस्थिति',
           ),
-          const Color(0xFFD97706),
-          const Color(0xFFFEF3C7),
+          const Color(0xFF475569),
+          const Color(0xFFF1F5F9),
           Icons.help_rounded,
         ),
         const SizedBox(width: 8),
@@ -536,8 +536,8 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
             mr: 'अनुपस्थित',
             hi: 'अनुपस्थित',
           ),
-          const Color(0xFFDC2626),
-          const Color(0xFFFEE2E2),
+          const Color(0xFF475569),
+          const Color(0xFFF1F5F9),
           Icons.cancel_rounded,
         ),
       ],
@@ -862,7 +862,7 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
                                 ),
                               ),
                               IconButton(
-                                icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18, color: Color(0xFF16A34A)),
+                                icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18, color: Color(0xFF0284C7)),
                                 onPressed: () => _handleWhatsApp(rsvp.mobile, rsvpName),
                                 tooltip: AppTranslations.pick(
                                   lang,

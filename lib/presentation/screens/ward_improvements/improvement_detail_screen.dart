@@ -51,7 +51,7 @@ class _ImprovementDetailScreenState extends ConsumerState<ImprovementDetailScree
               hi: 'आपका मत सफलतापूर्वक दर्ज किया गया!',
             ),
           ),
-          backgroundColor: const Color(0xFF16A34A),
+          backgroundColor: const Color(0xFF0284C7),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -388,7 +388,7 @@ class _ImprovementDetailScreenState extends ConsumerState<ImprovementDetailScree
                                         hi: 'प्रस्ताव सफलतापूर्वक अपडेट किया गया!',
                                       ),
                                     ),
-                                    backgroundColor: const Color(0xFF16A34A),
+                                    backgroundColor: const Color(0xFF0284C7),
                                   ),
                                 );
                               }
@@ -630,7 +630,7 @@ class _ImprovementDetailScreenState extends ConsumerState<ImprovementDetailScree
                               Expanded(
                                 child: _metaInfoTile(
                                   icon: Icons.place_outlined,
-                                  iconColor: Colors.red.shade600,
+                                  iconColor: const Color(0xFF0284C7),
                                   label: AppTranslations.pick(lang, en: 'Location', mr: 'ठिकाण', hi: 'स्थान'),
                                   value: imp.location,
                                   lang: lang,
@@ -655,7 +655,7 @@ class _ImprovementDetailScreenState extends ConsumerState<ImprovementDetailScree
                               Expanded(
                                 child: _metaInfoTile(
                                   icon: Icons.people_alt_outlined,
-                                  iconColor: Colors.purple.shade600,
+                                  iconColor: const Color(0xFF0369A1),
                                   label: AppTranslations.pick(lang, en: 'Estimated Beneficiaries', mr: 'अपेक्षित लाभार्थी', hi: 'अनुमानित लाभार्थी'),
                                   value: imp.peopleBenefited != null
                                       ? AppTranslations.formatDigits(
@@ -673,7 +673,7 @@ class _ImprovementDetailScreenState extends ConsumerState<ImprovementDetailScree
                               Expanded(
                                 child: _metaInfoTile(
                                   icon: Icons.currency_rupee_rounded,
-                                  iconColor: const Color(0xFF16A34A),
+                                  iconColor: const Color(0xFF0284C7),
                                   label: AppTranslations.pick(lang, en: 'Est. Budget', mr: 'अंदाजित निधी', hi: 'अनुमानित बजट'),
                                   value: imp.estimatedBudget != null
                                       ? AppTranslations.formatDigits(numFormat.format(imp.estimatedBudget), lang)
@@ -797,7 +797,7 @@ class _ImprovementDetailScreenState extends ConsumerState<ImprovementDetailScree
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Icon(Icons.trending_up_rounded, color: Color(0xFF16A34A), size: 20),
+                                const Icon(Icons.trending_up_rounded, color: Color(0xFF0284C7), size: 20),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Column(

@@ -823,7 +823,7 @@ class _LettersScreenState extends ConsumerState<LettersScreen>
                               style: const TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFFDC2626),
+                                color: Color(0xFF0284C7),
                               ),
                             ),
                           ),
@@ -1090,9 +1090,9 @@ class _LetterCard extends StatelessWidget {
   Color get _leftBorderColor {
     if (letter.isIncoming) return const Color(0xFF0284C7);
     final s = letter.status.toLowerCase();
-    if (s == 'approved') return const Color(0xFF16A34A);
-    if (s == 'rejected') return const Color(0xFFDC2626);
-    if (s == 'pending') return const Color(0xFFEAB308);
+    if (s == 'approved') return const Color(0xFF0284C7);
+    if (s == 'rejected') return const Color(0xFF475569);
+    if (s == 'pending') return const Color(0xFF0EA5E9);
     return const Color(0xFFCBD5E1);
   }
 
@@ -1137,7 +1137,7 @@ class _LetterCard extends StatelessWidget {
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
-                                  color: letter.isIncoming ? const Color(0xFFE0F2FE) : const Color(0xFFF3E8FF),
+                                  color: letter.isIncoming ? const Color(0xFFE0F2FE) : const Color(0xFFE0F2FE),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: _buildLetterTypeText(
@@ -1146,7 +1146,7 @@ class _LetterCard extends StatelessWidget {
                                   TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
-                                    color: letter.isIncoming ? const Color(0xFF0369A1) : const Color(0xFF7E22CE),
+                                    color: letter.isIncoming ? const Color(0xFF0369A1) : const Color(0xFF0369A1),
                                   ),
                                 ),
                               ),
@@ -1237,11 +1237,11 @@ class _LetterCard extends StatelessWidget {
                                   child: Container(
                                     padding: const EdgeInsets.all(4),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFECFDF5),
+                                      color: const Color(0xFFF0F9FF),
                                       borderRadius: BorderRadius.circular(6),
-                                      border: Border.all(color: const Color(0xFF6EE7B7)),
+                                      border: Border.all(color: const Color(0xFFBAE6FD)),
                                     ),
-                                    child: const Icon(Icons.chat_rounded, size: 14, color: Color(0xFF059669)),
+                                    child: const Icon(Icons.chat_rounded, size: 14, color: Color(0xFF0284C7)),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -1336,14 +1336,14 @@ class _LetterCard extends StatelessWidget {
 
     switch (status.toLowerCase()) {
       case 'approved':
-        bg = const Color(0xFFDCFCE7);
-        border = const Color(0xFFBBF7D0);
-        text = const Color(0xFF166534);
+        bg = const Color(0xFFE0F2FE);
+        border = const Color(0xFFBAE6FD);
+        text = const Color(0xFF0369A1);
         break;
       case 'rejected':
-        bg = const Color(0xFFFEF2F2);
-        border = const Color(0xFFFECACA);
-        text = const Color(0xFFB91C1C);
+        bg = const Color(0xFFF1F5F9);
+        border = const Color(0xFFCBD5E1);
+        text = const Color(0xFF475569);
         break;
       case 'received':
         bg = const Color(0xFFDBEAFE);
@@ -1351,9 +1351,9 @@ class _LetterCard extends StatelessWidget {
         text = const Color(0xFF1E40AF);
         break;
       default:
-        bg = const Color(0xFFFEFCE8);
-        border = const Color(0xFFFDE047);
-        text = const Color(0xFF854D0E);
+        bg = const Color(0xFFF8FAFC);
+        border = const Color(0xFFCBD5E1);
+        text = const Color(0xFF334155);
     }
 
     final label = status.toLowerCase() == 'received'

@@ -294,7 +294,7 @@ class _SmsCommunicationScreenState extends ConsumerState<SmsCommunicationScreen>
                                 mr: 'DLT शासकीय हेडर (SMS)',
                                 hi: 'DLT सरकारी हेडर (SMS)',
                               ),
-                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF047857)),
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
                               textAlign: TextAlign.end,
                             ),
                           ),
@@ -403,7 +403,7 @@ class _SmsCommunicationScreenState extends ConsumerState<SmsCommunicationScreen>
                 hi: '$countStr मतदाताओं के लिए एसएमएस प्रसारण कतार में लगाया गया है!',
               ),
             ),
-            backgroundColor: const Color(0xFF047857),
+            backgroundColor: const Color(0xFF0369A1),
             duration: const Duration(seconds: 3),
           ),
         );
@@ -1192,14 +1192,14 @@ class _SmsCommunicationScreenState extends ConsumerState<SmsCommunicationScreen>
   }
 
   Widget _buildCampaignHistoryCard(SmsCampaignModel campaign, String lang) {
-    Color statusBg = const Color(0xFFECFDF5);
-    Color statusColor = const Color(0xFF047857);
+    Color statusBg = const Color(0xFFF0F9FF);
+    Color statusColor = const Color(0xFF0369A1);
     if (campaign.isFailed) {
       statusBg = const Color(0xFFFEF2F2);
       statusColor = const Color(0xFFDC2626);
     } else if (campaign.isSending) {
-      statusBg = const Color(0xFFFFFBEB);
-      statusColor = const Color(0xFFD97706);
+      statusBg = const Color(0xFFF8FAFC);
+      statusColor = const Color(0xFF475569);
     }
 
     return Container(
@@ -1274,7 +1274,7 @@ class _SmsCommunicationScreenState extends ConsumerState<SmsCommunicationScreen>
               _buildMiniHistoryStat(
                 AppTranslations.pick(lang, en: 'Delivered', mr: 'वितरित', hi: 'वितरित'),
                 AppTranslations.formatDigits(campaign.stats.delivered, lang),
-                const Color(0xFF047857),
+                const Color(0xFF0369A1),
               ),
               const SizedBox(width: 8),
               _buildMiniHistoryStat(

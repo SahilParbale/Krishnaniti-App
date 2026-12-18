@@ -151,12 +151,12 @@ class ResultAnalysisReportGenerator {
       ReportKpiItem(
         label: AppTranslations.pick(activeLang, en: 'Winning Booths', mr: 'आघाडी असलेले बूथ', hi: 'बढ़त वाले बूथ'),
         value: PdfTranslationHelper.formatNumber(winningBooths, activeLang),
-        accentHex: '#15803D',
+        accentHex: '#0369A1',
       ),
       ReportKpiItem(
         label: AppTranslations.pick(activeLang, en: 'Losing Booths', mr: 'पिछाडी असलेले बूथ', hi: 'पिछड़े बूथ'),
         value: PdfTranslationHelper.formatNumber(losingBooths, activeLang),
-        accentHex: '#B91C1C',
+        accentHex: '#334155',
       ),
     ];
 
@@ -238,8 +238,8 @@ class ResultAnalysisReportGenerator {
                   children: [
                     _buildSummaryItem(kpiItems[0].label, kpiItems[0].value),
                     _buildSummaryItem(kpiItems[1].label, kpiItems[1].value, highlightColor: WebReportTheme.brand700),
-                    _buildSummaryItem(kpiItems[2].label, kpiItems[2].value, highlightColor: PdfColors.green700),
-                    _buildSummaryItem(kpiItems[3].label, kpiItems[3].value, highlightColor: PdfColors.red700),
+                    _buildSummaryItem(kpiItems[2].label, kpiItems[2].value, highlightColor: PdfColors.lightBlue700),
+                    _buildSummaryItem(kpiItems[3].label, kpiItems[3].value, highlightColor: PdfColors.blueGrey700),
                   ],
                 ),
               ),

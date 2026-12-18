@@ -212,7 +212,7 @@ class _DesktopSmsViewState extends ConsumerState<DesktopSmsView> {
                               hi: 'एसएमएस अभियान सफलतापूर्वक भेजा गया!',
                             ),
                           ),
-                          backgroundColor: Colors.green,
+                          backgroundColor: const Color(0xFF0284C7),
                         ),
                       );
                       _messageController.clear();
@@ -859,8 +859,8 @@ class _DesktopSmsViewState extends ConsumerState<DesktopSmsView> {
                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                   decoration: BoxDecoration(
                                     color: item.status.toLowerCase() == 'completed' || item.status.toLowerCase() == 'sent'
-                                        ? Colors.green.withValues(alpha: 0.1)
-                                        : Colors.amber.withValues(alpha: 0.1),
+                                        ? const Color(0xFF0284C7).withValues(alpha: 0.1)
+                                        : const Color(0xFF475569).withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: Text(
@@ -869,8 +869,8 @@ class _DesktopSmsViewState extends ConsumerState<DesktopSmsView> {
                                       fontSize: 11,
                                       fontWeight: FontWeight.bold,
                                       color: item.status.toLowerCase() == 'completed' || item.status.toLowerCase() == 'sent'
-                                          ? Colors.green
-                                          : Colors.amber.shade800,
+                                          ? const Color(0xFF0284C7)
+                                          : const Color(0xFF475569),
                                     ),
                                   ),
                                 ),

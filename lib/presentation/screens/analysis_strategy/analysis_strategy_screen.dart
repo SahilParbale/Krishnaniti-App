@@ -376,7 +376,7 @@ class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
             hi: 'रिपोर्ट क्लिपबोर्ड पर कॉपी हो गई! सीधे WhatsApp में पेस्ट करें।',
           ),
         ),
-        backgroundColor: const Color(0xFF25D366),
+        backgroundColor: const Color(0xFF0284C7),
       ),
     );
   }
@@ -716,7 +716,7 @@ class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
                       ),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF16A34A),
+                      backgroundColor: const Color(0xFF0284C7),
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
@@ -758,14 +758,14 @@ class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
                 AppTranslations.pick(lang, en: 'Mobile Reach', mr: 'मोबाईल पोहोच', hi: 'मोबाइल पहुंच'),
                 '${AppTranslations.formatDigits(r.mobileReach, lang)}%',
                 Icons.phone_android,
-                const Color(0xFF10B981),
+                const Color(0xFF0284C7),
                 isDark,
               ),
               _buildKpiCard(
                 AppTranslations.pick(lang, en: 'Supporters', mr: 'समर्थक', hi: 'समर्थक'),
                 AppTranslations.formatDigits(r.supportersCount, lang),
                 Icons.verified_user,
-                const Color(0xFF8B5CF6),
+                const Color(0xFF0284C7),
                 isDark,
               ),
               _buildKpiCard(
@@ -777,7 +777,7 @@ class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
                 ),
                 '${AppTranslations.formatDigits(r.solvedComplaints, lang)}/${AppTranslations.formatDigits(r.totalComplaints, lang)}',
                 Icons.task_alt,
-                const Color(0xFFF59E0B),
+                const Color(0xFF0EA5E9),
                 isDark,
               ),
             ],
@@ -945,7 +945,7 @@ class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
               mr: 'उर्वरित $ongoingFormatted तक्रारी एका आठवड्यात सोडवण्यासाठी पालिका अधिकाऱ्यांसोबत प्रत्यक्ष पाहणी करा.',
               hi: 'शेष $ongoingFormatted शिकायतों को एक सप्ताह के भीतर हल करने के लिए नगर निगम अधिकारियों के साथ जमीनी निरीक्षण करें।',
             ),
-            const Color(0xFFEF4444),
+            const Color(0xFF0369A1),
             isDark,
           ),
           const SizedBox(height: 8),
@@ -963,7 +963,7 @@ class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
               mr: 'मंजूर झालेल्या $provisionsFormatted प्रभाग कामांची अंमलबजावणी वेगवान करा आणि लोकार्पण कार्यक्रमांचे नियोजन करा.',
               hi: 'स्वीकृत $provisionsFormatted वार्ड कार्यों के निष्पादन में तेजी लाएं और उद्घाटन कार्यक्रमों की योजना बनाएं।',
             ),
-            const Color(0xFF10B981),
+            const Color(0xFF0284C7),
             isDark,
           ),
         ],
@@ -1045,7 +1045,7 @@ class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
                       _buildMetricColumn(
                         AppTranslations.getGender('Female', lang),
                         AppTranslations.formatDigits(r.genderFemale, lang),
-                        const Color(0xFFEC4899),
+                        const Color(0xFF0284C7),
                       ),
                       _buildMetricColumn(
                         AppTranslations.getGender('Other', lang),
@@ -1061,17 +1061,17 @@ class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
                       _buildMetricColumn(
                         AppTranslations.pick(lang, en: '18-35 Youth', mr: '१८-३५ युवा', hi: '१८-३५ युवा'),
                         AppTranslations.formatDigits(r.age18_35, lang),
-                        const Color(0xFF10B981),
+                        const Color(0xFF0284C7),
                       ),
                       _buildMetricColumn(
                         AppTranslations.pick(lang, en: '36-60 Adult', mr: '३६-६० प्रौढ', hi: '३६-६० वयस्क'),
                         AppTranslations.formatDigits(r.age36_60, lang),
-                        const Color(0xFFF59E0B),
+                        const Color(0xFF0EA5E9),
                       ),
                       _buildMetricColumn(
                         AppTranslations.pick(lang, en: '61+ Senior', mr: '६१+ ज्येष्ठ', hi: '६१+ वरिष्ठ'),
                         AppTranslations.formatDigits(r.age61Plus, lang),
-                        const Color(0xFF6366F1),
+                        const Color(0xFF0284C7),
                       ),
                     ],
                   ),
@@ -1194,14 +1194,14 @@ class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
                             ? Text(
                                 localizedWinner,
                                 textAlign: TextAlign.end,
-                                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF10B981)),
+                                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
                               )
                             : AppTranslatedText(
                                 r.winnerName,
                                 isName: true,
                                 targetLanguage: lang,
                                 textAlign: TextAlign.end,
-                                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF10B981)),
+                                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
                               ),
                       ),
                     ],
@@ -1489,7 +1489,7 @@ class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
                     Icon(
                       isDone ? Icons.check_circle : Icons.radio_button_unchecked,
                       size: 16,
-                      color: isDone ? const Color(0xFF10B981) : Colors.grey,
+                      color: isDone ? const Color(0xFF0284C7) : Colors.grey,
                     ),
                     const SizedBox(width: 8),
                     Flexible(

@@ -865,19 +865,19 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
                       Container(
                         width: 6,
                         height: 6,
-                        decoration: const BoxDecoration(color: Color(0xFF10B981), shape: BoxShape.circle),
+                        decoration: const BoxDecoration(color: Color(0xFF0284C7), shape: BoxShape.circle),
                       ),
                       const SizedBox(width: 5),
                       Text(
                         AppTranslations.pick(lang, en: 'Draft autosaved', mr: 'मसुदा सेव्ह केला', hi: 'ड्राफ्ट स्वतः सहेजा गया'),
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF047857)),
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF0369A1)),
                       ),
                       const SizedBox(width: 8),
                       GestureDetector(
                         onTap: _handleClearAllDrafts,
                         child: Text(
                           AppTranslations.pick(lang, en: 'Clear draft', mr: 'काढून टाका', hi: 'ड्राफ्ट हटाएँ'),
-                          style: const TextStyle(fontSize: 11, color: Color(0xFFDC2626), decoration: TextDecoration.underline),
+                          style: const TextStyle(fontSize: 11, color: Color(0xFF475569), decoration: TextDecoration.underline),
                         ),
                       ),
                     ],
@@ -985,17 +985,17 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
                   margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFECFDF5),
+                    color: const Color(0xFFF0F9FF),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFA7F3D0)),
+                    border: Border.all(color: const Color(0xFFBAE6FD)),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.check_circle_rounded, color: Color(0xFF059669), size: 18),
+                      const Icon(Icons.check_circle_rounded, color: Color(0xFF0284C7), size: 18),
                       const SizedBox(width: 8),
                       Text(
                         AppTranslations.pick(lang, en: 'Linked Voter:', mr: 'जोडलेले मतदार:', hi: 'जुड़ा मतदाता:'),
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF065F46)),
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF0369A1)),
                       ),
                       const SizedBox(width: 4),
                       Expanded(
@@ -1003,13 +1003,13 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
                           _linkedVoterDisplay!,
                           isName: true,
                           targetLanguage: lang,
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF065F46)),
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF0369A1)),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 16, color: Color(0xFF065F46)),
+                        icon: const Icon(Icons.close_rounded, size: 16, color: Color(0xFF0369A1)),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
                         onPressed: _clearLinkedVoter,

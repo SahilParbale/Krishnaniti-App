@@ -272,7 +272,7 @@ class _TeamMemberProfileScreenState extends ConsumerState<TeamMemberProfileScree
                                       value: 'High',
                                       child: Text(
                                         AppTranslations.pick(lang, en: 'High', mr: 'तातडीचे', hi: 'तत्काल'),
-                                        style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.redAccent),
+                                        style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF475569)),
                                       ),
                                     ),
                                   ],
@@ -419,7 +419,7 @@ class _TeamMemberProfileScreenState extends ConsumerState<TeamMemberProfileScree
                                       hi: 'कार्य सफलतापूर्वक सौंपा गया!',
                                     ),
                                   ),
-                                  backgroundColor: const Color(0xFF16A34A),
+                                  backgroundColor: const Color(0xFF0284C7),
                                 ),
                               );
                             }
@@ -445,11 +445,11 @@ class _TeamMemberProfileScreenState extends ConsumerState<TeamMemberProfileScree
     Color catBg = const Color(0xFFE0F2FE);
 
     if (_member.category == 'Party') {
-      catColor = const Color(0xFFD97706);
-      catBg = const Color(0xFFFEF3C7);
+      catColor = const Color(0xFF475569);
+      catBg = const Color(0xFFF1F5F9);
     } else if (_member.category == 'Cooperative') {
-      catColor = const Color(0xFF7C3AED);
-      catBg = const Color(0xFFEDE9FE);
+      catColor = const Color(0xFF0284C7);
+      catBg = const Color(0xFFE0F2FE);
     }
 
     final completedTasks = _tasks.where((t) => t.status == 'Completed' || t.status == 'Resolved').length;
@@ -791,9 +791,9 @@ class _TeamMemberProfileScreenState extends ConsumerState<TeamMemberProfileScree
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xFFFEF9C3),
+                color: const Color(0xFFF1F5F9),
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: const Color(0xFFFEF08A)),
+                border: Border.all(color: const Color(0xFFCBD5E1)),
               ),
               child: Text(
                 AppTranslations.pick(
@@ -802,7 +802,7 @@ class _TeamMemberProfileScreenState extends ConsumerState<TeamMemberProfileScree
                   mr: 'इतर कर्मचाऱ्यांना काम सोपवण्याचे अधिकार',
                   hi: 'अन्य कर्मचारियों को कार्य सौंपने की अनुमति',
                 ),
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF854D0E)),
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
               ),
             ),
           ],
@@ -849,7 +849,7 @@ class _TeamMemberProfileScreenState extends ConsumerState<TeamMemberProfileScree
               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
             ),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF25D366),
+              backgroundColor: const Color(0xFF0284C7),
               padding: const EdgeInsets.symmetric(vertical: 11),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
@@ -968,19 +968,19 @@ class _TeamMemberProfileScreenState extends ConsumerState<TeamMemberProfileScree
                 children: [
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(color: const Color(0xFFDCFCE7), borderRadius: BorderRadius.circular(6)),
+                    decoration: BoxDecoration(color: const Color(0xFFE0F2FE), borderRadius: BorderRadius.circular(6)),
                     child: Text(
                       AppTranslations.pick(lang, en: '$compStr Completed', mr: '$compStr पूर्ण', hi: '$compStr पूर्ण'),
-                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF16A34A)),
+                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
                     ),
                   ),
                   const SizedBox(width: 4),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(6)),
+                    decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(6)),
                     child: Text(
                       AppTranslations.pick(lang, en: '$pendStr In Progress', mr: '$pendStr प्रगतीपथावर', hi: '$pendStr प्रगति पर'),
-                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFFD97706)),
+                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
                     ),
                   ),
                 ],
@@ -1024,9 +1024,9 @@ class _TeamMemberProfileScreenState extends ConsumerState<TeamMemberProfileScree
 
                 Color prioColor = Colors.grey;
                 if (t.priority == 'High') {
-                  prioColor = Colors.redAccent;
+                  prioColor = const Color(0xFF0F172A);
                 } else if (t.priority == 'Medium') {
-                  prioColor = Colors.orange;
+                  prioColor = const Color(0xFF0284C7);
                 }
 
                 return Row(
@@ -1035,7 +1035,7 @@ class _TeamMemberProfileScreenState extends ConsumerState<TeamMemberProfileScree
                     // Checkbox toggle
                     Checkbox(
                       value: isDone,
-                      activeColor: const Color(0xFF16A34A),
+                      activeColor: const Color(0xFF0284C7),
                       onChanged: (_) => _toggleTaskStatus(t, lang),
                     ),
                     Expanded(

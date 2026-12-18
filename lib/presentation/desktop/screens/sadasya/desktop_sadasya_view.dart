@@ -268,7 +268,7 @@ class _DesktopSadasyaViewState extends ConsumerState<DesktopSadasyaView>
                                             hi: 'सदस्य सफलतापूर्वक जोड़ा गया!',
                                           ),
                                         ),
-                                        backgroundColor: const Color(0xFF16A34A),
+                                        backgroundColor: const Color(0xFF0284C7),
                                         behavior: SnackBarBehavior.floating,
                                       ),
                                     );
@@ -387,7 +387,7 @@ class _DesktopSadasyaViewState extends ConsumerState<DesktopSadasyaView>
                                                 hi: 'सदस्य विवरण सफलतापूर्वक अपडेट किया गया!',
                                               ),
                                       ),
-                                      backgroundColor: const Color(0xFF16A34A),
+                                      backgroundColor: const Color(0xFF0284C7),
                                       behavior: SnackBarBehavior.floating,
                                     ),
                                   );
@@ -1444,14 +1444,14 @@ class _DesktopSadasyaViewState extends ConsumerState<DesktopSadasyaView>
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: item.isVoter ? const Color(0xFFDCFCE7) : const Color(0xFFF1F5F9),
+                          color: item.isVoter ? const Color(0xFFE0F2FE) : const Color(0xFFF1F5F9),
                           borderRadius: BorderRadius.circular(100),
                         ),
                         child: Text(
                           item.isVoter
                               ? AppTranslations.pick(lang, en: 'Voter', mr: 'मतदार', hi: 'मतदाता')
                               : AppTranslations.pick(lang, en: 'Non-Voter', mr: 'बिगर-मतदार', hi: 'गैर-मतदाता'),
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: item.isVoter ? const Color(0xFF15803D) : const Color(0xFF64748B)),
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: item.isVoter ? const Color(0xFF0369A1) : const Color(0xFF64748B)),
                         ),
                       ),
                     ],

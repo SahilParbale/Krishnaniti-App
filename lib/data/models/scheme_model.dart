@@ -84,19 +84,19 @@ class SchemeModel {
   Color get color {
     switch (category.toLowerCase()) {
       case 'women':
-        return const Color(0xFFDB2777); // Pink
+        return const Color(0xFF0369A1);
       case 'student':
-        return const Color(0xFF2563EB); // Blue
+        return const Color(0xFF1D4ED8);
       case 'senior citizen':
-        return const Color(0xFF7C3AED); // Purple
+        return const Color(0xFF075985);
       case 'farmer':
-        return const Color(0xFF16A34A); // Green
+        return const Color(0xFF0284C7);
       case 'health':
-        return const Color(0xFFDC2626); // Red
+        return const Color(0xFF0EA5E9);
       case 'youth':
-        return const Color(0xFFD97706); // Amber
+        return const Color(0xFF0284C7);
       case 'housing':
-        return const Color(0xFF0284C7); // Sky
+        return const Color(0xFF0369A1);
       default:
         return const Color(0xFF475569); // Slate
     }
@@ -191,15 +191,15 @@ class SchemeApplicationModel {
   bool get isPending => status.toLowerCase() == 'pending';
 
   Color get statusColor {
-    if (isApproved) return const Color(0xFF16A34A);
-    if (isRejected) return const Color(0xFFDC2626);
-    return const Color(0xFFD97706);
+    if (isApproved) return const Color(0xFF0369A1);
+    if (isRejected) return const Color(0xFF475569);
+    return const Color(0xFF0284C7);
   }
 
   Color get statusBgColor {
-    if (isApproved) return const Color(0xFFDCFCE7);
-    if (isRejected) return const Color(0xFFFEE2E2);
-    return const Color(0xFFFEF3C7);
+    if (isApproved) return const Color(0xFFE0F2FE);
+    if (isRejected) return const Color(0xFFF1F5F9);
+    return const Color(0xFFF0F9FF);
   }
 
   factory SchemeApplicationModel.fromJson(Map<String, dynamic> json) {

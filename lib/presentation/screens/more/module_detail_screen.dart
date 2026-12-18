@@ -201,7 +201,7 @@ class _ModuleDetailScreenState extends State<ModuleDetailScreen> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.check_circle_rounded, color: Color(0xFF34D399), size: 13),
+                                  const Icon(Icons.check_circle_rounded, color: Color(0xFF38BDF8), size: 13),
                                   const SizedBox(width: 5),
                                   AppTranslatedText(
                                     h,

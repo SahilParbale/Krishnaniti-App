@@ -247,7 +247,7 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(AppTranslations.t('work_history.work_added', lang: lang)),
-                                  backgroundColor: const Color(0xFF16A34A),
+                                  backgroundColor: const Color(0xFF0284C7),
                                 ),
                               );
                             }
@@ -1070,11 +1070,11 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
             Color borderColor;
             Color bgColor;
             if (item.status == 'Completed') {
-              borderColor = const Color(0xFFBBF7D0);
-              bgColor = const Color(0xFFF0FDF4);
+              borderColor = const Color(0xFFBAE6FD);
+              bgColor = const Color(0xFFF0F9FF);
             } else if (item.status == 'InProgress') {
-              borderColor = const Color(0xFFFEF08A);
-              bgColor = const Color(0xFFFEFCE8);
+              borderColor = const Color(0xFFCBD5E1);
+              bgColor = const Color(0xFFF8FAFC);
             } else {
               borderColor = const Color(0xFFE2E8F0);
               bgColor = Colors.white;
@@ -1231,7 +1231,7 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
                               if (item.amount != null && item.amount! > 0)
                                 Text(
                                   AppTranslations.formatCurrency(NumberFormat('#,##,###').format(item.amount), lang),
-                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF16A34A)),
+                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
                                 ),
                             ],
                           ),
@@ -1269,15 +1269,15 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
-          color: const Color(0xFFDCFCE7),
+          color: const Color(0xFFE0F2FE),
           borderRadius: BorderRadius.circular(100),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.check_circle, size: 12, color: Color(0xFF16A34A)),
+            const Icon(Icons.check_circle, size: 12, color: Color(0xFF0284C7)),
             const SizedBox(width: 4),
-            Text(AppTranslations.getStatus('completed', lang), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF15803D))),
+            Text(AppTranslations.getStatus('completed', lang), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0369A1))),
           ],
         ),
       );
@@ -1411,7 +1411,7 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
                     item.amount != null
                         ? AppTranslations.formatCurrency(NumberFormat('#,##,###').format(item.amount), lang)
                         : '--',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF16A34A)),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
                   ),
                 ),
               ],

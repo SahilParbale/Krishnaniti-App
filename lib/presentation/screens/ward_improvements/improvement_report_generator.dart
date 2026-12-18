@@ -112,7 +112,7 @@ class ImprovementReportGenerator {
       ReportKpiItem(
         label: AppTranslations.pick(activeLang, en: 'Completed', mr: 'पूर्ण', hi: 'पूर्ण'),
         value: PdfTranslationHelper.formatNumber(complete, activeLang),
-        accentHex: '#15803D',
+        accentHex: '#0369A1',
       ),
       ReportKpiItem(
         label: AppTranslations.pick(activeLang, en: 'In Progress', mr: 'प्रगतीपथावर', hi: 'प्रगति पर'),
@@ -211,7 +211,7 @@ class ImprovementReportGenerator {
                 child: pw.Row(
                   children: [
                     _buildSummaryItem(kpiItems[0].label, kpiItems[0].value),
-                    _buildSummaryItem(kpiItems[1].label, kpiItems[1].value, highlightColor: PdfColors.green700),
+                    _buildSummaryItem(kpiItems[1].label, kpiItems[1].value, highlightColor: PdfColors.lightBlue700),
                     _buildSummaryItem(kpiItems[2].label, kpiItems[2].value, highlightColor: WebReportTheme.brand700),
                     _buildSummaryItem(kpiItems[3].label, kpiItems[3].value),
                     _buildSummaryItem(kpiItems[4].label, kpiItems[4].value),
