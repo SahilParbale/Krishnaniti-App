@@ -4,7 +4,7 @@ import '../../../../core/services/translation_service.dart';
 import '../../../../core/services/ward_setup_service.dart';
 import '../../../providers/language_provider.dart';
 import '../../common/desktop_modal_dialog.dart';
-import '../../common/desktop_overview_card.dart';
+import '../../common/desktop_responsive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -23,6 +23,7 @@ class DesktopVoterFormsView extends ConsumerStatefulWidget {
 }
 
 class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView> {
+  String _activeTab = 'forms'; // 'forms' | 'applications' matching VoterForms.tsx
   bool _loading = true;
   List<VoterApplicationModel> _applications = [];
   String _searchTerm = '';
@@ -760,70 +761,32 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView> {
   @override
   Widget build(BuildContext context) {
     final lang = ref.watch(desktopLanguageProvider);
+    final pad = DesktopResponsive.of(context).contentPadding;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+      padding: EdgeInsets.symmetric(horizontal: pad, vertical: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header
+          // Header + Two Division Underline Tabs matching VoterForms.tsx
           _buildHeader(_applications.length, lang),
-          const SizedBox(height: 20),
-
-          // 4 Action Link Cards matching VoterForms.tsx
-          _buildActionCards(lang),
+          const SizedBox(height: 18),
+          _buildTabBar(lang),
           const SizedBox(height: 24),
 
-          DesktopOverviewCard(
-            title: AppTranslations.pick(
-              lang,
-              en: 'Voter Forms Overview',
-              mr: 'मतदार अर्ज आढावा',
-              hi: 'मतदाता फॉर्म अवलोकन',
-            ),
-            count: _applications.length,
-            lang: lang,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Filter Row
-                _buildFilterRow(lang),
-                const SizedBox(height: 24),
-
-                // Table / Grid of logged applications
-                if (_loading)
-                  _buildLoadingState()
-                else
-                  _buildApplicationsTable(_visibleApplications, lang),
-
-                if (!_loading && _applications.isNotEmpty)
-                  AppLoadMoreFooter(
-                    currentCount: _visibleApplications.length,
-                    totalCount: _applications.length,
-                    pageSize: 20,
-                    onLoadMore: () {
-                      setState(() => _displayedLimit += 20);
-                    },
-                    label: AppTranslations.pick(
-                      lang,
-                      en: 'applications',
-                      mr: 'अर्ज',
-                      hi: 'आवेदन',
-                    ),
-                    isMarathi: lang == 'mr',
-                  ),
-              ],
-            ),
-          ),
+          if (_activeTab == 'forms')
+            _buildFormsDivision(lang)
+          else
+            _buildApplicationsHistoryDivision(lang),
         ],
       ),
     );
   }
 
   Widget _buildHeader(int count, String lang) {
-    final countStr = AppTranslations.formatDigits(count, lang);
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
           child: Column(
@@ -840,24 +803,11 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView> {
                       mr: 'मतदार अर्ज',
                       hi: 'मतदाता फॉर्म',
                     ),
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF0F172A), letterSpacing: -0.5),
-                  ),
-                  const SizedBox(width: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF0F9FF),
-                      borderRadius: BorderRadius.circular(100),
-                      border: Border.all(color: const Color(0xFFBAE6FD)),
-                    ),
-                    child: Text(
-                      AppTranslations.pick(
-                        lang,
-                        en: 'Total: $countStr',
-                        mr: 'एकूण: $countStr',
-                        hi: 'कुल: $countStr',
-                      ),
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF0F172A),
+                      letterSpacing: -0.5,
                     ),
                   ),
                 ],
@@ -866,9 +816,9 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView> {
               Text(
                 AppTranslations.pick(
                   lang,
-                  en: 'Form 6 (New Voter), Form 7 (Deletion), Form 8 (Correction) and ECI application tracker',
-                  mr: 'फॉर्म ६ (नवीन नोंदणी), फॉर्म ७ (वगळणे), फॉर्म ८ (दुरुस्ती) आणि निवडणूक आयोग अर्ज ट्रॅकर',
-                  hi: 'फॉर्म ६ (नया मतदाता), फॉर्म ७ (विलोपन), फॉर्म ८ (सुधार) और ईसीआई आवेदन ट्रैकर',
+                  en: 'Official ECI Form 6, Form 7, Form 8 & application tracker',
+                  mr: 'अधिकृत निवडणूक आयोग फॉर्म ६, ७, ८ आणि अर्ज ट्रॅकर',
+                  hi: 'आधिकारिक चुनाव आयोग फॉर्म ६, ७, ८ और आवेदन ट्रैकर',
                 ),
                 style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
               ),
@@ -877,62 +827,56 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView> {
         ),
         const SizedBox(width: 16),
 
-        // Actions Row matching VoterForms.tsx
-        Row(
+        // Actions Row matching VoterForms.tsx: Download PDF (when on applications tab) + Log Application
+        Wrap(
+          spacing: 10,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            // Download Report
-            OutlinedButton.icon(
-              onPressed: () {
-                VoterFormsReportGenerator.generateAndPrintReport(
-                  context: context,
-                  applications: _applications,
-                  lang: lang,
-                );
-              },
-              icon: const Icon(Icons.download_rounded, size: 16, color: Color(0xFF0284C7)),
-              label: Text(
-                AppTranslations.getDownloadReport(lang),
-                style: const TextStyle(color: Color(0xFF0284C7), fontWeight: FontWeight.w600, fontSize: 14),
+            if (_activeTab == 'applications')
+              OutlinedButton.icon(
+                onPressed: () {
+                  VoterFormsReportGenerator.generateAndPrintReport(
+                    context: context,
+                    applications: _applications,
+                    lang: lang,
+                  );
+                },
+                icon: const Icon(Icons.description_outlined, size: 16, color: Color(0xFF0369A1)),
+                label: Text(
+                  AppTranslations.pick(
+                    lang,
+                    en: 'Download PDF',
+                    mr: 'पीडीएफ डाउनलोड करा',
+                    hi: 'पीडीएफ डाउनलोड करें',
+                  ),
+                  style: const TextStyle(color: Color(0xFF0369A1), fontWeight: FontWeight.w600, fontSize: 13.5),
+                ),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: const Color(0xFFF0F9FF),
+                  side: const BorderSide(color: Color(0xFFBAE6FD)),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
               ),
-              style: OutlinedButton.styleFrom(
-                backgroundColor: const Color(0xFFF0F9FF),
-                side: const BorderSide(color: Color(0xFFBAE6FD)),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
-            const SizedBox(width: 8),
-
-            // Add Button
-            ElevatedButton(
+            ElevatedButton.icon(
               onPressed: () => _showAddModal(),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF0284C7),
                 foregroundColor: Colors.white,
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.add, size: 16, color: Colors.white),
-                  const SizedBox(width: 8),
-                  Text(
-                    AppTranslations.pick(
-                      lang,
-                      en: 'New Application',
-                      mr: 'नवीन अर्ज',
-                      hi: 'नया आवेदन',
-                    ),
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                      letterSpacing: -0.1,
-                    ),
-                  ),
-                ],
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: Text(
+                AppTranslations.pick(
+                  lang,
+                  en: 'Log Application',
+                  mr: 'अर्ज नोंदवा',
+                  hi: 'आवेदन दर्ज करें',
+                ),
+                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
               ),
             ),
           ],
@@ -941,102 +885,614 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView> {
     );
   }
 
-  Widget _buildActionCards(String lang) {
-    return Row(
-      children: [
-        Expanded(
-          child: _buildFormActionCard(
-            title: AppTranslations.pick(lang, en: 'Search in Voter List', mr: 'मतदार यादीत शोध', hi: 'मतदाता सूची में खोज'),
-            subtitle: AppTranslations.pick(lang, en: 'Electoral Search (ECI)', mr: 'मतदार शोध (ECI)', hi: 'मतदाता खोज (ECI)'),
-            color: const Color(0xFFEA580C),
-            bg: const Color(0xFFFFF7ED),
-            icon: Icons.search_rounded,
-            url: 'https://electoralsearch.eci.gov.in',
+  Widget _buildTabBar(String lang) {
+    final countStr = AppTranslations.formatDigits(_applications.length, lang);
+    return Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0), width: 1)),
+      ),
+      child: Row(
+        children: [
+          _buildDivisionTab(
+            id: 'forms',
+            label: AppTranslations.pick(
+              lang,
+              en: 'Voter Forms',
+              mr: 'मतदार अर्ज',
+              hi: 'मतदाता फॉर्म',
+            ),
           ),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: _buildFormActionCard(
-            title: AppTranslations.pick(lang, en: 'Form 6: New Registration', mr: 'फॉर्म ६: नवीन नोंदणी', hi: 'फॉर्म ६: नया पंजीकरण'),
-            subtitle: AppTranslations.pick(lang, en: 'New Voter Registration', mr: 'नवीन मतदार नोंदणी', hi: 'नया मतदाता पंजीकरण'),
-            color: const Color(0xFF0284C7),
-            bg: const Color(0xFFF0F9FF),
-            icon: Icons.person_add_alt_1_rounded,
-            url: 'https://voters.eci.gov.in/form6',
+          const SizedBox(width: 24),
+          _buildDivisionTab(
+            id: 'applications',
+            label: AppTranslations.pick(
+              lang,
+              en: 'Applications History ($countStr)',
+              mr: 'अर्जांचा इतिहास ($countStr)',
+              hi: 'आवेदन इतिहास ($countStr)',
+            ),
           ),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: _buildFormActionCard(
-            title: AppTranslations.pick(lang, en: 'Form 7: Objection / Deletion', mr: 'फॉर्म ७: हरकत / वगळणे', hi: 'फॉर्म ७: आपत्ति / विलोपन'),
-            subtitle: AppTranslations.pick(lang, en: 'Deletion / Objection', mr: 'नाव वगळणे / हरकत', hi: 'नाम हटाना / आपत्ति'),
-            color: const Color(0xFFDC2626),
-            bg: const Color(0xFFFEF2F2),
-            icon: Icons.person_remove_alt_1_rounded,
-            url: 'https://voters.eci.gov.in/form7',
-          ),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: _buildFormActionCard(
-            title: AppTranslations.pick(lang, en: 'Form 8: Correction of Entries', mr: 'फॉर्म ८: नोंदी दुरुस्ती', hi: 'फॉर्म ८: प्रविष्टि सुधार'),
-            subtitle: AppTranslations.pick(lang, en: 'Modification / Shifting', mr: 'बदल / स्थलांतर', hi: 'संशोधन / स्थानांतरण'),
-            color: const Color(0xFF16A34A),
-            bg: const Color(0xFFF0FDF4),
-            icon: Icons.how_to_reg_rounded,
-            url: 'https://voters.eci.gov.in/form8',
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
-  Widget _buildFormActionCard({
-    required String title,
-    required String subtitle,
-    required Color color,
-    required Color bg,
-    required IconData icon,
-    required String url,
-  }) {
-    return Material(
-      color: bg,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () => _launchExternalUrl(url),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: color.withValues(alpha: 0.2)),
+  Widget _buildDivisionTab({required String id, required String label}) {
+    final isActive = _activeTab == id;
+    return InkWell(
+      onTap: () => setState(() => _activeTab = id),
+      hoverColor: Colors.transparent,
+      splashColor: Colors.transparent,
+      child: Container(
+        padding: const EdgeInsets.only(bottom: 10, left: 2, right: 2),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: isActive ? const Color(0xFF0284C7) : Colors.transparent,
+              width: 2.5,
+            ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Icon(icon, color: color, size: 24),
-                  const Icon(Icons.open_in_new_rounded, size: 14, color: Color(0xFF94A3B8)),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: color), maxLines: 1, overflow: TextOverflow.ellipsis),
-              const SizedBox(height: 2),
-              Text(subtitle, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)), maxLines: 1, overflow: TextOverflow.ellipsis),
-            ],
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+            color: isActive ? const Color(0xFF0284C7) : const Color(0xFF64748B),
           ),
         ),
       ),
     );
   }
 
+  Widget _buildFormsDivision(String lang) {
+    final forms = [
+      _WebEciFormCardData(
+        id: 'search',
+        icon: Icons.search_rounded,
+        bg: const Color(0xFFFFF7ED),
+        border: const Color(0xFFFFEDD5),
+        iconBorder: const Color(0xFFFED7AA),
+        accentColor: const Color(0xFFEA580C),
+        title: AppTranslations.pick(
+          lang,
+          en: 'Search in Electoral Roll',
+          mr: 'मतदार यादीत नाव शोधा',
+          hi: 'मतदाता सूची में खोजें',
+        ),
+        description: AppTranslations.pick(
+          lang,
+          en: 'Search your name in the voter list and download your Voter Information Slip.',
+          mr: 'मतदार यादीत तुमचे नाव शोधा आणि तुमची मतदार माहिती चिठ्ठी डाउनलोड करा.',
+          hi: 'मतदाता सूची में अपना नाम खोजें और अपनी मतदाता सूचना पर्ची डाउनलोड करें।',
+        ),
+        requirements: [
+          AppTranslations.pick(
+            lang,
+            en: 'Search by Details (Name, Age, Gender, District)',
+            mr: 'वैयक्तिक माहितीद्वारे शोध (नाव, वय, लिंग, जिल्हा)',
+            hi: 'व्यक्तिगत विवरण से खोजें (नाम, आयु, लिंग, जिला)',
+          ),
+          AppTranslations.pick(
+            lang,
+            en: 'Search by EPIC Number',
+            mr: 'ओळखपत्र (EPIC) क्रमांकाद्वारे शोध',
+            hi: 'EPIC नंबर से खोजें',
+          ),
+          AppTranslations.pick(
+            lang,
+            en: 'Search by Mobile Number',
+            mr: 'मोबाईल क्रमांकाद्वारे शोध',
+            hi: 'मोबाइल नंबर से खोजें',
+          ),
+        ],
+        url: 'https://electoralsearch.eci.gov.in',
+      ),
+      _WebEciFormCardData(
+        id: 'form6',
+        icon: Icons.person_add_alt_1_rounded,
+        bg: const Color(0xFFEFF6FF),
+        border: const Color(0xFFDBEAFE),
+        iconBorder: const Color(0xFFBFDBFE),
+        accentColor: const Color(0xFF2563EB),
+        title: AppTranslations.pick(
+          lang,
+          en: 'Form 6: New Voter Registration',
+          mr: 'फॉर्म ६: नवीन मतदार नोंदणी',
+          hi: 'फॉर्म ६: नया मतदाता पंजीकरण',
+        ),
+        description: AppTranslations.pick(
+          lang,
+          en: 'For registering as a new voter (18+ years) or shifting from one constituency to another.',
+          mr: 'नवीन मतदार (१८+ वर्षे) म्हणून नोंदणी करण्यासाठी किंवा एका मतदारसंघातून दुसऱ्या मतदारसंघात स्थलांतरासाठी.',
+          hi: 'नए मतदाता (18+ वर्ष) के रूप में पंजीकरण करने या एक निर्वाचन क्षेत्र से दूसरे में स्थानांतरित होने के लिए।',
+        ),
+        requirements: [
+          AppTranslations.pick(
+            lang,
+            en: 'Passport size photograph',
+            mr: 'पासपोर्ट आकाराचे छायाचित्र',
+            hi: 'पासपोर्ट साइज फोटो',
+          ),
+          AppTranslations.pick(
+            lang,
+            en: 'Age Proof (Birth Certificate / Aadhar / PAN / Marksheet)',
+            mr: 'वयाचा पुरावा (जन्म दाखला / आधार / पॅन / गुणपत्रिका)',
+            hi: 'आयु प्रमाण (जन्म प्रमाण पत्र / आधार / पैन / अंकसूची)',
+          ),
+          AppTranslations.pick(
+            lang,
+            en: 'Address Proof (Utility Bill / Aadhar / Ration Card / Passport)',
+            mr: 'पत्त्याचा पुरावा (वीज बिल / आधार / रेशन कार्ड / पासपोर्ट)',
+            hi: 'पता प्रमाण (बिजली बिल / आधार / राशन कार्ड / पासपोर्ट)',
+          ),
+          AppTranslations.pick(
+            lang,
+            en: 'Declaration of Date of Birth (for 21+ yrs)',
+            mr: 'जन्मतारखेचे घोषणापत्र (२१+ वर्षांसाठी)',
+            hi: 'जन्म तिथि की घोषणा (21+ वर्ष के लिए)',
+          ),
+        ],
+        url: 'https://voters.eci.gov.in/form6',
+      ),
+      _WebEciFormCardData(
+        id: 'form7',
+        icon: Icons.person_remove_alt_1_rounded,
+        bg: const Color(0xFFFEF2F2),
+        border: const Color(0xFFFEE2E2),
+        iconBorder: const Color(0xFFFECACA),
+        accentColor: const Color(0xFFDC2626),
+        title: AppTranslations.pick(
+          lang,
+          en: 'Form 7: Objection / Deletion',
+          mr: 'फॉर्म ७: हरकत / नाव वगळणे',
+          hi: 'फॉर्म ७: आपत्ति / नाम विलोपन',
+        ),
+        description: AppTranslations.pick(
+          lang,
+          en: 'For objecting to inclusion or requesting deletion of name due to death or shifting.',
+          mr: 'नावाच्या समावेशावर हरकत घेण्यासाठी किंवा मृत्यू/स्थलांतरामुळे नाव वगळण्याची विनंती करण्यासाठी.',
+          hi: 'नाम शामिल करने पर आपत्ति या मृत्यु/स्थानांतरण के कारण नाम हटाने के अनुरोध के लिए।',
+        ),
+        requirements: [
+          AppTranslations.pick(
+            lang,
+            en: 'EPIC Number of self and objector',
+            mr: 'स्वतःचा आणि हरकत घेणाऱ्याचा EPIC क्रमांक',
+            hi: 'स्वयं और आपत्तिकर्ता का EPIC नंबर',
+          ),
+          AppTranslations.pick(
+            lang,
+            en: 'Death Certificate / Shifting proof (for deletion)',
+            mr: 'मृत्यू दाखला / स्थलांतर पुरावा (नाव वगळण्यासाठी)',
+            hi: 'मृत्यु प्रमाण पत्र / स्थानांतरण प्रमाण (हटाने के लिए)',
+          ),
+        ],
+        url: 'https://voters.eci.gov.in/form7',
+      ),
+      _WebEciFormCardData(
+        id: 'form8',
+        icon: Icons.how_to_reg_rounded,
+        bg: const Color(0xFFF0FDF4),
+        border: const Color(0xFFDCFCE7),
+        iconBorder: const Color(0xFFBBF7D0),
+        accentColor: const Color(0xFF16A34A),
+        title: AppTranslations.pick(
+          lang,
+          en: 'Form 8: Correction of Entries',
+          mr: 'फॉर्म ८: नोंदींमध्ये दुरुस्ती',
+          hi: 'फॉर्म ८: प्रविष्टियों में सुधार',
+        ),
+        description: AppTranslations.pick(
+          lang,
+          en: 'For shifting of residence, correction of entries in electoral roll, or replacement of EPIC.',
+          mr: 'निवासस्थान बदल, मतदार यादीतील नोंदी दुरुस्ती किंवा नवीन ओळखपत्रासाठी (EPIC).',
+          hi: 'निवास स्थानांतरण, मतदाता सूची प्रविष्टि में सुधार या डुप्लिकेट EPIC के लिए।',
+        ),
+        requirements: [
+          AppTranslations.pick(
+            lang,
+            en: 'Existing EPIC Number',
+            mr: 'विद्यमान ओळखपत्र (EPIC) क्रमांक',
+            hi: 'मौजूदा EPIC नंबर',
+          ),
+          AppTranslations.pick(
+            lang,
+            en: 'Identity Proof',
+            mr: 'ओळखीचा पुरावा',
+            hi: 'पहचान प्रमाण',
+          ),
+          AppTranslations.pick(
+            lang,
+            en: 'New Address Proof (for shifting)',
+            mr: 'नवीन पत्त्याचा पुरावा (स्थलांतरासाठी)',
+            hi: 'नया पता प्रमाण (स्थानांतरण के लिए)',
+          ),
+          AppTranslations.pick(
+            lang,
+            en: 'Copy of FIR (if EPIC is lost)',
+            mr: 'FIR ची प्रत (EPIC हरवले असल्यास)',
+            hi: 'FIR की प्रति (यदि EPIC खो गया है)',
+          ),
+        ],
+        url: 'https://voters.eci.gov.in/form8',
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = DesktopResponsive.adaptiveGridColumns(
+          constraints.maxWidth,
+          targetCardWidth: 320,
+          spacing: 24,
+          minColumns: 1,
+          maxColumns: 4,
+        );
+        final rows = <List<_WebEciFormCardData>>[];
+        for (int i = 0; i < forms.length; i += cols) {
+          rows.add(forms.sublist(i, (i + cols).clamp(0, forms.length)));
+        }
+
+        return Column(
+          children: [
+            for (int r = 0; r < rows.length; r++) ...[
+              if (r > 0) const SizedBox(height: 24),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (int c = 0; c < cols; c++) ...[
+                      if (c > 0) const SizedBox(width: 24),
+                      if (c < rows[r].length)
+                        Expanded(child: _buildWebEciFormCard(rows[r][c], lang))
+                      else
+                        const Expanded(child: SizedBox()),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildWebEciFormCard(_WebEciFormCardData form, String lang) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: const [BoxShadow(color: Color(0x05000000), blurRadius: 4, offset: Offset(0, 1))],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Card Header Band matching VoterForms.tsx
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: form.bg,
+                border: Border(bottom: BorderSide(color: form.border)),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: form.iconBorder),
+                      boxShadow: const [BoxShadow(color: Color(0x08000000), blurRadius: 2, offset: Offset(0, 1))],
+                    ),
+                    child: Icon(form.icon, size: 28, color: form.accentColor),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      form.title,
+                      style: const TextStyle(fontSize: 17.5, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // Body + Required Documents + Apply Now button at bottom
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      form.description,
+                      style: const TextStyle(fontSize: 13.5, color: Color(0xFF475569), height: 1.5),
+                    ),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        const Icon(Icons.assignment_outlined, size: 17, color: Color(0xFF94A3B8)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            AppTranslations.pick(
+                              lang,
+                              en: 'Required Documents',
+                              mr: 'आवश्यक कागदपत्रे',
+                              hi: 'आवश्यक दस्तावेज़',
+                            ),
+                            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    for (final req in form.requirements) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 7),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.only(top: 2),
+                              child: Icon(Icons.check_circle_outline_rounded, size: 15, color: Color(0xFF10B981)),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                req,
+                                style: const TextStyle(fontSize: 12.5, color: Color(0xFF475569), height: 1.35),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    const Spacer(),
+                    const SizedBox(height: 18),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: () => _launchExternalUrl(form.url),
+                        icon: Text(
+                          AppTranslations.pick(
+                            lang,
+                            en: 'Apply Now',
+                            mr: 'अर्ज करा',
+                            hi: 'अभी आवेदन करें',
+                          ),
+                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                        ),
+                        label: const Icon(Icons.open_in_new_rounded, size: 16),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: form.accentColor,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 16),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildApplicationsHistoryDivision(String lang) {
+    final totalStr = AppTranslations.formatDigits(_applications.length, lang);
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: const [BoxShadow(color: Color(0x05000000), blurRadius: 4, offset: Offset(0, 1))],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Card Header matching VoterForms.tsx lines 495-508
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
+              decoration: const BoxDecoration(
+                color: Color(0xFFF8FAFC),
+                border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(9),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE0E7FF),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(Icons.history_rounded, size: 20, color: Color(0xFF4338CA)),
+                      ),
+                      const SizedBox(width: 12),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            AppTranslations.pick(
+                              lang,
+                              en: 'Applications History',
+                              mr: 'अर्जांचा इतिहास',
+                              hi: 'आवेदन इतिहास',
+                            ),
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            AppTranslations.pick(
+                              lang,
+                              en: 'Track all voter form applications',
+                              mr: 'सर्व मतदार अर्जांचा मागोवा घ्या',
+                              hi: 'सभी मतदाता फ़ॉर्म आवेदनों को ट्रैक करें',
+                            ),
+                            style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(100),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Text(
+                      AppTranslations.pick(
+                        lang,
+                        en: 'Total: $totalStr',
+                        mr: 'एकूण: $totalStr',
+                        hi: 'कुल: $totalStr',
+                      ),
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // Filters & Search Bar matching VoterForms.tsx lines 510-536
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+              ),
+              child: _buildFilterRow(lang),
+            ),
+
+            // Table / Empty State / Loading State
+            if (_loading)
+              _buildLoadingState()
+            else if (_visibleApplications.isEmpty)
+              _buildEmptyApplicationsState(lang)
+            else
+              _buildApplicationsTable(_visibleApplications, lang),
+
+            if (!_loading && _applications.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                child: AppLoadMoreFooter(
+                  currentCount: _visibleApplications.length,
+                  totalCount: _applications.length,
+                  pageSize: 20,
+                  onLoadMore: () {
+                    setState(() => _displayedLimit += 20);
+                  },
+                  label: AppTranslations.pick(
+                    lang,
+                    en: 'applications',
+                    mr: 'अर्ज',
+                    hi: 'आवेदन',
+                  ),
+                  isMarathi: lang == 'mr',
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyApplicationsState(String lang) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 52, horizontal: 24),
+      alignment: Alignment.center,
+      child: Column(
+        children: [
+          Container(
+            width: 60,
+            height: 60,
+            decoration: const BoxDecoration(
+              color: Color(0xFFF1F5F9),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.description_outlined, size: 30, color: Color(0xFF94A3B8)),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            AppTranslations.pick(
+              lang,
+              en: 'No applications logged yet',
+              mr: 'अद्याप कोणतेही अर्ज नोंदवलेले नाहीत',
+              hi: 'अभी तक कोई आवेदन दर्ज नहीं किया गया है',
+            ),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            AppTranslations.pick(
+              lang,
+              en: 'Start by logging a new application.',
+              mr: 'नवीन अर्ज नोंदवून सुरुवात करा.',
+              hi: 'नया आवेदन दर्ज करके शुरुआत करें।',
+            ),
+            style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+          ),
+          const SizedBox(height: 18),
+          ElevatedButton.icon(
+            onPressed: () => _showAddModal(),
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: Text(
+              AppTranslations.pick(
+                lang,
+                en: 'Log Application',
+                mr: 'अर्ज नोंदवा',
+                hi: 'आवेदन दर्ज करें',
+              ),
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0284C7),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildFilterRow(String lang) {
-    return Row(
+    final statuses = [
+      ('All', AppTranslations.pick(lang, en: 'All', mr: 'सर्व', hi: 'सभी')),
+      ('Pending', AppTranslations.pick(lang, en: 'Pending', mr: 'प्रलंबित', hi: 'लंबित')),
+      ('Submitted', AppTranslations.pick(lang, en: 'Submitted', mr: 'दाखल केला', hi: 'जमा किया गया')),
+      ('Approved', AppTranslations.pick(lang, en: 'Approved', mr: 'मंजूर', hi: 'स्वीकृत')),
+      ('Rejected', AppTranslations.pick(lang, en: 'Rejected', mr: 'नाकारला', hi: 'अस्वीकृत')),
+    ];
+
+    return Wrap(
+      spacing: 12,
+      runSpacing: 12,
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Expanded(
-          flex: 3,
+        SizedBox(
+          width: 320,
           child: Container(
             decoration: BoxDecoration(
               color: Colors.white,
@@ -1052,263 +1508,246 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView> {
               decoration: InputDecoration(
                 hintText: AppTranslations.pick(
                   lang,
-                  en: 'Search applicant by name, mobile, reference no...',
-                  mr: 'अर्जदाराचे नाव, मोबाईल, संदर्भ क्र. शोधा...',
-                  hi: 'आवेदक का नाम, मोबाइल, संदर्भ सं. से खोजें...',
+                  en: 'Search applications...',
+                  mr: 'अर्ज शोधा...',
+                  hi: 'आवेदन खोजें...',
                 ),
                 hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                prefixIcon: const Icon(Icons.search, size: 18, color: Color(0xFF94A3B8)),
+                prefixIcon: const Icon(Icons.search, size: 17, color: Color(0xFF94A3B8)),
                 border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               ),
             ),
           ),
         ),
-        const SizedBox(width: 12),
-
-        // Form Type Filter
-        AppDropdown<String>(
-          value: _selectedFormType,
-          height: 40,
-          width: 185,
-          prefixIcon: const Icon(Icons.description_outlined, size: 16, color: Color(0xFF94A3B8)),
-          backgroundColor: Colors.white,
-          borderColor: const Color(0xFFE2E8F0),
-          items: [
-            DropdownMenuItem(
-              value: 'All',
-              child: Text(AppTranslations.pick(lang, en: 'All Forms', mr: 'सर्व अर्ज', hi: 'सभी फॉर्म')),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            for (final s in statuses)
+              InkWell(
+                onTap: () {
+                  setState(() {
+                    _displayedLimit = 20;
+                    _selectedStatus = s.$1;
+                  });
+                  _fetchApplications();
+                },
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: _selectedStatus == s.$1 ? const Color(0xFF0F172A) : Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: _selectedStatus == s.$1 ? const Color(0xFF0F172A) : const Color(0xFFE2E8F0),
+                    ),
+                  ),
+                  child: Text(
+                    s.$2,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: _selectedStatus == s.$1 ? Colors.white : const Color(0xFF475569),
+                    ),
+                  ),
+                ),
+              ),
+            AppDropdown<String>(
+              value: _selectedFormType,
+              height: 36,
+              width: 165,
+              prefixIcon: const Icon(Icons.description_outlined, size: 15, color: Color(0xFF94A3B8)),
+              backgroundColor: Colors.white,
+              borderColor: const Color(0xFFE2E8F0),
+              items: [
+                DropdownMenuItem(
+                  value: 'All',
+                  child: Text(AppTranslations.pick(lang, en: 'All Forms', mr: 'सर्व अर्ज', hi: 'सभी फॉर्म'), style: const TextStyle(fontSize: 12.5)),
+                ),
+                ...VoterApplicationsRepository.canonicalFormTypes.map((f) {
+                  final label = VoterApplicationModel(
+                    id: '',
+                    applicantName: '',
+                    formType: f,
+                    createdAt: DateTime.now(),
+                  ).formTypeLabel(lang);
+                  return DropdownMenuItem(value: f, child: Text(label, style: const TextStyle(fontSize: 12.5)));
+                }),
+              ],
+              onChanged: (val) {
+                if (val != null) {
+                  setState(() {
+                    _displayedLimit = 20;
+                    _selectedFormType = val;
+                  });
+                  _fetchApplications();
+                }
+              },
             ),
-            ...VoterApplicationsRepository.canonicalFormTypes.map((f) {
-              final label = VoterApplicationModel(
-                id: '',
-                applicantName: '',
-                formType: f,
-                createdAt: DateTime.now(),
-              ).formTypeLabel(lang);
-              return DropdownMenuItem(value: f, child: Text(label));
-            }),
           ],
-          onChanged: (val) {
-            if (val != null) {
-              setState(() {
-                _displayedLimit = 20;
-                _selectedFormType = val;
-              });
-              _fetchApplications();
-            }
-          },
-        ),
-        const SizedBox(width: 12),
-
-        // Status Filter
-        AppDropdown<String>(
-          value: _selectedStatus,
-          height: 40,
-          width: 170,
-          prefixIcon: const Icon(Icons.filter_list_rounded, size: 16, color: Color(0xFF94A3B8)),
-          backgroundColor: Colors.white,
-          borderColor: const Color(0xFFE2E8F0),
-          items: [
-            DropdownMenuItem(
-              value: 'All',
-              child: Text(AppTranslations.pick(lang, en: 'All Status', mr: 'सर्व स्थिती', hi: 'सभी स्थिति')),
-            ),
-            DropdownMenuItem(
-              value: 'Submitted',
-              child: Text(AppTranslations.pick(lang, en: 'Submitted', mr: 'दाखल केला', hi: 'जमा किया गया')),
-            ),
-            DropdownMenuItem(
-              value: 'Pending',
-              child: Text(AppTranslations.pick(lang, en: 'Pending', mr: 'प्रलंबित', hi: 'लंबित')),
-            ),
-            DropdownMenuItem(
-              value: 'Approved',
-              child: Text(AppTranslations.pick(lang, en: 'Approved', mr: 'मंजूर', hi: 'स्वीकृत')),
-            ),
-            DropdownMenuItem(
-              value: 'Rejected',
-              child: Text(AppTranslations.pick(lang, en: 'Rejected', mr: 'नाकारला', hi: 'अस्वीकृत')),
-            ),
-          ],
-          onChanged: (val) {
-            if (val != null) {
-              setState(() {
-                _displayedLimit = 20;
-                _selectedStatus = val;
-              });
-              _fetchApplications();
-            }
-          },
         ),
       ],
     );
   }
 
   Widget _buildApplicationsTable(List<VoterApplicationModel> items, String lang) {
-    if (items.isEmpty) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(48),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
-        ),
-        child: Column(
-          children: [
-            const Icon(Icons.description_outlined, size: 48, color: Color(0xFFCBD5E1)),
-            const SizedBox(height: 12),
-            Text(
-              AppTranslations.pick(
-                lang,
-                en: 'No applications found',
-                mr: 'कोणतेही अर्ज सापडले नाहीत',
-                hi: 'कोई आवेदन नहीं मिला',
+    final noNotesText = AppTranslations.pick(lang, en: 'No notes', mr: 'नोंद नाही', hi: 'कोई टिप्पणी नहीं');
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: constraints.maxWidth),
+          child: DataTable(
+            headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
+            dataRowMinHeight: 58,
+            dataRowMaxHeight: double.infinity,
+            columnSpacing: 24,
+            horizontalMargin: 24,
+            columns: [
+              DataColumn(
+                label: Text(
+                  AppTranslations.pick(lang, en: 'Applicant Name', mr: 'अर्जदाराचे नाव', hi: 'आवेदक का नाम'),
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF64748B)),
+                ),
               ),
-              style: const TextStyle(color: Color(0xFF64748B), fontWeight: FontWeight.w500),
-            ),
-          ],
-        ),
-      );
-    }
+              DataColumn(
+                label: Text(
+                  AppTranslations.pick(lang, en: 'Form Type', mr: 'अर्जाचा प्रकार', hi: 'फॉर्म का प्रकार'),
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF64748B)),
+                ),
+              ),
+              DataColumn(
+                label: Text(
+                  AppTranslations.pick(lang, en: 'Status', mr: 'स्थिती', hi: 'स्थिति'),
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF64748B)),
+                ),
+              ),
+              DataColumn(
+                label: Text(
+                  AppTranslations.pick(lang, en: 'Date', mr: 'दिनांक', hi: 'दिनांक'),
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF64748B)),
+                ),
+              ),
+              DataColumn(
+                label: Text(
+                  AppTranslations.pick(lang, en: 'Notes', mr: 'नोंदी', hi: 'टिप्पणी'),
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF64748B)),
+                ),
+              ),
+              DataColumn(
+                label: Text(
+                  AppTranslations.pick(lang, en: 'Actions', mr: 'कृती', hi: 'कार्रवाई'),
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF64748B)),
+                ),
+              ),
+            ],
+            rows: items.map((app) {
+              final formattedDate = AppTranslations.formatDate(app.createdAt, lang, pattern: 'dd MMM yyyy');
+              final hasMobile = app.applicantMobile != null && app.applicantMobile!.trim().isNotEmpty;
+              final mobileStr = hasMobile ? AppTranslations.formatDigits(app.applicantMobile!, lang) : '';
+              final hasNotes = app.notes != null && app.notes!.trim().isNotEmpty;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: const [BoxShadow(color: Color(0x05000000), blurRadius: 4, offset: Offset(0, 1))],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minWidth: constraints.maxWidth),
-              child: DataTable(
-                headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
-                dataRowMinHeight: 56,
-                dataRowMaxHeight: double.infinity,
-                columnSpacing: 24,
-                horizontalMargin: 20,
-                columns: [
-                  DataColumn(
-                    label: Text(
-                      AppTranslations.pick(lang, en: 'Applicant Name', mr: 'अर्जदाराचे नाव', hi: 'आवेदक का नाम'),
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF475569)),
+              return DataRow(
+                cells: [
+                  DataCell(
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AppTranslatedText(
+                            app.applicantName,
+                            isName: true,
+                            targetLanguage: lang,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: Color(0xFF0F172A)),
+                          ),
+                          if (hasMobile) ...[
+                            const SizedBox(height: 2),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.phone_outlined, size: 11.5, color: Color(0xFF64748B)),
+                                const SizedBox(width: 4),
+                                Text(mobileStr, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                   ),
-                  DataColumn(
-                    label: Text(
-                      AppTranslations.pick(lang, en: 'Mobile', mr: 'मोबाईल', hi: 'मोबाइल'),
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF475569)),
+                  DataCell(
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(100),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: Text(
+                        app.formTypeLabel(lang),
+                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                      ),
                     ),
                   ),
-                  DataColumn(
-                    label: Text(
-                      AppTranslations.pick(lang, en: 'Form Type', mr: 'अर्जाचा प्रकार', hi: 'फॉर्म प्रकार'),
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF475569)),
+                  DataCell(
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: app.statusBgColor,
+                        borderRadius: BorderRadius.circular(100),
+                        border: Border.all(color: app.statusBorderColor),
+                      ),
+                      child: Text(
+                        app.statusLabel(lang),
+                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: app.statusColor),
+                      ),
                     ),
                   ),
-                  DataColumn(
-                    label: Text(
-                      AppTranslations.pick(lang, en: 'Status', mr: 'स्थिती', hi: 'स्थिति'),
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF475569)),
+                  DataCell(Text(formattedDate, style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)))),
+                  DataCell(
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 260),
+                      child: hasNotes
+                          ? AppTranslatedText(
+                              app.notes!,
+                              targetLanguage: lang,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 13, color: Color(0xFF475569)),
+                            )
+                          : Text(
+                              noNotesText,
+                              style: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8), fontStyle: FontStyle.italic),
+                            ),
                     ),
                   ),
-                  DataColumn(
-                    label: Text(
-                      AppTranslations.pick(lang, en: 'Date', mr: 'दिनांक', hi: 'दिनांक'),
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF475569)),
-                    ),
-                  ),
-                  DataColumn(
-                    label: Text(
-                      AppTranslations.pick(lang, en: 'Actions', mr: 'कृती', hi: 'कार्रवाई'),
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF475569)),
+                  DataCell(
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.edit_outlined, size: 17, color: Color(0xFF64748B)),
+                          tooltip: AppTranslations.pick(lang, en: 'Edit', mr: 'संपादित करा', hi: 'संपादित करें'),
+                          onPressed: () => _showAddModal(item: app),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline_rounded, size: 17, color: Color(0xFFDC2626)),
+                          tooltip: AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएं'),
+                          onPressed: () => _showDeleteConfirm(app),
+                        ),
+                      ],
                     ),
                   ),
                 ],
-                rows: items.map((app) {
-                  final formattedDate = AppTranslations.formatDate(app.createdAt, lang, pattern: 'dd/MM/yyyy');
-                  final mobileStr = (app.applicantMobile != null && app.applicantMobile!.trim().isNotEmpty)
-                      ? AppTranslations.formatDigits(app.applicantMobile!, lang)
-                      : '-';
-
-                  return DataRow(
-                    cells: [
-                      DataCell(
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 280),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                AppTranslatedText(
-                                  app.applicantName,
-                                  isName: true,
-                                  targetLanguage: lang,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0F172A)),
-                                ),
-                                if (app.notes != null && app.notes!.isNotEmpty) ...[
-                                  const SizedBox(height: 3),
-                                  AppTranslatedText(
-                                    app.notes!,
-                                    targetLanguage: lang,
-                                    maxLines: 3,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B), height: 1.35),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      DataCell(Text(mobileStr, style: const TextStyle(fontSize: 12, color: Color(0xFF334155)))),
-                      DataCell(
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(color: const Color(0xFFF0F9FF), borderRadius: BorderRadius.circular(4)),
-                          child: Text(app.formTypeLabel(lang), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0369A1))),
-                        ),
-                      ),
-                      DataCell(
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(color: app.statusBgColor, borderRadius: BorderRadius.circular(100), border: Border.all(color: app.statusBorderColor)),
-                          child: Text(app.statusLabel(lang), style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: app.statusColor)),
-                        ),
-                      ),
-                      DataCell(Text(formattedDate, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)))),
-                      DataCell(
-                        Row(
-                          children: [
-                            IconButton(
-                              icon: const Icon(Icons.edit_outlined, size: 16),
-                              tooltip: AppTranslations.pick(lang, en: 'Edit', mr: 'संपादित करा', hi: 'संपादित करें'),
-                              onPressed: () => _showAddModal(item: app),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.delete_outline, size: 16, color: Color(0xFFDC2626)),
-                              tooltip: AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएं'),
-                              onPressed: () => _showDeleteConfirm(app),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  );
-                }).toList(),
-              ),
-            ),
+              );
+            }).toList(),
           ),
         ),
       ),
@@ -1318,4 +1757,30 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView> {
   Widget _buildLoadingState() {
     return Container(height: 240, alignment: Alignment.center, child: const CircularProgressIndicator(strokeWidth: 2.5));
   }
+}
+
+class _WebEciFormCardData {
+  final String id;
+  final IconData icon;
+  final Color bg;
+  final Color border;
+  final Color iconBorder;
+  final Color accentColor;
+  final String title;
+  final String description;
+  final List<String> requirements;
+  final String url;
+
+  const _WebEciFormCardData({
+    required this.id,
+    required this.icon,
+    required this.bg,
+    required this.border,
+    required this.iconBorder,
+    required this.accentColor,
+    required this.title,
+    required this.description,
+    required this.requirements,
+    required this.url,
+  });
 }

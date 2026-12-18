@@ -990,9 +990,9 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen> with Single
                           child: Text(
                             AppTranslations.pick(
                               lang,
-                              en: 'ECI Forms & Guides',
-                              mr: 'निवडणूक अर्ज व माहिती',
-                              hi: 'चुनाव फॉर्म व दिशानिर्देश',
+                              en: 'Voter Forms',
+                              mr: 'मतदार अर्ज',
+                              hi: 'मतदाता फॉर्म',
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -1011,7 +1011,7 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen> with Single
                           child: Text(
                             AppTranslations.pick(
                               lang,
-                              en: 'Application History',
+                              en: 'Applications History',
                               mr: 'अर्जांचा इतिहास',
                               hi: 'आवेदन इतिहास',
                             ),
@@ -1537,6 +1537,7 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen> with Single
               AppPdfButton.icon(
                 tooltip: AppTranslations.getDownloadReport(lang),
                 onPressed: () => VoterFormsReportGenerator.generateAndPrintReport(
+                  context: context,
                   applications: _applications,
                   lang: lang,
                 ),
