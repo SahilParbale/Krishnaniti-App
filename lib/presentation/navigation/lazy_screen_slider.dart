@@ -182,6 +182,13 @@ class _LazyScreenSliderState extends State<LazyScreenSlider>
       },
     );
 
+    final hasHorizontalTabSwipe =
+        widget.onSwipeRight != null || widget.onSwipeLeft != null;
+
+    if (!hasHorizontalTabSwipe) {
+      return content;
+    }
+
     // Screen Touch Motion: Left/Right Horizontal Swipe Gestures with Extreme Left Edge Drawer Access
     return GestureDetector(
       behavior: HitTestBehavior.translucent,

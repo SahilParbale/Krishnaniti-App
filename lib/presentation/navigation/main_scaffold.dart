@@ -432,7 +432,7 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
             if (newTabIdx != -1) {
               ref.read(mainTabIndexProvider.notifier).setTab(newTabIdx);
             } else if (newScreen == 'profile_settings' || newScreen == 'bar_customization') {
-              ref.read(mainTabIndexProvider.notifier).setTab(3);
+              ref.read(mainTabIndexProvider.notifier).setTab(customBottomKeys.length);
             }
           }
           return;
@@ -488,43 +488,34 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
                     _mainScaffoldKey.currentState?.openDrawer();
                   }
                 },
-                onSwipeRight: () {
-                  // Swipe Right (finger moves → from middle of screen):
-                  // Linear navigation backward across main screens: Profile -> Letters -> Complaints -> Dashboard.
-                  // NO loop scrolling from Dashboard to Profile Settings!
-                  final idxIn4 = main4Screens.indexOf(activeScreen);
-                  if (idxIn4 > 0) {
-                    final prevScreen = main4Screens[idxIn4 - 1];
-                    HapticFeedback.lightImpact();
-                    ref.read(activeScreenProvider.notifier).setScreen(prevScreen, isBack: true);
-                    if (prevScreen == 'dashboard') {
-                      ref.read(mainTabIndexProvider.notifier).setTab(0);
-                    }
-                  } else if (idxIn4 == 0) {
-                    // At the Dashboard (root screen): do NOT navigate or loop to Profile Settings!
-                    return;
-                  } else if (activeScreen != 'dashboard') {
-                    // In any subpage, swiping right navigates back to Dashboard
-                    HapticFeedback.lightImpact();
-                    ref.read(activeScreenProvider.notifier).resetToDashboard();
-                    ref.read(mainTabIndexProvider.notifier).setTab(0);
-                  }
-                },
-                onSwipeLeft: () {
-                  // Swipe Left (finger moves ←):
-                  // Linear navigation forward: Dashboard -> Complaints -> Letters -> Profile.
-                  // NO loop scrolling from Profile Settings back to Dashboard!
-                  final idxIn4 = main4Screens.indexOf(activeScreen);
-                  if (idxIn4 != -1 && idxIn4 < main4Screens.length - 1) {
-                    final nextScreen = main4Screens[idxIn4 + 1];
-                    HapticFeedback.lightImpact();
-                    ref.read(activeScreenProvider.notifier).setScreen(nextScreen, isBack: false);
-                    if (nextScreen == 'dashboard') {
-                      ref.read(mainTabIndexProvider.notifier).setTab(0);
-                    }
-                  }
-                  // When at the last screen (profile_settings) or in a subpage, do NOT loop or redirect
-                },
+                onSwipeRight: main4Screens.contains(activeScreen)
+                    ? () {
+                        // Linear navigation backward across bottom-bar screens only.
+                        final idxIn4 = main4Screens.indexOf(activeScreen);
+                        if (idxIn4 > 0) {
+                          final prevScreen = main4Screens[idxIn4 - 1];
+                          HapticFeedback.lightImpact();
+                          ref.read(activeScreenProvider.notifier).setScreen(prevScreen, isBack: true);
+                          if (prevScreen == 'dashboard') {
+                            ref.read(mainTabIndexProvider.notifier).setTab(0);
+                          }
+                        }
+                      }
+                    : null,
+                onSwipeLeft: main4Screens.contains(activeScreen)
+                    ? () {
+                        // Linear navigation forward across bottom-bar screens only.
+                        final idxIn4 = main4Screens.indexOf(activeScreen);
+                        if (idxIn4 != -1 && idxIn4 < main4Screens.length - 1) {
+                          final nextScreen = main4Screens[idxIn4 + 1];
+                          HapticFeedback.lightImpact();
+                          ref.read(activeScreenProvider.notifier).setScreen(nextScreen, isBack: false);
+                          if (nextScreen == 'dashboard') {
+                            ref.read(mainTabIndexProvider.notifier).setTab(0);
+                          }
+                        }
+                      }
+                    : null,
               ),
             ),
             bottomNavigationBar: CurvedBottomBar(
