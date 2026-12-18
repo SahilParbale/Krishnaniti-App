@@ -9,6 +9,9 @@ import 'package:nagarsevak_mobile/presentation/desktop/screens/complaints/deskto
 import 'package:nagarsevak_mobile/presentation/desktop/screens/letters/desktop_letters_view.dart';
 import 'package:nagarsevak_mobile/presentation/desktop/screens/auth/desktop_login_screen.dart';
 import 'package:nagarsevak_mobile/presentation/desktop/screens/political/desktop_analysis_strategy_view.dart';
+import 'package:nagarsevak_mobile/presentation/desktop/screens/ward_budget/desktop_ward_budget_view.dart';
+import 'package:nagarsevak_mobile/data/models/ward_budget_model.dart';
+import 'package:nagarsevak_mobile/data/repositories/ward_budget_repository.dart';
 import 'package:nagarsevak_mobile/presentation/screens/letters/letter_type_manager_sheet.dart';
 import 'package:nagarsevak_mobile/presentation/screens/complaints/new_complaint_bottom_sheet.dart';
 import 'package:nagarsevak_mobile/presentation/screens/complaints/complaint_detail_screen.dart';
@@ -107,6 +110,7 @@ void main() {
     expect(find.text('Assigned'), findsWidgets);
     expect(find.text('In Progress'), findsWidgets);
     expect(find.text('Resolved'), findsWidgets);
+    expect(find.textContaining('Found:'), findsOneWidget);
   });
 
   testWidgets('DesktopLettersView renders tabs, filters, and action buttons matching LetterDashboard.tsx', (WidgetTester tester) async {
@@ -128,6 +132,7 @@ void main() {
     expect(find.text('Manage Types'), findsOneWidget);
     expect(find.text('New Request'), findsOneWidget);
     expect(find.text('Download Report'), findsWidgets);
+    expect(find.textContaining('Found:'), findsOneWidget);
   });
 
   testWidgets('DesktopLoginScreen renders role selection without demo login button', (WidgetTester tester) async {
@@ -372,4 +377,64 @@ void main() {
 
     expect(selectedValue, 'Resolved');
   });
+
+  testWidgets('DesktopWardBudgetView KPI cards remain compact with prominent metric text on wide desktop', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final fakeRepo = _FakeWardBudgetRepository([
+      WardBudgetModel(
+        id: 'b1',
+        financialYear: '2024-2025',
+        category: 'NAGARSEVAK',
+        totalAllocation: 1675000,
+        utilizedAmount: 7384499,
+        area: 'Dattnagar',
+        status: 'Allocated',
+        createdAt: '2024-06-01T00:00:00Z',
+        updatedAt: '2024-06-01T00:00:00Z',
+      ),
+    ]);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authStateProvider.overrideWith(FakeLoggedInAuthNotifier.new),
+          wardBudgetRepoProvider.overrideWithValue(fakeRepo),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: DesktopWardBudgetView()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final metricText = tester.widget<Text>(find.text('₹73,84,499').first);
+    expect(metricText.style?.fontSize, greaterThanOrEqualTo(28));
+
+    final allocatedFinder = find.text('₹16,75,000').first;
+    final cardBox = tester.getSize(
+      find.ancestor(of: allocatedFinder, matching: find.byType(Container)).first,
+    );
+    expect(cardBox.height, lessThanOrEqualTo(140));
+    expect(find.text('440.9%'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}
+
+class _FakeWardBudgetRepository implements WardBudgetRepository {
+  final List<WardBudgetModel> _items;
+  _FakeWardBudgetRepository(this._items);
+
+  @override
+  Future<List<WardBudgetModel>> getBudgets({
+    String? year,
+    String? category,
+    String? status,
+    String? query,
+  }) async => _items;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

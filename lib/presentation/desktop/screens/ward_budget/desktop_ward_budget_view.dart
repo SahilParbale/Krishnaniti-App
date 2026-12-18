@@ -736,20 +736,24 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView>
   Widget _buildStatCards(String lang) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth > 900 ? 4 : 2;
+        final crossAxisCount = constraints.maxWidth > 900
+            ? 4
+            : (constraints.maxWidth > 520 ? 2 : 1);
 
-        return GridView.count(
-          crossAxisCount: crossAxisCount,
+        return GridView(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: crossAxisCount,
+            crossAxisSpacing: 16,
+            mainAxisSpacing: 16,
+            mainAxisExtent: 128,
+          ),
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 16,
-          mainAxisSpacing: 16,
-          childAspectRatio: 1.8,
           children: [
             // Card 1: Total Allocated
             _statCard(
               title: AppTranslations.t('budget.allocated', lang: lang),
-              amount: _formatCurrency(_totalAllocated, lang),
+              value: _formatCurrency(_totalAllocated, lang),
               subtitle: AppTranslations.pick(lang, en: 'Ward No 12', mr: 'प्रभाग क्र. १२', hi: 'वार्ड नं. १२'),
               icon: Icons.account_balance_wallet_outlined,
               iconColor: const Color(0xFF0284C7),
@@ -759,7 +763,7 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView>
             // Card 2: Total Utilized
             _statCard(
               title: AppTranslations.t('budget.utilized', lang: lang),
-              amount: _formatCurrency(_totalUtilized, lang),
+              value: _formatCurrency(_totalUtilized, lang),
               subtitle: AppTranslations.pick(
                 lang,
                 en: 'Ongoing and completed works',
@@ -774,7 +778,7 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView>
             // Card 3: Remaining Balance
             _statCard(
               title: AppTranslations.t('budget.remaining', lang: lang),
-              amount: _formatCurrency(_totalRemaining, lang),
+              value: _formatCurrency(_totalRemaining, lang),
               subtitle: AppTranslations.pick(
                 lang,
                 en: 'Available for planned works',
@@ -787,52 +791,24 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView>
             ),
 
             // Card 4: Utilization Rate
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-                boxShadow: const [BoxShadow(color: Color(0x04000000), blurRadius: 4, offset: Offset(0, 1))],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          AppTranslations.pick(lang, en: 'Utilization Rate', mr: 'वापर दर', hi: 'उपयोग दर'),
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(color: const Color(0xFFE0F2FE), borderRadius: BorderRadius.circular(8)),
-                        child: const Icon(Icons.pie_chart_outline, size: 16, color: Color(0xFF0369A1)),
-                      ),
-                    ],
+            _statCard(
+              title: AppTranslations.pick(lang, en: 'Utilization Rate', mr: 'वापर दर', hi: 'उपयोग दर'),
+              value: AppTranslations.formatDigits('${_utilizationRate.toStringAsFixed(1)}%', lang),
+              icon: Icons.pie_chart_outline,
+              iconColor: const Color(0xFF0369A1),
+              iconBgColor: const Color(0xFFE0F2FE),
+              footer: ClipRRect(
+                borderRadius: BorderRadius.circular(100),
+                child: LinearProgressIndicator(
+                  value: (_utilizationRate / 100).clamp(0.0, 1.0),
+                  backgroundColor: const Color(0xFFF1F5F9),
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    _utilizationRate >= 80
+                        ? const Color(0xFF0284C7)
+                        : (_utilizationRate >= 50 ? const Color(0xFF0EA5E9) : const Color(0xFF475569)),
                   ),
-                  Text(
-                    AppTranslations.formatDigits('${_utilizationRate.toStringAsFixed(1)}%', lang),
-                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF0F172A), letterSpacing: -0.5),
-                  ),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(100),
-                    child: LinearProgressIndicator(
-                      value: (_utilizationRate / 100).clamp(0.0, 1.0),
-                      backgroundColor: const Color(0xFFF1F5F9),
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        _utilizationRate >= 80 ? const Color(0xFF0284C7) : (_utilizationRate >= 50 ? const Color(0xFF0EA5E9) : const Color(0xFF475569)),
-                      ),
-                      minHeight: 6,
-                    ),
-                  ),
-                ],
+                  minHeight: 6,
+                ),
               ),
             ),
           ],
@@ -843,17 +819,18 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView>
 
   Widget _statCard({
     required String title,
-    required String amount,
-    required String subtitle,
+    required String value,
+    String? subtitle,
+    Widget? footer,
     required IconData icon,
     required Color iconColor,
     required Color iconBgColor,
   }) {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFE2E8F0)),
         boxShadow: const [BoxShadow(color: Color(0x04000000), blurRadius: 4, offset: Offset(0, 1))],
       ),
@@ -867,7 +844,7 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView>
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -879,8 +856,28 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView>
               ),
             ],
           ),
-          Text(amount, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF0F172A), letterSpacing: -0.5)),
-          Text(subtitle, style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8)), maxLines: 1, overflow: TextOverflow.ellipsis),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: const TextStyle(
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF0F172A),
+                letterSpacing: -0.6,
+                height: 1.1,
+              ),
+            ),
+          ),
+          footer ??
+              Text(
+                subtitle ?? '',
+                style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
         ],
       ),
     );

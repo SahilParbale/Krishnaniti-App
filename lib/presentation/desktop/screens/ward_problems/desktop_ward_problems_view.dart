@@ -189,7 +189,7 @@ class _DesktopWardProblemsViewState extends ConsumerState<DesktopWardProblemsVie
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // 1. Header Row (matching WardWiseProblem.tsx lines 305-356)
-            _buildHeader(lang, items.length),
+            _buildHeader(lang),
 
             const SizedBox(height: 16),
 
@@ -247,7 +247,7 @@ class _DesktopWardProblemsViewState extends ConsumerState<DesktopWardProblemsVie
   }
 
   // --- Header Row ---
-  Widget _buildHeader(String lang, int count) {
+  Widget _buildHeader(String lang) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -261,19 +261,6 @@ class _DesktopWardProblemsViewState extends ConsumerState<DesktopWardProblemsVie
                 Text(
                   AppTranslations.getNavTitle('ward_problems', lang),
                   style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Color(0xFF0F172A), letterSpacing: -0.5),
-                ),
-                const SizedBox(width: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF0F9FF),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFBAE6FD)),
-                  ),
-                  child: Text(
-                    AppTranslations.formatFound(count, lang),
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF0369A1)),
-                  ),
                 ),
               ],
             ),

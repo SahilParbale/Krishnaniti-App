@@ -220,7 +220,7 @@ class _DesktopComplaintsViewState extends ConsumerState<DesktopComplaintsView> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // 1. Header Row
-            _buildHeader(lang, items.length),
+            _buildHeader(lang),
 
             const SizedBox(height: 16),
 
@@ -278,7 +278,7 @@ class _DesktopComplaintsViewState extends ConsumerState<DesktopComplaintsView> {
   }
 
   // --- Header Row ---
-  Widget _buildHeader(String lang, int foundCount) {
+  Widget _buildHeader(String lang) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -302,30 +302,9 @@ class _DesktopComplaintsViewState extends ConsumerState<DesktopComplaintsView> {
                 ],
               ),
               const SizedBox(height: 4),
-              Row(
-                children: [
-                  Text(
-                    AppTranslations.t('complaints.subtitle', lang: lang),
-                    style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF0F9FF),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFFBAE6FD)),
-                    ),
-                    child: Text(
-                      AppTranslations.formatFound(foundCount, lang),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF0369A1),
-                      ),
-                    ),
-                  ),
-                ],
+              Text(
+                AppTranslations.t('complaints.subtitle', lang: lang),
+                style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
               ),
             ],
           ),

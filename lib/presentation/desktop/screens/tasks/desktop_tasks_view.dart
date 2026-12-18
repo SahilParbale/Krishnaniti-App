@@ -603,7 +603,7 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // 1. Header Row (matching Tasks.tsx lines 361-392)
-            _buildHeader(lang, items.length),
+            _buildHeader(lang),
 
             const SizedBox(height: 16),
 
@@ -663,7 +663,7 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView>
   }
 
   // --- Header Row ---
-  Widget _buildHeader(String lang, int foundCount) {
+  Widget _buildHeader(String lang) {
     final title = AppTranslations.getNavTitle('diary', lang);
     final subtitle = AppTranslations.t('tasks.subtitle', lang: lang);
 
@@ -684,19 +684,6 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView>
                     fontWeight: FontWeight.w700,
                     color: Color(0xFF0F172A),
                     letterSpacing: -0.5,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF0F9FF),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFBAE6FD)),
-                  ),
-                  child: Text(
-                    AppTranslations.formatFound(foundCount, lang),
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF0369A1)),
                   ),
                 ),
               ],
