@@ -82,17 +82,26 @@ class _AppReportPreviewModalState extends State<AppReportPreviewModal> {
       final fullFileName = '${widget.fileName}.pdf';
       bool savedLocally = false;
 
-      // On Windows / Desktop, attempt to write directly to Downloads folder
-      if (!kIsWeb && Platform.isWindows) {
+      // On Windows / macOS / Desktop, attempt to write directly to Downloads folder
+      if (!kIsWeb && (Platform.isWindows || Platform.isMacOS || Platform.isLinux)) {
         try {
-          final userProfile = Platform.environment['USERPROFILE'];
-          if (userProfile != null) {
-            final downloadsDir = Directory('$userProfile\\Downloads');
-            if (downloadsDir.existsSync()) {
-              final targetFile = File('${downloadsDir.path}\\$fullFileName');
-              await targetFile.writeAsBytes(bytes);
-              savedLocally = true;
+          Directory? downloadsDir;
+          if (Platform.isWindows) {
+            final userProfile = Platform.environment['USERPROFILE'];
+            if (userProfile != null) {
+              downloadsDir = Directory('$userProfile\\Downloads');
             }
+          } else {
+            final home = Platform.environment['HOME'];
+            if (home != null) {
+              downloadsDir = Directory('$home/Downloads');
+            }
+          }
+          if (downloadsDir != null && downloadsDir.existsSync()) {
+            final sep = Platform.pathSeparator;
+            final targetFile = File('${downloadsDir.path}$sep$fullFileName');
+            await targetFile.writeAsBytes(bytes);
+            savedLocally = true;
           }
         } catch (_) {}
       }

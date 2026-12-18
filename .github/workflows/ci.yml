@@ -89,7 +89,7 @@ jobs:
               ios/*)
                 MOBILE=true
                 IOS=true ;;
-              windows/*|web/*|lib/presentation/desktop/*)
+              windows/*|macos/*|web/*|lib/presentation/desktop/*)
                 DESKTOP=true ;;
             esac
           done <<< "$CHANGED"
@@ -273,16 +273,80 @@ jobs:
       - name: Build Windows Desktop Release
         run: flutter build windows --release
 
-      - name: Package Windows Desktop Archive
+      - name: Package Windows Desktop Installer (.exe) & Archive
         shell: pwsh
         run: |
+          function Resolve-Iscc {
+            $cmd = Get-Command iscc -ErrorAction SilentlyContinue
+            if ($cmd) { return $cmd.Source }
+            foreach ($p in @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "${env:ProgramFiles}\Inno Setup 6\ISCC.exe")) {
+              if (Test-Path $p) { return $p }
+            }
+            return $null
+          }
+          $iscc = Resolve-Iscc
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $iscc = Resolve-Iscc
+          }
+          if (-not $iscc) { throw "Inno Setup ISCC.exe not found after installation." }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          & $iscc "/DAppVersion=1.0.0" "windows/packaging/krishnaniti_setup.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Compress-Archive -Path "build/windows/x64/runner/Release/*" -DestinationPath "krishnaniti-desktop-windows.zip" -Force
+
+      - name: Upload Desktop Windows Installer (.exe)
+        uses: actions/upload-artifact@v4
+        with:
+          name: krishnaniti-desktop-windows-exe
+          path: dist/*.exe
+          retention-days: 14
 
       - name: Upload Desktop Windows Archive
         uses: actions/upload-artifact@v4
         with:
           name: krishnaniti-desktop-windows
           path: krishnaniti-desktop-windows.zip
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  # 5b. Desktop Pipeline: macOS (.dmg)
+  # ---------------------------------------------------------------------------
+  build-desktop-macos:
+    name: Desktop Build (macOS DMG)
+    needs: [changes, quality-gate]
+    if: needs.changes.outputs.run_desktop == 'true'
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+
+      - name: Enable macOS desktop & fetch dependencies
+        run: |
+          [ -f lib/core/constants/app_config.dart ] || cp lib/core/constants/app_config.example.dart lib/core/constants/app_config.dart
+          flutter config --enable-macos-desktop
+          flutter pub get
+
+      - name: Build macOS Desktop Release
+        run: flutter build macos --release
+
+      - name: Package macOS Desktop DMG
+        run: |
+          chmod +x macos/packaging/build_dmg.sh
+          bash macos/packaging/build_dmg.sh "dist/krishnaniti-desktop-macos.dmg"
+
+      - name: Upload Desktop macOS DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: krishnaniti-desktop-macos-dmg
+          path: dist/krishnaniti-desktop-macos.dmg
           retention-days: 14
 
   # ---------------------------------------------------------------------------
@@ -333,6 +397,7 @@ jobs:
       - build-mobile-android
       - build-mobile-ios
       - build-desktop-windows
+      - build-desktop-macos
       - build-desktop-web
     if: always()
     runs-on: ubuntu-latest
@@ -348,11 +413,12 @@ jobs:
             echo "| Shared Analyze & Test | always | ${{ needs.quality-gate.result }} |"
             echo "| Mobile Android (APK & AAB) | ${{ needs.changes.outputs.run_mobile }} | ${{ needs.build-mobile-android.result }} |"
             echo "| Mobile iOS | ${{ needs.changes.outputs.run_ios }} | ${{ needs.build-mobile-ios.result }} |"
-            echo "| Desktop Windows | ${{ needs.changes.outputs.run_desktop }} | ${{ needs.build-desktop-windows.result }} |"
+            echo "| Desktop Windows (.exe & .zip) | ${{ needs.changes.outputs.run_desktop }} | ${{ needs.build-desktop-windows.result }} |"
+            echo "| Desktop macOS (.dmg) | ${{ needs.changes.outputs.run_desktop }} | ${{ needs.build-desktop-macos.result }} |"
             echo "| Desktop Web | ${{ needs.changes.outputs.run_desktop }} | ${{ needs.build-desktop-web.result }} |"
           } >> "$GITHUB_STEP_SUMMARY"
 
-          for res in "${{ needs.quality-gate.result }}" "${{ needs.build-mobile-android.result }}" "${{ needs.build-mobile-ios.result }}" "${{ needs.build-desktop-windows.result }}" "${{ needs.build-desktop-web.result }}"; do
+          for res in "${{ needs.quality-gate.result }}" "${{ needs.build-mobile-android.result }}" "${{ needs.build-mobile-ios.result }}" "${{ needs.build-desktop-windows.result }}" "${{ needs.build-desktop-macos.result }}" "${{ needs.build-desktop-web.result }}"; do
             if [ "$res" = "failure" ] || [ "$res" = "cancelled" ]; then
               echo "One or more required jobs failed or were cancelled ($res)."
               exit 1

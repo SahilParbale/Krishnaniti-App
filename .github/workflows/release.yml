@@ -226,15 +226,68 @@ jobs:
             --build-name=${{ needs.prepare.outputs.build_name }} `
             --build-number=${{ needs.prepare.outputs.build_number }}
 
-      - name: Package Windows Desktop ZIP
+      - name: Package Windows Desktop Installer (.exe) & ZIP
         shell: pwsh
         run: |
+          function Resolve-Iscc {
+            $cmd = Get-Command iscc -ErrorAction SilentlyContinue
+            if ($cmd) { return $cmd.Source }
+            foreach ($p in @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "${env:ProgramFiles}\Inno Setup 6\ISCC.exe")) {
+              if (Test-Path $p) { return $p }
+            }
+            return $null
+          }
+          $iscc = Resolve-Iscc
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $iscc = Resolve-Iscc
+          }
+          if (-not $iscc) { throw "Inno Setup ISCC.exe not found after installation." }
           New-Item -ItemType Directory -Force -Path dist | Out-Null
+          & $iscc "/DAppVersion=${{ needs.prepare.outputs.build_name }}" "windows/packaging/krishnaniti_setup.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Compress-Archive -Path "build/windows/x64/runner/Release/*" -DestinationPath "dist/krishnaniti-desktop-windows-v${{ needs.prepare.outputs.build_name }}.zip" -Force
 
       - uses: actions/upload-artifact@v4
         with:
           name: release-desktop-windows
+          path: dist/*
+
+  # ---------------------------------------------------------------------------
+  # 5b. Desktop macOS Release (.dmg)
+  # ---------------------------------------------------------------------------
+  release-desktop-macos:
+    name: Release Desktop (macOS)
+    needs: [prepare, quality-gate]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+
+      - run: |
+          [ -f lib/core/constants/app_config.dart ] || cp lib/core/constants/app_config.example.dart lib/core/constants/app_config.dart
+          flutter config --enable-macos-desktop
+          flutter pub get
+
+      - name: Build versioned macOS Desktop Release
+        run: |
+          flutter build macos --release \
+            --build-name=${{ needs.prepare.outputs.build_name }} \
+            --build-number=${{ needs.prepare.outputs.build_number }}
+
+      - name: Package macOS Desktop DMG
+        run: |
+          chmod +x macos/packaging/build_dmg.sh
+          bash macos/packaging/build_dmg.sh "dist/krishnaniti-desktop-macos-v${{ needs.prepare.outputs.build_name }}.dmg"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-desktop-macos
           path: dist/*
 
   # ---------------------------------------------------------------------------
@@ -280,6 +333,7 @@ jobs:
       - release-mobile-android
       - release-mobile-ios
       - release-desktop-windows
+      - release-desktop-macos
       - release-desktop-web
     runs-on: ubuntu-latest
     steps:

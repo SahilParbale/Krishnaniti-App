@@ -154,6 +154,12 @@ class PsdExportService {
           final downloads = Directory('$userProfile\\Downloads');
           if (downloads.existsSync()) targetDir = downloads;
         }
+      } else if (Platform.isMacOS || Platform.isLinux) {
+        final home = Platform.environment['HOME'];
+        if (home != null) {
+          final downloads = Directory('$home/Downloads');
+          if (downloads.existsSync()) targetDir = downloads;
+        }
       }
       targetDir ??= await getApplicationDocumentsDirectory();
 

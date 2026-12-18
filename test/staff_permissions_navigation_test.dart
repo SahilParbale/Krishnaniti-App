@@ -263,7 +263,7 @@ void main() {
 
     expect(find.text('Quick actions:'), findsOneWidget);
     expect(find.text('Complaints'), findsOneWidget);
-    expect(find.text('+ New Request'), findsOneWidget);
+    expect(find.text('New Request'), findsOneWidget);
     expect(find.text('Search Voter'), findsNothing);
     expect(find.text('Staff / Team'), findsNothing);
     expect(find.text('Diary'), findsNothing);
