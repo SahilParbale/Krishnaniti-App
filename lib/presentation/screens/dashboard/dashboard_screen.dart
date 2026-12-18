@@ -629,29 +629,35 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                           const SizedBox(width: 4),
                           FittedBox(
                             fit: BoxFit.scaleDown,
-                            child: ElevatedButton.icon(
+                            child: ElevatedButton(
                               onPressed: () async {
                                 final created = await NewComplaintBottomSheet.show(context);
                                 if (created == true && mounted) {
                                   _loadDashboardData(showLoading: false);
                                 }
                               },
-                              icon: const Icon(Icons.add_rounded, size: 15),
-                              label: Text(
-                                AppTranslations.pick(
-                                  lang,
-                                  en: '+ New Request',
-                                  mr: '+ नवीन तक्रार',
-                                  hi: '+ नया अनुरोध',
-                                ),
-                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                              ),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xFF0284C7),
                                 foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
                                 elevation: 0,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.add_rounded, size: 15),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    AppTranslations.pick(
+                                      lang,
+                                      en: 'New Request',
+                                      mr: 'नवीन तक्रार',
+                                      hi: 'नया अनुरोध',
+                                    ),
+                                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
