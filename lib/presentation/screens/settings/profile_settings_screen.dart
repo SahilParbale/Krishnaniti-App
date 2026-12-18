@@ -310,7 +310,10 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
     }
   }
 
+  final Map<String, Future<String?>> _inFlightBrandingUploads = {};
+
   Future<void> _saveSettings() async {
+    if (_isSaving) return;
     HapticFeedback.mediumImpact();
     setState(() => _isSaving = true);
     try {
@@ -567,21 +570,27 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
   }
 
 
-  Future<String?> _uploadBrandingAsset(String localPath, String prefix) async {
+  Future<String?> _uploadBrandingAsset(String localPath, String prefix) {
+    final trimmedPath = localPath.trim();
+    if (trimmedPath.isEmpty) return Future.value(null);
+    final key = '$prefix::$trimmedPath';
+    final existing = _inFlightBrandingUploads[key];
+    if (existing != null) return existing;
+
+    final future = _performBrandingUpload(trimmedPath, prefix).whenComplete(() {
+      _inFlightBrandingUploads.remove(key);
+    });
+    _inFlightBrandingUploads[key] = future;
+    return future;
+  }
+
+  Future<String?> _performBrandingUpload(String localPath, String prefix) async {
     try {
       final client = SupabaseService.instance.client;
       final tenantId = ref.read(tenantProvider).tenant?.id ??
           SupabaseService.instance.activeTenantId ??
           AppConfig.defaultTenantId;
 
-      if (_profileImageUrl.isNotEmpty && !_profileImageUrl.startsWith('http')) {
-        final uploaded = await _uploadBrandingAsset(_profileImageUrl, 'profile');
-        if (uploaded != null) _profileImageUrl = uploaded;
-      }
-      if (_partyLogoUrl.isNotEmpty && !_partyLogoUrl.startsWith('http')) {
-        final uploaded = await _uploadBrandingAsset(_partyLogoUrl, 'logo');
-        if (uploaded != null) _partyLogoUrl = uploaded;
-      }
       final file = File(localPath);
       if (!file.existsSync()) return null;
 

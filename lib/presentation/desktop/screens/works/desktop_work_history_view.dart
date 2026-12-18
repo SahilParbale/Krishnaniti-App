@@ -1,5 +1,6 @@
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
 import '../../common/desktop_modal_dialog.dart';
@@ -25,7 +26,13 @@ class DesktopWorkHistoryView extends ConsumerStatefulWidget {
   ConsumerState<DesktopWorkHistoryView> createState() => _DesktopWorkHistoryViewState();
 }
 
-class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView> {
+class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['works', 'work_feedback'];
+
+  @override
+  void onRealtimeSync() => _fetchData(showLoading: false);
   bool _loading = true;
   List<WorkHistoryModel> _items = [];
   String _searchTerm = '';

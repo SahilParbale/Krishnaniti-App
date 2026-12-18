@@ -3,6 +3,7 @@ import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nagarsevak_mobile/core/localization/app_translations.dart';
+import 'package:nagarsevak_mobile/core/services/realtime_sync_service.dart';
 import 'package:nagarsevak_mobile/core/services/translation_service.dart';
 import 'package:nagarsevak_mobile/data/models/complaint_model.dart';
 import 'package:nagarsevak_mobile/data/repositories/complaints_repository.dart';
@@ -26,7 +27,13 @@ class DesktopWardProblemsView extends ConsumerStatefulWidget {
   ConsumerState<DesktopWardProblemsView> createState() => _DesktopWardProblemsViewState();
 }
 
-class _DesktopWardProblemsViewState extends ConsumerState<DesktopWardProblemsView> {
+class _DesktopWardProblemsViewState extends ConsumerState<DesktopWardProblemsView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['complaints', 'area_problems'];
+
+  @override
+  void onRealtimeSync() => _loadWardProblems(showLoading: false);
   String _viewMode = 'grid'; // 'grid' | 'table'
   String _filterStatus = 'All'; // 'All', 'Pending', 'Assigned', 'InProgress', 'Resolved'
   String _searchQuery = '';

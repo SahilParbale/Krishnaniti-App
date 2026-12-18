@@ -579,6 +579,8 @@ class ComplaintModel {
     DateTime? createdAt,
     DateTime? updatedAt,
     String? tenantId,
+    bool clearImageUrl = false,
+    bool clearVideoUrl = false,
   }) {
     return ComplaintModel(
       id: id ?? this.id,
@@ -599,8 +601,8 @@ class ComplaintModel {
       addedByStaffId: addedByStaffId ?? this.addedByStaffId,
       addedByStaffName: addedByStaffName ?? this.addedByStaffName,
       photos: photos ?? this.photos,
-      imageUrl: imageUrl ?? this.imageUrl,
-      videoUrl: videoUrl ?? this.videoUrl,
+      imageUrl: clearImageUrl ? null : (imageUrl ?? this.imageUrl),
+      videoUrl: clearVideoUrl ? null : (videoUrl ?? this.videoUrl),
       audioUrl: audioUrl ?? this.audioUrl,
       attachments: attachments ?? this.attachments,
       progressUpdates: progressUpdates ?? this.progressUpdates,

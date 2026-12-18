@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -8,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../providers/language_provider.dart';
@@ -45,6 +47,8 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
   String? _assignedStaffId;
   int _updatePage = 1;
   static const int _updatePageSize = 5;
+  final Set<String> _deletingAttachmentKeys = {};
+  StreamSubscription<String>? _realtimeSub;
 
   int get _totalUpdatePages {
     final count = _complaint.progressUpdates.length;
@@ -66,6 +70,18 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
     _assignedStaffId = _complaint.assignedTo;
     _resolveInitialAttachments();
     _loadInitialData();
+    _realtimeSub = RealtimeSyncService.instance.listen(
+      const ['complaints', 'personal_requests', 'area_problems'],
+      () {
+        if (mounted) _refreshComplaint();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _realtimeSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _resolveInitialAttachments() async {
@@ -79,19 +95,40 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
     } catch (_) {}
   }
 
+  String _canonicalAttachmentKey(String url) {
+    final noQuery = url.trim().split('#').first.split('?').first.trim();
+    if (noQuery.isEmpty) return '';
+    for (final marker in const ['/object/sign/documents/', '/object/public/documents/']) {
+      final idx = noQuery.indexOf(marker);
+      if (idx != -1) {
+        return noQuery.substring(idx + marker.length);
+      }
+    }
+    return noQuery;
+  }
+
   Future<ComplaintModel> _resolveComplaintAttachments(ComplaintModel complaint) async {
     final service = SupabaseService.instance;
+    final resolvedCache = <String, String>{};
+
+    Future<String> signIfNeeded(String raw) async {
+      final trimmed = raw.trim();
+      if (trimmed.isEmpty) return '';
+      if (trimmed.startsWith('http://') ||
+          trimmed.startsWith('https://') ||
+          trimmed.startsWith('data:') ||
+          trimmed.startsWith('blob:')) {
+        return trimmed;
+      }
+      return resolvedCache[trimmed] ??=
+          await service.getSignedStorageUrl(trimmed, bucket: 'documents');
+    }
+
     final resolvedAttachments = <ComplaintAttachment>[];
 
     for (final att in complaint.attachments) {
       if (att.url.trim().isEmpty) continue;
-      String url = att.url.trim();
-      if (!url.startsWith('http://') &&
-          !url.startsWith('https://') &&
-          !url.startsWith('data:') &&
-          !url.startsWith('blob:')) {
-        url = await service.getSignedStorageUrl(url, bucket: 'documents');
-      }
+      final url = await signIfNeeded(att.url);
       resolvedAttachments.add(ComplaintAttachment(
         url: url,
         type: att.type,
@@ -101,21 +138,14 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
     }
 
     String? resolvedImageUrl = complaint.imageUrl;
-    if (resolvedImageUrl != null &&
-        resolvedImageUrl.trim().isNotEmpty &&
-        !resolvedImageUrl.startsWith('http://') &&
-        !resolvedImageUrl.startsWith('https://')) {
-      resolvedImageUrl = await service.getSignedStorageUrl(resolvedImageUrl.trim(), bucket: 'documents');
+    if (resolvedImageUrl != null && resolvedImageUrl.trim().isNotEmpty) {
+      resolvedImageUrl = await signIfNeeded(resolvedImageUrl);
     }
 
     final resolvedPhotos = <String>[];
     for (final p in complaint.photos) {
       if (p.trim().isEmpty) continue;
-      String url = p.trim();
-      if (!url.startsWith('http://') && !url.startsWith('https://')) {
-        url = await service.getSignedStorageUrl(url, bucket: 'documents');
-      }
-      resolvedPhotos.add(url);
+      resolvedPhotos.add(await signIfNeeded(p));
     }
 
     return complaint.copyWith(
@@ -1153,15 +1183,132 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
     );
   }
 
-  // 7. Fullscreen Lightbox Image Viewer
-  Future<void> _openLightbox(String rawUrl, String title) async {
-    if (rawUrl.trim().isEmpty) return;
-    String resolvedUrl = rawUrl.trim();
-    if (!resolvedUrl.startsWith('data:') && !resolvedUrl.startsWith('blob:')) {
-      resolvedUrl = await SupabaseService.instance.getSignedStorageUrl(resolvedUrl, bucket: 'documents');
-    }
+  Future<void> _deleteComplaintAttachment(ComplaintAttachment att, String lang) async {
+    final targetKey = _canonicalAttachmentKey(att.url);
+    if (targetKey.isEmpty || _deletingAttachmentKeys.contains(targetKey)) return;
 
-    if (!mounted) return;
+    final previous = _complaint;
+    setState(() {
+      _deletingAttachmentKeys.add(targetKey);
+      final nextAttachments = _complaint.attachments
+          .where((a) => _canonicalAttachmentKey(a.url) != targetKey)
+          .toList();
+      final nextPhotos = _complaint.photos
+          .where((p) => _canonicalAttachmentKey(p) != targetKey)
+          .toList();
+      final currentImgKey = _complaint.imageUrl != null
+          ? _canonicalAttachmentKey(_complaint.imageUrl!)
+          : '';
+      String? nextImageUrl = _complaint.imageUrl;
+      var clearImageUrl = false;
+      if (currentImgKey == targetKey) {
+        final fallbackAtt = nextAttachments.where((a) => a.isImage).map((a) => a.url).firstOrNull;
+        nextImageUrl = fallbackAtt ?? nextPhotos.firstOrNull;
+        clearImageUrl = nextImageUrl == null;
+      }
+      final currentVidKey = _complaint.videoUrl != null
+          ? _canonicalAttachmentKey(_complaint.videoUrl!)
+          : '';
+      final clearVideoUrl = currentVidKey == targetKey;
+
+      _complaint = _complaint.copyWith(
+        attachments: nextAttachments,
+        photos: nextPhotos,
+        imageUrl: nextImageUrl,
+        clearImageUrl: clearImageUrl,
+        clearVideoUrl: clearVideoUrl,
+      );
+    });
+
+    try {
+      final updated = await ref.read(complaintsRepoProvider).removeAttachmentFromComplaint(
+            complaintId: _complaint.id,
+            targetUrl: att.url,
+          );
+      if (updated != null && mounted) {
+        final resolved = await _resolveComplaintAttachments(updated);
+        if (mounted) {
+          setState(() => _complaint = resolved);
+        }
+      }
+      ref.read(complaintsRefreshProvider.notifier).bump();
+      HapticFeedback.lightImpact();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _complaint = previous);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppTranslations.pick(
+                lang,
+                en: 'Failed to delete photo',
+                mr: 'फोटो हटवताना त्रुटी आली',
+                hi: 'फ़ोटो हटाने में त्रुटि हुई',
+              ),
+            ),
+            backgroundColor: const Color(0xFFDC2626),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _deletingAttachmentKeys.remove(targetKey));
+      }
+    }
+  }
+
+  Future<void> _deleteProgressLogImage(
+    int actualLogIndex,
+    ComplaintProgressUpdate item,
+    int imgIndex,
+    String lang,
+  ) async {
+    if (actualLogIndex < 0 || actualLogIndex >= _complaint.progressUpdates.length) return;
+    if (imgIndex < 0 || imgIndex >= item.images.length) return;
+
+    final previous = _complaint;
+    final nextImages = List<ComplaintAttachment>.from(item.images)..removeAt(imgIndex);
+    final updatedItem = ComplaintProgressUpdate(
+      note: item.note,
+      status: item.status,
+      images: nextImages,
+      timestamp: item.timestamp,
+      updatedBy: item.updatedBy,
+    );
+    final nextUpdates = List<ComplaintProgressUpdate>.from(_complaint.progressUpdates);
+    nextUpdates[actualLogIndex] = updatedItem;
+
+    setState(() {
+      _complaint = _complaint.copyWith(progressUpdates: nextUpdates);
+    });
+
+    try {
+      await ref.read(complaintsRepoProvider).editProgressLog(
+            complaintId: _complaint.id,
+            logIndex: actualLogIndex,
+            note: item.note,
+            status: item.status,
+            updatedBy: item.updatedBy ?? '',
+            images: nextImages,
+          );
+      ref.read(complaintsRefreshProvider.notifier).bump();
+      HapticFeedback.lightImpact();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _complaint = previous);
+      }
+    }
+  }
+
+  // 7. Fullscreen Lightbox Image Viewer
+  Future<void> _openLightbox(
+    String rawUrl,
+    String title, {
+    Future<void> Function()? onDelete,
+  }) async {
+    final trimmedUrl = rawUrl.trim();
+    if (trimmedUrl.isEmpty || !mounted) return;
 
     showDialog(
       context: context,
@@ -1175,7 +1322,7 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
           child: Stack(
             alignment: Alignment.center,
             children: [
-              // Zoomable / Pannable Image
+              // Zoomable / Pannable Image (opens immediately and buffers inline while loading)
               SizedBox(
                 width: size.width,
                 height: size.height * 0.82,
@@ -1187,7 +1334,7 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(12),
                       child: _buildNetworkOrFileImage(
-                        resolvedUrl,
+                        trimmedUrl,
                         fit: BoxFit.contain,
                         isLightbox: true,
                       ),
@@ -1196,21 +1343,44 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                 ),
               ),
 
-              // Close Button (top-right)
+              // Delete & Close Buttons (top-right)
               Positioned(
                 top: 8,
                 right: 8,
-                child: Material(
-                  color: Colors.black54,
-                  shape: const CircleBorder(),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(24),
-                    onTap: () => Navigator.pop(ctx),
-                    child: const Padding(
-                      padding: EdgeInsets.all(8),
-                      child: Icon(Icons.close_rounded, color: Colors.white, size: 26),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (onDelete != null) ...[
+                      Material(
+                        color: const Color(0xFFDC2626),
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(24),
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            onDelete();
+                          },
+                          child: const Padding(
+                            padding: EdgeInsets.all(8),
+                            child: Icon(Icons.delete_outline_rounded, color: Colors.white, size: 24),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                    ],
+                    Material(
+                      color: Colors.black54,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(24),
+                        onTap: () => Navigator.pop(ctx),
+                        child: const Padding(
+                          padding: EdgeInsets.all(8),
+                          child: Icon(Icons.close_rounded, color: Colors.white, size: 26),
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
 
@@ -1476,7 +1646,7 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.stretch,
                                       children: [
-                                        _buildTicketOverviewCard(lang),
+                                        _buildTicketOverviewCard(lang, isAdminOrStaff),
                                         const SizedBox(height: 20),
                                         _buildProgressHistorySection(lang, isAdminOrStaff),
                                         const SizedBox(height: 32),
@@ -1507,7 +1677,7 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                             return Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                _buildTicketOverviewCard(lang),
+                                _buildTicketOverviewCard(lang, isAdminOrStaff),
                                 const SizedBox(height: 16),
                                 _buildProgressHistorySection(lang, isAdminOrStaff),
                                 const SizedBox(height: 16),
@@ -1534,7 +1704,7 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
   }
 
   // 1. Top Ticket Overview Card
-  Widget _buildTicketOverviewCard(String lang) {
+  Widget _buildTicketOverviewCard(String lang, bool isAdminOrStaff) {
     final categoryText = _complaint.category;
     final isPr = _complaint.id.startsWith('pr-');
     final isAp = _complaint.id.startsWith('ap-');
@@ -1657,7 +1827,7 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
               _complaint.imageUrl != null ||
               _complaint.videoUrl != null) ...[
             const SizedBox(height: 16),
-            _buildAttachmentsSection(lang),
+            _buildAttachmentsSection(lang, isAdminOrStaff),
           ],
 
           const SizedBox(height: 16),
@@ -1752,14 +1922,14 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
   }
 
   // Attachments UI (Horizontal preview strip matching web preview layout)
-  Widget _buildAttachmentsSection(String lang) {
+  Widget _buildAttachmentsSection(String lang, bool isAdminOrStaff) {
     final allAttachments = <ComplaintAttachment>[];
     final seenUrls = <String>{};
 
     void addAttachment(ComplaintAttachment att) {
-      final trimmed = att.url.trim();
-      if (trimmed.isNotEmpty && !seenUrls.contains(trimmed)) {
-        seenUrls.add(trimmed);
+      final canonical = _canonicalAttachmentKey(att.url);
+      if (canonical.isNotEmpty && !seenUrls.contains(canonical)) {
+        seenUrls.add(canonical);
         allAttachments.add(att);
       }
     }
@@ -1826,7 +1996,7 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
             itemCount: allAttachments.length,
             separatorBuilder: (context, index) => const SizedBox(width: 10),
             itemBuilder: (ctx, idx) {
-              return _buildAttachmentPreviewTile(allAttachments[idx], lang, idx + 1);
+              return _buildAttachmentPreviewTile(allAttachments[idx], lang, idx + 1, isAdminOrStaff);
             },
           ),
         ),
@@ -1835,7 +2005,12 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
   }
 
   // Individual Attachment Preview Tile (Video, Image, Audio, Document)
-  Widget _buildAttachmentPreviewTile(ComplaintAttachment att, String lang, int index) {
+  Widget _buildAttachmentPreviewTile(
+    ComplaintAttachment att,
+    String lang,
+    int index,
+    bool isAdminOrStaff,
+  ) {
     // 1. VIDEO ATTACHMENT (Embedded video player with HTML5 controls & thumbnail preview)
     if (att.isVideo) {
       return Container(
@@ -1862,13 +2037,20 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
       );
     }
 
-    // 2. IMAGE ATTACHMENT (Aspect ratio thumbnail with tap to open zoomable lightbox)
+    // 2. IMAGE ATTACHMENT (Aspect ratio thumbnail with tap to open zoomable lightbox + delete option)
     if (att.isImage) {
       final caption = att.name.isNotEmpty && att.name != 'Attachment' && att.name != 'Photo'
           ? att.name
           : '${AppTranslations.pick(lang, en: 'Photo', mr: 'फोटो', hi: 'फोटो')} #${AppTranslations.formatDigits(index.toString(), lang)}';
+      final isDeleting = _deletingAttachmentKeys.contains(_canonicalAttachmentKey(att.url));
       return InkWell(
-        onTap: () => _openLightbox(att.url, caption),
+        onTap: isDeleting
+            ? null
+            : () => _openLightbox(
+                  att.url,
+                  caption,
+                  onDelete: isAdminOrStaff ? () => _deleteComplaintAttachment(att, lang) : null,
+                ),
         borderRadius: BorderRadius.circular(10),
         child: Container(
           width: 115,
@@ -1890,6 +2072,38 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
             fit: StackFit.expand,
             children: [
               _buildNetworkOrFileImage(att.url, fit: BoxFit.cover),
+              if (isAdminOrStaff)
+                Positioned(
+                  top: 5,
+                  right: 5,
+                  child: Tooltip(
+                    message: AppTranslations.pick(lang, en: 'Delete photo', mr: 'फोटो हटवा', hi: 'फ़ोटो हटाएं'),
+                    child: Material(
+                      color: const Color(0xFFEF4444),
+                      shape: const CircleBorder(
+                        side: BorderSide(color: Colors.white, width: 1.5),
+                      ),
+                      elevation: 2,
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: isDeleting ? null : () => _deleteComplaintAttachment(att, lang),
+                        child: SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: isDeleting
+                              ? const Padding(
+                                  padding: EdgeInsets.all(5),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.delete_outline_rounded, color: Colors.white, size: 14),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               Positioned(
                 right: 6,
                 bottom: 6,
@@ -2249,9 +2463,18 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                                 Wrap(
                                   spacing: 8,
                                   runSpacing: 8,
-                                  children: item.images.map((img) {
+                                  children: item.images.asMap().entries.map((entry) {
+                                    final imgIdx = entry.key;
+                                    final img = entry.value;
+                                    final actualLogIndex = ((_updatePage - 1) * _updatePageSize) + idx;
                                     return InkWell(
-                                      onTap: () => _openLightbox(img.url, img.name),
+                                      onTap: () => _openLightbox(
+                                        img.url,
+                                        img.name,
+                                        onDelete: isAdminOrStaff
+                                            ? () => _deleteProgressLogImage(actualLogIndex, item, imgIdx, lang)
+                                            : null,
+                                      ),
                                       borderRadius: BorderRadius.circular(8),
                                       child: Container(
                                         width: 58,
@@ -2262,7 +2485,32 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                                           border: Border.all(color: const Color(0xFFCBD5E1)),
                                         ),
                                         clipBehavior: Clip.antiAlias,
-                                        child: _buildNetworkOrFileImage(img.url, fit: BoxFit.cover),
+                                        child: Stack(
+                                          fit: StackFit.expand,
+                                          children: [
+                                            _buildNetworkOrFileImage(img.url, fit: BoxFit.cover),
+                                            if (isAdminOrStaff)
+                                              Positioned(
+                                                top: 2,
+                                                right: 2,
+                                                child: Material(
+                                                  color: const Color(0xFFEF4444),
+                                                  shape: const CircleBorder(
+                                                    side: BorderSide(color: Colors.white, width: 1.2),
+                                                  ),
+                                                  child: InkWell(
+                                                    customBorder: const CircleBorder(),
+                                                    onTap: () => _deleteProgressLogImage(actualLogIndex, item, imgIdx, lang),
+                                                    child: const SizedBox(
+                                                      width: 18,
+                                                      height: 18,
+                                                      child: Icon(Icons.close_rounded, color: Colors.white, size: 11),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                          ],
+                                        ),
                                       ),
                                     );
                                   }).toList(),
@@ -2817,6 +3065,10 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
       return Image.file(
         File(clean),
         fit: fit,
+        frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+          if (wasSynchronouslyLoaded || frame != null) return child;
+          return _imageBufferWidget(isLightbox: isLightbox);
+        },
         errorBuilder: (context, error, stackTrace) => _imagePlaceholder(isLightbox: isLightbox),
       );
     }
@@ -2826,23 +3078,71 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
       future: SupabaseService.instance.getSignedStorageUrl(clean, bucket: 'documents'),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return Container(
-            color: isLightbox ? Colors.black26 : const Color(0xFFF1F5F9),
-            child: Center(
-              child: SizedBox(
-                width: isLightbox ? 32 : 18,
-                height: isLightbox ? 32 : 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: isLightbox ? Colors.white70 : const Color(0xFF0284C7),
-                ),
-              ),
-            ),
-          );
+          return _imageBufferWidget(isLightbox: isLightbox);
         }
         final signed = (snapshot.hasData && snapshot.data!.isNotEmpty) ? snapshot.data! : clean;
         return _rawNetworkImage(signed, fit: fit, isLightbox: isLightbox);
       },
+    );
+  }
+
+  Widget _imageBufferWidget({required bool isLightbox, double? progress}) {
+    final lang = appLanguageValueNotifier.value;
+    if (isLightbox) {
+      return Container(
+        width: 190,
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 26),
+        decoration: BoxDecoration(
+          color: const Color(0xFF0F172A).withValues(alpha: 0.85),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.white12),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 34,
+              height: 34,
+              child: CircularProgressIndicator(
+                strokeWidth: 3,
+                value: progress,
+                color: Colors.white,
+                backgroundColor: Colors.white24,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              AppTranslations.pick(
+                lang,
+                en: 'Loading image...',
+                mr: 'इमेज लोड होत आहे...',
+                hi: 'छवि लोड हो रही है...',
+              ),
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      color: const Color(0xFFF1F5F9),
+      child: Center(
+        child: SizedBox(
+          width: 20,
+          height: 20,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            value: progress,
+            color: const Color(0xFF0284C7),
+          ),
+        ),
+      ),
     );
   }
 
@@ -2854,24 +3154,17 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
     return Image.network(
       url,
       fit: fit,
+      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+        if (wasSynchronouslyLoaded || frame != null) return child;
+        return _imageBufferWidget(isLightbox: isLightbox);
+      },
       loadingBuilder: (context, child, loadingProgress) {
         if (loadingProgress == null) return child;
-        return Container(
-          color: isLightbox ? Colors.black26 : const Color(0xFFF1F5F9),
-          child: Center(
-            child: SizedBox(
-              width: isLightbox ? 32 : 18,
-              height: isLightbox ? 32 : 18,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                value: loadingProgress.expectedTotalBytes != null && loadingProgress.expectedTotalBytes! > 0
-                    ? loadingProgress.cumulativeBytesLoaded / loadingProgress.expectedTotalBytes!
-                    : null,
-                color: isLightbox ? Colors.white70 : const Color(0xFF0284C7),
-              ),
-            ),
-          ),
-        );
+        final progress = loadingProgress.expectedTotalBytes != null &&
+                loadingProgress.expectedTotalBytes! > 0
+            ? loadingProgress.cumulativeBytesLoaded / loadingProgress.expectedTotalBytes!
+            : null;
+        return _imageBufferWidget(isLightbox: isLightbox, progress: progress);
       },
       errorBuilder: (context, error, stackTrace) {
         final lang = appLanguageValueNotifier.value;
@@ -2986,11 +3279,17 @@ class _StatusUpdateBottomSheetState extends State<_StatusUpdateBottomSheet> {
       return;
     }
 
+    if (_isSaving) return;
     setState(() => _isSaving = true);
     try {
       final repo = ComplaintsRepository();
       final attachments = <ComplaintAttachment>[];
+      final seenPaths = <String>{};
       for (final f in _selectedFiles) {
+        final pathKey = f.path.trim();
+        if (pathKey.isNotEmpty && !seenPaths.add(pathKey)) {
+          continue;
+        }
         final isRemote = f.path.startsWith('http://') || f.path.startsWith('https://');
         final mimeType = _inferProgressMimeType(f.name);
         if (isRemote) {
@@ -3296,10 +3595,19 @@ class _StatusUpdateBottomSheetState extends State<_StatusUpdateBottomSheet> {
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                           ),
-                          child: Text(
-                            submitText,
-                            style: const TextStyle(fontWeight: FontWeight.w800),
-                          ),
+                          child: _isSaving
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : Text(
+                                  submitText,
+                                  style: const TextStyle(fontWeight: FontWeight.w800),
+                                ),
                         ),
                       ),
                     ],
@@ -3332,10 +3640,19 @@ class _StatusUpdateBottomSheetState extends State<_StatusUpdateBottomSheet> {
                   const SizedBox(width: 10),
                   ElevatedButton.icon(
                     onPressed: _isSaving ? null : _submitProgress,
-                    icon: Icon(
-                      isInProgress ? Icons.access_time_rounded : Icons.check_circle_outline_rounded,
-                      size: 16,
-                    ),
+                    icon: _isSaving
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Icon(
+                            isInProgress ? Icons.access_time_rounded : Icons.check_circle_outline_rounded,
+                            size: 16,
+                          ),
                     label: Text(
                       submitText,
                       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),

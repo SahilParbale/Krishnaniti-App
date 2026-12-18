@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +10,7 @@ import '../../providers/language_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_image_picker.dart';
 import '../../widgets/app_date_picker.dart';
+import '../../widgets/newspaper_clipping_image.dart';
 
 class NewspaperClippingDetailScreen extends ConsumerStatefulWidget {
   final NewspaperClippingModel clipping;
@@ -170,10 +170,13 @@ class _NewspaperClippingDetailScreenState
         text: _clipping.descriptionMarathi.isNotEmpty
             ? _clipping.descriptionMarathi
             : _clipping.description);
+    final rawImg = _clipping.imageUrl.trim();
+    final isInternalStorageUrl =
+        rawImg.contains('/storage/v1/object/') ||
+        (!rawImg.startsWith('http://') && !rawImg.startsWith('https://'));
     final urlCtrl = TextEditingController(
-        text: _clipping.imageUrl.trim());
-    String? existingImageUrl =
-        _clipping.imageUrl.trim().isNotEmpty ? _clipping.imageUrl.trim() : null;
+        text: isInternalStorageUrl ? '' : rawImg);
+    String? existingImageUrl = rawImg.isNotEmpty ? rawImg : null;
     String sentiment = _clipping.sentiment;
     DateTime selectedDate = DateTime.tryParse(_clipping.date) ?? DateTime.now();
     XFile? pickedImage;
@@ -570,9 +573,9 @@ class _NewspaperClippingDetailScreenState
                                         newspaper: '',
                                         imageUrl: finalImageUrl,
                                       );
-                                      await repo.updateClipping(updated);
+                                      final saved = await repo.updateClipping(updated);
                                       if (!mounted) return;
-                                      setState(() => _clipping = updated);
+                                      setState(() => _clipping = saved);
                                       widget.onUpdated?.call();
                                       if (ctx.mounted) Navigator.pop(ctx);
                                       ScaffoldMessenger.of(context).showSnackBar(
@@ -1182,29 +1185,13 @@ class _NewspaperClippingDetailScreenState
           ),
         );
 
-    if (_clipping.imageUrl.startsWith('http://') ||
-        _clipping.imageUrl.startsWith('https://')) {
-      return Image.network(
-        _clipping.imageUrl,
-        width: double.infinity,
-        height: 240,
-        fit: BoxFit.cover,
-        errorBuilder: (ctx, err, stack) => placeholder(),
-      );
-    }
-    try {
-      final file = File(_clipping.imageUrl);
-      if (file.existsSync()) {
-        return Image.file(
-          file,
-          width: double.infinity,
-          height: 240,
-          fit: BoxFit.cover,
-          errorBuilder: (ctx, err, stack) => placeholder(),
-        );
-      }
-    } catch (_) {}
-    return placeholder();
+    return NewspaperClippingImage(
+      imageUrl: _clipping.imageUrl,
+      width: double.infinity,
+      height: 240,
+      fit: BoxFit.cover,
+      placeholder: placeholder(),
+    );
   }
 }
 

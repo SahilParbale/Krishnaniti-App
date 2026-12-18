@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/opposition_model.dart';
 import '../../../data/repositories/opposition_repository.dart';
@@ -21,7 +22,13 @@ class OppositionScreen extends ConsumerStatefulWidget {
   ConsumerState<OppositionScreen> createState() => _OppositionScreenState();
 }
 
-class _OppositionScreenState extends ConsumerState<OppositionScreen> {
+class _OppositionScreenState extends ConsumerState<OppositionScreen>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['opposition_karyakartas'];
+
+  @override
+  void onRealtimeSync() => _loadOppositionData(showLoading: false);
   final TextEditingController _searchController = TextEditingController();
   String _selectedType = 'all'; // 'all', 'candidate', 'worker'
   String _selectedParty = 'all'; // 'all', 'INC', 'NCP', 'UBT', 'MNS', 'BJP', 'Independent'
@@ -788,12 +795,6 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen> {
             ),
           ],
         ),
-        actions: const [
-          Padding(
-            padding: EdgeInsets.only(right: 12),
-            child: AppLanguageSegmentedSelector(isCompact: true),
-          ),
-        ],
       ),
       body: RefreshIndicator(
         onRefresh: _loadOppositionData,

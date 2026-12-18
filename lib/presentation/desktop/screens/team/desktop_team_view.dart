@@ -1,6 +1,7 @@
 import '../../../../core/constants/staff_permissions.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../shell/desktop_sidebar.dart';
 import '../../common/desktop_modal_dialog.dart';
@@ -23,7 +24,13 @@ class DesktopTeamView extends ConsumerStatefulWidget {
   ConsumerState<DesktopTeamView> createState() => _DesktopTeamViewState();
 }
 
-class _DesktopTeamViewState extends ConsumerState<DesktopTeamView> {
+class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['staff', 'tasks'];
+
+  @override
+  void onRealtimeSync() => _fetchTeam(showLoading: false);
   bool _loading = true;
   List<TeamMemberModel> _teamMembers = [];
   String _activeTab = 'Office'; // 'Office', 'Party', 'Cooperative'
@@ -62,8 +69,8 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView> {
     _fetchTeam();
   }
 
-  Future<void> _fetchTeam() async {
-    setState(() => _loading = true);
+  Future<void> _fetchTeam({bool showLoading = true}) async {
+    if (showLoading) setState(() => _loading = true);
     try {
       final repo = ref.read(teamRepoProvider);
       final list = await repo.getTeamMembers(category: _activeTab);

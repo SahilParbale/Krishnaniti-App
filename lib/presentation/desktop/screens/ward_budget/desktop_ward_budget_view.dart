@@ -3,6 +3,7 @@ import '../../../../core/services/ward_setup_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
 import '../../../../data/models/ward_budget_model.dart';
@@ -21,7 +22,13 @@ class DesktopWardBudgetView extends ConsumerStatefulWidget {
   ConsumerState<DesktopWardBudgetView> createState() => _DesktopWardBudgetViewState();
 }
 
-class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView> {
+class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['ward_provisions'];
+
+  @override
+  void onRealtimeSync() => _loadBudgets(showLoading: false);
   String _year = '2024-2025';
   bool _loading = true;
   List<WardBudgetModel> _budgets = [];
@@ -48,8 +55,8 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView> {
     _loadBudgets();
   }
 
-  Future<void> _loadBudgets() async {
-    setState(() => _loading = true);
+  Future<void> _loadBudgets({bool showLoading = true}) async {
+    if (showLoading) setState(() => _loading = true);
     try {
       final repo = ref.read(wardBudgetRepoProvider);
       final data = await repo.getBudgets(year: _year);

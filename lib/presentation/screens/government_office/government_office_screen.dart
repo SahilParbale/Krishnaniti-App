@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../core/services/ward_setup_service.dart';
 import '../../../data/models/government_office_model.dart';
@@ -27,7 +28,13 @@ class GovernmentOfficeScreen extends ConsumerStatefulWidget {
   ConsumerState<GovernmentOfficeScreen> createState() => _GovernmentOfficeScreenState();
 }
 
-class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen> {
+class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['government_offices', 'staff'];
+
+  @override
+  void onRealtimeSync() => _loadData(showLoading: false);
   final TextEditingController _searchCtrl = TextEditingController();
 
   String _activeTab = 'Offices'; // 'Offices' | 'Cooperative'

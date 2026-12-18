@@ -5,6 +5,7 @@ import '../../../data/models/improvement_model.dart';
 import '../../../data/repositories/improvements_repository.dart';
 import '../../navigation/app_drawer.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
@@ -26,7 +27,13 @@ class PossibleImprovementsScreen extends ConsumerStatefulWidget {
   ConsumerState<PossibleImprovementsScreen> createState() => _PossibleImprovementsScreenState();
 }
 
-class _PossibleImprovementsScreenState extends ConsumerState<PossibleImprovementsScreen> {
+class _PossibleImprovementsScreenState extends ConsumerState<PossibleImprovementsScreen>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['improvements'];
+
+  @override
+  void onRealtimeSync() => _fetchData(showLoading: false);
   final TextEditingController _searchCtrl = TextEditingController();
   final TextEditingController _areaSearchCtrl = TextEditingController();
   final TextEditingController _dateSearchCtrl = TextEditingController();

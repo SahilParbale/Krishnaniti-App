@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/constants/app_config.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/delta_sync_cache.dart';
+import '../../core/services/realtime_sync_service.dart';
 import '../models/work_history_model.dart';
 
 final workHistoryRepoProvider = Provider<WorkHistoryRepository>((ref) {
@@ -14,10 +15,15 @@ class WorkHistoryRepository {
   final SupabaseClient _client = SupabaseService.instance.client;
 
   String? get _tenantId => SupabaseService.instance.activeTenantId;
-  String get _resolvedTenantId =>
-      (_tenantId != null && _tenantId!.trim().isNotEmpty)
-          ? _tenantId!.trim()
-          : AppConfig.defaultTenantId;
+  String get _resolvedTenantId {
+    final direct = _tenantId?.trim() ?? '';
+    if (direct.isNotEmpty) return direct;
+    try {
+      final metaTenant = _client.auth.currentUser?.userMetadata?['tenant_id']?.toString().trim();
+      if (metaTenant != null && metaTenant.isNotEmpty) return metaTenant;
+    } catch (_) {}
+    return AppConfig.defaultTenantId;
+  }
   String get _cacheKey => 'works_$_resolvedTenantId';
   final Map<String, List<WorkFeedbackModel>> _inMemoryFeedback = {};
 
@@ -133,6 +139,7 @@ class WorkHistoryRepository {
 
     final res = await _client.from('works').insert(payload).select().single();
     await DeltaSyncCache.clear(_cacheKey);
+    RealtimeSyncService.instance.notifyLocalMutation(const ['works']);
     return WorkHistoryModel.fromJson(Map<String, dynamic>.from(res));
   }
 
@@ -157,6 +164,7 @@ class WorkHistoryRepository {
     }
     await query;
     await DeltaSyncCache.clear(_cacheKey);
+    RealtimeSyncService.instance.notifyLocalMutation(const ['works']);
     return updatedWork;
   }
 
@@ -168,6 +176,7 @@ class WorkHistoryRepository {
       }
       await query;
       await DeltaSyncCache.clear(_cacheKey);
+      RealtimeSyncService.instance.notifyLocalMutation(const ['works']);
       return true;
     } catch (_) {
       return false;

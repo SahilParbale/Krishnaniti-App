@@ -1,10 +1,9 @@
-import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../../core/constants/app_config.dart';
-import '../../../core/services/supabase_service.dart';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../data/models/complaint_model.dart';
 import '../../../data/models/tenant_model.dart';
 import '../../../data/repositories/complaints_repository.dart';
@@ -126,7 +125,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     );
   }
 
-  RealtimeChannel? _realtimeChannel;
+  StreamSubscription<String>? _realtimeSub;
 
   @override
   void initState() {
@@ -148,45 +147,25 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
 
   @override
   void dispose() {
-    if (_realtimeChannel != null) {
-      try {
-        SupabaseService.instance.client.removeChannel(_realtimeChannel!);
-      } catch (_) {}
-    }
+    _realtimeSub?.cancel();
     super.dispose();
   }
 
   void _subscribeRealtime() {
-    try {
-      final client = SupabaseService.instance.client;
-      final tenantId = SupabaseService.instance.activeTenantId ?? AppConfig.defaultTenantId;
-
-      _realtimeChannel = client
-          .channel('dashboard-realtime-$tenantId')
-          .onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'complaints',
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'tenant_id',
-              value: tenantId,
-            ),
-            callback: (payload) => _loadDashboardData(showLoading: false),
-          )
-          .onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'tasks',
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'tenant_id',
-              value: tenantId,
-            ),
-            callback: (payload) => _loadDashboardData(showLoading: false),
-          )
-          .subscribe();
-    } catch (_) {}
+    _realtimeSub?.cancel();
+    _realtimeSub = RealtimeSyncService.instance.listen(
+      const [
+        'complaints',
+        'personal_requests',
+        'area_problems',
+        'tasks',
+        'visitors',
+        'letter_requests',
+        'incoming_letters',
+        'voters',
+      ],
+      () => _loadDashboardData(showLoading: false),
+    );
   }
 
   Future<void> _loadDashboardData({bool showLoading = true}) async {

@@ -318,9 +318,13 @@ class _NewComplaintBottomSheetState
 
     final uploadedPhotos = <String>[];
     final uploadedAttachments = <ComplaintAttachment>[];
+    final seenPaths = <String>{};
 
     for (final f in _pickedFiles) {
-      final path = f.path;
+      final path = f.path.trim();
+      if (path.isNotEmpty && !seenPaths.add(path)) {
+        continue;
+      }
       final isRemote = path.startsWith('http://') || path.startsWith('https://');
       final mimeType = _inferMimeType(f.name);
       String? storedPath;
@@ -360,6 +364,7 @@ class _NewComplaintBottomSheetState
   }
 
   Future<void> _handleSubmit() async {
+    if (_isSubmitting) return;
     final fullName = [
       _firstNameController.text.trim(),
       _middleNameController.text.trim(),

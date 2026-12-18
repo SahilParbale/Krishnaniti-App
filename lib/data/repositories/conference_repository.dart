@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/constants/app_config.dart';
+import '../../core/services/realtime_sync_service.dart';
 import '../../core/services/supabase_service.dart';
 import '../models/conference_meeting_model.dart';
 import '../models/voter_model.dart';
@@ -14,10 +15,16 @@ final conferenceRepoProvider = Provider<ConferenceRepository>((ref) {
 class ConferenceRepository {
   final SupabaseClient _client = SupabaseService.instance.client;
   String? get _tenantId => SupabaseService.instance.activeTenantId;
-  String get _resolvedTenantId =>
-      (_tenantId != null && _tenantId!.trim().isNotEmpty)
-          ? _tenantId!.trim()
-          : AppConfig.defaultTenantId;
+  String get _resolvedTenantId {
+    final direct = _tenantId?.trim() ?? '';
+    if (direct.isNotEmpty) return direct;
+    try {
+      final metaTenant =
+          _client.auth.currentUser?.userMetadata?['tenant_id']?.toString().trim();
+      if (metaTenant != null && metaTenant.isNotEmpty) return metaTenant;
+    } catch (_) {}
+    return AppConfig.defaultTenantId;
+  }
 
   static const List<String> canonicalStatuses = [
     'scheduled',
@@ -80,27 +87,17 @@ class ConferenceRepository {
 
   Future<List<ConferenceMeetingModel>> getMeetings() async {
     try {
-      var query = _client.from('conference_rooms').select('*');
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        query = query.eq('tenant_id', _tenantId!);
-      }
-      final response = await query.order('scheduled_at', ascending: false).limit(100);
+      final response = await _client
+          .from('conference_rooms')
+          .select('*')
+          .eq('tenant_id', _resolvedTenantId)
+          .order('scheduled_at', ascending: false)
+          .limit(100);
       return (response as List<dynamic>)
           .map((item) => ConferenceMeetingModel.fromJson(item as Map<String, dynamic>))
           .toList();
     } catch (_) {
-      try {
-        var query2 = _client.from('conference_meetings').select('*');
-        if (_tenantId != null && _tenantId!.isNotEmpty) {
-          query2 = query2.eq('tenant_id', _tenantId!);
-        }
-        final response2 = await query2.order('scheduled_at', ascending: false).limit(100);
-        return (response2 as List<dynamic>)
-            .map((item) => ConferenceMeetingModel.fromJson(item as Map<String, dynamic>))
-            .toList();
-      } catch (_) {
-        return [];
-      }
+      return [];
     }
   }
 
@@ -121,46 +118,25 @@ class ConferenceRepository {
       userId: _client.auth.currentUser?.id,
     );
 
-    try {
-      final res = await _client
-          .from('conference_rooms')
-          .insert(payload)
-          .select()
-          .single();
-      return ConferenceMeetingModel.fromJson(res);
-    } catch (_) {
-      final res = await _client
-          .from('conference_meetings')
-          .insert(payload)
-          .select()
-          .single();
-      return ConferenceMeetingModel.fromJson(res);
-    }
+    final res = await _client
+        .from('conference_rooms')
+        .insert(payload)
+        .select()
+        .single();
+    RealtimeSyncService.instance.notifyLocalMutation(const ['conference_rooms']);
+    return ConferenceMeetingModel.fromJson(res);
   }
 
   Future<void> updateInvitedCount(String meetingId, int newCount) async {
     if (meetingId.trim().isEmpty) return;
     try {
-      var query = _client
+      await _client
           .from('conference_rooms')
           .update({'invited_count': newCount})
-          .eq('id', meetingId);
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        query = query.eq('tenant_id', _tenantId!);
-      }
-      await query;
-    } catch (_) {
-      try {
-        var query2 = _client
-            .from('conference_meetings')
-            .update({'invited_count': newCount})
-            .eq('id', meetingId);
-        if (_tenantId != null && _tenantId!.isNotEmpty) {
-          query2 = query2.eq('tenant_id', _tenantId!);
-        }
-        await query2;
-      } catch (_) {}
-    }
+          .eq('id', meetingId)
+          .eq('tenant_id', _resolvedTenantId);
+      RealtimeSyncService.instance.notifyLocalMutation(const ['conference_rooms']);
+    } catch (_) {}
   }
 
   Future<List<VoterModel>> getInvitableVoters({

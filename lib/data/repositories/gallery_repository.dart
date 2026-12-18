@@ -4,21 +4,40 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/constants/app_config.dart';
-import '../../core/services/supabase_service.dart';
 import '../../core/services/delta_sync_cache.dart';
+import '../../core/services/realtime_sync_service.dart';
+import '../../core/services/supabase_service.dart';
 import '../models/gallery_model.dart';
+import 'newspaper_clippings_repository.dart';
 
 class GalleryRepository {
   final SupabaseClient _client = SupabaseService.instance.client;
   String? get _tenantId => SupabaseService.instance.activeTenantId;
-  String get _resolvedTenantId =>
-      (_tenantId != null && _tenantId!.trim().isNotEmpty)
-          ? _tenantId!.trim()
-          : AppConfig.defaultTenantId;
+  String get _resolvedTenantId {
+    final direct = _tenantId?.trim() ?? '';
+    if (direct.isNotEmpty) return direct;
+    try {
+      final metaTenant =
+          _client.auth.currentUser?.userMetadata?['tenant_id']?.toString().trim();
+      if (metaTenant != null && metaTenant.isNotEmpty) return metaTenant;
+    } catch (_) {}
+    return AppConfig.defaultTenantId;
+  }
+
   String get _cacheKey => 'gallery_$_resolvedTenantId';
 
   final Set<String> _localFavorites = {};
   final Map<String, int> _localViews = {};
+
+  static String _inferImageMimeType(XFile file) {
+    final declared = (file.mimeType ?? '').trim().toLowerCase();
+    if (declared.startsWith('image/')) return declared;
+    final lower = file.name.trim().toLowerCase();
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    if (lower.endsWith('.gif')) return 'image/gif';
+    return 'image/jpeg';
+  }
 
   /// Builds the `public.gallery` insert/update payload matching Web `GalleryService`.
   @visibleForTesting
@@ -36,7 +55,8 @@ class GalleryRepository {
     return {
       'title': effectiveTitle,
       'category': item.displayCategoryId,
-      'image_url': item.imageUrl.trim(),
+      'image_url':
+          NewspaperClippingsRepository.normalizeStoragePathForDb(item.imageUrl),
       'description': effectiveDesc,
       'date': item.date.toIso8601String().split('T').first,
       if (includeTenantId && tenantId != null && tenantId.trim().isNotEmpty)
@@ -55,46 +75,61 @@ class GalleryRepository {
       module: 'gallery',
       bytes: bytes,
       fileName: fileName,
+      contentType: _inferImageMimeType(file),
+    );
+  }
+
+  Future<GalleryItemModel> _toSignedGalleryModel(
+    Map<String, dynamic> rawMap,
+  ) async {
+    final map = Map<String, dynamic>.from(rawMap);
+    final rawImg = map['image_url']?.toString() ?? '';
+    if (rawImg.isNotEmpty) {
+      map['image_url'] = await SupabaseService.instance.getSignedStorageUrl(
+        rawImg,
+        bucket: 'app-assets',
+      );
+    }
+    final id = map['id']?.toString() ?? '';
+    final model = GalleryItemModel.fromJson(map);
+    return model.copyWith(
+      isFavorite: _localFavorites.contains(id) ? true : model.isFavorite,
+      viewsCount: model.viewsCount + (_localViews[id] ?? 0),
     );
   }
 
   Future<List<GalleryItemModel>> getGalleryItems({GalleryCategory? category}) async {
+    List<Map<String, dynamic>> rawRows;
     try {
-      final response = await DeltaSyncCache.sync(_cacheKey, (_) async {
-        var query = _client.from('gallery').select('*').neq('category', 'Newspaper');
-        if (_tenantId != null && _tenantId!.isNotEmpty) {
-          query = query.eq('tenant_id', _tenantId!);
-        }
-        final res = await query.order('date', ascending: false);
-        return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      });
-      final rawList = response as List<dynamic>;
-
-      final List<GalleryItemModel> items = [];
-      for (final item in rawList) {
-        final map = Map<String, dynamic>.from(item as Map);
-        if ((map['category']?.toString() ?? '').toLowerCase() == 'newspaper') {
-          continue;
-        }
-        final rawImg = map['image_url']?.toString() ?? '';
-        if (rawImg.isNotEmpty) {
-          map['image_url'] = SupabaseService.instance.resolveStorageUrl(rawImg);
-        }
-        final id = map['id']?.toString() ?? '';
-        final model = GalleryItemModel.fromJson(map);
-        if (category != null && model.category != category) {
-          continue;
-        }
-        items.add(model.copyWith(
-          isFavorite: _localFavorites.contains(id) ? true : model.isFavorite,
-          viewsCount: model.viewsCount + (_localViews[id] ?? 0),
-        ));
+      var query = _client.from('gallery').select('*').neq('category', 'Newspaper');
+      if (_tenantId != null && _tenantId!.isNotEmpty) {
+        query = query.eq('tenant_id', _tenantId!);
+      } else {
+        query = query.eq('tenant_id', _resolvedTenantId);
       }
+      final res = await query.order('date', ascending: false);
+      rawRows = (res as List<dynamic>)
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
 
-      return items;
+      await DeltaSyncCache.clear(_cacheKey);
+      await DeltaSyncCache.mergeAndSave(
+        _cacheKey,
+        const [],
+        rawRows,
+        updatedField: 'created_at',
+      );
     } catch (_) {
-      return [];
+      final cached = await DeltaSyncCache.load(_cacheKey);
+      rawRows = cached.rows;
     }
+
+    final nonNewspaperRows = rawRows.where(
+      (row) => (row['category']?.toString() ?? '').toLowerCase() != 'newspaper',
+    );
+    final items = await Future.wait(nonNewspaperRows.map(_toSignedGalleryModel));
+    if (category == null) return items;
+    return items.where((model) => model.category == category).toList();
   }
 
   Future<GalleryItemModel?> getGalleryItemById(String id) async {
@@ -105,13 +140,7 @@ class GalleryRepository {
       }
       final response = await query.maybeSingle();
       if (response == null) return null;
-
-      final map = Map<String, dynamic>.from(response);
-      final rawImg = map['image_url']?.toString() ?? '';
-      if (rawImg.isNotEmpty) {
-        map['image_url'] = SupabaseService.instance.resolveStorageUrl(rawImg);
-      }
-      return GalleryItemModel.fromJson(map);
+      return await _toSignedGalleryModel(Map<String, dynamic>.from(response));
     } catch (_) {
       return null;
     }
@@ -125,12 +154,8 @@ class GalleryRepository {
     );
     final res = await _client.from('gallery').insert(payload).select().single();
     await DeltaSyncCache.clear(_cacheKey);
-    final map = Map<String, dynamic>.from(res);
-    final rawImg = map['image_url']?.toString() ?? '';
-    if (rawImg.isNotEmpty) {
-      map['image_url'] = SupabaseService.instance.resolveStorageUrl(rawImg);
-    }
-    return GalleryItemModel.fromJson(map);
+    RealtimeSyncService.instance.notifyLocalMutation(const ['gallery']);
+    return _toSignedGalleryModel(Map<String, dynamic>.from(res));
   }
 
   Future<GalleryItemModel> updateGalleryItem(GalleryItemModel item) async {
@@ -145,7 +170,15 @@ class GalleryRepository {
     }
     await query;
     await DeltaSyncCache.clear(_cacheKey);
-    return item;
+    RealtimeSyncService.instance.notifyLocalMutation(const ['gallery']);
+    final storedPath = payload['image_url']?.toString() ?? '';
+    final signedUrl = storedPath.isNotEmpty
+        ? await SupabaseService.instance.getSignedStorageUrl(
+            storedPath,
+            bucket: 'app-assets',
+          )
+        : '';
+    return item.copyWith(imageUrl: signedUrl);
   }
 
   Future<void> deleteGalleryItem(String id) async {
@@ -155,6 +188,7 @@ class GalleryRepository {
     }
     await query;
     await DeltaSyncCache.clear(_cacheKey);
+    RealtimeSyncService.instance.notifyLocalMutation(const ['gallery']);
   }
 
   Future<bool> toggleFavorite(String id) async {

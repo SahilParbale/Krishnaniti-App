@@ -87,6 +87,8 @@ class SupabaseService {
     }
   }
 
+  static final Map<String, ({String url, DateTime expiresAt})> _signedUrlCache = {};
+
   /// Asynchronously creates a signed URL for private buckets (e.g. 'documents')
   /// Mirrors web version's SecureStorageService.getUrl
   Future<String> getSignedStorageUrl(
@@ -100,6 +102,12 @@ class SupabaseService {
     // 1. If it is already a signed URL with active token, return directly
     if (clean.contains('/object/sign/') && clean.contains('token=')) {
       return clean;
+    }
+
+    final cacheKey = '$bucket::$clean';
+    final cached = _signedUrlCache[cacheKey];
+    if (cached != null && DateTime.now().isBefore(cached.expiresAt)) {
+      return cached.url;
     }
 
     // 2. If it is a public URL pointing to Supabase storage, extract bucket & path
@@ -137,6 +145,14 @@ class SupabaseService {
     } else if (targetPath.startsWith('app-assets/')) {
       bucket = 'app-assets';
       targetPath = targetPath.substring('app-assets/'.length);
+    } else if (targetPath.contains('/files/gallery/') ||
+        targetPath.startsWith('files/gallery/')) {
+      bucket = 'app-assets';
+    } else if (targetPath.contains('/files/complaints/') ||
+        targetPath.contains('/files/letters/') ||
+        targetPath.startsWith('complaints/') ||
+        targetPath.startsWith('letters/')) {
+      bucket = 'documents';
     }
 
     final tenant = activeTenantId ?? AppConfig.defaultTenantId;
@@ -171,8 +187,13 @@ class SupabaseService {
         try {
           final signed = await client.storage.from(b).createSignedUrl(c, expiresInSeconds);
           if (signed.isNotEmpty) {
-            if (signed.startsWith('http')) return signed;
-            return '${AppConfig.supabaseUrl}/storage/v1$signed';
+            final full = signed.startsWith('http') ? signed : '${AppConfig.supabaseUrl}/storage/v1$signed';
+            final ttl = expiresInSeconds > 120 ? expiresInSeconds - 120 : 60;
+            _signedUrlCache[cacheKey] = (
+              url: full,
+              expiresAt: DateTime.now().add(Duration(seconds: ttl)),
+            );
+            return full;
           }
         } catch (_) {}
       }
@@ -198,7 +219,13 @@ class SupabaseService {
             final signedUrl = data['signedURL'] ?? data['signedUrl'];
             if (signedUrl != null) {
               final str = signedUrl.toString();
-              return str.startsWith('http') ? str : '${AppConfig.supabaseUrl}/storage/v1$str';
+              final full = str.startsWith('http') ? str : '${AppConfig.supabaseUrl}/storage/v1$str';
+              final ttl = expiresInSeconds > 120 ? expiresInSeconds - 120 : 60;
+              _signedUrlCache[cacheKey] = (
+                url: full,
+                expiresAt: DateTime.now().add(Duration(seconds: ttl)),
+              );
+              return full;
             }
           }
         } catch (_) {}
@@ -231,9 +258,12 @@ class SupabaseService {
     String? customFileName,
     bool upsert = true,
   }) async {
+    final metaTenant = client.auth.currentUser?.userMetadata?['tenant_id']?.toString().trim();
     final tenant = (activeTenantId != null && activeTenantId!.trim().isNotEmpty)
         ? activeTenantId!.trim()
-        : AppConfig.defaultTenantId;
+        : (metaTenant != null && metaTenant.isNotEmpty)
+            ? metaTenant
+            : AppConfig.defaultTenantId;
     final safeName = sanitizeStorageFileName(fileName);
     final uniqueId = customFileName != null
         ? sanitizeStorageFileName(customFileName)

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../data/models/conference_meeting_model.dart';
@@ -23,7 +24,13 @@ class DesktopConferenceView extends ConsumerStatefulWidget {
   ConsumerState<DesktopConferenceView> createState() => _DesktopConferenceViewState();
 }
 
-class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView> {
+class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['conference_rooms'];
+
+  @override
+  void onRealtimeSync() => _fetchMeetings(showLoading: false);
   bool _loadingMeetings = true;
   String _activeTab = 'upcoming'; // 'upcoming' | 'past'
   String _viewMode = 'grid'; // 'grid' | 'report'
@@ -45,8 +52,8 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView> {
     });
   }
 
-  Future<void> _fetchMeetings() async {
-    setState(() => _loadingMeetings = true);
+  Future<void> _fetchMeetings({bool showLoading = true}) async {
+    if (showLoading) setState(() => _loadingMeetings = true);
     try {
       final list = await ref.read(conferenceRepoProvider).getMeetings();
       if (mounted) {

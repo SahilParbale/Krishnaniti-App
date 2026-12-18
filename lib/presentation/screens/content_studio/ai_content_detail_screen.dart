@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/ai_content_model.dart';
+import '../../../data/models/tenant_model.dart';
 import '../../../data/repositories/ai_content_repository.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_pdf_button.dart';
@@ -70,12 +71,16 @@ class _AiContentDetailScreenState extends ConsumerState<AiContentDetailScreen> {
     final content =
         DynamicTranslationService.getCachedTranslation(_item.generatedContent, lang) ??
             _item.generatedContent;
-    final footer = AppTranslations.pick(
-      lang,
-      en: '— Nagarsevak Amit Chougale (Ward 12)',
-      mr: '— नगरसेवक अमित चौगुले (प्रभाग १२)',
-      hi: '— नगरसेवक अमित चौगुले (वार्ड १२)',
-    );
+    final tenant = TenantModel.activeTenantSnapshot;
+    final tier = TenantModel.activeTierSnapshot;
+    final footer = tenant != null
+        ? '— ${tenant.resolvedRepresentativeName(lang, activeTier: tier)} (${tenant.resolvedConstituencyLabel(lang, activeTier: tier)})'
+        : AppTranslations.pick(
+            lang,
+            en: '— Public Liaison Office',
+            mr: '— जनसंपर्क कार्यालय',
+            hi: '— जनसंपर्क कार्यालय',
+          );
     final text = '$title\n\n$content\n\n$footer';
     final encoded = Uri.encodeComponent(text);
     final uri = Uri.parse('https://wa.me/?text=$encoded');

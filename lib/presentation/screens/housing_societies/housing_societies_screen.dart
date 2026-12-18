@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/housing_society_model.dart';
 import '../../../data/repositories/housing_society_repository.dart';
@@ -24,7 +25,13 @@ class HousingSocietiesScreen extends ConsumerStatefulWidget {
   ConsumerState<HousingSocietiesScreen> createState() => _HousingSocietiesScreenState();
 }
 
-class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen> {
+class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['housing_societies'];
+
+  @override
+  void onRealtimeSync() => _loadData(showLoading: false);
   final TextEditingController _searchController = TextEditingController();
   String _selectedArea = 'all';
   String _selectedStatus = 'all';
@@ -941,12 +948,6 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
             ),
           ],
         ),
-        actions: const [
-          Padding(
-            padding: EdgeInsets.only(right: 12),
-            child: AppLanguageSegmentedSelector(isCompact: true),
-          ),
-        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openAddEditModal(),

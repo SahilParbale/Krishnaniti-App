@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../core/services/ward_setup_service.dart';
 import '../../providers/language_provider.dart';
@@ -31,7 +32,13 @@ class GovernmentSchemesScreen extends ConsumerStatefulWidget {
   ConsumerState<GovernmentSchemesScreen> createState() => _GovernmentSchemesScreenState();
 }
 
-class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScreen> {
+class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScreen>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['schemes', 'scheme_applications'];
+
+  @override
+  void onRealtimeSync() => _loadData(showLoading: false);
   // Primary Tabs: 'schemes' (default) or 'applications'
   String _activeTab = 'schemes';
 
@@ -739,17 +746,29 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                                 createdAt: DateTime.now(),
                               );
                               Navigator.pop(sheetCtx);
-                              final created = await ref.read(schemesRepoProvider).createScheme(newScheme);
-                              setState(() {
-                                _schemes.insert(0, created);
-                              });
-                              if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(AppTranslations.pick(lang, en: 'Scheme added successfully!', mr: 'योजना यशस्वीरित्या जोडली!', hi: 'योजना सफलतापूर्वक जोड़ी गई!')),
-                                    backgroundColor: const Color(0xFF16A34A),
-                                  ),
-                                );
+                              try {
+                                final created = await ref.read(schemesRepoProvider).createScheme(newScheme);
+                                if (mounted) {
+                                  setState(() {
+                                    _schemes.insert(0, created);
+                                  });
+                                  RealtimeSyncService.instance.notifyLocalMutation(const ['schemes']);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(AppTranslations.pick(lang, en: 'Scheme added successfully!', mr: 'योजना यशस्वीरित्या जोडली!', hi: 'योजना सफलतापूर्वक जोड़ी गई!')),
+                                      backgroundColor: const Color(0xFF16A34A),
+                                    ),
+                                  );
+                                }
+                              } catch (e) {
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(AppTranslations.pick(lang, en: 'Failed to save scheme: $e', mr: 'योजना जतन करण्यात अयशस्वी: $e', hi: 'योजना सहेजने में विफल: $e')),
+                                      backgroundColor: const Color(0xFFDC2626),
+                                    ),
+                                  );
+                                }
                               }
                             },
                             child: Text(

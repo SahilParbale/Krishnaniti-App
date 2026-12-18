@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/letter_model.dart';
 import '../../../data/models/tenant_model.dart';
@@ -32,7 +33,13 @@ class LettersScreen extends ConsumerStatefulWidget {
 }
 
 class _LettersScreenState extends ConsumerState<LettersScreen>
-    with AutomaticKeepAliveClientMixin {
+    with AutomaticKeepAliveClientMixin, RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables =>
+      const ['letter_requests', 'incoming_letters', 'letter_types'];
+
+  @override
+  void onRealtimeSync() => _fetchLetters(showLoading: false);
   @override
   bool get wantKeepAlive => true;
   // Tabs: true = Outgoing Letters, false = Incoming Letters

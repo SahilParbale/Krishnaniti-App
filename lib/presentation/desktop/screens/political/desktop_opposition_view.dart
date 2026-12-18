@@ -1,5 +1,6 @@
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
 import '../../common/desktop_modal_dialog.dart';
@@ -21,7 +22,13 @@ class DesktopOppositionView extends ConsumerStatefulWidget {
   ConsumerState<DesktopOppositionView> createState() => _DesktopOppositionViewState();
 }
 
-class _DesktopOppositionViewState extends ConsumerState<DesktopOppositionView> {
+class _DesktopOppositionViewState extends ConsumerState<DesktopOppositionView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['opposition_karyakartas'];
+
+  @override
+  void onRealtimeSync() => _fetchMembers(showLoading: false);
   bool _loading = true;
   List<OppositionMemberModel> _members = [];
   String _searchTerm = '';
@@ -58,8 +65,8 @@ class _DesktopOppositionViewState extends ConsumerState<DesktopOppositionView> {
     _fetchMembers();
   }
 
-  Future<void> _fetchMembers() async {
-    setState(() => _loading = true);
+  Future<void> _fetchMembers({bool showLoading = true}) async {
+    if (showLoading) setState(() => _loading = true);
     try {
       final repo = ref.read(oppositionRepoProvider);
       final list = await repo.getMembers();

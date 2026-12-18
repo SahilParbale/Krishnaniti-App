@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../data/models/housing_society_model.dart';
 import '../../../../data/repositories/housing_society_repository.dart';
@@ -23,7 +24,13 @@ class DesktopHousingSocietiesView extends ConsumerStatefulWidget {
   ConsumerState<DesktopHousingSocietiesView> createState() => _DesktopHousingSocietiesViewState();
 }
 
-class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSocietiesView> {
+class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSocietiesView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['housing_societies'];
+
+  @override
+  void onRealtimeSync() => _fetchSocieties(showLoading: false);
   bool _loading = true;
   List<HousingSocietyModel> _societies = [];
   String _searchTerm = '';
@@ -72,8 +79,8 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
     });
   }
 
-  Future<void> _fetchSocieties() async {
-    setState(() => _loading = true);
+  Future<void> _fetchSocieties({bool showLoading = true}) async {
+    if (showLoading) setState(() => _loading = true);
     try {
       final repo = ref.read(housingSocietyRepoProvider);
       final list = await repo.getSocieties();

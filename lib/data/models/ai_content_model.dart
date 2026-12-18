@@ -422,7 +422,7 @@ class AiContentHistoryItem {
       tone = AiToneType.formal;
     } else if (toneStr.contains('urgent')) {
       tone = AiToneType.urgent;
-    } else if (toneStr.contains('emotional')) {
+    } else if (toneStr.contains('emotional') || toneStr.contains('empathetic')) {
       tone = AiToneType.emotional;
     } else if (toneStr.contains('assertive') || toneStr.contains('professional')) {
       tone = AiToneType.professional;
@@ -445,7 +445,7 @@ class AiContentHistoryItem {
       generatedContent: json['generated_content'] ?? '',
       createdAt: DateTime.tryParse(json['created_at']?.toString() ?? '') ?? DateTime.now(),
       isFavorite: json['is_favorite'] == true,
-      wardNumber: json['ward_number'] ?? 'प्रभाग क्र. १२',
+      wardNumber: json['ward_number']?.toString() ?? '',
     );
   }
 

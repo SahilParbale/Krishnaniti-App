@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/constants/app_config.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/delta_sync_cache.dart';
+import '../../core/services/realtime_sync_service.dart';
 import '../models/newspaper_clipping_model.dart';
 
 final newspaperClippingsRepoProvider =
@@ -15,11 +16,47 @@ final newspaperClippingsRepoProvider =
 class NewspaperClippingsRepository {
   final SupabaseClient _client = SupabaseService.instance.client;
   String? get _tenantId => SupabaseService.instance.activeTenantId;
-  String get _resolvedTenantId =>
-      (_tenantId != null && _tenantId!.trim().isNotEmpty)
-          ? _tenantId!.trim()
-          : AppConfig.defaultTenantId;
+  String get _resolvedTenantId {
+    final direct = _tenantId?.trim() ?? '';
+    if (direct.isNotEmpty) return direct;
+    try {
+      final metaTenant = _client.auth.currentUser?.userMetadata?['tenant_id']?.toString().trim();
+      if (metaTenant != null && metaTenant.isNotEmpty) return metaTenant;
+    } catch (_) {}
+    return AppConfig.defaultTenantId;
+  }
   String get _cacheKey => 'newspaper_clippings_$_resolvedTenantId';
+
+  /// Strips Supabase signed/public URL wrappers so DB always keeps the relative storage path.
+  static String normalizeStoragePathForDb(String rawUrl) {
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty) return '';
+
+    for (final marker in const [
+      '/storage/v1/object/sign/app-assets/',
+      '/storage/v1/object/public/app-assets/',
+    ]) {
+      final idx = trimmed.indexOf(marker);
+      if (idx != -1) {
+        final rawPath = trimmed.substring(idx + marker.length).split('?').first;
+        return Uri.decodeComponent(rawPath);
+      }
+    }
+    if (trimmed.startsWith('app-assets/')) {
+      return trimmed.substring('app-assets/'.length);
+    }
+    return trimmed;
+  }
+
+  static String _inferImageMimeType(XFile file) {
+    final declared = (file.mimeType ?? '').trim().toLowerCase();
+    if (declared.startsWith('image/')) return declared;
+    final lower = file.name.trim().toLowerCase();
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    if (lower.endsWith('.gif')) return 'image/gif';
+    return 'image/jpeg';
+  }
 
   /// Builds the `public.gallery` insert/update payload matching Web `GalleryService`.
   @visibleForTesting
@@ -41,7 +78,7 @@ class NewspaperClippingsRepository {
     return {
       'title': effectiveTitle,
       'category': 'Newspaper',
-      'image_url': clipping.imageUrl.trim(),
+      'image_url': normalizeStoragePathForDb(clipping.imageUrl),
       'description': effectiveDesc,
       'date': clipping.date.trim(),
       'sentiment': effectiveSentiment,
@@ -61,7 +98,22 @@ class NewspaperClippingsRepository {
       module: 'gallery',
       bytes: bytes,
       fileName: fileName,
+      contentType: _inferImageMimeType(file),
     );
+  }
+
+  Future<NewspaperClippingModel> _toSignedClippingModel(
+    Map<String, dynamic> rawMap,
+  ) async {
+    final map = Map<String, dynamic>.from(rawMap);
+    final rawImg = map['image_url']?.toString() ?? '';
+    if (rawImg.isNotEmpty) {
+      map['image_url'] = await SupabaseService.instance.getSignedStorageUrl(
+        rawImg,
+        bucket: 'app-assets',
+      );
+    }
+    return NewspaperClippingModel.fromJson(map);
   }
 
   Future<List<NewspaperClippingModel>> getClippings({
@@ -80,15 +132,9 @@ class NewspaperClippingsRepository {
       });
       final rawList = response as List<dynamic>;
 
-      final List<NewspaperClippingModel> list = [];
-      for (final item in rawList) {
-        final map = Map<String, dynamic>.from(item as Map);
-        final rawImg = map['image_url']?.toString() ?? '';
-        if (rawImg.isNotEmpty) {
-          map['image_url'] = SupabaseService.instance.resolveStorageUrl(rawImg);
-        }
-        list.add(NewspaperClippingModel.fromJson(map));
-      }
+      final list = await Future.wait(
+        rawList.map((item) => _toSignedClippingModel(Map<String, dynamic>.from(item as Map))),
+      );
 
       var filtered = list;
       if (sentiment != null && sentiment.isNotEmpty && sentiment != 'all') {
@@ -128,12 +174,7 @@ class NewspaperClippingsRepository {
       final response = await query.maybeSingle();
       if (response == null) return null;
 
-      final map = Map<String, dynamic>.from(response);
-      final rawImg = map['image_url']?.toString() ?? '';
-      if (rawImg.isNotEmpty) {
-        map['image_url'] = SupabaseService.instance.resolveStorageUrl(rawImg);
-      }
-      return NewspaperClippingModel.fromJson(map);
+      return await _toSignedClippingModel(Map<String, dynamic>.from(response));
     } catch (_) {
       return null;
     }
@@ -148,12 +189,8 @@ class NewspaperClippingsRepository {
 
     final res = await _client.from('gallery').insert(payload).select().single();
     await DeltaSyncCache.clear(_cacheKey);
-    final map = Map<String, dynamic>.from(res);
-    final rawImg = map['image_url']?.toString() ?? '';
-    if (rawImg.isNotEmpty) {
-      map['image_url'] = SupabaseService.instance.resolveStorageUrl(rawImg);
-    }
-    return NewspaperClippingModel.fromJson(map);
+    RealtimeSyncService.instance.notifyLocalMutation(const ['gallery']);
+    return _toSignedClippingModel(Map<String, dynamic>.from(res));
   }
 
   Future<NewspaperClippingModel> updateClipping(NewspaperClippingModel clipping) async {
@@ -169,7 +206,15 @@ class NewspaperClippingsRepository {
     }
     await query;
     await DeltaSyncCache.clear(_cacheKey);
-    return clipping;
+    RealtimeSyncService.instance.notifyLocalMutation(const ['gallery']);
+    final storedPath = payload['image_url']?.toString() ?? '';
+    final signedUrl = storedPath.isNotEmpty
+        ? await SupabaseService.instance.getSignedStorageUrl(
+            storedPath,
+            bucket: 'app-assets',
+          )
+        : '';
+    return clipping.copyWith(imageUrl: signedUrl);
   }
 
   Future<bool> deleteClipping(String id) async {
@@ -180,6 +225,7 @@ class NewspaperClippingsRepository {
       }
       await query;
       await DeltaSyncCache.clear(_cacheKey);
+      RealtimeSyncService.instance.notifyLocalMutation(const ['gallery']);
       return true;
     } catch (_) {
       return false;

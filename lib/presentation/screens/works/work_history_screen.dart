@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../data/models/work_history_model.dart';
 import '../../../data/repositories/work_history_repository.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
 import '../../navigation/app_drawer.dart';
@@ -28,7 +29,13 @@ class WorkHistoryScreen extends ConsumerStatefulWidget {
   ConsumerState<WorkHistoryScreen> createState() => _WorkHistoryScreenState();
 }
 
-class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen> {
+class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['works', 'work_feedback'];
+
+  @override
+  void onRealtimeSync() => _fetchData(showLoading: false);
   final TextEditingController _searchCtrl = TextEditingController();
   final TextEditingController _areaSearchCtrl = TextEditingController();
   final TextEditingController _dateSearchCtrl = TextEditingController();

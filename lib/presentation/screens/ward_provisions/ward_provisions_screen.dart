@@ -5,6 +5,7 @@ import '../../../data/models/ward_provision_model.dart';
 import '../../../data/repositories/ward_provisions_repository.dart';
 import '../../navigation/app_drawer.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
@@ -24,7 +25,13 @@ class WardProvisionsScreen extends ConsumerStatefulWidget {
   ConsumerState<WardProvisionsScreen> createState() => _WardProvisionsScreenState();
 }
 
-class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen> {
+class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['ward_provisions'];
+
+  @override
+  void onRealtimeSync() => _loadProvisions(showLoading: false);
   String _year = '2024-2025';
   bool _loading = true;
   List<WardProvisionModel> _provisions = [];

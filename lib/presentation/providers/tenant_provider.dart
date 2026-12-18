@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_config.dart';
 import '../../core/localization/app_translations.dart';
+import '../../core/services/realtime_sync_service.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/utils/feature_matrix.dart';
 import '../../data/models/tenant_model.dart';
@@ -62,16 +64,38 @@ class TenantState {
 }
 
 class TenantNotifier extends Notifier<TenantState> {
+  StreamSubscription<String>? _tenantSyncSub;
+
   @override
   TenantState build() {
+    ref.onDispose(() {
+      _tenantSyncSub?.cancel();
+      _tenantSyncSub = null;
+    });
+    _tenantSyncSub ??= RealtimeSyncService.instance.listen(
+      const ['tenants', 'tenant_feature_overrides'],
+      () {
+        final user = ref.read(currentUserProvider);
+        if (user != null) {
+          _loadTenant(user.id, user.email, user.tenantId, silent: true);
+        }
+      },
+    );
     // Re-fetch when current user profile changes
     final user = ref.watch(currentUserProvider);
     Future.microtask(() => _loadTenant(user?.id, user?.email, user?.tenantId));
     return const TenantState(isLoading: true, featureAccessReady: false);
   }
 
-  Future<void> _loadTenant(String? userId, String? email, String? assignedTenantId) async {
-    state = state.copyWith(isLoading: true, featureAccessReady: false);
+  Future<void> _loadTenant(
+    String? userId,
+    String? email,
+    String? assignedTenantId, {
+    bool silent = false,
+  }) async {
+    if (!silent) {
+      state = state.copyWith(isLoading: true, featureAccessReady: false);
+    }
     final repo = ref.read(tenantRepositoryProvider);
 
     try {
@@ -98,6 +122,11 @@ class TenantNotifier extends Notifier<TenantState> {
       if (tenant != null) {
         overrides = await repo.getFeatureOverrides(tenant.id);
         SupabaseService.instance.setActiveTenant(tenant.id);
+        if (userId != null) {
+          RealtimeSyncService.instance.startForTenant(tenant.id);
+        }
+      } else {
+        RealtimeSyncService.instance.stop();
       }
 
       TenantModel.activeTenantSnapshot = tenant;

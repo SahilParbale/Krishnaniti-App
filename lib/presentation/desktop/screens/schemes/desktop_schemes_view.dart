@@ -4,6 +4,7 @@ import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
 import 'package:nagarsevak_mobile/data/models/scheme_model.dart';
@@ -29,7 +30,13 @@ class DesktopSchemesView extends ConsumerStatefulWidget {
   ConsumerState<DesktopSchemesView> createState() => _DesktopSchemesViewState();
 }
 
-class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView> {
+class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['schemes', 'scheme_applications'];
+
+  @override
+  void onRealtimeSync() => _loadSchemes(showLoading: false);
   String _activeTab = 'schemes'; // 'schemes' | 'applications'
   String _activeCategory = 'All';
   String _appStatusFilter = 'All'; // 'All' | 'Pending' | 'Approved' | 'Rejected'
@@ -66,8 +73,8 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView> {
     _loadSchemes();
   }
 
-  Future<void> _loadSchemes() async {
-    setState(() => _loading = true);
+  Future<void> _loadSchemes({bool showLoading = true}) async {
+    if (showLoading) setState(() => _loading = true);
     try {
       final repo = ref.read(schemesRepoProvider);
       final schemesFuture = repo.getSchemes();
@@ -187,9 +194,21 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView> {
                     documents: docCtrl.text.trim(),
                     category: category,
                   );
-                  await ref.read(schemesRepoProvider).createScheme(newScheme);
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  _loadSchemes();
+                  try {
+                    await ref.read(schemesRepoProvider).createScheme(newScheme);
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    RealtimeSyncService.instance.notifyLocalMutation(const ['schemes']);
+                    _loadSchemes(showLoading: false);
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(AppTranslations.pick(dlgLang, en: 'Failed to save scheme: $e', mr: 'योजना जतन करण्यात अयशस्वी: $e', hi: 'योजना सहेजने में विफल: $e')),
+                          backgroundColor: const Color(0xFFDC2626),
+                        ),
+                      );
+                    }
+                  }
                 },
               ),
             ],

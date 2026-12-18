@@ -5,6 +5,7 @@ import '../../../data/models/complaint_model.dart';
 import '../../../data/repositories/complaints_repository.dart';
 import '../../navigation/app_drawer.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/tenant_provider.dart';
@@ -27,7 +28,13 @@ class WardProblemsScreen extends ConsumerStatefulWidget {
   ConsumerState<WardProblemsScreen> createState() => _WardProblemsScreenState();
 }
 
-class _WardProblemsScreenState extends ConsumerState<WardProblemsScreen> {
+class _WardProblemsScreenState extends ConsumerState<WardProblemsScreen>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['complaints', 'area_problems'];
+
+  @override
+  void onRealtimeSync() => _fetchComplaints(showLoading: false);
   // View mode: 'grid' or 'report' matching WardWiseProblem.tsx
   String _viewMode = 'grid';
 

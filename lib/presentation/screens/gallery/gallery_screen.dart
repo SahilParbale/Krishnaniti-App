@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../data/models/gallery_model.dart';
 import '../../../data/repositories/gallery_repository.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../core/services/ward_setup_service.dart';
 import '../../providers/language_provider.dart';
@@ -17,6 +17,7 @@ import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_date_picker.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
+import '../../widgets/newspaper_clipping_image.dart';
 import 'gallery_detail_screen.dart';
 import 'gallery_report_generator.dart';
 import '../../widgets/app_dropdown.dart';
@@ -28,7 +29,13 @@ class GalleryScreen extends ConsumerStatefulWidget {
   ConsumerState<GalleryScreen> createState() => _GalleryScreenState();
 }
 
-class _GalleryScreenState extends ConsumerState<GalleryScreen> {
+class _GalleryScreenState extends ConsumerState<GalleryScreen>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['gallery'];
+
+  @override
+  void onRealtimeSync() => _loadGallery(showLoading: false);
   final TextEditingController _searchCtrl = TextEditingController();
   String _selectedCategory = 'all'; // 'all' or GalleryCategory.id
   String _viewMode = 'grid'; // 'grid' | 'list'
@@ -1207,30 +1214,15 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     Widget Function(BuildContext, Object, StackTrace?)? errorBuilder,
     Widget Function(BuildContext, Widget, ImageChunkEvent?)? loadingBuilder,
   }) {
-    if (url.startsWith('http://') || url.startsWith('https://')) {
-      return Image.network(
-        url,
-        width: width,
-        height: height,
-        fit: fit,
-        errorBuilder: errorBuilder,
-        loadingBuilder: loadingBuilder,
-      );
-    }
-    try {
-      final file = File(url);
-      if (file.existsSync()) {
-        return Image.file(
-          file,
-          width: width,
-          height: height,
-          fit: fit,
-          errorBuilder: errorBuilder,
-        );
-      }
-    } catch (_) {}
-    return errorBuilder != null
-        ? errorBuilder(context, Exception('File not found'), null)
+    final placeholder = errorBuilder != null
+        ? errorBuilder(context, Exception('Image unavailable'), null)
         : const SizedBox();
+    return NewspaperClippingImage(
+      imageUrl: url,
+      width: width,
+      height: height,
+      fit: fit,
+      placeholder: placeholder,
+    );
   }
 }

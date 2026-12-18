@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nagarsevak_mobile/core/localization/app_translations.dart';
+import 'package:nagarsevak_mobile/core/services/realtime_sync_service.dart';
 import 'package:nagarsevak_mobile/core/services/translation_service.dart';
 import 'package:nagarsevak_mobile/presentation/desktop/shell/desktop_sidebar.dart';
 import '../../../../data/models/voter_model.dart';
@@ -19,7 +20,16 @@ class DesktopVotersView extends ConsumerStatefulWidget {
   ConsumerState<DesktopVotersView> createState() => _DesktopVotersViewState();
 }
 
-class _DesktopVotersViewState extends ConsumerState<DesktopVotersView> {
+class _DesktopVotersViewState extends ConsumerState<DesktopVotersView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['voters'];
+
+  @override
+  void onRealtimeSync() {
+    _fetchBooths();
+    _fetchVoters(showLoading: false);
+  }
   bool _loading = true;
   List<VoterModel> _voters = [];
   VoterModel? _selectedVoter;
@@ -72,8 +82,8 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView> {
     } catch (_) {}
   }
 
-  Future<void> _fetchVoters() async {
-    setState(() => _loading = true);
+  Future<void> _fetchVoters({bool showLoading = true}) async {
+    if (showLoading) setState(() => _loading = true);
     try {
       final repo = ref.read(votersRepoProvider);
       final res = await repo.getPaginatedVoters(

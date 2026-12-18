@@ -486,12 +486,6 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
             ),
           ],
         ),
-        actions: const [
-          Padding(
-            padding: EdgeInsets.only(right: 12),
-            child: AppLanguageSegmentedSelector(isCompact: true),
-          ),
-        ],
       ),
       body: RefreshIndicator(
         onRefresh: _loadData,

@@ -8,6 +8,7 @@ import '../../../data/models/voter_model.dart';
 import '../../../data/repositories/surveys_repository.dart';
 import '../../../data/repositories/voters_repository.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
 import '../../navigation/app_drawer.dart';
@@ -26,7 +27,13 @@ class SurveysScreen extends ConsumerStatefulWidget {
   ConsumerState<SurveysScreen> createState() => _SurveysScreenState();
 }
 
-class _SurveysScreenState extends ConsumerState<SurveysScreen> {
+class _SurveysScreenState extends ConsumerState<SurveysScreen>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['surveys', 'survey_responses'];
+
+  @override
+  void onRealtimeSync() => _loadSurveys(showLoading: false);
   final TextEditingController _searchCtrl = TextEditingController();
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 

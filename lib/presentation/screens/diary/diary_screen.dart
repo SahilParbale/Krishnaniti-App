@@ -7,6 +7,7 @@ import '../../../data/models/staff_model.dart';
 import '../../../data/repositories/complaints_repository.dart';
 import '../../../data/repositories/diary_tasks_repository.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
 import '../../navigation/app_drawer.dart';
@@ -26,7 +27,13 @@ class DiaryScreen extends ConsumerStatefulWidget {
   ConsumerState<DiaryScreen> createState() => _DiaryScreenState();
 }
 
-class _DiaryScreenState extends ConsumerState<DiaryScreen> {
+class _DiaryScreenState extends ConsumerState<DiaryScreen>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['tasks', 'staff'];
+
+  @override
+  void onRealtimeSync() => _fetchTasks(showLoading: false);
   // Primary Tabs matching Complaints & Requests pattern:
   // 'timeline' (Today's Schedule), 'all' (All Tasks), 'completed' (Completed)
   String _activeTab = 'timeline';
@@ -72,12 +79,14 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
     try {
       final repo = ref.read(diaryTasksRepoProvider);
       final list = await repo.getTasks();
-      setState(() {
-        _allTasks = list;
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _allTasks = list;
+          _isLoading = false;
+        });
+      }
     } catch (_) {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 

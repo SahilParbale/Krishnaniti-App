@@ -201,11 +201,71 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
     }
   }
 
+  Widget _buildLetterBuffer({bool isLightbox = false, double? progress, String lang = 'en'}) {
+    if (isLightbox) {
+      return Container(
+        width: 190,
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 26),
+        decoration: BoxDecoration(
+          color: const Color(0xFF0F172A).withValues(alpha: 0.85),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.white12),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 34,
+              height: 34,
+              child: CircularProgressIndicator(
+                strokeWidth: 3,
+                value: progress,
+                color: Colors.white,
+                backgroundColor: Colors.white24,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              AppTranslations.pick(
+                lang,
+                en: 'Loading image...',
+                mr: 'इमेज लोड होत आहे...',
+                hi: 'छवि लोड हो रही है...',
+              ),
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      );
+    }
+    return Container(
+      height: 180,
+      color: const Color(0xFFF1F5F9),
+      child: Center(
+        child: SizedBox(
+          width: 24,
+          height: 24,
+          child: CircularProgressIndicator(
+            strokeWidth: 2.2,
+            value: progress,
+            color: const Color(0xFF0284C7),
+          ),
+        ),
+      ),
+    );
+  }
+
   // Fullscreen Lightbox for scanned images
   Future<void> _openLightbox(String rawUrl, String title) async {
-    final url = await SupabaseService.instance.getSignedStorageUrl(rawUrl, bucket: 'documents');
-    if (!mounted) return;
+    final cleanUrl = rawUrl.trim();
+    if (cleanUrl.isEmpty || !mounted) return;
     final lang = ref.read(appLanguageProvider);
+    final urlFuture = SupabaseService.instance.getSignedStorageUrl(cleanUrl, bucket: 'documents');
 
     showDialog(
       context: context,
@@ -221,14 +281,35 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
               maxScale: 4.0,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: Image.network(
-                  url,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, _, _) => Container(
-                    padding: const EdgeInsets.all(24),
-                    color: Colors.white,
-                    child: const Icon(Icons.broken_image_outlined, size: 48, color: Colors.grey),
-                  ),
+                child: FutureBuilder<String>(
+                  future: urlFuture,
+                  builder: (context, snap) {
+                    if (snap.connectionState == ConnectionState.waiting) {
+                      return _buildLetterBuffer(isLightbox: true, lang: lang);
+                    }
+                    final url = (snap.hasData && snap.data!.isNotEmpty) ? snap.data! : cleanUrl;
+                    return Image.network(
+                      url,
+                      fit: BoxFit.contain,
+                      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                        if (wasSynchronouslyLoaded || frame != null) return child;
+                        return _buildLetterBuffer(isLightbox: true, lang: lang);
+                      },
+                      loadingBuilder: (context, child, loadingProgress) {
+                        if (loadingProgress == null) return child;
+                        final progress = loadingProgress.expectedTotalBytes != null &&
+                                loadingProgress.expectedTotalBytes! > 0
+                            ? loadingProgress.cumulativeBytesLoaded / loadingProgress.expectedTotalBytes!
+                            : null;
+                        return _buildLetterBuffer(isLightbox: true, progress: progress, lang: lang);
+                      },
+                      errorBuilder: (_, _, _) => Container(
+                        padding: const EdgeInsets.all(24),
+                        color: Colors.white,
+                        child: const Icon(Icons.broken_image_outlined, size: 48, color: Colors.grey),
+                      ),
+                    );
+                  },
                 ),
               ),
             ),
@@ -1576,11 +1657,26 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
                       FutureBuilder<String>(
                         future: SupabaseService.instance.getSignedStorageUrl(_letter.letterUrl!, bucket: 'documents'),
                         builder: (context, snap) {
+                          if (snap.connectionState == ConnectionState.waiting) {
+                            return _buildLetterBuffer(lang: lang);
+                          }
                           final resolved = (snap.hasData && snap.data!.isNotEmpty) ? snap.data! : _letter.letterUrl!;
                           return Image.network(
                             resolved,
                             fit: BoxFit.cover,
                             width: double.infinity,
+                            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                              if (wasSynchronouslyLoaded || frame != null) return child;
+                              return _buildLetterBuffer(lang: lang);
+                            },
+                            loadingBuilder: (context, child, loadingProgress) {
+                              if (loadingProgress == null) return child;
+                              final progress = loadingProgress.expectedTotalBytes != null &&
+                                      loadingProgress.expectedTotalBytes! > 0
+                                  ? loadingProgress.cumulativeBytesLoaded / loadingProgress.expectedTotalBytes!
+                                  : null;
+                              return _buildLetterBuffer(progress: progress, lang: lang);
+                            },
                             errorBuilder: (_, _, _) => const Padding(
                               padding: EdgeInsets.all(32),
                               child: Icon(Icons.broken_image_outlined, size: 48, color: Colors.grey),

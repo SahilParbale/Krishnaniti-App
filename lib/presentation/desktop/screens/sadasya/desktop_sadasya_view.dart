@@ -1,6 +1,7 @@
 import 'dart:async';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
 import '../../common/desktop_modal_dialog.dart';
@@ -23,7 +24,13 @@ class DesktopSadasyaView extends ConsumerStatefulWidget {
   ConsumerState<DesktopSadasyaView> createState() => _DesktopSadasyaViewState();
 }
 
-class _DesktopSadasyaViewState extends ConsumerState<DesktopSadasyaView> {
+class _DesktopSadasyaViewState extends ConsumerState<DesktopSadasyaView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['sadasya'];
+
+  @override
+  void onRealtimeSync() => _fetchSadasyas(showLoading: false);
   bool _loading = true;
   List<SadasyaModel> _sadasyas = [];
   String _searchTerm = '';
@@ -43,8 +50,8 @@ class _DesktopSadasyaViewState extends ConsumerState<DesktopSadasyaView> {
     _fetchSadasyas();
   }
 
-  Future<void> _fetchSadasyas() async {
-    setState(() => _loading = true);
+  Future<void> _fetchSadasyas({bool showLoading = true}) async {
+    if (showLoading) setState(() => _loading = true);
     try {
       final repo = ref.read(sadasyaRepoProvider);
       final list = await repo.getSadasyas();

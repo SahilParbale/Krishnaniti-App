@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/services/ward_setup_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../data/models/improvement_model.dart';
@@ -23,7 +24,13 @@ class DesktopImprovementsView extends ConsumerStatefulWidget {
   ConsumerState<DesktopImprovementsView> createState() => _DesktopImprovementsViewState();
 }
 
-class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsView> {
+class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['improvements'];
+
+  @override
+  void onRealtimeSync() => _fetchData(showLoading: false);
   bool _loading = true;
   List<ImprovementModel> _improvements = [];
   String _searchTerm = '';

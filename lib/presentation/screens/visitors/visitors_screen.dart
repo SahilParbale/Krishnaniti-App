@@ -18,6 +18,7 @@ import 'visitor_report_generator.dart';
 import 'visitor_thanksgiving_letter.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../core/services/ward_setup_service.dart';
 import '../../providers/language_provider.dart';
@@ -30,7 +31,13 @@ class VisitorsScreen extends ConsumerStatefulWidget {
   ConsumerState<VisitorsScreen> createState() => _VisitorsScreenState();
 }
 
-class _VisitorsScreenState extends ConsumerState<VisitorsScreen> {
+class _VisitorsScreenState extends ConsumerState<VisitorsScreen>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['visitors'];
+
+  @override
+  void onRealtimeSync() => _fetchVisitors(showLoading: false);
   // Primary Tabs matching Complaints & Requests pattern:
   // 'today', 'all', 'complaints_help'
   String _activeTab = 'today';

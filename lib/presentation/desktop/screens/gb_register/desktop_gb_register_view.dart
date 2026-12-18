@@ -5,6 +5,7 @@ import '../../common/desktop_responsive.dart';
 import '../../../../core/services/ward_setup_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
 import '../../../providers/tenant_provider.dart';
@@ -24,7 +25,13 @@ class DesktopGbRegisterView extends ConsumerStatefulWidget {
   ConsumerState<DesktopGbRegisterView> createState() => _DesktopGbRegisterViewState();
 }
 
-class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
+class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['gb_diary'];
+
+  @override
+  void onRealtimeSync() => _fetchEntries(showLoading: false);
   bool _loading = true;
   List<DiaryEntryModel> _entries = [];
   String _searchTerm = '';
@@ -43,8 +50,8 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView> {
     _fetchEntries();
   }
 
-  Future<void> _fetchEntries() async {
-    setState(() => _loading = true);
+  Future<void> _fetchEntries({bool showLoading = true}) async {
+    if (showLoading) setState(() => _loading = true);
     try {
       final repo = ref.read(diaryRepositoryProvider);
       final data = await repo.getEntries();

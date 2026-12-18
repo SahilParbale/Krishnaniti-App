@@ -1,5 +1,6 @@
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../core/services/ward_setup_service.dart';
 import '../../../providers/language_provider.dart';
@@ -16,6 +17,7 @@ import '../../../screens/gallery/gallery_report_generator.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_image_picker.dart';
 import '../../../widgets/app_load_more_footer.dart';
+import '../../../widgets/newspaper_clipping_image.dart';
 
 class DesktopGalleryView extends ConsumerStatefulWidget {
   const DesktopGalleryView({super.key});
@@ -24,7 +26,13 @@ class DesktopGalleryView extends ConsumerStatefulWidget {
   ConsumerState<DesktopGalleryView> createState() => _DesktopGalleryViewState();
 }
 
-class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView> {
+class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['gallery'];
+
+  @override
+  void onRealtimeSync() => _fetchGallery(showLoading: false);
   bool _loading = true;
   List<GalleryItemModel> _items = [];
   String _searchTerm = '';
@@ -41,8 +49,8 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView> {
     _fetchGallery();
   }
 
-  Future<void> _fetchGallery() async {
-    setState(() => _loading = true);
+  Future<void> _fetchGallery({bool showLoading = true}) async {
+    if (showLoading) setState(() => _loading = true);
     try {
       final repo = ref.read(galleryRepoProvider);
       final list = await repo.getGalleryItems(category: _selectedCategory);
@@ -90,9 +98,14 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView> {
             : item.description);
     final titleController = TextEditingController(text: initialTitle);
     final descController = TextEditingController(text: initialDesc);
-    final imageController = TextEditingController(text: item?.imageUrl ?? '');
-    String? existingImageUrl =
-        (item != null && item.imageUrl.trim().isNotEmpty) ? item.imageUrl.trim() : null;
+    final rawImg = (item?.imageUrl ?? '').trim();
+    final isInternalStorageUrl =
+        rawImg.contains('/storage/v1/object/') ||
+        (!rawImg.startsWith('http://') && !rawImg.startsWith('https://'));
+    final imageController = TextEditingController(
+      text: isInternalStorageUrl ? '' : rawImg,
+    );
+    String? existingImageUrl = rawImg.isNotEmpty ? rawImg : null;
     XFile? pickedImage;
     String selectedCat = item?.displayCategoryId ?? GalleryCategory.event.id;
     String dateStr = item != null
@@ -533,10 +546,10 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView> {
                   ),
                   const SizedBox(height: 12),
                   Expanded(
-                    child: Image.network(
-                      item.imageUrl,
+                    child: NewspaperClippingImage(
+                      imageUrl: item.imageUrl,
                       fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image_outlined, size: 64)),
+                      placeholder: const Center(child: Icon(Icons.broken_image_outlined, size: 64)),
                     ),
                   ),
                 ],
@@ -920,12 +933,12 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView> {
                       child: Stack(
                         alignment: Alignment.bottomRight,
                         children: [
-                          Image.network(
-                            item.imageUrl,
+                          NewspaperClippingImage(
+                            imageUrl: item.imageUrl,
                             height: 170,
                             width: double.infinity,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Container(
+                            placeholder: Container(
                               height: 170,
                               color: const Color(0xFFF1F5F9),
                               alignment: Alignment.center,

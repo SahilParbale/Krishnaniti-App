@@ -12,10 +12,15 @@ class SchemesRepository {
   final SupabaseClient _client = SupabaseService.instance.client;
 
   String? get _tenantId => SupabaseService.instance.activeTenantId;
-  String get _resolvedTenantId =>
-      (_tenantId != null && _tenantId!.trim().isNotEmpty)
-          ? _tenantId!.trim()
-          : AppConfig.defaultTenantId;
+  String get _resolvedTenantId {
+    final direct = _tenantId?.trim() ?? '';
+    if (direct.isNotEmpty) return direct;
+    try {
+      final metaTenant = _client.auth.currentUser?.userMetadata?['tenant_id']?.toString().trim();
+      if (metaTenant != null && metaTenant.isNotEmpty) return metaTenant;
+    } catch (_) {}
+    return AppConfig.defaultTenantId;
+  }
 
   @visibleForTesting
   static Map<String, dynamic> buildApplicationInsertPayload(
@@ -30,61 +35,55 @@ class SchemesRepository {
   // -------------------------------------------------------------
 
   Future<List<SchemeModel>> getSchemes() async {
+    final cacheKey = 'schemes_$_resolvedTenantId';
     try {
       var query = _client.from('schemes').select('*');
       if (_tenantId != null && _tenantId!.isNotEmpty) {
         query = query.eq('tenant_id', _tenantId!);
       }
-      final cacheKey = 'schemes_${_tenantId ?? 'default'}';
-      final response = await DeltaSyncCache.sync(cacheKey, (lastSyncedAt) async {
-        var q = query;
-        if (lastSyncedAt != null) {
-          q = q.gt('updated_at', lastSyncedAt);
-        }
-        final res = await q.order('created_at', ascending: false);
-        return (res as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      });
-      final list = (response as List<dynamic>)
-          .map((item) => SchemeModel.fromJson(item as Map<String, dynamic>))
+      final res = await query.order('created_at', ascending: false);
+      final rows = (res as List<dynamic>)
+          .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
-      return list;
+      await DeltaSyncCache.clear(cacheKey);
+      await DeltaSyncCache.mergeAndSave(
+        cacheKey,
+        const [],
+        rows,
+        updatedField: 'created_at',
+      );
+      return rows.map(SchemeModel.fromJson).toList();
     } catch (_) {
-      return [];
+      final cached = await DeltaSyncCache.load(cacheKey);
+      return cached.rows.map(SchemeModel.fromJson).toList();
     }
   }
 
   Future<SchemeModel> createScheme(SchemeModel scheme) async {
     final payload = scheme.toJson();
-    if (_tenantId != null && _tenantId!.isNotEmpty) {
-      payload['tenant_id'] = _tenantId;
-    }
-    try {
-      final response = await _client.from('schemes').insert(payload).select().single();
-      return SchemeModel.fromJson(response);
-    } catch (_) {
-      return scheme;
-    }
+    payload['tenant_id'] = _resolvedTenantId;
+    final response = await _client.from('schemes').insert(payload).select().single();
+    await DeltaSyncCache.clear('schemes_$_resolvedTenantId');
+    return SchemeModel.fromJson(response);
   }
 
   Future<void> updateScheme(SchemeModel scheme) async {
-    try {
-      final payload = scheme.toJson();
-      var query = _client.from('schemes').update(payload).eq('id', scheme.id);
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        query = query.eq('tenant_id', _tenantId!);
-      }
-      await query;
-    } catch (_) {}
+    final payload = scheme.toJson();
+    var query = _client.from('schemes').update(payload).eq('id', scheme.id);
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
+      query = query.eq('tenant_id', _tenantId!);
+    }
+    await query;
+    await DeltaSyncCache.clear('schemes_$_resolvedTenantId');
   }
 
   Future<void> deleteScheme(int id) async {
-    try {
-      var query = _client.from('schemes').delete().eq('id', id);
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        query = query.eq('tenant_id', _tenantId!);
-      }
-      await query;
-    } catch (_) {}
+    var query = _client.from('schemes').delete().eq('id', id);
+    if (_tenantId != null && _tenantId!.isNotEmpty) {
+      query = query.eq('tenant_id', _tenantId!);
+    }
+    await query;
+    await DeltaSyncCache.clear('schemes_$_resolvedTenantId');
   }
 
   // -------------------------------------------------------------

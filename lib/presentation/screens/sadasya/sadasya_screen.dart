@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/sadasya_model.dart';
 import '../../../data/models/voter_model.dart';
@@ -25,7 +26,13 @@ class SadasyaScreen extends ConsumerStatefulWidget {
   ConsumerState<SadasyaScreen> createState() => _SadasyaScreenState();
 }
 
-class _SadasyaScreenState extends ConsumerState<SadasyaScreen> {
+class _SadasyaScreenState extends ConsumerState<SadasyaScreen>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['sadasya'];
+
+  @override
+  void onRealtimeSync() => _loadMembers(showLoading: false);
   final TextEditingController _searchCtrl = TextEditingController();
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
@@ -153,7 +160,6 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen> {
   Widget build(BuildContext context) {
     final lang = ref.watch(appLanguageProvider);
     final isDesktop = MediaQuery.of(context).size.width >= 900;
-    final totalCount = _allMembers.length;
 
     return Scaffold(
       key: _scaffoldKey,
@@ -170,13 +176,6 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header Summary Banner
-              _buildHeaderBanner(totalCount, lang),
-
-              const SizedBox(height: 14),
-
-              const SizedBox(height: 16),
-
               // Controls: Search, Area Pills & View Switcher
               _buildSearchAndFilters(lang),
 
@@ -294,104 +293,6 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen> {
     );
   }
 
-  Widget _buildHeaderBanner(int totalCount, String lang) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isNarrow = constraints.maxWidth < 550;
-
-        final titleSection = Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(9),
-              decoration: BoxDecoration(
-                color: const Color(0xFFE0F2FE),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(Icons.groups_rounded, color: Color(0xFF0284C7), size: 24),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    AppTranslations.pick(
-                      lang,
-                      en: 'Ward 12 Party Organization & Cadre',
-                      mr: 'प्रभाग १२ पक्ष संघटना व कार्यकर्ते',
-                      hi: 'वार्ड १२ पार्टी संगठन और कार्यकर्ता',
-                    ),
-                    style: const TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF0F172A),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    AppTranslations.pick(
-                      lang,
-                      en: 'Booth in-charges, ward coordinators & registered members',
-                      mr: 'बूथ प्रमुख, प्रभाग समन्वयक आणि नोंदणीकृत सदस्य',
-                      hi: 'बूथ प्रभारी, वार्ड समन्वयक और पंजीकृत सदस्य',
-                    ),
-                    style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        );
-
-        final actionsSection = Row(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            AppPdfButton.icon(
-              tooltip: AppTranslations.getDownloadReport(lang),
-              onPressed: () => _exportPdfReport(lang),
-            ),
-          ],
-        );
-
-        return Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.03),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          padding: const EdgeInsets.all(14),
-          child: isNarrow
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    titleSection,
-                    const SizedBox(height: 10),
-                    const Divider(height: 1, color: Color(0xFFF1F5F9)),
-                    const SizedBox(height: 8),
-                    actionsSection,
-                  ],
-                )
-              : Row(
-                  children: [
-                    Expanded(child: titleSection),
-                    const SizedBox(width: 12),
-                    actionsSection,
-                  ],
-                ),
-        );
-      },
-    );
-  }
-
   Widget _buildSearchAndFilters(String lang) {
     final totalMembers = AppTranslations.formatDigits(_allMembers.length, lang);
     final voterMembers = AppTranslations.formatDigits(_allMembers.where((m) => m.isVoter).length, lang);
@@ -476,6 +377,11 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen> {
                   ),
                 ],
               ),
+            ),
+            const SizedBox(width: 8),
+            AppPdfButton.icon(
+              tooltip: AppTranslations.getDownloadReport(lang),
+              onPressed: () => _exportPdfReport(lang),
             ),
           ],
         ),

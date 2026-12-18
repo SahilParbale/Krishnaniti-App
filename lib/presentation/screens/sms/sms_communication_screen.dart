@@ -500,12 +500,6 @@ class _SmsCommunicationScreenState extends ConsumerState<SmsCommunicationScreen>
             ),
           ],
         ),
-        actions: const [
-          Padding(
-            padding: EdgeInsets.only(right: 12),
-            child: AppLanguageSegmentedSelector(isCompact: true),
-          ),
-        ],
       ),
       body: Column(
         children: [

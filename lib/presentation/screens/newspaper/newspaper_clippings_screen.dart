@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../data/models/newspaper_clipping_model.dart';
 import '../../../data/repositories/newspaper_clippings_repository.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
 import '../../navigation/app_drawer.dart';
@@ -15,6 +15,7 @@ import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_date_picker.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
+import '../../widgets/newspaper_clipping_image.dart';
 import 'newspaper_clipping_detail_screen.dart';
 import 'newspaper_report_generator.dart';
 
@@ -27,7 +28,13 @@ class NewspaperClippingsScreen extends ConsumerStatefulWidget {
 }
 
 class _NewspaperClippingsScreenState
-    extends ConsumerState<NewspaperClippingsScreen> {
+    extends ConsumerState<NewspaperClippingsScreen>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['gallery'];
+
+  @override
+  void onRealtimeSync() => _loadData(showLoading: false);
   final TextEditingController _searchCtrl = TextEditingController();
 
   String _activeSentiment = 'all'; // 'all' | 'positive' | 'negative'
@@ -1357,29 +1364,13 @@ class _NewspaperClippingsScreenState
           ),
         );
 
-    if (item.imageUrl.startsWith('http://') ||
-        item.imageUrl.startsWith('https://')) {
-      return Image.network(
-        item.imageUrl,
-        width: double.infinity,
-        height: 170,
-        fit: BoxFit.cover,
-        errorBuilder: (ctx, err, stack) => placeholder(),
-      );
-    }
-    try {
-      final file = File(item.imageUrl);
-      if (file.existsSync()) {
-        return Image.file(
-          file,
-          width: double.infinity,
-          height: 170,
-          fit: BoxFit.cover,
-          errorBuilder: (ctx, err, stack) => placeholder(),
-        );
-      }
-    } catch (_) {}
-    return placeholder();
+    return NewspaperClippingImage(
+      imageUrl: item.imageUrl,
+      width: double.infinity,
+      height: 170,
+      fit: BoxFit.cover,
+      placeholder: placeholder(),
+    );
   }
 
   // 5) Report Table View

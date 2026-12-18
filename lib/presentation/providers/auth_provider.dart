@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/services/realtime_sync_service.dart';
 import '../../core/services/supabase_service.dart';
 import '../../data/models/user_model.dart';
 import '../../data/repositories/auth_repository.dart';
@@ -35,13 +36,9 @@ class AuthNotifier extends Notifier<AsyncValue<UserModel?>> {
   }
 
   void _listenToStaffChanges(String userId) {
-    // Platform.environment is unsupported and throws on web; demo users have no remote staff channel
-    if (kIsWeb) return;
     try {
       if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) return;
-    } catch (_) {
-      return;
-    }
+    } catch (_) {}
 
     _cleanupStaffChannel();
     try {
@@ -108,6 +105,7 @@ class AuthNotifier extends Notifier<AsyncValue<UserModel?>> {
 
   Future<void> signOut() async {
     _cleanupStaffChannel();
+    RealtimeSyncService.instance.stop();
     final repo = ref.read(authRepositoryProvider);
     await repo.signOut();
     state = const AsyncValue.data(null);

@@ -6,6 +6,7 @@ import '../../common/desktop_responsive.dart';
 import '../../../../core/services/ward_setup_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../data/models/social_organization_model.dart';
 import '../../../../data/repositories/social_organization_repository.dart';
@@ -24,7 +25,13 @@ class DesktopNgoMandalsView extends ConsumerStatefulWidget {
   ConsumerState<DesktopNgoMandalsView> createState() => _DesktopNgoMandalsViewState();
 }
 
-class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView> {
+class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['social_organizations'];
+
+  @override
+  void onRealtimeSync() => _fetchOrganizations(showLoading: false);
   bool _loading = true;
   List<SocialOrganizationModel> _orgs = [];
   String _selectedType = 'all';
@@ -50,8 +57,8 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView> {
     super.dispose();
   }
 
-  Future<void> _fetchOrganizations() async {
-    setState(() => _loading = true);
+  Future<void> _fetchOrganizations({bool showLoading = true}) async {
+    if (showLoading) setState(() => _loading = true);
     try {
       final repo = ref.read(socialOrgRepoProvider);
       final list = await repo.getOrganizations();

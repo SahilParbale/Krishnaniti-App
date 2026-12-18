@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/realtime_sync_service.dart';
 import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
 import '../../../../core/services/ward_setup_service.dart';
@@ -41,6 +43,7 @@ class _DesktopComplaintsViewState extends ConsumerState<DesktopComplaintsView> {
 
   bool _loading = true;
   List<ComplaintModel> _complaints = [];
+  StreamSubscription<String>? _realtimeSub;
 
   List<ComplaintModel> get _visibleComplaints =>
       _filteredComplaints.take(_displayedLimit).toList();
@@ -49,6 +52,18 @@ class _DesktopComplaintsViewState extends ConsumerState<DesktopComplaintsView> {
   void initState() {
     super.initState();
     _loadComplaints();
+    _realtimeSub = RealtimeSyncService.instance.listen(
+      const ['complaints', 'personal_requests', 'area_problems'],
+      () {
+        if (mounted) _loadComplaints(showLoading: false);
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _realtimeSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadComplaints({bool showLoading = true}) async {

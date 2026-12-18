@@ -688,6 +688,123 @@ class ComplaintsRepository {
     await updateQuery;
   }
 
+  static String canonicalMediaKey(String url) {
+    final noQuery = url.trim().split('#').first.split('?').first.trim();
+    if (noQuery.isEmpty) return '';
+    for (final marker in const ['/object/sign/documents/', '/object/public/documents/']) {
+      final idx = noQuery.indexOf(marker);
+      if (idx != -1) {
+        return noQuery.substring(idx + marker.length);
+      }
+    }
+    return noQuery;
+  }
+
+  Future<ComplaintModel?> removeAttachmentFromComplaint({
+    required String complaintId,
+    required String targetUrl,
+  }) async {
+    final table = _getTableForId(complaintId);
+    final actualId = _getActualId(complaintId);
+    final targetKey = canonicalMediaKey(targetUrl);
+    if (targetKey.isEmpty) return null;
+
+    var fetchQuery = _client.from(table).select('*').eq('id', actualId);
+    if (_tenantId != null) fetchQuery = fetchQuery.eq('tenant_id', _tenantId!);
+    final row = await fetchQuery.maybeSingle();
+    if (row == null) return null;
+
+    final updateData = <String, dynamic>{};
+    List<Map<String, dynamic>> remainingAttachments = [];
+
+    if (row.containsKey('attachments')) {
+      final rawAttachments = row['attachments'];
+      List<dynamic> parsedList = const [];
+      if (rawAttachments is List) {
+        parsedList = rawAttachments;
+      } else if (rawAttachments is String && rawAttachments.trim().isNotEmpty) {
+        try {
+          final decoded = jsonDecode(rawAttachments);
+          if (decoded is List) parsedList = decoded;
+        } catch (_) {}
+      }
+
+      for (final entry in parsedList) {
+        if (entry is Map) {
+          final map = Map<String, dynamic>.from(entry);
+          final entryUrl = (map['url'] ?? '').toString();
+          if (canonicalMediaKey(entryUrl) == targetKey) continue;
+          remainingAttachments.add(map);
+        } else if (entry is String) {
+          if (canonicalMediaKey(entry) == targetKey) continue;
+          remainingAttachments.add({'url': entry, 'type': 'image/jpeg', 'name': 'Attachment'});
+        }
+      }
+      updateData['attachments'] = remainingAttachments;
+    }
+
+    List<String> remainingPhotos = [];
+    if (row.containsKey('photos')) {
+      final rawPhotos = row['photos'];
+      if (rawPhotos is List) {
+        remainingPhotos = rawPhotos
+            .map((p) => p.toString())
+            .where((p) => canonicalMediaKey(p) != targetKey)
+            .toList();
+      }
+      updateData['photos'] = remainingPhotos;
+    }
+
+    if (row.containsKey('image_url')) {
+      final currentImage = (row['image_url'] ?? '').toString().trim();
+      if (canonicalMediaKey(currentImage) == targetKey) {
+        String? replacement;
+        for (final att in remainingAttachments) {
+          final url = (att['url'] ?? '').toString().trim();
+          final type = (att['type'] ?? '').toString().toLowerCase();
+          if (url.isNotEmpty && (type.startsWith('image/') || type == 'image')) {
+            replacement = url;
+            break;
+          }
+        }
+        replacement ??= remainingPhotos.firstOrNull;
+        updateData['image_url'] = replacement;
+      }
+    }
+
+    if (row.containsKey('video_url')) {
+      final currentVideo = (row['video_url'] ?? '').toString().trim();
+      if (canonicalMediaKey(currentVideo) == targetKey) {
+        updateData['video_url'] = null;
+      }
+    }
+
+    if (updateData.isNotEmpty) {
+      if (table != 'complaints') {
+        updateData['updated_at'] = DateTime.now().toUtc().toIso8601String();
+      }
+      var updateQuery = _client.from(table).update(updateData).eq('id', actualId);
+      if (_tenantId != null) updateQuery = updateQuery.eq('tenant_id', _tenantId!);
+      await updateQuery;
+    }
+
+    // Best-effort cleanup in Supabase Storage when not still referenced in progress logs.
+    final isRelativeStoragePath = !targetKey.startsWith('http://') &&
+        !targetKey.startsWith('https://') &&
+        !targetKey.startsWith('data:') &&
+        !targetKey.startsWith('blob:');
+    if (isRelativeStoragePath) {
+      final metaStr = jsonEncode(row['description_meta'] ?? const {});
+      if (!metaStr.contains(targetKey)) {
+        try {
+          await _client.storage.from('documents').remove([targetKey]);
+        } catch (_) {}
+      }
+    }
+
+    return getComplaintById(complaintId);
+  }
+
   Future<void> deleteComplaint(String complaintId) async {
     final table = _getTableForId(complaintId);
     final actualId = _getActualId(complaintId);

@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../data/models/ai_content_model.dart';
+import '../../../../data/repositories/ai_content_repository.dart';
 import '../../../providers/language_provider.dart';
 import '../../../screens/content_studio/ai_content_report_generator.dart';
 import '../../../widgets/app_dropdown.dart';
@@ -17,45 +18,49 @@ class DesktopAiContentView extends ConsumerStatefulWidget {
   ConsumerState<DesktopAiContentView> createState() => _DesktopAiContentViewState();
 }
 
-class _DesktopAiContentViewState extends ConsumerState<DesktopAiContentView> {
+class _DesktopAiContentViewState extends ConsumerState<DesktopAiContentView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['ai_history'];
+
+  @override
+  void onRealtimeSync() => _loadHistory(showLoading: false);
+
   final _topicController = TextEditingController();
   final _historySearchController = TextEditingController();
 
-  String _contentType = 'Speech';
-  String _tone = 'Enthusiastic';
-  String _language = 'Marathi';
+  AiContentType _contentType = AiContentType.speech;
+  AiToneType _tone = AiToneType.enthusiastic;
+  AiLanguageType _language = AiLanguageType.marathi;
 
   String _generatedContent = '';
   bool _isGenerating = false;
+  bool _historyLoading = true;
   bool _copied = false;
   int _historyLimit = 10;
 
-  final List<Map<String, dynamic>> _history = [
-    {
-      'title': 'Ward Community Center Inauguration',
-      'type': 'Speech',
-      'tone': 'Enthusiastic',
-      'language': 'Marathi',
-      'content': 'Dear citizens, today is an eventful day for Ward 12. Committed to social and civic progress, we are inaugurating the new Community Center featuring a modern library, senior citizen hub, and self-help group facilities. Thank you all for your continuous trust and cooperation!',
-      'date': '2026-01-20',
-    },
-    {
-      'title': 'Ward Road Concretization Launch',
-      'type': 'Social Media Caption',
-      'tone': 'Professional',
-      'language': 'Marathi',
-      'content': '#InfrastructureDevelopment | Commenced cement concretization work on the primary arterial road in Ward 12 today. High quality roads and uninterrupted civic mobility remain our top priority! #Ward12 #CivicDevelopment',
-      'date': '2026-01-18',
-    },
-    {
-      'title': 'Water Supply Maintenance Notice',
-      'type': 'Letter/Notice',
-      'tone': 'Formal',
-      'language': 'Marathi',
-      'content': 'Notice to Ward 12 residents: Due to primary pipeline maintenance, water supply will remain suspended on Thursday. Low pressure supply will resume Friday morning. Please store required water in advance. For emergency tanker assistance, contact the ward office.',
-      'date': '2026-01-15',
-    },
-  ];
+  List<AiContentHistoryItem> _history = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadHistory();
+  }
+
+  Future<void> _loadHistory({bool showLoading = true}) async {
+    if (showLoading && mounted) setState(() => _historyLoading = true);
+    try {
+      final items = await ref.read(aiContentRepoProvider).getHistory();
+      if (!mounted) return;
+      setState(() {
+        _history = items;
+        _historyLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _historyLoading = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -64,150 +69,86 @@ class _DesktopAiContentViewState extends ConsumerState<DesktopAiContentView> {
     super.dispose();
   }
 
-  AiContentType _mapContentType(String raw) {
-    switch (raw) {
-      case 'Social Media Caption':
-        return AiContentType.socialMediaCaption;
-      case 'Press Release':
-        return AiContentType.pressRelease;
-      case 'Letter/Notice':
-        return AiContentType.letterNotice;
-      case 'Speech':
-      default:
-        return AiContentType.speech;
-    }
+  String _formatHistoryDate(DateTime dt, String lang) {
+    return AppTranslations.formatDate(dt, lang, pattern: 'dd MMM yyyy');
   }
 
-  AiToneType _mapTone(String raw) {
-    switch (raw) {
-      case 'Enthusiastic':
-        return AiToneType.enthusiastic;
-      case 'Formal':
-        return AiToneType.formal;
-      case 'Empathetic':
-        return AiToneType.emotional;
-      case 'Professional':
-      default:
-        return AiToneType.professional;
-    }
-  }
-
-  AiLanguageType _mapLanguage(String raw) {
-    switch (raw) {
-      case 'English':
-        return AiLanguageType.english;
-      case 'Hindi':
-        return AiLanguageType.hindi;
-      case 'Marathi':
-      default:
-        return AiLanguageType.marathi;
-    }
-  }
-
-  String _localizedType(String raw, String lang) {
-    return _mapContentType(raw).title(lang);
-  }
-
-  String _formatHistoryDate(String raw, String lang) {
-    final dt = DateTime.tryParse(raw);
-    if (dt != null) {
-      return AppTranslations.formatDate(dt, lang, pattern: 'dd MMM yyyy');
-    }
-    return AppTranslations.formatDigits(raw, lang);
-  }
-
-  void _generateContent() async {
-    if (_topicController.text.trim().isEmpty) return;
-    setState(() => _isGenerating = true);
-
-    await Future.delayed(const Duration(milliseconds: 700));
-
+  Future<void> _generateContent() async {
     final topic = _topicController.text.trim();
-    final outLangCode = _language == 'Marathi' ? 'mr' : (_language == 'Hindi' ? 'hi' : 'en');
-    String result;
+    if (topic.isEmpty) return;
+    final lang = ref.read(desktopLanguageProvider);
 
-    if (_contentType == 'Speech') {
-      result = AppTranslations.pick(
-        outLangCode,
-        en: 'Dear Citizens and Respected Friends,\n\n'
-            'It gives me immense pleasure to address all of you today on "$topic". This milestone represents our shared vision for the overall development of our ward.\n\n'
-            'Our office is committed to ensuring high-quality amenities and infrastructure for every resident. Your continuous support is our greatest strength.\n\n'
-            'Thank you all!',
-        mr: 'प्रिय नागरिक बंधू आणि भगिनींनो,\n\n'
-            'आज "$topic" या विषयावर आपल्या सर्वांशी संवाद साधताना मला अत्यंत आनंद होत आहे. हा टप्पा आपल्या प्रभागाच्या सर्वांगीण विकासाच्या सामायिक ध्येयाचे प्रतीक आहे.\n\n'
-            'प्रत्येक नागरिकाला दर्जेदार सुविधा आणि पायाभूत व्यवस्था उपलब्ध करून देण्यासाठी आमचे कार्यालय कटिबद्ध आहे. तुमचा विश्वास आणि सहकार्य हीच आमची खरी ताकद आहे.\n\n'
-            'धन्यवाद!',
-        hi: 'प्रिय नागरिक भाइयों और बहनों,\n\n'
-            'आज "$topic" विषय पर आप सभी को संबोधित करते हुए मुझे अत्यंत प्रसन्नता हो रही है। यह उपलब्धि हमारे वार्ड के समग्र विकास के साझा संकल्प का प्रतीक है।\n\n'
-            'हमारा कार्यालय प्रत्येक निवासी को उच्च गुणवत्ता की सुविधाएं और बुनियादी ढांचा प्रदान करने के लिए प्रतिबद्ध है। आपका निरंतर सहयोग हमारी सबसे बड़ी ताकत है।\n\n'
-            'धन्यवाद!',
+    setState(() => _isGenerating = true);
+    try {
+      final repo = ref.read(aiContentRepoProvider);
+      final created = await repo.generateContent(
+        topic: topic,
+        type: _contentType,
+        tone: _tone,
+        language: _language,
       );
-    } else if (_contentType == 'Social Media Caption') {
-      result = AppTranslations.pick(
-        outLangCode,
-        en: '#DevelopmentUpdate | $topic\n\n'
-            'Another positive step towards the welfare and progress of Ward 12. Our dedicated efforts for civic excellence continue unabated.\n\n'
-            '#Ward12 #CivicExcellence #Development',
-        mr: '#विकासपर्व | $topic\n\n'
-            'प्रभाग १२ मधील नागरिकांच्या कल्याणासाठी आणि प्रगतीसाठी आणखी एक सकारात्मक पाऊल. दर्जेदार नागरी सुविधांसाठी आमचे प्रयत्न अखंड सुरू आहेत.\n\n'
-            '#प्रभाग१२ #नागरीविकास #लोकसेवा',
-        hi: '#विकासअपडेट | $topic\n\n'
-            'वार्ड १२ के नागरिकों के कल्याण और प्रगति की दिशा में एक और सकारात्मक कदम. उत्कृष्ट नागरिक सुविधाओं के लिए हमारे प्रयास निरंतर जारी हैं।\n\n'
-            '#वार्ड१२ #नागरिकविकास #जनसेवा',
+      final updatedHistory = await repo.getHistory();
+      if (!mounted) return;
+      setState(() {
+        _generatedContent = created.generatedContent;
+        _history = updatedHistory.isNotEmpty
+            ? updatedHistory
+            : [created, ..._history];
+        _isGenerating = false;
+        _copied = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppTranslations.pick(
+              lang,
+              en: 'Content generated & saved!',
+              mr: 'मजकूर तयार करून जतन केला!',
+              hi: 'कंटेंट तैयार कर सहेजा गया!',
+            ),
+          ),
+          backgroundColor: const Color(0xFF16A34A),
+        ),
       );
-    } else if (_contentType == 'Press Release') {
-      result = AppTranslations.pick(
-        outLangCode,
-        en: 'PRESS NOTE\n\n'
-            'Subject: $topic\n'
-            'Venue: Ward Office, Ward 12\n\n'
-            'Details were shared by the Ward Office regarding "$topic" today. This project directly addresses community requirements and contractors have been directed to ensure timely execution.\n\n'
-            'For further information, please contact the Public Relations desk.',
-        mr: 'प्रसिद्धीपत्रक\n\n'
-            'विषय: $topic\n'
-            'ठिकाण: प्रभाग कार्यालय, प्रभाग १२\n\n'
-            'आज प्रभाग कार्यालयामार्फत "$topic" बाबत सविस्तर माहिती देण्यात आली. हा उपक्रम नागरिकांच्या गरजा पूर्ण करणारा असून काम वेळेत पूर्ण करण्याचे निर्देश देण्यात आले आहेत.\n\n'
-            'अधिक माहितीसाठी कृपया जनसंपर्क कक्षाशी संपर्क साधावा.',
-        hi: 'प्रेस विज्ञप्ति\n\n'
-            'विषय: $topic\n'
-            'स्थान: वार्ड कार्यालय, वार्ड १२\n\n'
-            'आज वार्ड कार्यालय द्वारा "$topic" के संबंध में विस्तृत जानकारी साझा की गई। यह पहल नागरिकों की आवश्यकताओं को पूरा करती है और समयबद्ध निष्पादन के निर्देश दिए गए हैं।\n\n'
-            'अधिक जानकारी के लिए कृपया जनसंपर्क कक्ष से संपर्क करें।',
-      );
-    } else {
-      result = AppTranslations.pick(
-        outLangCode,
-        en: 'OFFICIAL NOTICE / PUBLIC CIRCULAR\n\n'
-            'To: All Respected Citizens of Ward 12\n\n'
-            'Subject: Regarding $topic\n\n'
-            'Please be informed that relevant administrative work under $topic has been initiated. Your cooperation is appreciated.\n\n'
-            'Office of the Nagar Sevak • Ward 12',
-        mr: 'जाहीर सूचना / अधिकृत परिपत्रक\n\n'
-            'प्रति: प्रभाग १२ मधील सर्व आदरणीय नागरिक\n\n'
-            'विषय: $topic बाबत\n\n'
-            'सर्व नागरिकांना कळविण्यात येते की $topic अंतर्गत संबंधित प्रशासकीय कामकाज सुरू करण्यात आले आहे. आपल्या सहकार्याची अपेक्षा आहे.\n\n'
-            'नगरसेवक कार्यालय • प्रभाग १२',
-        hi: 'सार्वजनिक सूचना / आधिकारिक परिपत्र\n\n'
-            'प्रति: वार्ड १२ के सभी सम्मानित नागरिक\n\n'
-            'विषय: $topic के संबंध में\n\n'
-            'सभी नागरिकों को सूचित किया जाता है कि $topic के अंतर्गत संबंधित प्रशासनिक कार्य प्रारंभ कर दिया गया है। आपका सहयोग प्रार्थनीय है।\n\n'
-            'नगरसेवक कार्यालय • वार्ड १२',
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isGenerating = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppTranslations.pick(
+              lang,
+              en: 'Failed to generate content: $e',
+              mr: 'मजकूर तयार करण्यात अयशस्वी: $e',
+              hi: 'कंटेंट बनाने में विफल: $e',
+            ),
+          ),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
       );
     }
+  }
 
-    setState(() {
-      _generatedContent = result;
-      _isGenerating = false;
-      _copied = false;
-      _history.insert(0, {
-        'title': topic,
-        'type': _contentType,
-        'tone': _tone,
-        'language': _language,
-        'content': result,
-        'date': DateFormat('yyyy-MM-dd').format(DateTime.now()),
-      });
-    });
+  Future<void> _deleteHistoryItem(AiContentHistoryItem item, String lang) async {
+    try {
+      await ref.read(aiContentRepoProvider).deleteHistoryItem(item.id);
+      await _loadHistory(showLoading: false);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppTranslations.pick(
+              lang,
+              en: 'Failed to delete draft: $e',
+              mr: 'मसुदा हटवण्यात अयशस्वी: $e',
+              hi: 'ड्राफ्ट हटाने में विफल: $e',
+            ),
+          ),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
+    }
   }
 
   void _copyToClipboard() {
@@ -218,13 +159,13 @@ class _DesktopAiContentViewState extends ConsumerState<DesktopAiContentView> {
     });
   }
 
-  void _loadFromHistory(Map<String, dynamic> item) {
+  void _loadFromHistory(AiContentHistoryItem item) {
     setState(() {
-      _topicController.text = item['title'];
-      _contentType = item['type'];
-      _tone = item['tone'];
-      _language = item['language'];
-      _generatedContent = item['content'];
+      _topicController.text = item.title;
+      _contentType = item.contentType;
+      _tone = item.tone;
+      _language = item.language;
+      _generatedContent = item.generatedContent;
       _copied = false;
     });
   }
@@ -325,22 +266,10 @@ class _DesktopAiContentViewState extends ConsumerState<DesktopAiContentView> {
         // Download Report matching SalesProposalGenerator / Content Studio
         OutlinedButton.icon(
           onPressed: () {
-            final items = _history.asMap().entries.map<AiContentHistoryItem>((entry) {
-              final h = entry.value;
-              return AiContentHistoryItem(
-                id: 'ai-${entry.key}-${h['date'] ?? ''}',
-                title: h['title'] ?? 'Civic Content',
-                contentType: _mapContentType(h['type']?.toString() ?? 'Speech'),
-                tone: _mapTone(h['tone']?.toString() ?? 'Professional'),
-                language: _mapLanguage(h['language']?.toString() ?? 'Marathi'),
-                generatedContent: h['content'] ?? '',
-                createdAt: DateTime.tryParse(h['date'] ?? '') ?? DateTime.now(),
-              );
-            }).toList();
             AiContentReportGenerator.generateDossier(
               context: context,
-              items: items,
-              categoryFilter: _contentType,
+              items: _history,
+              categoryFilter: _contentType.id,
               lang: lang,
             );
           },
@@ -419,17 +348,14 @@ class _DesktopAiContentViewState extends ConsumerState<DesktopAiContentView> {
                       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                     ),
                     const SizedBox(height: 6),
-                    AppDropdown<String>(
+                    AppDropdown<AiContentType>(
                       value: _contentType,
                       height: 44,
                       backgroundColor: Colors.white,
                       borderColor: const Color(0xFFE2E8F0),
-                      items: [
-                        DropdownMenuItem(value: 'Speech', child: Text(AppTranslations.pick(lang, en: 'Speech', mr: 'भाषण', hi: 'भाषण'))),
-                        DropdownMenuItem(value: 'Social Media Caption', child: Text(AppTranslations.pick(lang, en: 'Social Media Caption', mr: 'सोशल मीडिया पोस्ट', hi: 'सोशल मीडिया पोस्ट'))),
-                        DropdownMenuItem(value: 'Press Release', child: Text(AppTranslations.pick(lang, en: 'Press Release', mr: 'प्रेस नोट', hi: 'प्रेस विज्ञप्ति'))),
-                        DropdownMenuItem(value: 'Letter/Notice', child: Text(AppTranslations.pick(lang, en: 'Letter / Public Notice', mr: 'पत्र / जाहीर सूचना', hi: 'पत्र / सार्वजनिक सूचना'))),
-                      ],
+                      items: AiContentType.values
+                          .map((t) => DropdownMenuItem(value: t, child: Text(t.title(lang))))
+                          .toList(),
                       onChanged: (val) {
                         if (val != null) setState(() => _contentType = val);
                       },
@@ -447,17 +373,14 @@ class _DesktopAiContentViewState extends ConsumerState<DesktopAiContentView> {
                       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                     ),
                     const SizedBox(height: 6),
-                    AppDropdown<String>(
+                    AppDropdown<AiToneType>(
                       value: _tone,
                       height: 44,
                       backgroundColor: Colors.white,
                       borderColor: const Color(0xFFE2E8F0),
-                      items: [
-                        DropdownMenuItem(value: 'Enthusiastic', child: Text(AppTranslations.pick(lang, en: 'Enthusiastic', mr: 'उत्साही', hi: 'उत्साही'))),
-                        DropdownMenuItem(value: 'Formal', child: Text(AppTranslations.pick(lang, en: 'Formal', mr: 'औपचारिक', hi: 'औपचारिक'))),
-                        DropdownMenuItem(value: 'Professional', child: Text(AppTranslations.pick(lang, en: 'Professional', mr: 'व्यावसायिक', hi: 'व्यावसायिक'))),
-                        DropdownMenuItem(value: 'Empathetic', child: Text(AppTranslations.pick(lang, en: 'Empathetic', mr: 'सहानुभूतीपूर्वक', hi: 'सहानुभूतिपूर्ण'))),
-                      ],
+                      items: AiToneType.values
+                          .map((t) => DropdownMenuItem(value: t, child: Text(t.title(lang))))
+                          .toList(),
                       onChanged: (val) {
                         if (val != null) setState(() => _tone = val);
                       },
@@ -475,16 +398,14 @@ class _DesktopAiContentViewState extends ConsumerState<DesktopAiContentView> {
                       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                     ),
                     const SizedBox(height: 6),
-                    AppDropdown<String>(
+                    AppDropdown<AiLanguageType>(
                       value: _language,
                       height: 44,
                       backgroundColor: Colors.white,
                       borderColor: const Color(0xFFE2E8F0),
-                      items: [
-                        DropdownMenuItem(value: 'Marathi', child: Text(AiLanguageType.marathi.labelFor(lang))),
-                        DropdownMenuItem(value: 'English', child: Text(AiLanguageType.english.labelFor(lang))),
-                        DropdownMenuItem(value: 'Hindi', child: Text(AiLanguageType.hindi.labelFor(lang))),
-                      ],
+                      items: AiLanguageType.values
+                          .map((l) => DropdownMenuItem(value: l, child: Text(l.labelFor(lang))))
+                          .toList(),
                       onChanged: (val) {
                         if (val != null) setState(() => _language = val);
                       },
@@ -592,8 +513,8 @@ class _DesktopAiContentViewState extends ConsumerState<DesktopAiContentView> {
     final search = AppTranslations.normalizeAsciiDigits(_historySearchController.text.trim()).toLowerCase();
     final items = _history.where((h) {
       if (search.isEmpty) return true;
-      return AppTranslations.normalizeAsciiDigits(h['title']).toLowerCase().contains(search) ||
-          AppTranslations.normalizeAsciiDigits(h['content']).toLowerCase().contains(search);
+      return AppTranslations.normalizeAsciiDigits(h.title).toLowerCase().contains(search) ||
+          AppTranslations.normalizeAsciiDigits(h.generatedContent).toLowerCase().contains(search);
     }).toList();
     final visibleItems = items.take(_historyLimit).toList();
 
@@ -650,7 +571,12 @@ class _DesktopAiContentViewState extends ConsumerState<DesktopAiContentView> {
           ),
           const SizedBox(height: 16),
 
-          if (visibleItems.isEmpty)
+          if (_historyLoading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 32),
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2.2)),
+            )
+          else if (visibleItems.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 32),
               child: Center(
@@ -672,7 +598,7 @@ class _DesktopAiContentViewState extends ConsumerState<DesktopAiContentView> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: visibleItems.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
               itemBuilder: (context, index) {
                 final h = visibleItems[index];
 
@@ -696,19 +622,33 @@ class _DesktopAiContentViewState extends ConsumerState<DesktopAiContentView> {
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(color: const Color(0xFFF0F9FF), borderRadius: BorderRadius.circular(4)),
                               child: Text(
-                                _localizedType(h['type']?.toString() ?? 'Speech', lang),
+                                h.contentType.title(lang),
                                 style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
                               ),
                             ),
-                            Text(
-                              _formatHistoryDate(h['date']?.toString() ?? '', lang),
-                              style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8)),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  _formatHistoryDate(h.createdAt, lang),
+                                  style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8)),
+                                ),
+                                const SizedBox(width: 6),
+                                InkWell(
+                                  onTap: () => _deleteHistoryItem(h, lang),
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: const Padding(
+                                    padding: EdgeInsets.all(2),
+                                    child: Icon(Icons.delete_outline, size: 15, color: Color(0xFF94A3B8)),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
                         const SizedBox(height: 6),
                         AppTranslatedText(
-                          h['title']?.toString() ?? '',
+                          h.title,
                           targetLanguage: lang,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -716,7 +656,7 @@ class _DesktopAiContentViewState extends ConsumerState<DesktopAiContentView> {
                         ),
                         const SizedBox(height: 4),
                         AppTranslatedText(
-                          h['content']?.toString() ?? '',
+                          h.generatedContent,
                           targetLanguage: lang,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,

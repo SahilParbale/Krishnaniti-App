@@ -4,6 +4,7 @@ import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
 import 'package:nagarsevak_mobile/core/theme/app_colors.dart';
@@ -31,7 +32,13 @@ class DesktopTasksView extends ConsumerStatefulWidget {
   ConsumerState<DesktopTasksView> createState() => _DesktopTasksViewState();
 }
 
-class _DesktopTasksViewState extends ConsumerState<DesktopTasksView> {
+class _DesktopTasksViewState extends ConsumerState<DesktopTasksView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['tasks', 'staff'];
+
+  @override
+  void onRealtimeSync() => _loadTasks(showLoading: false);
   String _viewMode = 'grid'; // 'timeline' | 'grid' | 'table'
   DateTime _selectedDate = DateTime.now();
   String _searchQuery = '';
@@ -63,8 +70,8 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView> {
     } catch (_) {}
   }
 
-  Future<void> _loadTasks() async {
-    setState(() => _loading = true);
+  Future<void> _loadTasks({bool showLoading = true}) async {
+    if (showLoading) setState(() => _loading = true);
     try {
       final repo = ref.read(diaryTasksRepoProvider);
       final list = await repo.getTasks();

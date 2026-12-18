@@ -1,5 +1,6 @@
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../core/services/ward_setup_service.dart';
 import '../../../providers/language_provider.dart';
@@ -24,7 +25,13 @@ class DesktopGovernmentOfficeView extends ConsumerStatefulWidget {
   ConsumerState<DesktopGovernmentOfficeView> createState() => _DesktopGovernmentOfficeViewState();
 }
 
-class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentOfficeView> {
+class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentOfficeView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['government_offices', 'staff'];
+
+  @override
+  void onRealtimeSync() => _fetchOffices(showLoading: false);
   bool _loading = true;
   String _activeTab = 'Offices'; // 'Offices' | 'Cooperative'
   List<GovernmentOfficeModel> _offices = [];
@@ -44,8 +51,8 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
     _fetchOffices();
   }
 
-  Future<void> _fetchOffices() async {
-    setState(() => _loading = true);
+  Future<void> _fetchOffices({bool showLoading = true}) async {
+    if (showLoading) setState(() => _loading = true);
     try {
       final officeRepo = ref.read(governmentOfficeRepoProvider);
       final teamRepo = ref.read(teamRepoProvider);

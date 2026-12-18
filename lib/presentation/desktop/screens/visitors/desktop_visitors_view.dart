@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/ward_setup_service.dart';
 import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
@@ -29,7 +30,13 @@ class DesktopVisitorsView extends ConsumerStatefulWidget {
   ConsumerState<DesktopVisitorsView> createState() => _DesktopVisitorsViewState();
 }
 
-class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView> {
+class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['visitors'];
+
+  @override
+  void onRealtimeSync() => _loadVisitors(showLoading: false);
   String _viewMode = 'grid'; // 'grid' | 'table'
   String _searchQuery = '';
   String _selectedArea = 'All';
@@ -49,8 +56,8 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView> {
     _loadVisitors();
   }
 
-  Future<void> _loadVisitors() async {
-    setState(() => _loading = true);
+  Future<void> _loadVisitors({bool showLoading = true}) async {
+    if (showLoading) setState(() => _loading = true);
     try {
       final repo = ref.read(visitorsRepoProvider);
       final list = await repo.getVisitors();

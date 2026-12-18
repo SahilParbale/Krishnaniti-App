@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../data/models/ward_provision_model.dart';
@@ -21,7 +22,13 @@ class DesktopProvisionsView extends ConsumerStatefulWidget {
   ConsumerState<DesktopProvisionsView> createState() => _DesktopProvisionsViewState();
 }
 
-class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView> {
+class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['ward_provisions'];
+
+  @override
+  void onRealtimeSync() => _loadProvisions(showLoading: false);
   String _year = '2024-2025';
   bool _loading = true;
   List<WardProvisionModel> _provisions = [];
@@ -36,8 +43,8 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView> {
     _loadProvisions();
   }
 
-  Future<void> _loadProvisions() async {
-    setState(() => _loading = true);
+  Future<void> _loadProvisions({bool showLoading = true}) async {
+    if (showLoading) setState(() => _loading = true);
     try {
       final repo = ref.read(wardProvisionsRepoProvider);
       final list = await repo.getProvisions(year: _year);

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../data/models/gb_register_entry_model.dart';
 import '../../../data/repositories/gb_register_repository.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../core/services/ward_setup_service.dart';
 import '../../providers/language_provider.dart';
@@ -26,7 +27,13 @@ class GbRegisterScreen extends ConsumerStatefulWidget {
   ConsumerState<GbRegisterScreen> createState() => _GbRegisterScreenState();
 }
 
-class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen> {
+class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['gb_diary'];
+
+  @override
+  void onRealtimeSync() => _loadData(showLoading: false);
   final TextEditingController _searchCtrl = TextEditingController();
 
   String _viewMode = 'grid'; // 'grid' | 'report'

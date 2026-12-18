@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/constants/staff_permissions.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/team_model.dart';
 import '../../../data/repositories/team_repository.dart';
@@ -28,7 +29,13 @@ class TeamScreen extends ConsumerStatefulWidget {
   ConsumerState<TeamScreen> createState() => _TeamScreenState();
 }
 
-class _TeamScreenState extends ConsumerState<TeamScreen> {
+class _TeamScreenState extends ConsumerState<TeamScreen>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['staff', 'tasks'];
+
+  @override
+  void onRealtimeSync() => _loadTeam(showLoading: false);
   final TextEditingController _searchCtrl = TextEditingController();
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
@@ -1183,10 +1190,6 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
             icon: const Icon(Icons.help_outline_rounded, color: Colors.white, size: 20),
             tooltip: AppTranslations.pick(lang, en: 'Team Guide', mr: 'टीम मार्गदर्शिका', hi: 'टीम गाइड'),
             onPressed: _showHelpGuide,
-          ),
-          const Padding(
-            padding: EdgeInsets.only(right: 12),
-            child: AppLanguageSegmentedSelector(isCompact: true),
           ),
         ],
       ),

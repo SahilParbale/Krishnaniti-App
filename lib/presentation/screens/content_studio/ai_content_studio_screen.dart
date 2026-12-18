@@ -3,8 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../data/models/ai_content_model.dart';
+import '../../../data/models/tenant_model.dart';
 import '../../../data/repositories/ai_content_repository.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
 import '../../navigation/app_drawer.dart';
@@ -23,7 +25,12 @@ class AiContentStudioScreen extends ConsumerStatefulWidget {
 }
 
 class _AiContentStudioScreenState extends ConsumerState<AiContentStudioScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['ai_history'];
+
+  @override
+  void onRealtimeSync() => _loadData(showLoading: false);
   final TextEditingController _topicCtrl = TextEditingController();
   final TextEditingController _historySearchCtrl = TextEditingController();
 
@@ -65,8 +72,8 @@ class _AiContentStudioScreenState extends ConsumerState<AiContentStudioScreen>
     super.dispose();
   }
 
-  Future<void> _loadData() async {
-    setState(() => _isLoading = true);
+  Future<void> _loadData({bool showLoading = true}) async {
+    if (showLoading) setState(() => _isLoading = true);
     final repo = ref.read(aiContentRepoProvider);
     final history = await repo.getHistory();
     final templates = repo.getTemplates();
@@ -223,12 +230,16 @@ class _AiContentStudioScreenState extends ConsumerState<AiContentStudioScreen>
           lang,
         ) ??
         item.generatedContent;
-    final footer = AppTranslations.pick(
-      lang,
-      en: '— Nagarsevak Amit Chougale (Ward 12)',
-      mr: '— नगरसेवक अमित चौगुले (प्रभाग १२)',
-      hi: '— नगरसेवक अमित चौगुले (वार्ड १२)',
-    );
+    final tenant = TenantModel.activeTenantSnapshot;
+    final tier = TenantModel.activeTierSnapshot;
+    final footer = tenant != null
+        ? '— ${tenant.resolvedRepresentativeName(lang, activeTier: tier)} (${tenant.resolvedConstituencyLabel(lang, activeTier: tier)})'
+        : AppTranslations.pick(
+            lang,
+            en: '— Public Liaison Office',
+            mr: '— जनसंपर्क कार्यालय',
+            hi: '— जनसंपर्क कार्यालय',
+          );
     final copiedMsg = AppTranslations.pick(
       lang,
       en: 'Content copied to clipboard!',
@@ -329,16 +340,27 @@ class _AiContentStudioScreenState extends ConsumerState<AiContentStudioScreen>
     );
 
     if (confirmed == true) {
-      final repo = ref.read(aiContentRepoProvider);
-      await repo.deleteHistoryItem(id);
-      final updated = await repo.getHistory();
-      if (mounted) {
-        setState(() {
-          _allHistory = updated;
-          if (_lastGeneratedItem?.id == id) {
-            _lastGeneratedItem = null;
-          }
-        });
+      try {
+        final repo = ref.read(aiContentRepoProvider);
+        await repo.deleteHistoryItem(id);
+        final updated = await repo.getHistory();
+        if (mounted) {
+          setState(() {
+            _allHistory = updated;
+            if (_lastGeneratedItem?.id == id) {
+              _lastGeneratedItem = null;
+            }
+          });
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Failed to delete draft: $e'),
+              backgroundColor: const Color(0xFFDC2626),
+            ),
+          );
+        }
       }
     }
   }

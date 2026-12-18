@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/voter_model.dart';
 import '../../../data/models/tenant_model.dart';
@@ -26,7 +27,13 @@ class VotersScreen extends ConsumerStatefulWidget {
   ConsumerState<VotersScreen> createState() => _VotersScreenState();
 }
 
-class _VotersScreenState extends ConsumerState<VotersScreen> {
+class _VotersScreenState extends ConsumerState<VotersScreen>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['voters'];
+
+  @override
+  void onRealtimeSync() => _loadVoters(showLoading: false);
   final TextEditingController _searchCtrl = TextEditingController();
   final TextEditingController _addressFilterCtrl = TextEditingController();
   final TextEditingController _houseNoFilterCtrl = TextEditingController();

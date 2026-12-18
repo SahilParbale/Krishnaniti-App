@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_config.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../core/services/cache_service.dart';
@@ -22,7 +23,16 @@ class DesktopProfileSettingsView extends ConsumerStatefulWidget {
   ConsumerState<DesktopProfileSettingsView> createState() => _DesktopProfileSettingsViewState();
 }
 
-class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSettingsView> {
+class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSettingsView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['tenants', 'tenant_feature_overrides'];
+
+  @override
+  void onRealtimeSync() {
+    _loadedTenantId = null;
+    _loadAllTenantData();
+  }
   String _activeTab = 'profile'; // 'profile' | 'storage' | 'bot' | 'sms' | 'security' | 'support'
   String _cacheSizeStr = '...';
   bool _isClearingCache = false;

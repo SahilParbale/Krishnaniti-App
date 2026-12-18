@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +9,7 @@ import '../../../data/repositories/gallery_repository.dart';
 import '../../providers/language_provider.dart';
 import 'gallery_report_generator.dart';
 import '../../widgets/app_pdf_button.dart';
+import '../../widgets/newspaper_clipping_image.dart';
 
 class GalleryDetailScreen extends ConsumerStatefulWidget {
   final GalleryItemModel item;
@@ -227,32 +227,13 @@ class _GalleryDetailScreenState extends ConsumerState<GalleryDetailScreen> {
                   panEnabled: true,
                   minScale: 0.8,
                   maxScale: 3.5,
-                  child: (_item.imageUrl.startsWith('http://') || _item.imageUrl.startsWith('https://'))
-                      ? Image.network(
-                          _item.imageUrl,
-                          fit: BoxFit.cover,
-                          width: double.infinity,
-                          height: double.infinity,
-                          errorBuilder: (ctx, error, stackTrace) => _buildDetailImageError(lang),
-                          loadingBuilder: (ctx, child, progress) {
-                            if (progress == null) return child;
-                            return Container(
-                              color: const Color(0xFF0F172A),
-                              child: const Center(
-                                child: CircularProgressIndicator(color: Colors.white),
-                              ),
-                            );
-                          },
-                        )
-                      : (File(_item.imageUrl).existsSync()
-                          ? Image.file(
-                              File(_item.imageUrl),
-                              fit: BoxFit.cover,
-                              width: double.infinity,
-                              height: double.infinity,
-                              errorBuilder: (ctx, error, stackTrace) => _buildDetailImageError(lang),
-                            )
-                          : _buildDetailImageError(lang)),
+                  child: NewspaperClippingImage(
+                    imageUrl: _item.imageUrl,
+                    fit: BoxFit.cover,
+                    width: double.infinity,
+                    height: double.infinity,
+                    placeholder: _buildDetailImageError(lang),
+                  ),
                 ),
               ),
 

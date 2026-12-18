@@ -1,5 +1,6 @@
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
 import '../../common/desktop_modal_dialog.dart';
@@ -19,7 +20,13 @@ class DesktopSurveysView extends ConsumerStatefulWidget {
   ConsumerState<DesktopSurveysView> createState() => _DesktopSurveysViewState();
 }
 
-class _DesktopSurveysViewState extends ConsumerState<DesktopSurveysView> {
+class _DesktopSurveysViewState extends ConsumerState<DesktopSurveysView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['surveys', 'survey_responses'];
+
+  @override
+  void onRealtimeSync() => _fetchSurveys(showLoading: false);
   bool _loading = true;
   List<SurveyModel> _surveys = [];
   String _searchTerm = '';
@@ -37,8 +44,8 @@ class _DesktopSurveysViewState extends ConsumerState<DesktopSurveysView> {
     _fetchSurveys();
   }
 
-  Future<void> _fetchSurveys() async {
-    setState(() => _loading = true);
+  Future<void> _fetchSurveys({bool showLoading = true}) async {
+    if (showLoading) setState(() => _loading = true);
     try {
       final repo = ref.read(surveysRepoProvider);
       final list = await repo.getSurveys();

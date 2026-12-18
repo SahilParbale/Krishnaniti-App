@@ -1,10 +1,7 @@
-import 'dart:io' show Platform;
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:nagarsevak_mobile/core/constants/app_config.dart';
-import 'package:nagarsevak_mobile/core/services/supabase_service.dart';
+import 'package:nagarsevak_mobile/core/services/realtime_sync_service.dart';
 import 'package:nagarsevak_mobile/core/theme/app_colors.dart';
 import 'package:nagarsevak_mobile/data/models/complaint_model.dart';
 import 'package:nagarsevak_mobile/data/repositories/complaints_repository.dart';
@@ -30,7 +27,7 @@ class DesktopDashboardView extends ConsumerStatefulWidget {
 
 class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
   bool _loading = true;
-  RealtimeChannel? _realtimeChannel;
+  StreamSubscription<String>? _realtimeSub;
   Map<String, int> _stats = {
     'total': 0,
     'pending': 0,
@@ -57,81 +54,26 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
   }
 
   void _subscribeRealtime() {
-    if (kIsWeb) return;
-    try {
-      if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) return;
-      _unsubscribeRealtime();
-      final client = SupabaseService.instance.client;
-      final tenantId = SupabaseService.instance.activeTenantId ?? AppConfig.defaultTenantId;
-      if (tenantId == AppConfig.defaultTenantId) return;
-
-      _realtimeChannel = client.channel('dashboard-realtime');
-
-      _realtimeChannel!
-        .onPostgresChanges(
-          event: PostgresChangeEvent.all,
-          schema: 'public',
-          table: 'complaints',
-          filter: PostgresChangeFilter(
-            type: PostgresChangeFilterType.eq,
-            column: 'tenant_id',
-            value: tenantId,
-          ),
-          callback: (payload) {
-            if (mounted) _fetchDashboardData(showLoading: false);
-          },
-        )
-        .onPostgresChanges(
-          event: PostgresChangeEvent.all,
-          schema: 'public',
-          table: 'personal_requests',
-          filter: PostgresChangeFilter(
-            type: PostgresChangeFilterType.eq,
-            column: 'tenant_id',
-            value: tenantId,
-          ),
-          callback: (payload) {
-            if (mounted) _fetchDashboardData(showLoading: false);
-          },
-        )
-        .onPostgresChanges(
-          event: PostgresChangeEvent.all,
-          schema: 'public',
-          table: 'visitors',
-          filter: PostgresChangeFilter(
-            type: PostgresChangeFilterType.eq,
-            column: 'tenant_id',
-            value: tenantId,
-          ),
-          callback: (payload) {
-            if (mounted) _fetchDashboardData(showLoading: false);
-          },
-        )
-        .onPostgresChanges(
-          event: PostgresChangeEvent.all,
-          schema: 'public',
-          table: 'letters',
-          filter: PostgresChangeFilter(
-            type: PostgresChangeFilterType.eq,
-            column: 'tenant_id',
-            value: tenantId,
-          ),
-          callback: (payload) {
-            if (mounted) _fetchDashboardData(showLoading: false);
-          },
-        );
-
-      _realtimeChannel!.subscribe();
-    } catch (_) {}
+    _unsubscribeRealtime();
+    _realtimeSub = RealtimeSyncService.instance.listen(
+      const [
+        'complaints',
+        'personal_requests',
+        'area_problems',
+        'visitors',
+        'letter_requests',
+        'incoming_letters',
+        'voters',
+      ],
+      () {
+        if (mounted) _fetchDashboardData(showLoading: false);
+      },
+    );
   }
 
   void _unsubscribeRealtime() {
-    try {
-      if (_realtimeChannel != null) {
-        SupabaseService.instance.client.removeChannel(_realtimeChannel!);
-        _realtimeChannel = null;
-      }
-    } catch (_) {}
+    _realtimeSub?.cancel();
+    _realtimeSub = null;
   }
 
   Future<void> _fetchDashboardData({bool showLoading = true}) async {

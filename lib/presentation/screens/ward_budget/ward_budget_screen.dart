@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/ward_budget_model.dart';
 import '../../../data/repositories/ward_budget_repository.dart';
@@ -23,7 +24,13 @@ class WardBudgetScreen extends ConsumerStatefulWidget {
   ConsumerState<WardBudgetScreen> createState() => _WardBudgetScreenState();
 }
 
-class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen> {
+class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['ward_provisions'];
+
+  @override
+  void onRealtimeSync() => _loadData(showLoading: false);
   final TextEditingController _searchCtrl = TextEditingController();
 
   String _selectedYear = '2024-2025'; // '2024-2025' | '2023-2024' | 'All'

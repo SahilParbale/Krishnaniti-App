@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/ward_setup_service.dart';
 import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
@@ -29,7 +30,14 @@ class DesktopLettersView extends ConsumerStatefulWidget {
   ConsumerState<DesktopLettersView> createState() => _DesktopLettersViewState();
 }
 
-class _DesktopLettersViewState extends ConsumerState<DesktopLettersView> {
+class _DesktopLettersViewState extends ConsumerState<DesktopLettersView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables =>
+      const ['letter_requests', 'incoming_letters', 'letter_types'];
+
+  @override
+  void onRealtimeSync() => _loadLetters(showLoading: false);
   String _activeTab = 'outgoing'; // 'outgoing' | 'incoming'
   String _viewMode = 'grid'; // 'grid' | 'table'
   String _searchQuery = '';

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/conference_meeting_model.dart';
 import '../../../data/models/voter_model.dart';
@@ -26,7 +27,12 @@ class ConferenceRoomScreen extends ConsumerStatefulWidget {
 }
 
 class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['conference_rooms'];
+
+  @override
+  void onRealtimeSync() => _loadMeetings(showLoading: false);
   late TabController _tabController;
 
   bool _isLoading = false;
@@ -63,8 +69,8 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
     return ConferenceRepository.generateMeetLink(title);
   }
 
-  Future<void> _loadMeetings() async {
-    setState(() => _isLoading = true);
+  Future<void> _loadMeetings({bool showLoading = true}) async {
+    if (showLoading) setState(() => _isLoading = true);
     try {
       final list = await ref.read(conferenceRepoProvider).getMeetings();
       if (mounted) {

@@ -1,5 +1,6 @@
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../core/services/ward_setup_service.dart';
 import '../../../providers/language_provider.dart';
@@ -22,7 +23,13 @@ class DesktopVoterFormsView extends ConsumerStatefulWidget {
   ConsumerState<DesktopVoterFormsView> createState() => _DesktopVoterFormsViewState();
 }
 
-class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView> {
+class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['voter_applications'];
+
+  @override
+  void onRealtimeSync() => _fetchApplications(showLoading: false);
   String _activeTab = 'forms'; // 'forms' | 'applications' matching VoterForms.tsx
   bool _loading = true;
   List<VoterApplicationModel> _applications = [];
@@ -40,8 +47,8 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView> {
     _fetchApplications();
   }
 
-  Future<void> _fetchApplications() async {
-    setState(() => _loading = true);
+  Future<void> _fetchApplications({bool showLoading = true}) async {
+    if (showLoading) setState(() => _loading = true);
     try {
       final repo = ref.read(voterApplicationsRepoProvider);
       final list = await repo.getApplications(

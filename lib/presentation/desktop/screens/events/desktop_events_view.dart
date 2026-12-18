@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../core/services/ward_setup_service.dart';
 import '../../../providers/language_provider.dart';
@@ -23,7 +24,13 @@ class DesktopEventsView extends ConsumerStatefulWidget {
   ConsumerState<DesktopEventsView> createState() => _DesktopEventsViewState();
 }
 
-class _DesktopEventsViewState extends ConsumerState<DesktopEventsView> {
+class _DesktopEventsViewState extends ConsumerState<DesktopEventsView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['events', 'event_rsvps'];
+
+  @override
+  void onRealtimeSync() => _fetchEvents(showLoading: false);
   bool _loading = true;
   List<EventModel> _events = [];
   String _searchTerm = '';
@@ -61,8 +68,8 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView> {
     _fetchEvents();
   }
 
-  Future<void> _fetchEvents() async {
-    setState(() => _loading = true);
+  Future<void> _fetchEvents({bool showLoading = true}) async {
+    if (showLoading) setState(() => _loading = true);
     try {
       final repo = ref.read(eventsRepoProvider);
       final list = await repo.getEvents();
@@ -1107,7 +1114,7 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView> {
             crossAxisCount: crossAxisCount,
             crossAxisSpacing: 20,
             mainAxisSpacing: 20,
-            mainAxisExtent: 310,
+            mainAxisExtent: 320,
           ),
           itemBuilder: (context, index) {
             final item = items[index];
@@ -1163,13 +1170,17 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(4)),
-                        child: AppTranslatedText(
-                          displayArea,
-                          targetLanguage: lang,
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF475569)),
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(4)),
+                          child: AppTranslatedText(
+                            displayArea,
+                            targetLanguage: lang,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF475569)),
+                          ),
                         ),
                       ),
                     ],
@@ -1214,9 +1225,13 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView> {
                             const SizedBox(width: 12),
                             const Icon(Icons.access_time, size: 12, color: Color(0xFF94A3B8)),
                             const SizedBox(width: 4),
-                            Text(
-                              AppTranslations.formatDigits(item.eventTime, lang),
-                              style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                            Flexible(
+                              child: Text(
+                                AppTranslations.formatDigits(item.eventTime, lang),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                              ),
                             ),
                           ],
                         ),
@@ -1245,40 +1260,54 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      ElevatedButton.icon(
-                        onPressed: () {
-                          showDialog(
-                            context: context,
-                            barrierColor: Colors.black.withValues(alpha: 0.45),
-                            builder: (ctx) => EventInviteModal(event: item),
-                          );
-                        },
-                        icon: const Icon(Icons.send_rounded, size: 12, color: Colors.white),
-                        label: Text(
-                          AppTranslations.pick(
-                            lang,
-                            en: 'Send Invites',
-                            mr: 'निमंत्रणे पाठवा',
-                            hi: 'निमंत्रण भेजें',
+                      Flexible(
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            showDialog(
+                              context: context,
+                              barrierColor: Colors.black.withValues(alpha: 0.45),
+                              builder: (ctx) => EventInviteModal(event: item),
+                            );
+                          },
+                          icon: const Icon(Icons.send_rounded, size: 12, color: Colors.white),
+                          label: Text(
+                            AppTranslations.pick(
+                              lang,
+                              en: 'Send Invites',
+                              mr: 'निमंत्रणे पाठवा',
+                              hi: 'निमंत्रण भेजें',
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
                           ),
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF16A34A),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                          elevation: 0,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF16A34A),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                            minimumSize: const Size(0, 34),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                            elevation: 0,
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 4),
                       Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           IconButton(
                             icon: const Icon(Icons.edit_outlined, size: 16, color: Color(0xFF64748B)),
+                            padding: const EdgeInsets.all(6),
+                            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                            visualDensity: VisualDensity.compact,
                             onPressed: () => _showAddEventModal(item: item),
                             tooltip: AppTranslations.pick(lang, en: 'Edit', mr: 'संपादित करा', hi: 'संपादित करें'),
                           ),
                           IconButton(
                             icon: const Icon(Icons.delete_outline, size: 16, color: Color(0xFFDC2626)),
+                            padding: const EdgeInsets.all(6),
+                            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                            visualDensity: VisualDensity.compact,
                             onPressed: () => _showDeleteConfirm(item),
                             tooltip: AppTranslations.pick(lang, en: 'Delete', mr: 'हटवा', hi: 'हटाएं'),
                           ),

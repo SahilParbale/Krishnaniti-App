@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../core/services/ward_setup_service.dart';
 import '../../../data/models/event_model.dart';
@@ -25,7 +26,13 @@ class EventsScreen extends ConsumerStatefulWidget {
   ConsumerState<EventsScreen> createState() => _EventsScreenState();
 }
 
-class _EventsScreenState extends ConsumerState<EventsScreen> {
+class _EventsScreenState extends ConsumerState<EventsScreen>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['events', 'event_rsvps'];
+
+  @override
+  void onRealtimeSync() => _loadEvents(showLoading: false);
   final TextEditingController _searchCtrl = TextEditingController();
   String _selectedCategory = 'all'; // 'all' or EventType.id
   String _selectedArea = 'all';
@@ -1212,26 +1219,32 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                     children: [
                       Row(
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: event.type.color.withOpacity(0.12),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(event.type.icon, size: 10, color: event.type.color),
-                                const SizedBox(width: 3),
-                                Text(
-                                  event.type.title(lang),
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: event.type.color,
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: event.type.color.withOpacity(0.12),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(event.type.icon, size: 10, color: event.type.color),
+                                  const SizedBox(width: 3),
+                                  Flexible(
+                                    child: Text(
+                                      event.type.title(lang),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                        color: event.type.color,
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                           const SizedBox(width: 6),
@@ -1251,7 +1264,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                               ),
                             ),
                           ),
-                          const Spacer(),
+                          const SizedBox(width: 8),
                           Text(
                             event.isCompleted
                                 ? AppTranslations.getStatus('Completed', lang)
@@ -1330,8 +1343,9 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
             const Divider(height: 1, color: Color(0xFFF1F5F9)),
             const SizedBox(height: 10),
 
-            // Action Buttons: Send Invites & View RSVPs
-            Row(
+            // RSVP Summary + Action Buttons: Send Invites & View RSVPs
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -1341,6 +1355,8 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                   ),
                   child: Text(
                     '${AppTranslations.formatDigits(event.goingCount, lang)} $goingLabel • ${AppTranslations.formatDigits(event.totalRsvps, lang)} $responsesLabel',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
@@ -1348,57 +1364,71 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                     ),
                   ),
                 ),
-                const Spacer(),
-                // Send Invites Button
-                ElevatedButton.icon(
-                  onPressed: () async {
-                    await EventInviteModal.show(context, event);
-                    _loadEvents();
-                  },
-                  icon: const Icon(Icons.send_rounded, size: 13),
-                  label: Text(
-                    AppTranslations.pick(
-                      lang,
-                      en: 'Send Invites',
-                      mr: 'निमंत्रण पाठवा',
-                      hi: 'निमंत्रण भेजें',
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    // Send Invites Button
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: () async {
+                          await EventInviteModal.show(context, event);
+                          _loadEvents();
+                        },
+                        icon: const Icon(Icons.send_rounded, size: 13),
+                        label: Text(
+                          AppTranslations.pick(
+                            lang,
+                            en: 'Send Invites',
+                            mr: 'निमंत्रण पाठवा',
+                            hi: 'निमंत्रण भेजें',
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF16A34A),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                          minimumSize: const Size(0, 36),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          elevation: 0,
+                        ),
+                      ),
                     ),
-                    style: const TextStyle(fontSize: 11.5),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF16A34A),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    elevation: 0,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                // View RSVPs Button
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => EventDetailScreen(event: event)),
-                    );
-                    _loadEvents();
-                  },
-                  icon: const Icon(Icons.people_outline_rounded, size: 13),
-                  label: Text(
-                    AppTranslations.pick(
-                      lang,
-                      en: 'View RSVPs',
-                      mr: 'उपस्थिती पहा',
-                      hi: 'RSVP देखें',
+                    const SizedBox(width: 8),
+                    // View RSVPs Button
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => EventDetailScreen(event: event)),
+                          );
+                          _loadEvents();
+                        },
+                        icon: const Icon(Icons.people_outline_rounded, size: 13),
+                        label: Text(
+                          AppTranslations.pick(
+                            lang,
+                            en: 'View RSVPs',
+                            mr: 'उपस्थिती पहा',
+                            hi: 'RSVP देखें',
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF0284C7),
+                          side: const BorderSide(color: Color(0xFF0284C7)),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                          minimumSize: const Size(0, 36),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                      ),
                     ),
-                    style: const TextStyle(fontSize: 11.5),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF0284C7),
-                    side: const BorderSide(color: Color(0xFF0284C7)),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
+                  ],
                 ),
               ],
             ),

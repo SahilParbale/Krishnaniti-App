@@ -90,6 +90,61 @@ class DeltaSyncCache {
     } catch (_) {}
   }
 
+  /// Clears cached entries matching any prefix associated with [table].
+  /// Ensures deleted or remotely modified rows never linger in local delta caches.
+  static Future<void> clearForTable(String table) async {
+    final normalized = table.trim().toLowerCase();
+    if (normalized.isEmpty) return;
+
+    const tableToCachePrefixes = <String, List<String>>{
+      'works': ['work_history', 'works'],
+      'work_feedback': ['work_history', 'works'],
+      'work_trackers': ['file_tracker'],
+      'work_tracker_history': ['file_tracker'],
+      'schemes': ['schemes'],
+      'scheme_applications': ['schemes'],
+      'voters': ['voters', 'duplicate_voters', 'sms', 'whatsapp'],
+      'voter_applications': ['voter_applications'],
+      'sadasya': ['sadasya'],
+      'visitors': ['visitors'],
+      'tasks': ['karyakarta_work', 'tasks', 'diary_tasks'],
+      'gb_diary': ['gb_diary', 'gb_register'],
+      'ward_provisions': ['ward_provisions', 'ward_budget'],
+      'improvements': ['improvements'],
+      'government_offices': ['government_offices', 'government_office'],
+      'opposition_karyakartas': ['opposition'],
+      'social_organizations': ['social_organizations'],
+      'housing_societies': ['housing_societies'],
+      'surveys': ['surveys'],
+      'survey_responses': ['surveys'],
+      'election_results': ['election_results'],
+      'message_logs': ['whatsapp'],
+      'sms_campaigns': ['sms'],
+      'ai_history': ['ai_content'],
+      'gallery': ['gallery', 'newspaper'],
+      'events': ['events'],
+      'event_rsvps': ['events'],
+      'letter_requests': ['letters'],
+      'incoming_letters': ['letters', 'incoming_letters'],
+      'letter_types': ['letters', 'letter_types'],
+    };
+
+    final candidates = <String>{normalized, ...?tableToCachePrefixes[normalized]};
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final keysToRemove = prefs.getKeys().where((k) {
+        if (!k.startsWith(_dataPrefix) && !k.startsWith(_syncPrefix)) return false;
+        final suffix = k.startsWith(_dataPrefix)
+            ? k.substring(_dataPrefix.length)
+            : k.substring(_syncPrefix.length);
+        return candidates.any((prefix) => suffix.startsWith(prefix));
+      }).toList();
+      for (final k in keysToRemove) {
+        await prefs.remove(k);
+      }
+    } catch (_) {}
+  }
+
   static Future<void> clearAll() async {
     try {
       final prefs = await SharedPreferences.getInstance();

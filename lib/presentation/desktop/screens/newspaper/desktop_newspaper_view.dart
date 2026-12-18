@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../data/models/newspaper_clipping_model.dart';
@@ -13,6 +14,7 @@ import '../../../screens/newspaper/newspaper_report_generator.dart';
 import '../../../widgets/app_date_picker.dart';
 import '../../../widgets/app_image_picker.dart';
 import '../../../widgets/app_load_more_footer.dart';
+import '../../../widgets/newspaper_clipping_image.dart';
 import '../../common/desktop_modal_dialog.dart';
 
 class DesktopNewspaperView extends ConsumerStatefulWidget {
@@ -22,7 +24,13 @@ class DesktopNewspaperView extends ConsumerStatefulWidget {
   ConsumerState<DesktopNewspaperView> createState() => _DesktopNewspaperViewState();
 }
 
-class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView> {
+class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['gallery'];
+
+  @override
+  void onRealtimeSync() => _fetchClippings(showLoading: false);
   String _activeSection = 'positive'; // 'positive' | 'negative'
   String _viewMode = 'grid'; // 'grid' | 'table'
   bool _loading = true;
@@ -40,8 +48,8 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView> {
     _fetchClippings();
   }
 
-  Future<void> _fetchClippings() async {
-    setState(() => _loading = true);
+  Future<void> _fetchClippings({bool showLoading = true}) async {
+    if (showLoading) setState(() => _loading = true);
     try {
       final repo = ref.read(newspaperClippingsRepoProvider);
       final list = await repo.getClippings();
@@ -100,9 +108,14 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView> {
     final initialDesc = item != null ? item.descriptionFor(initialLang) : '';
     final titleController = TextEditingController(text: initialTitle);
     final descController = TextEditingController(text: initialDesc);
-    final imageController = TextEditingController(text: item?.imageUrl ?? '');
-    String? existingImageUrl =
-        (item != null && item.imageUrl.trim().isNotEmpty) ? item.imageUrl.trim() : null;
+    final rawImg = (item?.imageUrl ?? '').trim();
+    final isInternalStorageUrl =
+        rawImg.contains('/storage/v1/object/') ||
+        (!rawImg.startsWith('http://') && !rawImg.startsWith('https://'));
+    final imageController = TextEditingController(
+      text: isInternalStorageUrl ? '' : rawImg,
+    );
+    String? existingImageUrl = rawImg.isNotEmpty ? rawImg : null;
     XFile? pickedImage;
     String selectedSentiment = item?.sentiment.toLowerCase() == 'negative' ? 'negative' : 'positive';
     String dateStr = (item != null && item.date.trim().isNotEmpty)
@@ -630,10 +643,10 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView> {
                     ),
                     const SizedBox(height: 12),
                     Expanded(
-                      child: Image.network(
-                        item.imageUrl,
+                      child: NewspaperClippingImage(
+                        imageUrl: item.imageUrl,
                         fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) => const Center(child: Icon(Icons.image_not_supported_outlined, size: 64)),
+                        placeholder: const Center(child: Icon(Icons.image_not_supported_outlined, size: 64)),
                       ),
                     ),
                   ],
@@ -1107,12 +1120,12 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView> {
                       child: Stack(
                         alignment: Alignment.bottomRight,
                         children: [
-                          Image.network(
-                            item.imageUrl,
+                          NewspaperClippingImage(
+                            imageUrl: item.imageUrl,
                             height: 160,
                             width: double.infinity,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => Container(
+                            placeholder: Container(
                               height: 160,
                               color: const Color(0xFFF1F5F9),
                               alignment: Alignment.center,

@@ -44,6 +44,18 @@ class _AppImagePickerFieldState extends State<AppImagePickerField> {
   final ImagePicker _picker = ImagePicker();
   late List<XFile> _files;
   String? _existingUrl;
+  bool _isPicking = false;
+
+  void _addUniqueFiles(List<XFile> incoming) {
+    final seenPaths = _files.map((f) => f.path.trim()).toSet();
+    for (final file in incoming) {
+      final pathKey = file.path.trim();
+      if (pathKey.isNotEmpty && !seenPaths.add(pathKey)) {
+        continue;
+      }
+      _files.add(file);
+    }
+  }
 
   @override
   void initState() {
@@ -63,101 +75,110 @@ class _AppImagePickerFieldState extends State<AppImagePickerField> {
     }
   }
 
+  String? _pickingSource;
+
   Future<void> _pick(ImageSource source) async {
+    if (_isPicking) return;
+    setState(() {
+      _isPicking = true;
+      _pickingSource = source == ImageSource.camera ? 'camera' : 'gallery';
+    });
     try {
       final isDesktopPlatform = kIsWeb || (!kIsWeb && (Platform.isWindows || Platform.isMacOS || Platform.isLinux));
       if (source == ImageSource.gallery || isDesktopPlatform) {
-        // Use FilePicker to allow images and PDF / document files matching web MultiFileUpload
-        const supportedExtensions = [
-          'jpg', 'jpeg', 'png', 'webp', 'heic', 'gif',
-          'mp4', 'mov', 'webm', 'mkv',
-          'mp3', 'm4a', 'wav',
-          'pdf', 'doc', 'docx', 'xlsx', 'xls', 'txt',
-        ];
-        final List<PlatformFile> platformFiles;
-        if (widget.allowMultiple) {
-          platformFiles = await FilePicker.pickFiles(
-            type: FileType.custom,
-            allowedExtensions: supportedExtensions,
-          );
-        } else {
-          final single = await FilePicker.pickFile(
-            type: FileType.custom,
-            allowedExtensions: supportedExtensions,
-          );
-          platformFiles = single != null ? [single] : [];
-        }
-
-        if (platformFiles.isNotEmpty) {
-          final newXFiles = platformFiles.map((f) => f.xFile).toList();
-
-          if (newXFiles.isNotEmpty) {
-            setState(() {
-              if (widget.allowMultiple) {
-                _files.addAll(newXFiles);
-              } else {
-                _files = [newXFiles.first];
-                _existingUrl = null;
-              }
-            });
-            widget.onFilesChanged(_files);
-            return;
+        List<PlatformFile> platformFiles = const [];
+        var usedFilePicker = false;
+        try {
+          // Use FilePicker to allow images and PDF / document files matching web MultiFileUpload
+          const supportedExtensions = [
+            'jpg', 'jpeg', 'png', 'webp', 'heic', 'gif',
+            'mp4', 'mov', 'webm', 'mkv',
+            'mp3', 'm4a', 'wav',
+            'pdf', 'doc', 'docx', 'xlsx', 'xls', 'txt',
+          ];
+          if (widget.allowMultiple) {
+            platformFiles = await FilePicker.pickFiles(
+              type: FileType.custom,
+              allowedExtensions: supportedExtensions,
+            );
+          } else {
+            final single = await FilePicker.pickFile(
+              type: FileType.custom,
+              allowedExtensions: supportedExtensions,
+            );
+            platformFiles = single != null ? [single] : const [];
           }
+          usedFilePicker = true;
+        } catch (_) {
+          // Fall back to image_picker only when FilePicker itself throws.
         }
-        return;
+
+        if (usedFilePicker) {
+          if (platformFiles.isNotEmpty) {
+            final newXFiles = platformFiles.map((f) => f.xFile).toList();
+            if (newXFiles.isNotEmpty && mounted) {
+              setState(() {
+                if (widget.allowMultiple) {
+                  _addUniqueFiles(newXFiles);
+                } else {
+                  _files = [newXFiles.first];
+                  _existingUrl = null;
+                }
+              });
+              widget.onFilesChanged(List<XFile>.from(_files));
+            }
+          }
+          return;
+        }
       }
 
       final picked = await _picker.pickImage(source: source);
-      if (picked != null) {
+      if (picked != null && mounted) {
         setState(() {
           if (widget.allowMultiple) {
-            _files.add(picked);
+            _addUniqueFiles([picked]);
           } else {
             _files = [picked];
             _existingUrl = null;
           }
         });
-        widget.onFilesChanged(_files);
+        widget.onFilesChanged(List<XFile>.from(_files));
       }
     } catch (_) {
-      try {
-        final picked = await _picker.pickImage(source: source);
-        if (picked != null) {
-          setState(() {
-            if (widget.allowMultiple) {
-              _files.add(picked);
-            } else {
-              _files = [picked];
-              _existingUrl = null;
-            }
-          });
-          widget.onFilesChanged(_files);
-        }
-      } catch (_) {
-        if (mounted) {
-          final lang = appLanguageValueNotifier.value;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                AppTranslations.pick(
-                  lang,
-                  en: 'Failed to pick file or document',
-                  mr: 'फाईल किंवा फोटो निवडताना त्रुटी आली',
-                  hi: 'फ़ाइल या फ़ोटो चुनने में त्रुटि हुई',
-                ),
+      if (mounted) {
+        final lang = appLanguageValueNotifier.value;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppTranslations.pick(
+                lang,
+                en: 'Failed to pick file or document',
+                mr: 'फाईल किंवा फोटो निवडताना त्रुटी आली',
+                hi: 'फ़ाइल या फ़ोटो चुनने में त्रुटि हुई',
               ),
             ),
-          );
-        }
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isPicking = false;
+          _pickingSource = null;
+        });
+      } else {
+        _isPicking = false;
+        _pickingSource = null;
       }
     }
   }
 
   void _removeFile(int index) {
+    if (index < 0 || index >= _files.length) return;
     setState(() {
       _files.removeAt(index);
     });
-    widget.onFilesChanged(_files);
+    widget.onFilesChanged(List<XFile>.from(_files));
   }
 
   void _removeExistingUrl() {
@@ -165,6 +186,28 @@ class _AppImagePickerFieldState extends State<AppImagePickerField> {
       _existingUrl = null;
     });
     widget.onInitialUrlRemoved?.call();
+  }
+
+  Widget _buildDeleteBadge(VoidCallback onTap, String lang) {
+    return Tooltip(
+      message: AppTranslations.pick(lang, en: 'Delete photo', mr: 'फोटो हटवा', hi: 'फ़ोटो हटाएं'),
+      child: Material(
+        color: const Color(0xFFEF4444),
+        shape: const CircleBorder(
+          side: BorderSide(color: Colors.white, width: 1.5),
+        ),
+        elevation: 2,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: const SizedBox(
+            width: 24,
+            height: 24,
+            child: Icon(Icons.close_rounded, size: 14, color: Colors.white),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -194,7 +237,7 @@ class _AppImagePickerFieldState extends State<AppImagePickerField> {
                 color: const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(12),
                 child: InkWell(
-                  onTap: () => _pick(ImageSource.gallery),
+                  onTap: _isPicking ? null : () => _pick(ImageSource.gallery),
                   borderRadius: BorderRadius.circular(12),
                   hoverColor: const Color(0xFFEFF6FF),
                   child: Container(
@@ -209,24 +252,33 @@ class _AppImagePickerFieldState extends State<AppImagePickerField> {
                       children: [
                         Container(
                           padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.04),
-                                blurRadius: 4,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.04),
+                                  blurRadius: 4,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: _isPicking
+                                ? const SizedBox(
+                                    width: 24,
+                                    height: 24,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.2,
+                                      color: Color(0xFF0284C7),
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.cloud_upload_outlined,
+                                    size: 24,
+                                    color: Color(0xFF0284C7),
+                                  ),
                           ),
-                          child: const Icon(
-                            Icons.cloud_upload_outlined,
-                            size: 24,
-                            color: Color(0xFF0284C7),
-                          ),
-                        ),
                         const SizedBox(height: 8),
                         Text(
                           AppTranslations.pick(
@@ -276,7 +328,7 @@ class _AppImagePickerFieldState extends State<AppImagePickerField> {
                       color: const Color(0xFFF8FAFC),
                       borderRadius: BorderRadius.circular(12),
                       child: InkWell(
-                        onTap: () => _pick(ImageSource.camera),
+                        onTap: _isPicking ? null : () => _pick(ImageSource.camera),
                         borderRadius: BorderRadius.circular(12),
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
@@ -293,11 +345,20 @@ class _AppImagePickerFieldState extends State<AppImagePickerField> {
                                   color: Color(0xFFEFF6FF),
                                   shape: BoxShape.circle,
                                 ),
-                                child: const Icon(
-                                  Icons.camera_alt_outlined,
-                                  size: 18,
-                                  color: Color(0xFF0284C7),
-                                ),
+                                child: (_isPicking && _pickingSource == 'camera')
+                                    ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Color(0xFF0284C7),
+                                        ),
+                                      )
+                                    : const Icon(
+                                        Icons.camera_alt_outlined,
+                                        size: 18,
+                                        color: Color(0xFF0284C7),
+                                      ),
                               ),
                               const SizedBox(width: 8),
                               Flexible(
@@ -341,7 +402,7 @@ class _AppImagePickerFieldState extends State<AppImagePickerField> {
                       color: const Color(0xFFF8FAFC),
                       borderRadius: BorderRadius.circular(12),
                       child: InkWell(
-                        onTap: () => _pick(ImageSource.gallery),
+                        onTap: _isPicking ? null : () => _pick(ImageSource.gallery),
                         borderRadius: BorderRadius.circular(12),
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
@@ -358,11 +419,20 @@ class _AppImagePickerFieldState extends State<AppImagePickerField> {
                                   color: Color(0xFFECFDF5),
                                   shape: BoxShape.circle,
                                 ),
-                                child: const Icon(
-                                  Icons.photo_library_outlined,
-                                  size: 18,
-                                  color: Color(0xFF059669),
-                                ),
+                                child: (_isPicking && _pickingSource == 'gallery')
+                                    ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Color(0xFF059669),
+                                        ),
+                                      )
+                                    : const Icon(
+                                        Icons.photo_library_outlined,
+                                        size: 18,
+                                        color: Color(0xFF059669),
+                                      ),
                               ),
                               const SizedBox(width: 8),
                               Flexible(
@@ -403,15 +473,16 @@ class _AppImagePickerFieldState extends State<AppImagePickerField> {
 
         // Previews of selected images
         if (hasImages) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.only(top: 10, right: 8, bottom: 2),
             child: Row(
               children: [
                 // Existing URL preview
                 if (_existingUrl != null && _existingUrl!.isNotEmpty)
                   Padding(
-                    padding: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsets.only(right: 12),
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [
@@ -424,10 +495,30 @@ class _AppImagePickerFieldState extends State<AppImagePickerField> {
                             child: FutureBuilder<String>(
                               future: SupabaseService.instance.getSignedStorageUrl(_existingUrl!, bucket: 'documents'),
                               builder: (context, snap) {
+                                if (snap.connectionState == ConnectionState.waiting &&
+                                    !_existingUrl!.startsWith('http')) {
+                                  return const Center(
+                                    child: SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    ),
+                                  );
+                                }
                                 final loadUrl = (snap.hasData && snap.data!.isNotEmpty) ? snap.data! : _existingUrl!;
                                 return Image.network(
                                   loadUrl,
                                   fit: BoxFit.cover,
+                                  loadingBuilder: (context, child, loadingProgress) {
+                                    if (loadingProgress == null) return child;
+                                    return const Center(
+                                      child: SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(strokeWidth: 2),
+                                      ),
+                                    );
+                                  },
                                   errorBuilder: (_, _, _) => const Center(
                                     child: Icon(Icons.broken_image_rounded, size: 24, color: Color(0xFF94A3B8)),
                                   ),
@@ -437,19 +528,9 @@ class _AppImagePickerFieldState extends State<AppImagePickerField> {
                           ),
                         ),
                         Positioned(
-                          top: -6,
-                          right: -6,
-                          child: GestureDetector(
-                            onTap: _removeExistingUrl,
-                            child: Container(
-                              padding: const EdgeInsets.all(3),
-                              decoration: const BoxDecoration(
-                                color: Color(0xFFEF4444),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(Icons.close_rounded, size: 13, color: Colors.white),
-                            ),
-                          ),
+                          top: -8,
+                          right: -8,
+                          child: _buildDeleteBadge(_removeExistingUrl, lang),
                         ),
                       ],
                     ),
@@ -462,7 +543,7 @@ class _AppImagePickerFieldState extends State<AppImagePickerField> {
                   final isPdf = file.name.toLowerCase().endsWith('.pdf');
 
                   return Padding(
-                    padding: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsets.only(right: 12),
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [
@@ -516,6 +597,19 @@ class _AppImagePickerFieldState extends State<AppImagePickerField> {
                                     : Image.file(
                                         File(file.path),
                                         fit: BoxFit.cover,
+                                        frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                                          if (wasSynchronouslyLoaded || frame != null) return child;
+                                          return const Center(
+                                            child: SizedBox(
+                                              width: 18,
+                                              height: 18,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: Color(0xFF0284C7),
+                                              ),
+                                            ),
+                                          );
+                                        },
                                         errorBuilder: (_, _, _) => Center(
                                           child: Column(
                                             mainAxisAlignment: MainAxisAlignment.center,
@@ -534,19 +628,9 @@ class _AppImagePickerFieldState extends State<AppImagePickerField> {
                           ),
                         ),
                         Positioned(
-                          top: -6,
-                          right: -6,
-                          child: GestureDetector(
-                            onTap: () => _removeFile(idx),
-                            child: Container(
-                              padding: const EdgeInsets.all(3),
-                              decoration: const BoxDecoration(
-                                color: Color(0xFFEF4444),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(Icons.close_rounded, size: 13, color: Colors.white),
-                            ),
-                          ),
+                          top: -8,
+                          right: -8,
+                          child: _buildDeleteBadge(() => _removeFile(idx), lang),
                         ),
                       ],
                     ),

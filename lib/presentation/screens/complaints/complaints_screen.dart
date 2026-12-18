@@ -1,13 +1,10 @@
-import 'dart:io' show Platform;
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../../core/constants/app_config.dart';
-import '../../../core/services/supabase_service.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/ward_setup_service.dart';
 import '../../../data/models/complaint_model.dart';
 import '../../../data/repositories/complaints_repository.dart';
@@ -68,7 +65,7 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
   // Personal Help Requests Dataset
   List<ComplaintModel> _personalRequests = [];
 
-  RealtimeChannel? _realtimeChannel;
+  StreamSubscription<String>? _realtimeSub;
 
   @override
   void initState() {
@@ -78,48 +75,18 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
   }
 
   void _subscribeRealtime() {
-    if (kIsWeb) return;
-    try {
-      if (Platform.environment.containsKey('FLUTTER_TEST')) return;
-    } catch (_) {}
-    try {
-      final client = SupabaseService.instance.client;
-      final tenantId = SupabaseService.instance.activeTenantId ?? AppConfig.defaultTenantId;
-      _realtimeChannel = client
-          .channel('mobile-complaints-realtime-$tenantId')
-          .onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'complaints',
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'tenant_id',
-              value: tenantId,
-            ),
-            callback: (_) => _fetchComplaints(showLoading: false),
-          )
-          .onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'personal_requests',
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'tenant_id',
-              value: tenantId,
-            ),
-            callback: (_) => _fetchComplaints(showLoading: false),
-          )
-          .subscribe();
-    } catch (_) {}
+    _realtimeSub?.cancel();
+    _realtimeSub = RealtimeSyncService.instance.listen(
+      const ['complaints', 'personal_requests', 'area_problems'],
+      () {
+        if (mounted) _fetchComplaints(showLoading: false);
+      },
+    );
   }
 
   @override
   void dispose() {
-    if (_realtimeChannel != null) {
-      try {
-        SupabaseService.instance.client.removeChannel(_realtimeChannel!);
-      } catch (_) {}
-    }
+    _realtimeSub?.cancel();
     _searchController.dispose();
     super.dispose();
   }
