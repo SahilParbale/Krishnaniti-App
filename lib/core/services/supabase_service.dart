@@ -146,7 +146,11 @@ class SupabaseService {
       bucket = 'app-assets';
       targetPath = targetPath.substring('app-assets/'.length);
     } else if (targetPath.contains('/files/gallery/') ||
-        targetPath.startsWith('files/gallery/')) {
+        targetPath.startsWith('files/gallery/') ||
+        targetPath.contains('/files/profile/') ||
+        targetPath.startsWith('files/profile/') ||
+        targetPath.contains('/branding/') ||
+        targetPath.startsWith('branding/')) {
       bucket = 'app-assets';
     } else if (targetPath.contains('/files/complaints/') ||
         targetPath.contains('/files/letters/') ||
@@ -302,5 +306,69 @@ class SupabaseService {
       fileName: fileName,
       customFileName: customFileName,
     );
+  }
+
+  /// Best-effort deletion of a stored object in Supabase Storage.
+  /// Accepts either a relative storage path (e.g. `{tenantId}/files/profile/...`)
+  /// or a Supabase Storage URL. External HTTP(S), blob, data, and local file URLs
+  /// are safely ignored.
+  Future<void> deleteStorageObject(
+    String? pathOrUrl, {
+    String bucket = 'app-assets',
+  }) async {
+    if (pathOrUrl == null || pathOrUrl.trim().isEmpty) return;
+    final clean = pathOrUrl.trim();
+    if (clean.startsWith('data:') ||
+        clean.startsWith('blob:') ||
+        clean.startsWith('file:')) {
+      return;
+    }
+
+    String targetBucket = bucket;
+    String targetPath = clean;
+
+    if (clean.startsWith('http://') || clean.startsWith('https://')) {
+      final parsed = Uri.tryParse(clean);
+      if (parsed == null) return;
+      final marker = '/storage/v1/object/';
+      final idx = parsed.path.indexOf(marker);
+      if (idx == -1) return;
+      final remainder = parsed.path.substring(idx + marker.length);
+      final parts = remainder.split('/').where((s) => s.isNotEmpty).toList();
+      // Expected: [mode (public|sign|authenticated), bucket, ...pathSegments]
+      if (parts.length < 3) return;
+      targetBucket = Uri.decodeComponent(parts[1]);
+      targetPath = parts.sublist(2).map(Uri.decodeComponent).join('/');
+    } else {
+      while (targetPath.startsWith('/')) {
+        targetPath = targetPath.substring(1);
+      }
+      if (targetPath.startsWith('documents/')) {
+        targetBucket = 'documents';
+        targetPath = targetPath.substring('documents/'.length);
+      } else if (targetPath.startsWith('app-assets/')) {
+        targetBucket = 'app-assets';
+        targetPath = targetPath.substring('app-assets/'.length);
+      } else if (targetPath.contains('/files/complaints/') ||
+          targetPath.contains('/files/letters/') ||
+          targetPath.startsWith('complaints/') ||
+          targetPath.startsWith('letters/')) {
+        targetBucket = 'documents';
+      } else if (targetPath.contains('/files/gallery/') ||
+          targetPath.startsWith('files/gallery/') ||
+          targetPath.contains('/files/profile/') ||
+          targetPath.startsWith('files/profile/') ||
+          targetPath.contains('/branding/') ||
+          targetPath.startsWith('branding/')) {
+        targetBucket = 'app-assets';
+      }
+    }
+
+    if (targetPath.isEmpty) return;
+    try {
+      await client.storage.from(targetBucket).remove([targetPath]);
+    } catch (_) {
+      // Best-effort cleanup matching web ProfileSettings behavior.
+    }
   }
 }

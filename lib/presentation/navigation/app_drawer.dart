@@ -9,6 +9,7 @@ import '../providers/custom_navigation_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/language_provider.dart';
 import '../providers/tenant_provider.dart';
+import '../widgets/app_storage_image.dart';
 import 'adaptive_scaffold.dart';
 
 bool _groupHasPermittedItem(UserModel? user, List<String> moduleKeys) {
@@ -128,20 +129,18 @@ class _NagarsevakAppDrawerState extends ConsumerState<NagarsevakAppDrawer> {
                           BoxShadow(color: Color(0x29000000), blurRadius: 4, offset: Offset(0, 2)),
                         ],
                       ),
-                      child: ClipOval(
-                        child: (tenant?.profileImageUrl != null && tenant!.profileImageUrl!.isNotEmpty)
-                            ? Image.network(
-                                tenant.profileImageUrl!,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => Container(
-                                  color: const Color(0xFFE2E8F0),
-                                  child: const Icon(Icons.person, color: Color(0xFF0284C7), size: 22),
-                                ),
-                              )
-                            : Container(
-                                color: const Color(0xFFE2E8F0),
-                                child: const Icon(Icons.person, color: Color(0xFF0284C7), size: 22),
-                              ),
+                      child: AppStorageImage(
+                        pathOrUrl: tenant?.profileImageUrl,
+                        bucket: 'app-assets',
+                        width: 44,
+                        height: 44,
+                        isCircle: true,
+                        fit: BoxFit.cover,
+                        backgroundColor: const Color(0xFFE2E8F0),
+                        fallback: Container(
+                          color: const Color(0xFFE2E8F0),
+                          child: const Icon(Icons.person, color: Color(0xFF0284C7), size: 22),
+                        ),
                       ),
                     ),
                     Positioned(

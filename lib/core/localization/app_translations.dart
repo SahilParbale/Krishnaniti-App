@@ -17,6 +17,27 @@ class AppTranslations {
     }
   }
 
+  static final RegExp _manpaStandaloneRegex =
+      RegExp(r'(^|[\s(•/,-])मनपा(?=$|[\s).,!?:;/-])');
+  static final RegExp _gbRegisterRegex =
+      RegExp(r'\bGB Register\b', caseSensitive: false);
+  static final RegExp _gbMotionCapRegex = RegExp(r'\bGB Motion\b');
+  static final RegExp _gbMotionsLowerRegex = RegExp(r'\bGB motions\b');
+  static final RegExp _municipalWorkRegex =
+      RegExp(r'\bMunicipal Work\b', caseSensitive: false);
+  static final RegExp _manpaKamkajRegex =
+      RegExp(r'\bManpa Kamkaj\b', caseSensitive: false);
+  static final RegExp _manpaPrabhagRegex =
+      RegExp(r'\bManpa Prabhag\b', caseSensitive: false);
+  static final RegExp _manpaRegex =
+      RegExp(r'\bManpa\b', caseSensitive: false);
+  static final RegExp _prabhagRegex =
+      RegExp(r'\bPrabhag\b', caseSensitive: false);
+  static final RegExp _wardsCapRegex = RegExp(r'\bWards\b');
+  static final RegExp _wardCapRegex = RegExp(r'\bWard\b');
+  static final RegExp _wardsLowerRegex = RegExp(r'\bwards\b');
+  static final RegExp _wardLowerRegex = RegExp(r'\bward\b');
+
   /// Applies Amdar role terminology replacements when [isAmdarMode] is active.
   /// Leaves all strings completely unchanged for Nagarsevak and other non-Amdar IDs.
   static String applyTierTerminology(String text, [String? lang]) {
@@ -49,7 +70,7 @@ class AppTranslations {
 
     // Standalone मनपा token in Marathi/Hindi
     out = out.replaceAllMapped(
-      RegExp(r'(^|[\s(•/,-])मनपा(?=$|[\s).,!?:;/-])'),
+      _manpaStandaloneRegex,
       (m) => '${m.group(1)}विधानसभा',
     );
 
@@ -66,18 +87,18 @@ class AppTranslations {
 
     // English replacements (word-bounded so words like forward/inward/award stay untouched)
     out = out
-        .replaceAll(RegExp(r'\bGB Register\b', caseSensitive: false), 'Adhiveshan')
-        .replaceAll(RegExp(r'\bGB Motion\b'), 'Adhiveshan Motion')
-        .replaceAll(RegExp(r'\bGB motions\b'), 'Adhiveshan motions')
-        .replaceAll(RegExp(r'\bMunicipal Work\b', caseSensitive: false), 'Vidhan Sabha Work')
-        .replaceAll(RegExp(r'\bManpa Kamkaj\b', caseSensitive: false), 'Vidhan Sabha Kamkaj')
-        .replaceAll(RegExp(r'\bManpa Prabhag\b', caseSensitive: false), 'Vidhan Sabha')
-        .replaceAll(RegExp(r'\bManpa\b', caseSensitive: false), 'Vidhan Sabha')
-        .replaceAll(RegExp(r'\bPrabhag\b', caseSensitive: false), 'Vidhan Sabha')
-        .replaceAll(RegExp(r'\bWards\b'), 'Vidhan Sabhas')
-        .replaceAll(RegExp(r'\bWard\b'), 'Vidhan Sabha')
-        .replaceAll(RegExp(r'\bwards\b'), 'vidhan sabhas')
-        .replaceAll(RegExp(r'\bward\b'), 'vidhan sabha');
+        .replaceAll(_gbRegisterRegex, 'Adhiveshan')
+        .replaceAll(_gbMotionCapRegex, 'Adhiveshan Motion')
+        .replaceAll(_gbMotionsLowerRegex, 'Adhiveshan motions')
+        .replaceAll(_municipalWorkRegex, 'Vidhan Sabha Work')
+        .replaceAll(_manpaKamkajRegex, 'Vidhan Sabha Kamkaj')
+        .replaceAll(_manpaPrabhagRegex, 'Vidhan Sabha')
+        .replaceAll(_manpaRegex, 'Vidhan Sabha')
+        .replaceAll(_prabhagRegex, 'Vidhan Sabha')
+        .replaceAll(_wardsCapRegex, 'Vidhan Sabhas')
+        .replaceAll(_wardCapRegex, 'Vidhan Sabha')
+        .replaceAll(_wardsLowerRegex, 'vidhan sabhas')
+        .replaceAll(_wardLowerRegex, 'vidhan sabha');
 
     return out;
   }

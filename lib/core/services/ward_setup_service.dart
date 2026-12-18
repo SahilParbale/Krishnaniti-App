@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -11,16 +12,29 @@ final wardSetupProvider = NotifierProvider<WardSetupNotifier, WardSetupConfig>(
 );
 
 class WardSetupNotifier extends Notifier<WardSetupConfig> {
+  String? _loadedTenantId;
+
   @override
   WardSetupConfig build() {
-    final tenant = ref.watch(tenantProvider.select((s) => s.tenant));
+    // Only rebuild when tenantId OR the ward_setup portion of TenantModel changes
+    // (ignoring unrelated profile edits such as images or office details).
+    final key = ref.watch(
+      tenantProvider.select(
+        (s) => (
+          s.tenant?.id,
+          WardSetupConfig.fromTenantModel(s.tenant),
+        ),
+      ),
+    );
     final tenantId =
-        tenant?.id ?? SupabaseService.instance.activeTenantId ?? 'default';
+        key.$1 ?? SupabaseService.instance.activeTenantId ?? 'default';
+    final immediate = key.$2;
 
-    // Prefer live tenants.config['ward_setup'] from TenantModel when present,
-    // seeded dynamically with the tenant's own profile ward/area if not yet configured.
-    final immediate = WardSetupConfig.fromTenantModel(tenant);
-    Future.microtask(() => _loadForTenant(tenantId, tenant: tenant));
+    if (_loadedTenantId != tenantId) {
+      _loadedTenantId = tenantId;
+      final tenant = ref.read(tenantProvider).tenant;
+      Future.microtask(() => _loadForTenant(tenantId, tenant: tenant));
+    }
     return immediate;
   }
 
@@ -31,7 +45,7 @@ class WardSetupNotifier extends Notifier<WardSetupConfig> {
         ref.read(tenantProvider).tenant?.id ??
         SupabaseService.instance.activeTenantId ??
         'default';
-    if (currentTenantId == tenantId) {
+    if (currentTenantId == tenantId && loaded != state) {
       state = loaded;
     }
   }
@@ -176,6 +190,57 @@ class WardSetupConfig {
         'voterFormTypes': voterFormTypes,
         'wardAreas': wardAreas,
       };
+
+  static bool _mapOfListsEquals(
+    Map<String, List<String>> a,
+    Map<String, List<String>> b,
+  ) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      final other = b[entry.key];
+      if (other == null || !listEquals(entry.value, other)) return false;
+    }
+    return true;
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is WardSetupConfig &&
+        other.isComplete == isComplete &&
+        listEquals(other.complaintTypes, complaintTypes) &&
+        listEquals(other.wardNumbers, wardNumbers) &&
+        _mapOfListsEquals(other.wardSocieties, wardSocieties) &&
+        listEquals(other.letterTypes, letterTypes) &&
+        listEquals(other.visitPurposes, visitPurposes) &&
+        listEquals(other.schemeCategories, schemeCategories) &&
+        listEquals(other.meetingTypes, meetingTypes) &&
+        listEquals(other.officeDepartments, officeDepartments) &&
+        listEquals(other.eventTypes, eventTypes) &&
+        listEquals(other.galleryCategories, galleryCategories) &&
+        listEquals(other.ngoTypes, ngoTypes) &&
+        listEquals(other.voterFormTypes, voterFormTypes) &&
+        listEquals(other.wardAreas, wardAreas);
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        isComplete,
+        Object.hashAll(complaintTypes),
+        Object.hashAll(wardNumbers),
+        wardSocieties.length,
+        Object.hashAll(letterTypes),
+        Object.hashAll(visitPurposes),
+        Object.hashAll(schemeCategories),
+        Object.hashAll(meetingTypes),
+        Object.hashAll(officeDepartments),
+        Object.hashAll(eventTypes),
+        Object.hashAll(galleryCategories),
+        Object.hashAll(ngoTypes),
+        Object.hashAll(voterFormTypes),
+        Object.hashAll(wardAreas),
+      );
 
   factory WardSetupConfig.fromJson(Map<String, dynamic> json) {
     final rawSoc = json['wardSocieties'];

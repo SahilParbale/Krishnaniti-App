@@ -11,6 +11,8 @@ import '../../../providers/auth_provider.dart';
 import '../../../providers/language_provider.dart';
 import '../../../providers/navigation_provider.dart';
 import '../../../providers/tenant_provider.dart';
+import '../../../widgets/app_storage_image.dart';
+import '../../../widgets/tenant_branding_images_card.dart';
 import '../../common/desktop_modal_dialog.dart';
 import 'desktop_bot_dashboard_view.dart';
 import 'desktop_ward_setup_section.dart';
@@ -30,8 +32,8 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
 
   @override
   void onRealtimeSync() {
-    _loadedTenantId = null;
-    _loadAllTenantData();
+    if (!mounted) return;
+    _loadTenantProfile(silent: true);
   }
   String _activeTab = 'profile'; // 'profile' | 'storage' | 'bot' | 'sms' | 'security' | 'support'
   String _cacheSizeStr = '...';
@@ -47,6 +49,8 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
   final _hoursCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
+  String _profileImageUrl = '';
+  String _partyLogoUrl = '';
   Map<String, dynamic> _rawConfig = {};
   bool _isSavingProfile = false;
   bool _isLoadingProfile = true;
@@ -93,10 +97,10 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
     ]);
   }
 
-  Future<void> _loadTenantProfile() async {
+  Future<void> _loadTenantProfile({bool silent = false}) async {
     final tenantId = _effectiveTenantId;
     if (tenantId.isEmpty) return;
-    if (mounted) setState(() => _isLoadingProfile = true);
+    if (!silent && mounted) setState(() => _isLoadingProfile = true);
     try {
       final client = SupabaseService.instance.client;
       final res = await client
@@ -111,21 +115,40 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
             : <String, dynamic>{};
         _rawConfig = cfg;
         final tenantName = res['name']?.toString() ?? '';
-        _nameEnCtrl.text = cfg['nagarsevak_name_english']?.toString() ?? tenantName;
-        _nameMrCtrl.text = cfg['nagarsevak_name_marathi']?.toString() ?? '';
-        _wardNameCtrl.text = cfg['ward_name']?.toString() ?? '';
-        _wardNoCtrl.text = cfg['ward_number']?.toString() ?? '';
-        _partyCtrl.text = cfg['party_name']?.toString() ?? '';
-        _addressCtrl.text = cfg['office_address']?.toString() ?? '';
-        _hoursCtrl.text = cfg['office_hours']?.toString() ?? '';
-        _phoneCtrl.text = cfg['phone_number']?.toString() ?? '';
-        _emailCtrl.text = cfg['email_address']?.toString() ?? '';
-        _apiKeyCtrl.text = cfg['sms_api_key']?.toString() ?? '';
-        _isSmsConnected = cfg['sms_connected'] == true;
+
+        void syncCtrl(TextEditingController c, String val) {
+          if (c.text != val) c.text = val;
+        }
+
+        if (!silent) {
+          syncCtrl(_nameEnCtrl, cfg['nagarsevak_name_english']?.toString() ?? tenantName);
+          syncCtrl(_nameMrCtrl, cfg['nagarsevak_name_marathi']?.toString() ?? '');
+          syncCtrl(_wardNameCtrl, cfg['ward_name']?.toString() ?? '');
+          syncCtrl(_wardNoCtrl, cfg['ward_number']?.toString() ?? '');
+          syncCtrl(_partyCtrl, cfg['party_name']?.toString() ?? '');
+          syncCtrl(_addressCtrl, cfg['office_address']?.toString() ?? '');
+          syncCtrl(_hoursCtrl, cfg['office_hours']?.toString() ?? '');
+          syncCtrl(_phoneCtrl, cfg['phone_number']?.toString() ?? '');
+          syncCtrl(_emailCtrl, cfg['email_address']?.toString() ?? '');
+          syncCtrl(_apiKeyCtrl, cfg['sms_api_key']?.toString() ?? '');
+        }
+        final nextProfileImg = cfg['profile_image_url']?.toString() ?? '';
+        final nextPartyLogo = cfg['party_logo_url']?.toString() ?? '';
+        final nextSmsConn = cfg['sms_connected'] == true;
+        if (!silent ||
+            _profileImageUrl != nextProfileImg ||
+            _partyLogoUrl != nextPartyLogo ||
+            _isSmsConnected != nextSmsConn) {
+          setState(() {
+            _profileImageUrl = nextProfileImg;
+            _partyLogoUrl = nextPartyLogo;
+            _isSmsConnected = nextSmsConn;
+          });
+        }
       }
     } catch (_) {
     } finally {
-      if (mounted) setState(() => _isLoadingProfile = false);
+      if (!silent && mounted) setState(() => _isLoadingProfile = false);
     }
   }
 
@@ -330,6 +353,8 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
         'office_hours': _hoursCtrl.text.trim(),
         'phone_number': _phoneCtrl.text.trim(),
         'email_address': _emailCtrl.text.trim(),
+        'profile_image_url': _profileImageUrl.trim(),
+        'party_logo_url': _partyLogoUrl.trim(),
         'sms_connected': _isSmsConnected,
         'sms_api_key': _apiKeyCtrl.text.trim(),
         'updated_at': DateTime.now().toIso8601String(),
@@ -463,7 +488,7 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
   @override
   Widget build(BuildContext context) {
     final lang = ref.watch(desktopLanguageProvider);
-    final activeTenantId = ref.watch(tenantProvider).tenant?.id;
+    final activeTenantId = ref.watch(tenantProvider.select((s) => s.tenant?.id));
     if (activeTenantId != null && activeTenantId != _loadedTenantId) {
       _loadedTenantId = activeTenantId;
       Future.microtask(_loadAllTenantData);
@@ -475,6 +500,46 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
       }
     });
 
+    if (_activeTab == 'ward_setup') {
+      return Scaffold(
+        backgroundColor: const Color(0xFFF8FAFC),
+        body: DesktopWardSetupSection(
+          key: ValueKey('ward_setup_$_effectiveTenantId'),
+          scrollable: true,
+          padding: const EdgeInsets.all(28.0),
+          headerWidgets: [
+            _buildDesktopHeaderAndTabs(lang),
+            const SizedBox(height: 20),
+            RepaintBoundary(child: _buildCandidateSetupCard(lang)),
+            const SizedBox(height: 20),
+            RepaintBoundary(
+              child: TenantBrandingImagesCard(
+                lang: lang,
+                tenantId: _effectiveTenantId,
+                profileImageUrl: _profileImageUrl,
+                partyLogoUrl: _partyLogoUrl,
+                rawConfig: _rawConfig,
+                onChanged: ({
+                  required profileImageUrl,
+                  required partyLogoUrl,
+                  required updatedConfig,
+                }) {
+                  setState(() {
+                    _profileImageUrl = profileImageUrl;
+                    _partyLogoUrl = partyLogoUrl;
+                    _rawConfig = updatedConfig;
+                  });
+                },
+              ),
+            ),
+          ],
+          footerWidgets: [
+            _buildSaveDetailsButton(lang),
+          ],
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       body: SingleChildScrollView(
@@ -482,79 +547,7 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: AppColors.brandPrimary.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: const Icon(Icons.settings_rounded, color: AppColors.brandPrimary, size: 28),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              AppTranslations.getNavTitle('profile_settings', lang),
-                              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.slate900),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              AppTranslations.pick(
-                                lang,
-                                en: 'Manage corporator profile info, SMS connection gateway, security sessions, and support',
-                                mr: 'नगरसेवक प्रोफाईल माहिती, एसएमएस गेटवे, सुरक्षा सत्रे आणि सपोर्ट व्यवस्थापन',
-                                hi: 'नगरसेवक प्रोफाइल जानकारी, एसएमएस गेटवे, सुरक्षा सत्र और सहायता प्रबंधन',
-                              ),
-                              style: const TextStyle(fontSize: 13, color: AppColors.slate500),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-
-            // Tabs Selector
-            if (_isLoadingProfile)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 12),
-                child: LinearProgressIndicator(minHeight: 2),
-              ),
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.slate200),
-              ),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _buildTabButton('profile', AppTranslations.pick(lang, en: 'Profile Details', mr: 'प्रोफाईल तपशील', hi: 'प्रोफाइल विवरण'), Icons.person_outline_rounded),
-                    _buildTabButton('storage', AppTranslations.pick(lang, en: 'Storage & Cache', mr: 'स्टोरेज व कॅशे', hi: 'स्टोरेज एवं कैश'), Icons.cleaning_services_rounded),
-                    _buildTabButton('bot', AppTranslations.pick(lang, en: 'WhatsApp Bot', mr: 'व्हॉट्सॲप बॉट', hi: 'व्हाट्सएप बॉट'), Icons.smart_toy_outlined),
-                    _buildTabButton('sms', AppTranslations.pick(lang, en: 'SMS Gateway', mr: 'एसएमएस गेटवे', hi: 'एसएमएस गेटवे'), Icons.phone_android_rounded),
-                    _buildTabButton('security', AppTranslations.pick(lang, en: 'Security Logs', mr: 'सुरक्षा लॉग', hi: 'सुरक्षा लॉग'), Icons.shield_outlined),
-                    _buildTabButton('support', AppTranslations.pick(lang, en: 'Support Tickets', mr: 'सपोर्ट तिकिटे', hi: 'सहायता टिकट'), Icons.support_agent_rounded),
-                    _buildTabButton('ward_setup', AppTranslations.pick(lang, en: 'Complete Profile', mr: 'प्रोफाइल पूर्ण करा', hi: 'प्रोफ़ाइल पूर्ण करें'), Icons.person_add_alt_1_rounded),
-                  ],
-                ),
-              ),
-            ),
+            _buildDesktopHeaderAndTabs(lang),
             const SizedBox(height: 20),
 
             if (_activeTab == 'profile') ...[
@@ -580,10 +573,30 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
                       ),
                       child: Row(
                         children: [
-                          CircleAvatar(
-                            radius: 26,
-                            backgroundColor: AppColors.brandPrimary.withValues(alpha: 0.12),
-                            child: const Icon(Icons.account_balance_rounded, color: AppColors.brandPrimary, size: 26),
+                          Container(
+                            width: 56,
+                            height: 56,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: AppColors.brandPrimary.withValues(alpha: 0.12),
+                              border: Border.all(
+                                color: AppColors.brandPrimary.withValues(alpha: 0.25),
+                                width: 1.5,
+                              ),
+                            ),
+                            child: AppStorageImage(
+                              pathOrUrl: _profileImageUrl,
+                              bucket: 'app-assets',
+                              width: 54,
+                              height: 54,
+                              isCircle: true,
+                              fit: BoxFit.cover,
+                              fallback: const Icon(
+                                Icons.account_balance_rounded,
+                                color: AppColors.brandPrimary,
+                                size: 26,
+                              ),
+                            ),
                           ),
                           const SizedBox(width: 14),
                           Expanded(
@@ -960,131 +973,6 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
                         );
                       }),
                   ],
-                ),
-              ),
-            ] else if (_activeTab == 'ward_setup') ...[
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.slate200),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      AppTranslations.pick(
-                        lang,
-                        en: 'Candidate & Ward Profile Setup',
-                        mr: 'लोकप्रतिनिधी व प्रभाग प्रोफाइल सेटअप',
-                        hi: 'जनप्रतिनिधि और वार्ड प्रोफ़ाइल सेटअप',
-                      ),
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.slate900),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildFormField(
-                            AppTranslations.pick(lang, en: 'Name (English)', mr: 'नाव (इंग्रजी)', hi: 'नाम (अंग्रेजी)'),
-                            _nameEnCtrl,
-                            readOnly: false,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: _buildFormField(
-                            AppTranslations.pick(lang, en: 'Name (Marathi)', mr: 'नाव (मराठी)', hi: 'नाम (मराठी / हिंदी)'),
-                            _nameMrCtrl,
-                            readOnly: false,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildFormField(
-                            AppTranslations.pick(lang, en: 'Ward Name', mr: 'प्रभाग नाव', hi: 'वार्ड नाम'),
-                            _wardNameCtrl,
-                            readOnly: false,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: _buildFormField(
-                            AppTranslations.pick(lang, en: 'Ward No', mr: 'प्रभाग क्रमांक', hi: 'वार्ड नंबर'),
-                            _wardNoCtrl,
-                            readOnly: false,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: _buildFormField(
-                            AppTranslations.pick(lang, en: 'Political Party', mr: 'राजकीय पक्ष', hi: 'राजनीतिक दल'),
-                            _partyCtrl,
-                            readOnly: false,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    _buildFormField(
-                      AppTranslations.pick(lang, en: 'Official Office Address', mr: 'अधिकृत कार्यालय पत्ता', hi: 'आधिकारिक कार्यालय का पता'),
-                      _addressCtrl,
-                      readOnly: false,
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildFormField(
-                            AppTranslations.pick(lang, en: 'Contact Phone', mr: 'संपर्क मोबाईल', hi: 'संपर्क फ़ोन'),
-                            _phoneCtrl,
-                            readOnly: false,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: _buildFormField(
-                            AppTranslations.pick(lang, en: 'Official Email', mr: 'अधिकृत ईमेल', hi: 'आधिकारिक ईमेल'),
-                            _emailCtrl,
-                            readOnly: false,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    _buildFormField(
-                      AppTranslations.pick(lang, en: 'Office Visiting Hours', mr: 'कार्यालयीन भेटण्याची वेळ', hi: 'कार्यालय मिलने का समय'),
-                      _hoursCtrl,
-                      readOnly: false,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-              DesktopWardSetupSection(key: ValueKey('ward_setup_$_effectiveTenantId')),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: 240,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.brandPrimary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  onPressed: _isSavingProfile ? null : () => _saveProfile(),
-                  icon: _isSavingProfile
-                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                      : const Icon(Icons.save_rounded, size: 18),
-                  label: Text(
-                    AppTranslations.pick(lang, en: 'Save Details', mr: 'तपशील जतन करा', hi: 'विवरण सहेजें'),
-                  ),
                 ),
               ),
             ] else ...[
@@ -1625,6 +1513,214 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildDesktopHeaderAndTabs(String lang) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppColors.brandPrimary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: const Icon(Icons.settings_rounded, color: AppColors.brandPrimary, size: 28),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          AppTranslations.getNavTitle('profile_settings', lang),
+                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.slate900),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          AppTranslations.pick(
+                            lang,
+                            en: 'Manage corporator profile info, SMS connection gateway, security sessions, and support',
+                            mr: 'नगरसेवक प्रोफाईल माहिती, एसएमएस गेटवे, सुरक्षा सत्रे आणि सपोर्ट व्यवस्थापन',
+                            hi: 'नगरसेवक प्रोफाइल जानकारी, एसएमएस गेटवे, सुरक्षा सत्र और सहायता प्रबंधन',
+                          ),
+                          style: const TextStyle(fontSize: 13, color: AppColors.slate500),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        if (_isLoadingProfile)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 12),
+            child: LinearProgressIndicator(minHeight: 2),
+          ),
+        Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.slate200),
+          ),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildTabButton('profile', AppTranslations.pick(lang, en: 'Profile Details', mr: 'प्रोफाईल तपशील', hi: 'प्रोफाइल विवरण'), Icons.person_outline_rounded),
+                _buildTabButton('storage', AppTranslations.pick(lang, en: 'Storage & Cache', mr: 'स्टोरेज व कॅशे', hi: 'स्टोरेज एवं कैश'), Icons.cleaning_services_rounded),
+                _buildTabButton('bot', AppTranslations.pick(lang, en: 'WhatsApp Bot', mr: 'व्हॉट्सॲप बॉट', hi: 'व्हाट्सएप बॉट'), Icons.smart_toy_outlined),
+                _buildTabButton('sms', AppTranslations.pick(lang, en: 'SMS Gateway', mr: 'एसएमएस गेटवे', hi: 'एसएमएस गेटवे'), Icons.phone_android_rounded),
+                _buildTabButton('security', AppTranslations.pick(lang, en: 'Security Logs', mr: 'सुरक्षा लॉग', hi: 'सुरक्षा लॉग'), Icons.shield_outlined),
+                _buildTabButton('support', AppTranslations.pick(lang, en: 'Support Tickets', mr: 'सपोर्ट तिकिटे', hi: 'सहायता टिकट'), Icons.support_agent_rounded),
+                _buildTabButton('ward_setup', AppTranslations.pick(lang, en: 'Complete Profile', mr: 'प्रोफाइल पूर्ण करा', hi: 'प्रोफ़ाइल पूर्ण करें'), Icons.person_add_alt_1_rounded),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCandidateSetupCard(String lang) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.slate200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            AppTranslations.pick(
+              lang,
+              en: 'Candidate & Ward Profile Setup',
+              mr: 'लोकप्रतिनिधी व प्रभाग प्रोफाइल सेटअप',
+              hi: 'जनप्रतिनिधि और वार्ड प्रोफ़ाइल सेटअप',
+            ),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.slate900),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _buildFormField(
+                  AppTranslations.pick(lang, en: 'Name (English)', mr: 'नाव (इंग्रजी)', hi: 'नाम (अंग्रेजी)'),
+                  _nameEnCtrl,
+                  readOnly: false,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: _buildFormField(
+                  AppTranslations.pick(lang, en: 'Name (Marathi)', mr: 'नाव (मराठी)', hi: 'नाम (मराठी / हिंदी)'),
+                  _nameMrCtrl,
+                  readOnly: false,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _buildFormField(
+                  AppTranslations.pick(lang, en: 'Ward Name', mr: 'प्रभाग नाव', hi: 'वार्ड नाम'),
+                  _wardNameCtrl,
+                  readOnly: false,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: _buildFormField(
+                  AppTranslations.pick(lang, en: 'Ward No', mr: 'प्रभाग क्रमांक', hi: 'वार्ड नंबर'),
+                  _wardNoCtrl,
+                  readOnly: false,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: _buildFormField(
+                  AppTranslations.pick(lang, en: 'Political Party', mr: 'राजकीय पक्ष', hi: 'राजनीतिक दल'),
+                  _partyCtrl,
+                  readOnly: false,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _buildFormField(
+            AppTranslations.pick(lang, en: 'Official Office Address', mr: 'अधिकृत कार्यालय पत्ता', hi: 'आधिकारिक कार्यालय का पता'),
+            _addressCtrl,
+            readOnly: false,
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _buildFormField(
+                  AppTranslations.pick(lang, en: 'Contact Phone', mr: 'संपर्क मोबाईल', hi: 'संपर्क फ़ोन'),
+                  _phoneCtrl,
+                  readOnly: false,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: _buildFormField(
+                  AppTranslations.pick(lang, en: 'Official Email', mr: 'अधिकृत ईमेल', hi: 'आधिकारिक ईमेल'),
+                  _emailCtrl,
+                  readOnly: false,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _buildFormField(
+            AppTranslations.pick(lang, en: 'Office Visiting Hours', mr: 'कार्यालयीन भेटण्याची वेळ', hi: 'कार्यालय मिलने का समय'),
+            _hoursCtrl,
+            readOnly: false,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSaveDetailsButton(String lang) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: SizedBox(
+        width: 240,
+        child: ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.brandPrimary,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+          onPressed: _isSavingProfile ? null : () => _saveProfile(),
+          icon: _isSavingProfile
+              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+              : const Icon(Icons.save_rounded, size: 18),
+          label: Text(
+            AppTranslations.pick(lang, en: 'Save Details', mr: 'तपशील जतन करा', hi: 'विवरण सहेजें'),
+          ),
+        ),
       ),
     );
   }

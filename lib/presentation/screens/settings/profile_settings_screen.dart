@@ -5,12 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/constants/app_config.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/cache_service.dart';
 import '../../../core/services/delta_sync_cache.dart';
 import '../../../core/services/supabase_service.dart';
+import '../../../core/services/tenant_branding_helper.dart';
 import '../../../core/services/translation_service.dart';
 import '../../navigation/adaptive_scaffold.dart';
 import '../../navigation/app_drawer.dart';
@@ -18,6 +18,8 @@ import '../../providers/auth_provider.dart';
 import '../../providers/custom_navigation_provider.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/tenant_provider.dart';
+import '../../widgets/app_storage_image.dart';
+import '../../widgets/tenant_branding_images_card.dart';
 import '../../desktop/screens/settings/desktop_ward_setup_section.dart';
 import 'bar_customization_screen.dart';
 
@@ -69,6 +71,9 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
 
   String _profileImageUrl = '';
   String _partyLogoUrl = '';
+  String? _uploadingMedia; // 'profile' | 'party'
+  Uint8List? _pendingProfileBytes;
+  Uint8List? _pendingPartyBytes;
   Map<String, dynamic> _rawConfig = {};
 
   // Security Logs
@@ -83,8 +88,6 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
   bool _isSubmittingTicket = false;
   List<Map<String, dynamic>> _supportTickets = [];
   bool _isLoadingTickets = false;
-
-  final ImagePicker _picker = ImagePicker();
 
   // Storage & Cache
   String _cacheSizeStr = '...';
@@ -271,14 +274,6 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
           SupabaseService.instance.activeTenantId ??
           AppConfig.defaultTenantId;
 
-      if (_profileImageUrl.isNotEmpty && !_profileImageUrl.startsWith('http')) {
-        final uploaded = await _uploadBrandingAsset(_profileImageUrl, 'profile');
-        if (uploaded != null) _profileImageUrl = uploaded;
-      }
-      if (_partyLogoUrl.isNotEmpty && !_partyLogoUrl.startsWith('http')) {
-        final uploaded = await _uploadBrandingAsset(_partyLogoUrl, 'logo');
-        if (uploaded != null) _partyLogoUrl = uploaded;
-      }
 
       final response = await client
           .from('tenants')
@@ -310,7 +305,6 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
     }
   }
 
-  final Map<String, Future<String?>> _inFlightBrandingUploads = {};
 
   Future<void> _saveSettings() async {
     if (_isSaving) return;
@@ -322,14 +316,6 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
           SupabaseService.instance.activeTenantId ??
           AppConfig.defaultTenantId;
 
-      if (_profileImageUrl.isNotEmpty && !_profileImageUrl.startsWith('http')) {
-        final uploaded = await _uploadBrandingAsset(_profileImageUrl, 'profile');
-        if (uploaded != null) _profileImageUrl = uploaded;
-      }
-      if (_partyLogoUrl.isNotEmpty && !_partyLogoUrl.startsWith('http')) {
-        final uploaded = await _uploadBrandingAsset(_partyLogoUrl, 'logo');
-        if (uploaded != null) _partyLogoUrl = uploaded;
-      }
 
       final nameEn = _nameEnglishCtrl.text.trim();
       final mergedConfig = {
@@ -529,39 +515,6 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
                   _pickImageSource(isProfile, ImageSource.gallery);
                 },
               ),
-              const SizedBox(height: 6),
-              ListTile(
-                dense: true,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                leading: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(10)),
-                  child: const Icon(Icons.link_rounded, color: Color(0xFF64748B), size: 20),
-                ),
-                title: Text(
-                  AppTranslations.pick(
-                    lang,
-                    en: 'Provide Direct Image URL',
-                    mr: 'थेट वेब लिंक (URL) प्रविष्ट करा',
-                    hi: 'सीधा इमेज URL दर्ज करें',
-                  ),
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
-                ),
-                subtitle: Text(
-                  AppTranslations.pick(
-                    lang,
-                    en: 'Enter https:// hosted image URL',
-                    mr: 'इंटरनेटवरील फोटोची लिंक पेस्ट करा',
-                    hi: 'https:// होस्टेड इमेज लिंक दर्ज करें',
-                  ),
-                  style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                ),
-                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 13, color: Color(0xFF94A3B8)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _showUrlInputDialog(isProfile);
-                },
-              ),
             ],
           ),
         ),
@@ -570,171 +523,156 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
   }
 
 
-  Future<String?> _uploadBrandingAsset(String localPath, String prefix) {
-    final trimmedPath = localPath.trim();
-    if (trimmedPath.isEmpty) return Future.value(null);
-    final key = '$prefix::$trimmedPath';
-    final existing = _inFlightBrandingUploads[key];
-    if (existing != null) return existing;
-
-    final future = _performBrandingUpload(trimmedPath, prefix).whenComplete(() {
-      _inFlightBrandingUploads.remove(key);
-    });
-    _inFlightBrandingUploads[key] = future;
-    return future;
-  }
-
-  Future<String?> _performBrandingUpload(String localPath, String prefix) async {
-    try {
-      final client = SupabaseService.instance.client;
-      final tenantId = ref.read(tenantProvider).tenant?.id ??
-          SupabaseService.instance.activeTenantId ??
-          AppConfig.defaultTenantId;
-
-      final file = File(localPath);
-      if (!file.existsSync()) return null;
-
-      final bytes = await file.readAsBytes();
-      final ext = localPath.split('.').last;
-      final fileName = '$tenantId/branding/${prefix}_${DateTime.now().millisecondsSinceEpoch}.$ext';
-
-      try {
-        await client.storage.from('app-assets').uploadBinary(
-              fileName,
-              bytes,
-              fileOptions: const FileOptions(upsert: true),
-            );
-        return client.storage.from('app-assets').getPublicUrl(fileName);
-      } catch (_) {
-        await client.storage.from('documents').uploadBinary(
-              fileName,
-              bytes,
-              fileOptions: const FileOptions(upsert: true),
-            );
-        return client.storage.from('documents').getPublicUrl(fileName);
-      }
-    } catch (_) {
-      return null;
-    }
-  }
-
   Future<void> _pickImageSource(bool isProfile, ImageSource source) async {
+    if (_uploadingMedia != null) return;
+    final lang = ref.read(appLanguageProvider);
+    final assetType = isProfile ? 'profile' : 'party';
+    final configKey = isProfile ? 'profile_image_url' : 'party_logo_url';
+    final tenantId = ref.read(tenantProvider).tenant?.id ??
+        SupabaseService.instance.activeTenantId ??
+        AppConfig.defaultTenantId;
+
     try {
-      final picked = await _picker.pickImage(
-        source: source,
-        maxWidth: 800,
-        maxHeight: 800,
-        imageQuality: 85,
+      final picked = await TenantBrandingHelper.pickImage(source: source);
+      if (picked == null) return;
+
+      if (!mounted) return;
+      setState(() {
+        _uploadingMedia = assetType;
+        if (isProfile) {
+          _pendingProfileBytes = picked.bytes;
+        } else {
+          _pendingPartyBytes = picked.bytes;
+        }
+      });
+
+      final currentUrl = isProfile ? _profileImageUrl : _partyLogoUrl;
+      final res = await TenantBrandingHelper.uploadAndSave(
+        ref: ref,
+        tenantId: tenantId,
+        configKey: configKey,
+        assetType: assetType,
+        bytes: picked.bytes,
+        fileName: picked.fileName,
+        contentType: picked.contentType,
+        previousPathOrUrl: currentUrl,
+        baseConfig: _rawConfig,
       );
-      if (picked != null) {
-        if (!mounted) return;
-        setState(() {
-          if (isProfile) {
-            _profileImageUrl = picked.path;
-          } else {
-            _partyLogoUrl = picked.path;
-          }
-        });
-        _uploadBrandingAsset(picked.path, isProfile ? 'profile' : 'logo').then((uploadedUrl) {
-          if (uploadedUrl != null && mounted) {
-            setState(() {
-              if (isProfile) {
-                _profileImageUrl = uploadedUrl;
-              } else {
-                _partyLogoUrl = uploadedUrl;
-              }
-            });
-          }
-        });
-        final lang = ref.read(appLanguageProvider);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              isProfile
-                  ? AppTranslations.pick(
-                      lang,
-                      en: 'Profile photo selected!',
-                      mr: 'प्रोफाईल छायाचित्र निवडले!',
-                      hi: 'प्रोफ़ाइल फ़ोटो चुना गया!',
-                    )
-                  : AppTranslations.pick(
-                      lang,
-                      en: 'Party logo selected!',
-                      mr: 'पक्ष चिन्ह निवडले!',
-                      hi: 'पार्टी लोगो चुना गया!',
-                    ),
-            ),
-            backgroundColor: const Color(0xFF0284C7),
+
+      if (!mounted) return;
+      setState(() {
+        _rawConfig = res.updatedConfig;
+        if (isProfile) {
+          _profileImageUrl = res.storagePath;
+          _pendingProfileBytes = null;
+        } else {
+          _partyLogoUrl = res.storagePath;
+          _pendingPartyBytes = null;
+        }
+        _uploadingMedia = null;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isProfile
+                ? AppTranslations.pick(
+                    lang,
+                    en: 'Profile photo updated successfully!',
+                    mr: 'प्रोफाईल छायाचित्र यशस्वीरित्या अद्यतनित केले!',
+                    hi: 'प्रोफ़ाइल फ़ोटो सफलतापूर्वक अपडेट किया गया!',
+                  )
+                : AppTranslations.pick(
+                    lang,
+                    en: 'Party logo updated successfully!',
+                    mr: 'पक्ष चिन्ह यशस्वीरित्या अद्यतनित केले!',
+                    hi: 'पार्टी लोगो सफलतापूर्वक अपडेट किया गया!',
+                  ),
           ),
-        );
-      }
-    } catch (_) {
-      if (mounted) _showUrlInputDialog(isProfile);
+          backgroundColor: const Color(0xFF0284C7),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _uploadingMedia = null;
+        _pendingProfileBytes = null;
+        _pendingPartyBytes = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFFDC2626),
+          content: Text(
+            AppTranslations.pick(
+              lang,
+              en: 'Failed to upload image: $e',
+              mr: 'प्रतिमा अपलोड करण्यात अयशस्वी: $e',
+              hi: 'छवि अपलोड करने में विफल: $e',
+            ),
+          ),
+        ),
+      );
     }
   }
 
-  void _showUrlInputDialog(bool isProfile) {
-    final urlCtrl = TextEditingController(text: isProfile ? _profileImageUrl : _partyLogoUrl);
+  Future<void> _removeBrandingAsset(bool isProfile) async {
+    if (_uploadingMedia != null) return;
     final lang = ref.read(appLanguageProvider);
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(
-          isProfile
-              ? AppTranslations.pick(
-                  lang,
-                  en: 'Enter Profile Photo URL',
-                  mr: 'प्रोफाईल फोटो URL',
-                  hi: 'प्रोफ़ाइल फ़ोटो URL दर्ज करें',
-                )
-              : AppTranslations.pick(
-                  lang,
-                  en: 'Enter Party Logo URL',
-                  mr: 'पक्ष चिन्ह URL',
-                  hi: 'पार्टी लोगो URL दर्ज करें',
-                ),
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-        ),
-        content: TextField(
-          controller: urlCtrl,
-          keyboardType: TextInputType.url,
-          decoration: InputDecoration(
-            hintText: 'https://...',
-            prefixIcon: const Icon(Icons.link, size: 18),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+    final assetType = isProfile ? 'profile' : 'party';
+    final configKey = isProfile ? 'profile_image_url' : 'party_logo_url';
+    final previous = isProfile ? _profileImageUrl : _partyLogoUrl;
+    final tenantId = ref.read(tenantProvider).tenant?.id ??
+        SupabaseService.instance.activeTenantId ??
+        AppConfig.defaultTenantId;
+
+    setState(() => _uploadingMedia = assetType);
+    try {
+      final updated = await TenantBrandingHelper.removeAndClear(
+        ref: ref,
+        tenantId: tenantId,
+        configKey: configKey,
+        previousPathOrUrl: previous,
+        baseConfig: _rawConfig,
+      );
+      if (!mounted) return;
+      setState(() {
+        _rawConfig = updated;
+        if (isProfile) {
+          _profileImageUrl = '';
+        } else {
+          _partyLogoUrl = '';
+        }
+        _uploadingMedia = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isProfile
+                ? AppTranslations.pick(
+                    lang,
+                    en: 'Profile photo removed',
+                    mr: 'प्रोफाईल छायाचित्र काढून टाकले',
+                    hi: 'प्रोफ़ाइल फ़ोटो हटाया गया',
+                  )
+                : AppTranslations.pick(
+                    lang,
+                    en: 'Party logo removed',
+                    mr: 'पक्ष चिन्ह काढून टाकले',
+                    hi: 'पार्टी लोगो हटाया गया',
+                  ),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(
-              AppTranslations.pick(lang, en: 'Cancel', mr: 'रद्द करा', hi: 'रद्द करें'),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF0284C7),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-            onPressed: () {
-              setState(() {
-                if (isProfile) {
-                  _profileImageUrl = urlCtrl.text.trim();
-                } else {
-                  _partyLogoUrl = urlCtrl.text.trim();
-                }
-              });
-              Navigator.pop(ctx);
-            },
-            child: Text(
-              AppTranslations.pick(lang, en: 'Apply', mr: 'लागू करा', hi: 'लागू करें'),
-            ),
-          ),
-        ],
-      ),
-    );
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _uploadingMedia = null);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFFDC2626),
+          content: Text('Error: $e'),
+        ),
+      );
+    }
   }
 
   Future<void> _loadSecurityLogs() async {
@@ -827,14 +765,6 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
           SupabaseService.instance.activeTenantId ??
           AppConfig.defaultTenantId;
 
-      if (_profileImageUrl.isNotEmpty && !_profileImageUrl.startsWith('http')) {
-        final uploaded = await _uploadBrandingAsset(_profileImageUrl, 'profile');
-        if (uploaded != null) _profileImageUrl = uploaded;
-      }
-      if (_partyLogoUrl.isNotEmpty && !_partyLogoUrl.startsWith('http')) {
-        final uploaded = await _uploadBrandingAsset(_partyLogoUrl, 'logo');
-        if (uploaded != null) _partyLogoUrl = uploaded;
-      }
       final user = ref.read(currentUserProvider);
 
       final newTicket = {
@@ -2020,6 +1950,8 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
                           size: 64,
                           fallbackIcon: Icons.person_rounded,
                           isCircle: true,
+                          pendingBytes: _pendingProfileBytes,
+                          isUploading: _uploadingMedia == 'profile',
                         ),
                         Positioned(
                           right: 0,
@@ -2077,6 +2009,33 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
                         ],
                       ),
                     ),
+                    if (_partyLogoUrl.trim().isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        width: 40,
+                        height: 40,
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.65),
+                          ),
+                        ),
+                        child: AppStorageImage(
+                          pathOrUrl: _partyLogoUrl,
+                          bucket: 'app-assets',
+                          width: 32,
+                          height: 32,
+                          fit: BoxFit.contain,
+                          fallback: const Icon(
+                            Icons.flag_rounded,
+                            size: 18,
+                            color: Color(0xFF0284C7),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -2117,6 +2076,8 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
                       size: 68,
                       fallbackIcon: Icons.person_rounded,
                       isCircle: true,
+                      pendingBytes: _pendingProfileBytes,
+                      isUploading: _uploadingMedia == 'profile',
                     ),
                     Positioned(
                       right: 0,
@@ -2282,12 +2243,18 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
     required bool isCircle,
     required String lang,
   }) {
+    final isUploading = _uploadingMedia == (isProfile ? 'profile' : 'party');
+    final pendingBytes = isProfile ? _pendingProfileBytes : _pendingPartyBytes;
+    final hasImage = imageUrl.trim().isNotEmpty;
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(
+          color: hasImage ? const Color(0xFFBAE6FD) : const Color(0xFFE2E8F0),
+        ),
       ),
       child: Column(
         children: [
@@ -2296,6 +2263,8 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
             size: 76,
             fallbackIcon: fallbackIcon,
             isCircle: isCircle,
+            pendingBytes: pendingBytes,
+            isUploading: isUploading,
           ),
           const SizedBox(height: 10),
           Text(
@@ -2310,27 +2279,54 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            height: 34,
-            child: OutlinedButton.icon(
-              onPressed: () => _showImagePickerOptions(isProfile),
-              icon: const Icon(Icons.upload_rounded, size: 15, color: Color(0xFF0284C7)),
-              label: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  imageUrl.isNotEmpty
-                      ? AppTranslations.pick(lang, en: 'Change', mr: 'बदला', hi: 'बदलें')
-                      : AppTranslations.pick(lang, en: 'Upload', mr: 'अपलोड करा', hi: 'अपलोड करें'),
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF0284C7)),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 34,
+                  child: OutlinedButton.icon(
+                    onPressed: isUploading ? null : () => _showImagePickerOptions(isProfile),
+                    icon: const Icon(Icons.upload_rounded, size: 15, color: Color(0xFF0284C7)),
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        hasImage
+                            ? AppTranslations.pick(lang, en: 'Change', mr: 'बदला', hi: 'बदलें')
+                            : AppTranslations.pick(lang, en: 'Upload', mr: 'अपलोड करा', hi: 'अपलोड करें'),
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF0284C7)),
+                      ),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: Color(0xFFBAE6FD)),
+                      backgroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                  ),
                 ),
               ),
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: Color(0xFFBAE6FD)),
-                backgroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
-              ),
-            ),
+              if (hasImage) ...[
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 36,
+                  height: 34,
+                  child: OutlinedButton(
+                    onPressed: isUploading ? null : () => _removeBrandingAsset(isProfile),
+                    style: OutlinedButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      side: const BorderSide(color: Color(0xFFFECACA)),
+                      backgroundColor: const Color(0xFFFEF2F2),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                    ),
+                    child: const Icon(
+                      Icons.delete_outline_rounded,
+                      size: 16,
+                      color: Color(0xFFDC2626),
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
         ],
       ),
@@ -2345,54 +2341,88 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
     required double size,
     required IconData fallbackIcon,
     required bool isCircle,
+    Uint8List? pendingBytes,
+    bool isUploading = false,
   }) {
-    final placeholder = Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: const Color(0xFFE0F2FE),
-        shape: isCircle ? BoxShape.circle : BoxShape.rectangle,
-        borderRadius: isCircle ? null : BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFBAE6FD)),
-      ),
-      alignment: Alignment.center,
-      child: Icon(fallbackIcon, size: size * 0.45, color: const Color(0xFF0284C7)),
+    final fallback = Icon(
+      fallbackIcon,
+      size: size * 0.45,
+      color: const Color(0xFF0284C7),
     );
 
-    if (imageUrl.isEmpty) return placeholder;
-
-    if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
-      return ClipRRect(
-        borderRadius: isCircle ? BorderRadius.circular(size / 2) : BorderRadius.circular(12),
-        child: Image.network(
-          imageUrl,
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) => placeholder,
-        ),
+    final Widget previewContent;
+    if (pendingBytes != null) {
+      previewContent = isCircle
+          ? ClipOval(
+              child: Image.memory(
+                pendingBytes,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+              ),
+            )
+          : ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.memory(
+                pendingBytes,
+                width: size - 10,
+                height: size - 10,
+                fit: BoxFit.contain,
+              ),
+            );
+    } else if (imageUrl.trim().isEmpty) {
+      previewContent = Center(child: fallback);
+    } else {
+      previewContent = AppStorageImage(
+        pathOrUrl: imageUrl,
+        bucket: 'app-assets',
+        width: isCircle ? size : size - 10,
+        height: isCircle ? size : size - 10,
+        isCircle: isCircle,
+        borderRadius: isCircle ? null : BorderRadius.circular(8),
+        fit: isCircle ? BoxFit.cover : BoxFit.contain,
+        backgroundColor: isCircle ? const Color(0xFFE0F2FE) : Colors.white,
+        fallback: Center(child: fallback),
       );
     }
 
-    if (!kIsWeb && (imageUrl.startsWith('/') || imageUrl.contains(':\\') || imageUrl.contains(':/'))) {
-      try {
-        final file = File(imageUrl);
-        if (file.existsSync()) {
-          return ClipRRect(
-            borderRadius: isCircle ? BorderRadius.circular(size / 2) : BorderRadius.circular(12),
-            child: Image.file(
-              file,
-              width: size,
-              height: size,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => placeholder,
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Container(
+          width: size,
+          height: size,
+          padding: isCircle ? EdgeInsets.zero : const EdgeInsets.all(5),
+          decoration: BoxDecoration(
+            color: isCircle ? const Color(0xFFE0F2FE) : Colors.white,
+            shape: isCircle ? BoxShape.circle : BoxShape.rectangle,
+            borderRadius: isCircle ? null : BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFBAE6FD)),
+          ),
+          child: previewContent,
+        ),
+        if (isUploading)
+          Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.72),
+              shape: isCircle ? BoxShape.circle : BoxShape.rectangle,
+              borderRadius: isCircle ? null : BorderRadius.circular(12),
             ),
-          );
-        }
-      } catch (_) {}
-    }
-
-    return placeholder;
+            child: const Center(
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.2,
+                  color: Color(0xFF0284C7),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 
   // ─────────────────────────────────────────────────────────────
@@ -2655,18 +2685,41 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
   // Tab: Complete Profile (Dynamic Ward, Types & Categories Setup)
   // ─────────────────────────────────────────────────────────────
   Widget _buildCompleteProfileTab(BoxConstraints constraints) {
-    final tenantId = ref.watch(tenantProvider).tenant?.id ??
+    final lang = ref.watch(appLanguageProvider);
+    final tenantId = ref.watch(tenantProvider.select((s) => s.tenant?.id)) ??
         SupabaseService.instance.activeTenantId ??
-        'default';
-    return SingleChildScrollView(
-      physics: const ClampingScrollPhysics(),
+        AppConfig.defaultTenantId;
+    return DesktopWardSetupSection(
+      key: ValueKey('mobile_ward_setup_$tenantId'),
+      scrollable: true,
       padding: EdgeInsets.fromLTRB(
         constraints.maxWidth < 400 ? 12 : 16,
         14,
         constraints.maxWidth < 400 ? 12 : 16,
         90,
       ),
-      child: DesktopWardSetupSection(key: ValueKey('mobile_ward_setup_$tenantId')),
+      headerWidgets: [
+        RepaintBoundary(
+          child: TenantBrandingImagesCard(
+            lang: lang,
+            tenantId: tenantId,
+            profileImageUrl: _profileImageUrl,
+            partyLogoUrl: _partyLogoUrl,
+            rawConfig: _rawConfig,
+            onChanged: ({
+              required profileImageUrl,
+              required partyLogoUrl,
+              required updatedConfig,
+            }) {
+              setState(() {
+                _profileImageUrl = profileImageUrl;
+                _partyLogoUrl = partyLogoUrl;
+                _rawConfig = updatedConfig;
+              });
+            },
+          ),
+        ),
+      ],
     );
   }
 

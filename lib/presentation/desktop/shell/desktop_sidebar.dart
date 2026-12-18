@@ -5,6 +5,7 @@ import '../../../core/services/translation_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/models/user_model.dart';
 import '../common/desktop_modal_dialog.dart';
+import '../../widgets/app_storage_image.dart';
 import '../../navigation/adaptive_scaffold.dart';
 import '../../providers/navigation_provider.dart';
 import '../../providers/auth_provider.dart';
@@ -364,29 +365,33 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
                           ),
                         ],
                       ),
-                      child: (tenant?.profileImageUrl != null && tenant!.profileImageUrl!.isNotEmpty)
-                          ? ClipRRect(
+                      child: (tenant?.profileImageUrl != null &&
+                              tenant!.profileImageUrl!.trim().isNotEmpty)
+                          ? AppStorageImage(
+                              pathOrUrl: tenant.profileImageUrl,
+                              bucket: 'app-assets',
+                              width: 38,
+                              height: 38,
                               borderRadius: BorderRadius.circular(12),
-                              child: Image.network(
-                                tenant.profileImageUrl!,
-                                width: 38,
-                                height: 38,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => Center(
-                                  child: Text(
-                                    headerTitle.isNotEmpty ? headerTitle[0].toUpperCase() : 'N',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w900,
-                                    ),
+                              fit: BoxFit.cover,
+                              fallback: Center(
+                                child: Text(
+                                  headerTitle.isNotEmpty
+                                      ? headerTitle[0].toUpperCase()
+                                      : 'N',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w900,
                                   ),
                                 ),
                               ),
                             )
                           : Center(
                               child: Text(
-                                headerTitle.isNotEmpty ? headerTitle[0].toUpperCase() : 'N',
+                                headerTitle.isNotEmpty
+                                    ? headerTitle[0].toUpperCase()
+                                    : 'N',
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 18,
@@ -721,15 +726,19 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
                   child: CircleAvatar(
                     radius: 17,
                     backgroundColor: AppColors.brand100,
-                    child: (profileImg != null && profileImg.isNotEmpty)
-                        ? ClipOval(
-                            child: Image.network(
-                              profileImg,
-                              width: 34,
-                              height: 34,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Text(
-                                displayFooterName.isNotEmpty ? displayFooterName[0].toUpperCase() : 'U',
+                    child: (profileImg != null && profileImg.trim().isNotEmpty)
+                        ? AppStorageImage(
+                            pathOrUrl: profileImg,
+                            bucket: 'app-assets',
+                            width: 34,
+                            height: 34,
+                            isCircle: true,
+                            fit: BoxFit.cover,
+                            fallback: Center(
+                              child: Text(
+                                displayFooterName.isNotEmpty
+                                    ? displayFooterName[0].toUpperCase()
+                                    : 'U',
                                 style: const TextStyle(
                                   color: AppColors.brand700,
                                   fontWeight: FontWeight.bold,
@@ -739,7 +748,9 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
                             ),
                           )
                         : Text(
-                            displayFooterName.isNotEmpty ? displayFooterName[0].toUpperCase() : 'U',
+                            displayFooterName.isNotEmpty
+                                ? displayFooterName[0].toUpperCase()
+                                : 'U',
                             style: const TextStyle(
                               color: AppColors.brand700,
                               fontWeight: FontWeight.bold,

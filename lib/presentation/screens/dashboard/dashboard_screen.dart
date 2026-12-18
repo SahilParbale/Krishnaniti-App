@@ -11,6 +11,7 @@ import '../../../data/repositories/voters_repository.dart';
 import '../../../data/repositories/letters_repository.dart';
 import '../complaints/new_complaint_bottom_sheet.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_storage_image.dart';
 import '../../navigation/app_drawer.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/custom_navigation_provider.dart';
@@ -579,14 +580,18 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                           margin: const EdgeInsets.only(right: 10),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
+                            color: const Color(0xFFF0F9FF),
                             border: Border.all(color: const Color(0xFF0284C7), width: 1.8),
                           ),
-                          child: ClipOval(
-                            child: Image.network(
-                              'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) => const Icon(Icons.person, color: Color(0xFF0284C7), size: 20),
-                            ),
+                          child: AppStorageImage(
+                            pathOrUrl: tenant?.profileImageUrl,
+                            bucket: 'app-assets',
+                            width: 38,
+                            height: 38,
+                            isCircle: true,
+                            fit: BoxFit.cover,
+                            backgroundColor: const Color(0xFFF0F9FF),
+                            fallback: const Icon(Icons.person, color: Color(0xFF0284C7), size: 20),
                           ),
                         ),
                         Expanded(

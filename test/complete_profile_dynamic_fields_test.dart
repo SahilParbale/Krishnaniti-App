@@ -240,4 +240,97 @@ void main() {
     expect(find.text('Prabhag 99B'), findsWidgets);
     expect(find.text('Sector 5'), findsNothing);
   });
+
+  test('WardSetupConfig equality ignores unrelated TenantModel profile updates', () {
+    const t1 = TenantModel(
+      id: 't-eq',
+      name: 'Office',
+      subdomain: 'office',
+      config: {
+        'profile_image_url': 'a.png',
+        'ward_number': '10',
+        'ward_name': 'Shivaji Nagar',
+      },
+    );
+    const t2 = TenantModel(
+      id: 't-eq',
+      name: 'Office Renamed',
+      subdomain: 'office',
+      config: {
+        'profile_image_url': 'b.png',
+        'party_logo_url': 'party.png',
+        'ward_number': '10',
+        'ward_name': 'Shivaji Nagar',
+      },
+    );
+
+    final c1 = WardSetupConfig.fromTenantModel(t1);
+    final c2 = WardSetupConfig.fromTenantModel(t2);
+    expect(c1, equals(c2));
+    expect(c1.hashCode, equals(c2.hashCode));
+  });
+
+  testWidgets('Scrollable Complete Profile lazily virtualizes cards and caps long lists cleanly', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1100, 700);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final manySocieties = List.generate(45, (i) => 'Society ${i + 1}');
+    final tenant = TenantModel(
+      id: 't-scroll-1',
+      name: 'Test Office',
+      subdomain: 'test',
+      config: {
+        'ward_setup': {
+          'isComplete': true,
+          'wardNumbers': ['Ward 5'],
+          'wardSocieties': {'Ward 5': manySocieties},
+        },
+      },
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          tenantProvider.overrideWith(() => _FakeTenantNotifier(tenant)),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: DesktopWardSetupSection(
+              scrollable: true,
+              padding: const EdgeInsets.all(20),
+              headerWidgets: const [
+                Text('Header Banner'),
+              ],
+              footerWidgets: const [
+                Text('Footer Action'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Header Banner'), findsOneWidget);
+    expect(find.text('Requests & Complaints — Complaint Types'), findsOneWidget);
+    // Later off-screen cards must NOT be eagerly built before scrolling.
+    expect(find.text('Footer Action'), findsNothing);
+
+    // Scroll down to Societies card and verify >30 items cap to +15 more
+    await tester.scrollUntilVisible(
+      find.text('+15 more'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump();
+    expect(find.text('+15 more'), findsOneWidget);
+    expect(find.text('Society 45'), findsNothing);
+
+    await tester.tap(find.text('+15 more'));
+    await tester.pump();
+    expect(find.text('Society 45'), findsOneWidget);
+    expect(find.text('Show less'), findsOneWidget);
+  });
 }
