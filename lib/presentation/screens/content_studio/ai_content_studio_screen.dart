@@ -11,6 +11,7 @@ import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
 import '../../navigation/app_drawer.dart';
 import '../../widgets/app_dropdown.dart';
+import '../../widgets/app_filter_pickers.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
 import 'ai_content_detail_screen.dart';
@@ -459,72 +460,21 @@ class _AiContentStudioScreenState extends ConsumerState<AiContentStudioScreen>
               )
             : Column(
                 children: [
-                  Container(
-                    color: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Container(
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF1F5F9),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: TabBar(
-                              controller: _tabController,
-                              indicator: BoxDecoration(
-                                color: const Color(0xFF0284C7),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              labelColor: Colors.white,
-                              unselectedLabelColor: const Color(0xFF64748B),
-                              labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                              dividerColor: Colors.transparent,
-                              tabs: [
-                                Tab(
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      const Icon(Icons.edit_note_rounded, size: 16),
-                                      const SizedBox(width: 6),
-                                      Flexible(
-                                        child: Text(
-                                          lang == 'mr' ? 'कंटेंट तयार करा' : (lang == 'hi' ? 'कंटेंट बनाएं' : 'Create Content'),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Tab(
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      const Icon(Icons.history_rounded, size: 16),
-                                      const SizedBox(width: 6),
-                                      Flexible(
-                                        child: Text(
-                                          AppTranslations.pick(lang, en: 'History', mr: 'इतिहास', hi: 'इतिहास'),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        AppPdfButton.icon(
-                          tooltip: AppTranslations.getDownloadReport(lang),
-                          onPressed: _exportDossierPdf,
-                        ),
-                      ],
+                  AppSegmentedTabToggle(
+                    leftLabel: lang == 'mr'
+                        ? 'कंटेंट तयार करा'
+                        : (lang == 'hi' ? 'कंटेंट बनाएं' : 'Create Content'),
+                    leftIcon: Icons.edit_note_rounded,
+                    rightLabel: AppTranslations.pick(
+                      lang,
+                      en: 'History',
+                      mr: 'इतिहास',
+                      hi: 'इतिहास',
                     ),
+                    rightIcon: Icons.history_rounded,
+                    isLeftSelected: _tabController.index == 0,
+                    onChanged: (isLeft) =>
+                        _tabController.animateTo(isLeft ? 0 : 1),
                   ),
                   Expanded(
                     child: TabBarView(
@@ -700,17 +650,21 @@ class _AiContentStudioScreenState extends ConsumerState<AiContentStudioScreen>
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
-                AppTranslations.pick(
-                  lang,
-                  en: 'Enter Draft Details',
-                  mr: 'मसुद्याचा तपशील प्रविष्ट करा',
-                  hi: 'ड्राफ्ट का विवरण दर्ज करें',
-                ),
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF0F172A),
+              Expanded(
+                child: Text(
+                  AppTranslations.pick(
+                    lang,
+                    en: 'Enter Draft Details',
+                    mr: 'मसुद्याचा तपशील प्रविष्ट करा',
+                    hi: 'ड्राफ्ट का विवरण दर्ज करें',
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF0F172A),
+                  ),
                 ),
               ),
             ],
@@ -976,14 +930,18 @@ class _AiContentStudioScreenState extends ConsumerState<AiContentStudioScreen>
                           ),
                         ),
                         const SizedBox(width: 10),
-                        Text(
-                          AppTranslations.pick(
-                            lang,
-                            en: 'Generating Content...',
-                            mr: 'मजकूर तयार होत आहे...',
-                            hi: 'सामग्री तैयार हो रही है...',
+                        Flexible(
+                          child: Text(
+                            AppTranslations.pick(
+                              lang,
+                              en: 'Generating Content...',
+                              mr: 'मजकूर तयार होत आहे...',
+                              hi: 'सामग्री तैयार हो रही है...',
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
                           ),
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
                         ),
                       ],
                     )
@@ -992,14 +950,18 @@ class _AiContentStudioScreenState extends ConsumerState<AiContentStudioScreen>
                       children: [
                         const Icon(Icons.auto_awesome_rounded, size: 18),
                         const SizedBox(width: 8),
-                        Text(
-                          AppTranslations.pick(
-                            lang,
-                            en: 'Generate Content',
-                            mr: 'मजकूर तयार करा',
-                            hi: 'सामग्री तैयार करें',
+                        Flexible(
+                          child: Text(
+                            AppTranslations.pick(
+                              lang,
+                              en: 'Generate Content',
+                              mr: 'मजकूर तयार करा',
+                              hi: 'सामग्री तैयार करें',
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
                           ),
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
                         ),
                       ],
                     ),
@@ -1280,38 +1242,61 @@ class _AiContentStudioScreenState extends ConsumerState<AiContentStudioScreen>
           color: Colors.white,
           child: Column(
             children: [
-              // Search Bar
-              TextField(
-                controller: _historySearchCtrl,
-                decoration: InputDecoration(
-                  hintText: AppTranslations.pick(
-                    lang,
-                    en: 'Search drafts or topics...',
-                    mr: 'मसुदे किंवा विषय शोधा...',
-                    hi: 'ड्राफ्ट या विषय खोजें...',
+              // Search Bar + PDF Download Button
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 40,
+                      child: TextField(
+                        controller: _historySearchCtrl,
+                        style: const TextStyle(fontSize: 13),
+                        decoration: InputDecoration(
+                          hintText: AppTranslations.pick(
+                            lang,
+                            en: 'Search drafts or topics...',
+                            mr: 'मसुदे किंवा विषय शोधा...',
+                            hi: 'ड्राफ्ट या विषय खोजें...',
+                          ),
+                          hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
+                          prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF94A3B8)),
+                          suffixIcon: _historySearchCtrl.text.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(Icons.clear_rounded, size: 16, color: Color(0xFF64748B)),
+                                  onPressed: () {
+                                    setState(() {
+                                      _historySearchCtrl.clear();
+                                      _historyLimit = 10;
+                                    });
+                                  },
+                                )
+                              : null,
+                          filled: true,
+                          fillColor: const Color(0xFFF8FAFC),
+                          contentPadding: EdgeInsets.zero,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: const BorderSide(color: Color(0xFF0284C7)),
+                          ),
+                        ),
+                        onChanged: (val) => setState(() => _historyLimit = 10),
+                      ),
+                    ),
                   ),
-                  hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                  prefixIcon: const Icon(Icons.search_rounded, size: 20, color: Color(0xFF64748B)),
-                  suffixIcon: _historySearchCtrl.text.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.clear_rounded, size: 18),
-                          onPressed: () {
-                            setState(() {
-                              _historySearchCtrl.clear();
-                              _historyLimit = 10;
-                            });
-                          },
-                        )
-                      : null,
-                  filled: true,
-                  fillColor: const Color(0xFFF1F5F9),
-                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide.none,
+                  const SizedBox(width: 8),
+                  AppPdfButton.icon(
+                    tooltip: AppTranslations.getDownloadReport(lang),
+                    onPressed: _exportDossierPdf,
                   ),
-                ),
-                onChanged: (val) => setState(() => _historyLimit = 10),
+                ],
               ),
 
               const SizedBox(height: 10),

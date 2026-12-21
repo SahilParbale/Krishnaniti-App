@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/services/translation_service.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/tenant_provider.dart';
 import '../../../data/models/letter_model.dart';
@@ -1279,7 +1280,6 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
                     return Text(
                       body,
                       style: const TextStyle(
-                        fontFamily: 'serif',
                         fontSize: 13.5,
                         height: 1.6,
                         color: Color(0xFF1E293B),
@@ -1364,7 +1364,12 @@ class _LetterDetailScreenState extends ConsumerState<LetterDetailScreen> {
                     children: [
                       Text(
                         AppTranslations.formatDigits(_letter.mobile, lang),
-                        style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700, fontSize: 13),
+                        style: const TextStyle(
+                          fontFamily: AppTheme.monoFontFamily,
+                          fontFamilyFallback: AppTheme.monoFontFallback,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
                       ),
                       const SizedBox(width: 8),
                       InkWell(

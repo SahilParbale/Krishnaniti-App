@@ -795,7 +795,7 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView>
               title: AppTranslations.pick(lang, en: 'Utilization Rate', mr: 'वापर दर', hi: 'उपयोग दर'),
               value: AppTranslations.formatDigits('${_utilizationRate.toStringAsFixed(1)}%', lang),
               icon: Icons.pie_chart_outline,
-              iconColor: const Color(0xFF0369A1),
+              iconColor: const Color(0xFF0284C7),
               iconBgColor: const Color(0xFFE0F2FE),
               footer: ClipRRect(
                 borderRadius: BorderRadius.circular(100),
@@ -804,8 +804,8 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView>
                   backgroundColor: const Color(0xFFF1F5F9),
                   valueColor: AlwaysStoppedAnimation<Color>(
                     _utilizationRate >= 80
-                        ? const Color(0xFF0284C7)
-                        : (_utilizationRate >= 50 ? const Color(0xFF0EA5E9) : const Color(0xFF475569)),
+                        ? const Color(0xFF16A34A)
+                        : (_utilizationRate >= 50 ? const Color(0xFFCA8A04) : const Color(0xFFDC2626)),
                   ),
                   minHeight: 6,
                 ),

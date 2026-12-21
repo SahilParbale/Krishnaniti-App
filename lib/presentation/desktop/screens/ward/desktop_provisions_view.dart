@@ -14,6 +14,7 @@ import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
 import '../../common/desktop_modal_dialog.dart';
 import '../../common/desktop_overview_card.dart';
+import '../../common/desktop_responsive.dart';
 
 class DesktopProvisionsView extends ConsumerStatefulWidget {
   const DesktopProvisionsView({super.key});
@@ -30,12 +31,95 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView>
   @override
   void onRealtimeSync() => _loadProvisions(showLoading: false);
   String _year = '2024-2025';
+  String? _viewModeState; // 'grid' | 'table'
+  String get _viewMode => _viewModeState ?? 'grid';
+  set _viewMode(String val) => _viewModeState = val;
+
+  String? _searchTermState;
+  String get _searchTerm => _searchTermState ?? '';
+  set _searchTerm(String val) => _searchTermState = val;
+
+  String? _selectedStatusState;
+  String get _selectedStatus => _selectedStatusState ?? 'All';
+  set _selectedStatus(String val) => _selectedStatusState = val;
+
+  String? _selectedAreaState;
+  String get _selectedArea => _selectedAreaState ?? 'All';
+  set _selectedArea(String val) => _selectedAreaState = val;
+
+  TextEditingController? _searchControllerState;
+  TextEditingController get _searchController =>
+      _searchControllerState ??= TextEditingController();
+
   bool _loading = true;
   List<WardProvisionModel> _provisions = [];
   int _displayedLimit = 20;
 
+  @override
+  void dispose() {
+    _searchControllerState?.dispose();
+    super.dispose();
+  }
+
+  List<String> get _uniqueAreas {
+    final areas = _provisions
+        .map((p) => p.area.trim())
+        .where((a) => a.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+    return ['All', ...areas];
+  }
+
+  List<WardProvisionModel> get _filteredProvisions {
+    final q = AppTranslations.normalizeAsciiDigits(_searchTerm.trim())
+        .toLowerCase();
+    final lang = ref.read(desktopLanguageProvider);
+    return _provisions.where((p) {
+      if (_selectedStatus != 'All') {
+        final normItem =
+            p.status.toLowerCase().replaceAll('_', '').replaceAll(' ', '');
+        final normFilter = _selectedStatus
+            .toLowerCase()
+            .replaceAll('_', '')
+            .replaceAll(' ', '');
+        if (normItem != normFilter) return false;
+      }
+      if (_selectedArea != 'All') {
+        if (p.area.trim() != _selectedArea) return false;
+      }
+      if (q.isNotEmpty) {
+        final cachedTitle =
+            (DynamicTranslationService.getCachedTranslation(p.title, lang) ??
+                    '')
+                .toLowerCase();
+        final cachedArea = AppTranslations.getAreaName(p.area, lang).toLowerCase();
+        final matches = p.title.toLowerCase().contains(q) ||
+            cachedTitle.contains(q) ||
+            p.description.toLowerCase().contains(q) ||
+            p.category.toLowerCase().contains(q) ||
+            p.area.toLowerCase().contains(q) ||
+            cachedArea.contains(q) ||
+            p.letterReference.toLowerCase().contains(q);
+        if (!matches) return false;
+      }
+      return true;
+    }).toList();
+  }
+
+  int _statusCount(String status) {
+    if (status == 'All') return _provisions.length;
+    final normTarget =
+        status.toLowerCase().replaceAll('_', '').replaceAll(' ', '');
+    return _provisions
+        .where((p) =>
+            p.status.toLowerCase().replaceAll('_', '').replaceAll(' ', '') ==
+            normTarget)
+        .length;
+  }
+
   List<WardProvisionModel> get _visibleProvisions =>
-      _provisions.take(_displayedLimit).toList();
+      _filteredProvisions.take(_displayedLimit).toList();
 
   @override
   void initState() {
@@ -885,13 +969,22 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView>
           ),
           const SizedBox(height: 24),
 
-          // Provisions Table Card
-          _buildTableCard(lang),
+          // Filter Toolbar & Grid/Table Toggle matching other desktop views
+          _buildFilterToolbar(lang),
+          const SizedBox(height: 20),
 
-          if (!_loading && _provisions.isNotEmpty)
+          // Main Content: Card Grid or Report Table
+          if (_loading)
+            _buildLoadingGrid()
+          else if (_viewMode == 'table')
+            _buildTableCard(lang)
+          else
+            _buildCardGrid(_visibleProvisions, lang),
+
+          if (!_loading && _filteredProvisions.isNotEmpty)
             AppLoadMoreFooter(
               currentCount: _visibleProvisions.length,
-              totalCount: _provisions.length,
+              totalCount: _filteredProvisions.length,
               pageSize: 20,
               onLoadMore: () {
                 setState(() => _displayedLimit += 20);
@@ -994,8 +1087,9 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView>
               onPressed: () {
                 WardProvisionReportGenerator.generateAndPrintProvisionReport(
                   context: context,
-                  provisions: _provisions,
+                  provisions: _filteredProvisions,
                   year: _year,
+                  statusFilter: _selectedStatus,
                   lang: lang,
                 );
               },
@@ -1051,6 +1145,540 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView>
     );
   }
 
+  Widget _buildFilterToolbar(String lang) {
+    final statuses = [
+      ('All', AppTranslations.t('common.all', lang: lang)),
+      ('Pending', _localizedStatus('Pending', lang)),
+      ('Approved', _localizedStatus('Approved', lang)),
+      ('Partially Approved', _localizedStatus('Partially Approved', lang)),
+      ('Rejected', _localizedStatus('Rejected', lang)),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: const [
+          BoxShadow(color: Color(0x04000000), blurRadius: 4, offset: Offset(0, 1)),
+        ],
+      ),
+      child: Column(
+        children: [
+          // Row 1: Search & Area Dropdown
+          Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: SizedBox(
+                  height: 42,
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: (val) => setState(() {
+                      _searchTerm = val;
+                      _displayedLimit = 20;
+                    }),
+                    style: const TextStyle(fontSize: 13),
+                    decoration: InputDecoration(
+                      hintText: AppTranslations.pick(
+                        lang,
+                        en: 'Search project title, category, area or ref...',
+                        mr: 'प्रकल्प शीर्षक, वर्गवारी, परिसर किंवा संदर्भ शोधा...',
+                        hi: 'परियोजना शीर्षक, श्रेणी, क्षेत्र या संदर्भ खोजें...',
+                      ),
+                      hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+                      prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF94A3B8)),
+                      suffixIcon: _searchTerm.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.close_rounded, size: 16, color: Color(0xFF64748B)),
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() {
+                                  _searchTerm = '';
+                                  _displayedLimit = 20;
+                                });
+                              },
+                            )
+                          : null,
+                      filled: true,
+                      fillColor: const Color(0xFFF8FAFC),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: Color(0xFF0284C7)),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                flex: 1,
+                child: AppDropdown<String>(
+                  value: _uniqueAreas.contains(_selectedArea) ? _selectedArea : 'All',
+                  height: 42,
+                  prefixIcon: const Icon(Icons.location_on_outlined, size: 16, color: Color(0xFF94A3B8)),
+                  backgroundColor: const Color(0xFFF8FAFC),
+                  borderColor: const Color(0xFFE2E8F0),
+                  items: _uniqueAreas.map((area) {
+                    final label = area == 'All'
+                        ? AppTranslations.pick(lang, en: 'All Areas', mr: 'सर्व परिसर', hi: 'सभी क्षेत्र')
+                        : AppTranslations.getAreaName(area, lang);
+                    return DropdownMenuItem(
+                      value: area,
+                      child: area == 'All'
+                          ? Text(label, overflow: TextOverflow.ellipsis)
+                          : AppTranslatedText(
+                              label,
+                              targetLanguage: lang,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                    );
+                  }).toList(),
+                  onChanged: (val) {
+                    if (val != null) {
+                      setState(() {
+                        _selectedArea = val;
+                        _displayedLimit = 20;
+                      });
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // Row 2: Status Filter Pills & Grid/Table Toggle
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: statuses.map((entry) {
+                      final key = entry.$1;
+                      final label = entry.$2;
+                      final isSelected = _selectedStatus == key;
+                      final count = AppTranslations.formatDigits('${_statusCount(key)}', lang);
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: InkWell(
+                          onTap: () => setState(() {
+                            _selectedStatus = key;
+                            _displayedLimit = 20;
+                          }),
+                          borderRadius: BorderRadius.circular(100),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: isSelected ? const Color(0xFF0284C7) : Colors.white,
+                              borderRadius: BorderRadius.circular(100),
+                              border: Border.all(
+                                color: isSelected ? const Color(0xFF0284C7) : const Color(0xFFE2E8F0),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  label,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: isSelected ? Colors.white : const Color(0xFF475569),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? Colors.white.withValues(alpha: 0.2)
+                                        : const Color(0xFFF1F5F9),
+                                    borderRadius: BorderRadius.circular(100),
+                                  ),
+                                  child: Text(
+                                    count,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: isSelected ? Colors.white : const Color(0xFF64748B),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  children: [
+                    _buildViewToggleButton(
+                      icon: Icons.grid_view_rounded,
+                      label: AppTranslations.pick(lang, en: 'Grid', mr: 'ग्रिड', hi: 'ग्रिड'),
+                      isActive: _viewMode == 'grid',
+                      onTap: () => setState(() => _viewMode = 'grid'),
+                    ),
+                    const SizedBox(width: 4),
+                    _buildViewToggleButton(
+                      icon: Icons.table_rows_rounded,
+                      label: AppTranslations.pick(lang, en: 'Table', mr: 'तक्ता', hi: 'तालिका'),
+                      isActive: _viewMode == 'table',
+                      onTap: () => setState(() => _viewMode = 'table'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildViewToggleButton({
+    required IconData icon,
+    required String label,
+    required bool isActive,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: isActive ? Colors.white : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+          boxShadow: isActive
+              ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 2, offset: const Offset(0, 1))]
+              : null,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: isActive ? const Color(0xFF0369A1) : const Color(0xFF64748B)),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: isActive ? const Color(0xFF0369A1) : const Color(0xFF64748B),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLoadingGrid() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final crossAxisCount = DesktopResponsive.adaptiveGridColumns(
+          constraints.maxWidth,
+          targetCardWidth: 300,
+          spacing: 20,
+          minColumns: 2,
+          maxColumns: 6,
+        );
+        return GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: crossAxisCount * 2,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: crossAxisCount,
+            crossAxisSpacing: 20,
+            mainAxisSpacing: 20,
+            mainAxisExtent: 260,
+          ),
+          itemBuilder: (_, _) => Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            padding: const EdgeInsets.all(20),
+            child: const Center(
+              child: SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF0284C7)),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildCardGrid(List<WardProvisionModel> items, String lang) {
+    if (items.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(48),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+        ),
+        child: Column(
+          children: [
+            const Icon(Icons.folder_open_outlined, size: 48, color: Color(0xFFCBD5E1)),
+            const SizedBox(height: 12),
+            Text(
+              AppTranslations.pick(
+                lang,
+                en: 'No provision records found',
+                mr: 'कोणत्याही तरतुदी आढळल्या नाहीत',
+                hi: 'कोई प्रावधान रिकॉर्ड नहीं मिला',
+              ),
+              style: const TextStyle(color: Color(0xFF64748B), fontWeight: FontWeight.w500),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final crossAxisCount = DesktopResponsive.adaptiveGridColumns(
+          constraints.maxWidth,
+          targetCardWidth: 300,
+          spacing: 20,
+          minColumns: 2,
+          maxColumns: 6,
+        );
+        return GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: items.length,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: crossAxisCount,
+            crossAxisSpacing: 20,
+            mainAxisSpacing: 20,
+            mainAxisExtent: 330,
+          ),
+          itemBuilder: (context, index) => _buildDesktopProvisionCard(items[index], lang),
+        );
+      },
+    );
+  }
+
+  Widget _buildDesktopProvisionCard(WardProvisionModel item, String lang) {
+    final hasPartialSanction =
+        item.sanctionedAmount != null && item.sanctionedAmount! < item.requestedAmount;
+
+    return InkWell(
+      onTap: () => _showUpdateModal(item),
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+          boxShadow: const [
+            BoxShadow(color: Color(0x04000000), blurRadius: 4, offset: Offset(0, 1)),
+          ],
+        ),
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Top Row: Status Badge & Category Chip
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _buildStatusBadge(item.status, lang),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: AppTranslatedText(
+                      lang == 'en' ? item.category.toUpperCase() : item.category,
+                      targetLanguage: lang,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+
+            // Title
+            AppTranslatedText(
+              item.title,
+              targetLanguage: lang,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF0F172A),
+                height: 1.3,
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            // Requested vs Sanctioned Box
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          AppTranslations.pick(lang, en: 'Requested', mr: 'मागितलेले', hi: 'मांगी गई'),
+                          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _formatCurrency(item.requestedAmount, lang),
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: hasPartialSanction ? const Color(0xFF64748B) : const Color(0xFF0F172A),
+                            decoration: hasPartialSanction ? TextDecoration.lineThrough : null,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(width: 1, height: 26, color: const Color(0xFFE2E8F0)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          AppTranslations.pick(lang, en: 'Sanctioned', mr: 'मंजूर', hi: 'स्वीकृत'),
+                          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          item.sanctionedAmount != null ? _formatCurrency(item.sanctionedAmount!, lang) : '—',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: item.sanctionedAmount != null ? const Color(0xFF0284C7) : const Color(0xFF94A3B8),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const Spacer(),
+
+            // Area, Ref & Date
+            Row(
+              children: [
+                const Icon(Icons.location_on_outlined, size: 14, color: Color(0xFF0284C7)),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: AppTranslatedText(
+                    item.area.isNotEmpty ? AppTranslations.getAreaName(item.area, lang) : '-',
+                    targetLanguage: lang,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  _formatDate(item.sanctionedDate ?? item.requestedDate, lang),
+                  style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                ),
+              ],
+            ),
+            if (item.letterReference.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                '${AppTranslations.pick(lang, en: 'Ref', mr: 'संदर्भ', hi: 'संदर्भ')}: ${AppTranslations.formatDigits(item.letterReference, lang)}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+              ),
+            ],
+            const SizedBox(height: 10),
+            const Divider(height: 1, color: Color(0xFFF1F5F9)),
+            const SizedBox(height: 8),
+
+            // Footer Actions
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                InkWell(
+                  onTap: () => _showUpdateModal(item),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.edit_outlined, size: 15, color: Color(0xFF0284C7)),
+                        const SizedBox(width: 5),
+                        Text(
+                          AppTranslations.pick(lang, en: 'Update Sanction', mr: 'मंजुरी अद्ययावत करा', hi: 'स्वीकृति अपडेट करें'),
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF0284C7)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete_outline, size: 17, color: Color(0xFFDC2626)),
+                  tooltip: AppTranslations.getCommon('delete', lang),
+                  constraints: const BoxConstraints(),
+                  padding: const EdgeInsets.all(4),
+                  onPressed: () => _showDeleteConfirm(item),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildTableCard(String lang) {
     return Container(
       width: double.infinity,
@@ -1069,7 +1697,7 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView>
                 padding: EdgeInsets.all(48),
                 child: Center(child: CircularProgressIndicator()),
               )
-            else if (_provisions.isEmpty)
+            else if (_filteredProvisions.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(48),
                 child: Column(

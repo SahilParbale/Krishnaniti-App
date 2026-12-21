@@ -11,6 +11,8 @@ import '../../providers/language_provider.dart';
 import '../../navigation/app_drawer.dart';
 import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_image_picker.dart';
+import '../../widgets/app_dropdown.dart';
+import '../../widgets/app_filter_pickers.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_date_picker.dart';
 import '../../widgets/app_load_more_footer.dart';
@@ -40,7 +42,6 @@ class _NewspaperClippingsScreenState
   String _activeSentiment = 'all'; // 'all' | 'positive' | 'negative'
   String _selectedNewspaper = 'All'; // 'All' | 'Sakal' | 'Lokmat' | ...
   String _filterDate = '';
-  String _viewMode = 'grid'; // 'grid' | 'table'
   int _displayedLimit = 20;
 
   bool _isLoading = true;
@@ -128,6 +129,65 @@ class _NewspaperClippingsScreenState
 
       return true;
     }).toList();
+  }
+
+  bool get _hasActiveFilters =>
+      _activeSentiment != 'all' ||
+      _selectedNewspaper != 'All' ||
+      _filterDate.isNotEmpty ||
+      _searchCtrl.text.trim().isNotEmpty;
+
+  void _clearAllFilters() {
+    setState(() {
+      _activeSentiment = 'all';
+      _selectedNewspaper = 'All';
+      _filterDate = '';
+      _searchCtrl.clear();
+      _displayedLimit = 20;
+    });
+  }
+
+  List<MapEntry<String, int>> get _uniqueDateCounts {
+    final counts = <String, int>{};
+    for (final c in _allClippings) {
+      final d = c.date.trim();
+      if (d.isEmpty) continue;
+      counts[d] = (counts[d] ?? 0) + 1;
+    }
+    final list = counts.entries.toList()
+      ..sort((a, b) => b.key.compareTo(a.key));
+    return list;
+  }
+
+  void _openDatePicker(String lang) {
+    AppDateFilterSheet.show(
+      context: context,
+      initialDate: _filterDate,
+      dates: _uniqueDateCounts,
+      lang: lang,
+      onPickCalendar: () async {
+        final picked = await showThemedDatePicker(
+          context: context,
+          initialDate: DateTime.tryParse(_filterDate) ?? DateTime.now(),
+          firstDate: DateTime(2020),
+          lastDate: DateTime(2030),
+        );
+        if (picked != null && mounted) {
+          final formatted =
+              '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+          setState(() {
+            _filterDate = formatted;
+            _displayedLimit = 20;
+          });
+        }
+      },
+      onSelect: (selected) {
+        setState(() {
+          _filterDate = selected ?? '';
+          _displayedLimit = 20;
+        });
+      },
+    );
   }
 
   void _showHelpTutorial() {
@@ -776,128 +836,367 @@ class _NewspaperClippingsScreenState
           actions: const [],
         ),
         drawer: const NagarsevakAppDrawer(),
-        body: _isLoading
-            ? const AppShimmerList(count: 6)
-            : RefreshIndicator(
-                onRefresh: _loadData,
-                color: const Color(0xFF0284C7),
-                child: ListView(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 14, vertical: 14),
-                  children: [
-                    // 1) SENTIMENT TABS (Positive vs Negative News)
-                    _buildSentimentTabs(
-                      positiveCount: positiveCount,
-                      negativeCount: negativeCount,
-                      totalCount: totalCount,
-                      lang: lang,
-                    ),
-                    const SizedBox(height: 14),
-
-
-                    // 3) SEARCH & FILTER BAR
-                    _buildFiltersBar(lang),
-                    const SizedBox(height: 12),
-
-                    // 4) ACTIONS BAR
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Row(
-                          children: [
-                            if (_filterDate.isNotEmpty)
-                              InkWell(
-                                onTap: () => setState(() {
-                                  _filterDate = '';
-                                  _displayedLimit = 20;
-                                }),
-                                child: Padding(
-                                  padding: const EdgeInsets.only(right: 6),
-                                  child: Row(
-                                    children: [
-                                      Text('${lang == 'mr' ? 'दिनांक' : (lang == 'hi' ? 'दिनांक' : 'Date')}: ${AppTranslations.formatDigits(_filterDate, lang)}',
-                                          style: const TextStyle(
-                                              fontSize: 11,
-                                              color: Color(0xFF0284C7),
-                                              fontWeight: FontWeight.bold)),
-                                      const SizedBox(width: 4),
-                                      const Icon(Icons.close,
-                                          size: 14, color: Color(0xFF0284C7)),
-                                    ],
-                                  ),
+        body: Column(
+          children: [
+            // Pinned Compact Filter Header (Search + Sentiment + PDF / Newspaper + Date)
+            Container(
+              color: Colors.white,
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Column(
+                children: [
+                  // Row 1: Search Input + Sentiment Dropdown + PDF Download Icon
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SizedBox(
+                          height: 40,
+                          child: TextField(
+                            controller: _searchCtrl,
+                            onChanged: (_) =>
+                                setState(() => _displayedLimit = 20),
+                            style: const TextStyle(fontSize: 13),
+                            decoration: InputDecoration(
+                              hintText: lang == 'mr'
+                                  ? 'मथळा, विषय, सकाळ, लोकमत शोधा...'
+                                  : (lang == 'hi'
+                                      ? 'शीर्षक, विषय, सकल, लोकमत खोजें...'
+                                      : 'Search headline, topic, Sakal, Lokmat...'),
+                              hintStyle: const TextStyle(
+                                fontSize: 12.5,
+                                color: Color(0xFF94A3B8),
+                              ),
+                              prefixIcon: const Icon(
+                                Icons.search_rounded,
+                                size: 18,
+                                color: Color(0xFF94A3B8),
+                              ),
+                              suffixIcon: _searchCtrl.text.isNotEmpty
+                                  ? IconButton(
+                                      icon: const Icon(
+                                        Icons.close,
+                                        size: 16,
+                                        color: Color(0xFF64748B),
+                                      ),
+                                      onPressed: () {
+                                        _searchCtrl.clear();
+                                        setState(() => _displayedLimit = 20);
+                                      },
+                                    )
+                                  : null,
+                              filled: true,
+                              fillColor: const Color(0xFFF8FAFC),
+                              contentPadding: EdgeInsets.zero,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFFCBD5E1),
                                 ),
                               ),
-                            IconButton(
-                              icon: Icon(
-                                _viewMode == 'grid'
-                                    ? Icons.table_chart_outlined
-                                    : Icons.grid_view_rounded,
-                                color: const Color(0xFF0284C7),
-                                size: 20,
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFFCBD5E1),
+                                ),
                               ),
-                              tooltip: _viewMode == 'grid'
-                                  ? AppTranslations.pick(
-                                      lang,
-                                      en: 'Switch to Table',
-                                      mr: 'तक्त्यात पहा',
-                                      hi: 'तालिका में देखें',
-                                    )
-                                  : AppTranslations.pick(
-                                      lang,
-                                      en: 'Switch to Grid',
-                                      mr: 'कार्ड स्वरूपात पहा',
-                                      hi: 'कार्ड रूप में देखें',
-                                    ),
-                              onPressed: () {
-                                setState(() {
-                                  _viewMode = _viewMode == 'grid' ? 'table' : 'grid';
-                                });
-                              },
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFF0284C7),
+                                ),
+                              ),
                             ),
-                            AppPdfButton.icon(
-                              tooltip: AppTranslations.getDownloadReport(lang),
-                              onPressed: () {
-                                NewspaperReportGenerator.generateAndPrintReport(
-                                  clippings: filtered,
-                                  sentimentFilter: _activeSentiment == 'all'
-                                      ? 'All News'
-                                      : (_activeSentiment == 'positive'
-                                          ? 'Positive News'
-                                          : 'Negative Issues'),
-                                  newspaperFilter: _selectedNewspaper,
-                                  lang: lang,
-                                );
-                              },
-                            ),
-
-                          ],
+                          ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-
-                    // 5) DUAL VIEW (GRID CARDS vs REPORT TABLE)
-                    if (filtered.isEmpty)
-                      _buildEmptyState(lang)
-                    else ...[
-                      if (_viewMode == 'grid')
-                        ..._visibleClippings.map((item) => _buildClippingCard(item, lang))
-                      else
-                        _buildTableView(_visibleClippings, lang),
-                      AppLoadMoreFooter(
-                        currentCount: _visibleClippings.length,
-                        totalCount: filtered.length,
-                        pageSize: 20,
-                        onLoadMore: () => setState(() => _displayedLimit += 20),
-                        label: AppTranslations.pick(lang, en: 'clippings', mr: 'बातम्या', hi: 'कतरनें'),
-                        isMarathi: lang == 'mr',
+                      ),
+                      const SizedBox(width: 8),
+                      AppDropdown<String>(
+                        value: _activeSentiment,
+                        height: 40,
+                        isExpanded: false,
+                        backgroundColor: const Color(0xFFF8FAFC),
+                        borderColor: const Color(0xFFCBD5E1),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        title: AppTranslations.pick(
+                          lang,
+                          en: 'Filter by Sentiment',
+                          mr: 'बातमीचा प्रकार निवडा',
+                          hi: 'समाचार प्रकार चुनें',
+                        ),
+                        items: [
+                          DropdownMenuItem(
+                            value: 'all',
+                            child: Text(
+                              '${lang == 'mr' ? 'सर्व' : (lang == 'hi' ? 'सभी' : 'All News')} (${AppTranslations.formatDigits(totalCount, lang)})',
+                              style: const TextStyle(fontSize: 12.5),
+                            ),
+                          ),
+                          DropdownMenuItem(
+                            value: 'positive',
+                            child: Text(
+                              '${lang == 'mr' ? 'सकारात्मक' : (lang == 'hi' ? 'सकारात्मक' : 'Positive')} (${AppTranslations.formatDigits(positiveCount, lang)})',
+                              style: const TextStyle(fontSize: 12.5),
+                            ),
+                          ),
+                          DropdownMenuItem(
+                            value: 'negative',
+                            child: Text(
+                              '${lang == 'mr' ? 'नकारात्मक' : (lang == 'hi' ? 'नकारात्मक' : 'Negative')} (${AppTranslations.formatDigits(negativeCount, lang)})',
+                              style: const TextStyle(fontSize: 12.5),
+                            ),
+                          ),
+                        ],
+                        onChanged: (val) {
+                          if (val != null) {
+                            setState(() {
+                              _activeSentiment = val;
+                              _displayedLimit = 20;
+                            });
+                          }
+                        },
+                      ),
+                      const SizedBox(width: 8),
+                      AppPdfButton.icon(
+                        tooltip: AppTranslations.getDownloadReport(lang),
+                        onPressed: () {
+                          NewspaperReportGenerator.generateAndPrintReport(
+                            clippings: filtered,
+                            sentimentFilter: _activeSentiment == 'all'
+                                ? 'All News'
+                                : (_activeSentiment == 'positive'
+                                    ? 'Positive News'
+                                    : 'Negative Issues'),
+                            newspaperFilter: _selectedNewspaper,
+                            lang: lang,
+                          );
+                        },
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 8),
 
-                    const SizedBox(height: 80),
+                  // Row 2: Newspaper Dropdown + Date Picker Pill
+                  Row(
+                    children: [
+                      Expanded(
+                        child: AppDropdown<String>(
+                          title: AppTranslations.pick(
+                            lang,
+                            en: 'Filter by Newspaper',
+                            mr: 'वृत्तपत्र निवडा',
+                            hi: 'समाचार पत्र चुनें',
+                          ),
+                          value: _newspapers.contains(_selectedNewspaper)
+                              ? _selectedNewspaper
+                              : 'All',
+                          height: 38,
+                          isExpanded: true,
+                          backgroundColor: const Color(0xFFF8FAFC),
+                          borderColor: const Color(0xFFE2E8F0),
+                          prefixIcon: const Icon(
+                            Icons.newspaper_outlined,
+                            size: 15,
+                            color: Color(0xFF0284C7),
+                          ),
+                          items: _newspapers.map((paper) {
+                            final count = paper == 'All'
+                                ? _allClippings.length
+                                : _allClippings
+                                    .where((c) =>
+                                        c.newspaper.toLowerCase() ==
+                                        paper.toLowerCase())
+                                    .length;
+                            final countLabel =
+                                ' (${AppTranslations.formatDigits(count, lang)})';
+                            if (paper == 'All') {
+                              return DropdownMenuItem(
+                                value: paper,
+                                child: Text(
+                                  '${AppTranslations.pick(lang, en: 'All Papers', mr: 'सर्व वृत्तपत्रे', hi: 'सभी समाचार पत्र')}$countLabel',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 12.5),
+                                ),
+                              );
+                            }
+                            return DropdownMenuItem(
+                              value: paper,
+                              child: Row(
+                                children: [
+                                  Flexible(
+                                    child: AppTranslatedText(
+                                      paper,
+                                      targetLanguage: lang,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 12.5),
+                                    ),
+                                  ),
+                                  Text(
+                                    countLabel,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: Color(0xFF64748B),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }).toList(),
+                          onChanged: (val) {
+                            if (val != null) {
+                              setState(() {
+                                _selectedNewspaper = val;
+                                _displayedLimit = 20;
+                              });
+                            }
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: AppFilterPickerButton(
+                          icon: Icons.calendar_today_outlined,
+                          placeholder: AppTranslations.pick(
+                            lang,
+                            en: 'Filter by date...',
+                            mr: 'तारीख निवडा...',
+                            hi: 'तारीख चुनें...',
+                          ),
+                          value: _filterDate.isEmpty ? null : _filterDate,
+                          lang: lang,
+                          onTap: () => _openDatePicker(lang),
+                          onClear: () => setState(() {
+                            _filterDate = '';
+                            _displayedLimit = 20;
+                          }),
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  // Active Filter Chips Bar
+                  if (_hasActiveFilters) ...[
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (_activeSentiment != 'all')
+                            AppActiveFilterChip(
+                              label: _activeSentiment == 'positive'
+                                  ? (lang == 'mr'
+                                      ? 'सकारात्मक'
+                                      : (lang == 'hi' ? 'सकारात्मक' : 'Positive'))
+                                  : (lang == 'mr'
+                                      ? 'नकारात्मक'
+                                      : (lang == 'hi' ? 'नकारात्मक' : 'Negative')),
+                              lang: lang,
+                              onDelete: () => setState(() {
+                                _activeSentiment = 'all';
+                                _displayedLimit = 20;
+                              }),
+                            ),
+                          if (_selectedNewspaper != 'All')
+                            AppActiveFilterChip(
+                              label: _selectedNewspaper,
+                              translateDynamic: true,
+                              lang: lang,
+                              onDelete: () => setState(() {
+                                _selectedNewspaper = 'All';
+                                _displayedLimit = 20;
+                              }),
+                            ),
+                          if (_filterDate.isNotEmpty)
+                            AppActiveFilterChip(
+                              label: _filterDate,
+                              prefix:
+                                  '${AppTranslations.pick(lang, en: "Date", mr: "तारीख", hi: "तिथि")}: ',
+                              lang: lang,
+                              onDelete: () => setState(() {
+                                _filterDate = '';
+                                _displayedLimit = 20;
+                              }),
+                            ),
+                          if (_searchCtrl.text.trim().isNotEmpty)
+                            AppActiveFilterChip(
+                              label: _searchCtrl.text.trim(),
+                              prefix:
+                                  '${AppTranslations.pick(lang, en: "Search", mr: "शोध", hi: "खोज")}: ',
+                              lang: lang,
+                              onDelete: () => setState(() {
+                                _searchCtrl.clear();
+                                _displayedLimit = 20;
+                              }),
+                            ),
+                          InkWell(
+                            onTap: _clearAllFilters,
+                            borderRadius: BorderRadius.circular(12),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 4,
+                              ),
+                              child: Text(
+                                AppTranslations.pick(
+                                  lang,
+                                  en: 'Clear all',
+                                  mr: 'सर्व काढा',
+                                  hi: 'सभी हटाएं',
+                                ),
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF0284C7),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
-                ),
+                ],
               ),
+            ),
+
+            Expanded(
+              child: _isLoading
+                  ? const AppShimmerList(count: 6)
+                  : RefreshIndicator(
+                      onRefresh: _loadData,
+                      color: const Color(0xFF0284C7),
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(14, 14, 14, 80),
+                        children: [
+                          // CARD VIEW
+                          if (filtered.isEmpty)
+                            _buildEmptyState(lang)
+                          else ...[
+                            ..._visibleClippings
+                                .map((item) => _buildClippingCard(item, lang)),
+                            AppLoadMoreFooter(
+                              currentCount: _visibleClippings.length,
+                              totalCount: filtered.length,
+                              pageSize: 20,
+                              onLoadMore: () =>
+                                  setState(() => _displayedLimit += 20),
+                              label: AppTranslations.pick(
+                                lang,
+                                en: 'clippings',
+                                mr: 'बातम्या',
+                                hi: 'कतरनें',
+                              ),
+                              isMarathi: lang == 'mr',
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+            ),
+          ],
+        ),
         floatingActionButton: FloatingActionButton.extended(
           backgroundColor: const Color(0xFF0284C7),
           foregroundColor: Colors.white,
@@ -910,210 +1209,6 @@ class _NewspaperClippingsScreenState
           onPressed: _showAddClippingModal,
         ),
       ),
-    );
-  }
-
-  // 1) Sentiment Tabs
-  Widget _buildSentimentTabs({
-    required int positiveCount,
-    required int negativeCount,
-    required int totalCount,
-    required String lang,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      padding: const EdgeInsets.all(4),
-      child: Row(
-        children: [
-          Expanded(
-            child: _buildTabButton(
-              id: 'all',
-              label: lang == 'mr' ? 'सर्व बातम्या' : (lang == 'hi' ? 'सभी समाचार' : 'All News'),
-              count: totalCount,
-              activeColor: const Color(0xFF0284C7),
-              lang: lang,
-            ),
-          ),
-          Expanded(
-            child: _buildTabButton(
-              id: 'positive',
-              label: lang == 'mr' ? 'सकारात्मक' : (lang == 'hi' ? 'सकारात्मक' : 'Positive'),
-              count: positiveCount,
-              activeColor: const Color(0xFF0284C7),
-              lang: lang,
-            ),
-          ),
-          Expanded(
-            child: _buildTabButton(
-              id: 'negative',
-              label: lang == 'mr' ? 'नकारात्मक' : (lang == 'hi' ? 'नकारात्मक' : 'Negative'),
-              count: negativeCount,
-              activeColor: const Color(0xFF334155),
-              lang: lang,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTabButton({
-    required String id,
-    required String label,
-    required String lang,
-    required int count,
-    required Color activeColor,
-  }) {
-    final isSelected = _activeSentiment == id;
-
-    return GestureDetector(
-      onTap: () => setState(() {
-        _activeSentiment = id;
-        _displayedLimit = 20;
-      }),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? activeColor : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
-            color: isSelected ? Colors.white : const Color(0xFF475569),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // 3) Filters Bar
-  Widget _buildFiltersBar(String lang) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Search Input
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFCBD5E1)),
-          ),
-          child: TextField(
-            controller: _searchCtrl,
-            onChanged: (_) => setState(() => _displayedLimit = 20),
-            decoration: InputDecoration(
-              hintText: lang == 'mr'
-                  ? 'मथळा, विषय, सकाळ, लोकमत शोधा...'
-                  : (lang == 'hi'
-                      ? 'शीर्षक, विषय, सकल, लोकमत खोजें...'
-                      : 'Search headline, topic, Sakal, Lokmat...'),
-              hintStyle:
-                  const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
-              prefixIcon: const Icon(Icons.search_rounded,
-                  size: 20, color: Color(0xFF64748B)),
-              suffixIcon: _searchCtrl.text.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.clear, size: 18),
-                      onPressed: () {
-                        _searchCtrl.clear();
-                        setState(() => _displayedLimit = 20);
-                      },
-                    )
-                  : null,
-              border: InputBorder.none,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-
-        // Newspaper horizontal filter chips
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: _newspapers.map((paper) {
-              final isSel = _selectedNewspaper == paper;
-              final count = paper == 'All'
-                  ? _allClippings.length
-                  : _allClippings
-                      .where((c) =>
-                          c.newspaper.toLowerCase() == paper.toLowerCase())
-                      .length;
-
-              final paperName = paper == 'All'
-                  ? (lang == 'mr' ? 'सर्व' : (lang == 'hi' ? 'सभी' : 'All'))
-                  : paper;
-
-              return Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: FilterChip(
-                  label: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (paper == 'All')
-                        Text(
-                          paperName,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
-                            color: isSel ? Colors.white : const Color(0xFF475569),
-                          ),
-                        )
-                      else
-                        AppTranslatedText(
-                          paperName,
-                          targetLanguage: lang,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
-                            color: isSel ? Colors.white : const Color(0xFF475569),
-                          ),
-                        ),
-                      Text(
-                        ' (${AppTranslations.formatDigits(count, lang)})',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
-                          color: isSel ? Colors.white : const Color(0xFF475569),
-                        ),
-                      ),
-                    ],
-                  ),
-                  selected: isSel,
-                  selectedColor: const Color(0xFF0284C7),
-                  backgroundColor: Colors.white,
-                  checkmarkColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                    side: BorderSide(
-                      color: isSel
-                          ? const Color(0xFF0284C7)
-                          : const Color(0xFFCBD5E1),
-                    ),
-                  ),
-                  onSelected: (val) {
-                    setState(() {
-                      _selectedNewspaper = paper;
-                      _displayedLimit = 20;
-                    });
-                  },
-                ),
-              );
-            }).toList(),
-          ),
-        ),
-      ],
     );
   }
 
@@ -1370,131 +1465,6 @@ class _NewspaperClippingsScreenState
       height: 170,
       fit: BoxFit.cover,
       placeholder: placeholder(),
-    );
-  }
-
-  // 5) Report Table View
-  Widget _buildTableView(List<NewspaperClippingModel> clippings, String lang) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: DataTable(
-          headingRowColor: WidgetStateProperty.all(const Color(0xFFF1F5F9)),
-          horizontalMargin: 12,
-          columnSpacing: 16,
-          headingTextStyle: const TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF0F172A)),
-          dataTextStyle:
-              const TextStyle(fontSize: 11, color: Color(0xFF1E293B)),
-          columns: [
-            DataColumn(label: Text(lang == 'mr' ? 'दिनांक' : (lang == 'hi' ? 'दिनांक' : 'Date'))),
-            DataColumn(label: Text(lang == 'mr' ? 'वर्तमानपत्र' : (lang == 'hi' ? 'समाचार पत्र' : 'Newspaper'))),
-            DataColumn(label: Text(lang == 'mr' ? 'मथळा' : (lang == 'hi' ? 'शीर्षक' : 'Headline'))),
-            DataColumn(label: Text(lang == 'mr' ? 'प्रकार' : (lang == 'hi' ? 'प्रकार' : 'Type'))),
-            DataColumn(label: Text(lang == 'mr' ? 'कारवाई' : (lang == 'hi' ? 'कार्रवाई' : 'Action Taken'))),
-            DataColumn(label: Text(lang == 'mr' ? 'कृती' : (lang == 'hi' ? 'क्रिया' : 'Action'))),
-          ],
-          rows: clippings.map((c) {
-            return DataRow(
-              cells: [
-                DataCell(Text(AppTranslations.formatDigits(c.date, lang))),
-                DataCell(
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: c.newspaperBrandColor.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(
-                          color: c.newspaperBrandColor, width: 0.5),
-                    ),
-                    child: AppTranslatedText(
-                      c.newspaper,
-                      targetLanguage: lang,
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: c.newspaperBrandColor,
-                      ),
-                    ),
-                  ),
-                ),
-                DataCell(
-                  SizedBox(
-                    width: 200,
-                    child: AppTranslatedText(
-                      c.titleFor(lang),
-                      targetLanguage: lang,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-                DataCell(
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: c.sentimentBgColor,
-                      borderRadius: BorderRadius.circular(4),
-                      border:
-                          Border.all(color: c.sentimentColor, width: 0.5),
-                    ),
-                    child: Text(
-                      c.sentimentLabel(lang),
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.bold,
-                        color: c.sentimentColor,
-                      ),
-                    ),
-                  ),
-                ),
-                DataCell(
-                  SizedBox(
-                    width: 160,
-                    child: c.actionTaken != null
-                        ? AppTranslatedText(
-                            c.actionTaken!,
-                            targetLanguage: lang,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          )
-                        : const Text('-'),
-                  ),
-                ),
-                DataCell(
-                  IconButton(
-                    icon: const Icon(Icons.arrow_forward_rounded,
-                        size: 16, color: Color(0xFF0284C7)),
-                    tooltip: AppTranslations.getDetails(lang),
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => NewspaperClippingDetailScreen(
-                            clipping: c,
-                            onUpdated: _loadData,
-                            onDeleted: _loadData,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            );
-          }).toList(),
-        ),
-      ),
     );
   }
 

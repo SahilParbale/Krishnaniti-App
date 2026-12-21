@@ -322,8 +322,8 @@ class _DesktopResultAnalysisViewState extends ConsumerState<DesktopResultAnalysi
                   hi: 'मतगणना में आगे रहने वाले बूथ',
                 ),
                 icon: Icons.check_circle_outline_rounded,
-                iconColor: const Color(0xFF0284C7),
-                iconBg: const Color(0xFFF0F9FF),
+                iconColor: const Color(0xFF16A34A),
+                iconBg: const Color(0xFFF0FDF4),
               ),
             ),
             const SizedBox(width: 16),
@@ -338,8 +338,8 @@ class _DesktopResultAnalysisViewState extends ConsumerState<DesktopResultAnalysi
                   hi: 'विशेष रणनीति की आवश्यकता वाले बूथ',
                 ),
                 icon: Icons.cancel_outlined,
-                iconColor: const Color(0xFF475569),
-                iconBg: const Color(0xFFF1F5F9),
+                iconColor: const Color(0xFFDC2626),
+                iconBg: const Color(0xFFFEF2F2),
               ),
             ),
           ],
@@ -539,7 +539,7 @@ class _DesktopResultAnalysisViewState extends ConsumerState<DesktopResultAnalysi
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
-                            color: isWin ? const Color(0xFFE0F2FE) : (isSelected ? const Color(0xFFF0F9FF) : Colors.transparent),
+                            color: isWin ? const Color(0xFFDCFCE7) : (isSelected ? const Color(0xFFF0F9FF) : Colors.transparent),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
@@ -547,7 +547,7 @@ class _DesktopResultAnalysisViewState extends ConsumerState<DesktopResultAnalysi
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: (isWin || isSelected) ? FontWeight.bold : FontWeight.normal,
-                              color: isWin ? const Color(0xFF0369A1) : (isSelected ? const Color(0xFF0369A1) : const Color(0xFF475569)),
+                              color: isWin ? const Color(0xFF15803D) : (isSelected ? const Color(0xFF0284C7) : const Color(0xFF475569)),
                             ),
                           ),
                         ),
@@ -562,7 +562,7 @@ class _DesktopResultAnalysisViewState extends ConsumerState<DesktopResultAnalysi
                     DataCell(
                       Row(
                         children: [
-                          const Icon(Icons.stars_rounded, size: 14, color: Color(0xFF0EA5E9)),
+                          const Icon(Icons.stars_rounded, size: 14, color: Color(0xFFEAB308)),
                           const SizedBox(width: 4),
                           AppTranslatedText(
                             r.winner,

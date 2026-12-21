@@ -17,28 +17,28 @@ class StatusBadge extends StatelessWidget {
 
     switch (status.toLowerCase().replaceAll(' ', '')) {
       case 'pending':
-        bg = AppColors.brand50;
-        fg = AppColors.brand600;
+        bg = AppColors.statusPendingLight;
+        fg = AppColors.statusPending;
         icon = Icons.error_outline;
         break;
       case 'inprogress':
       case 'assigned':
       case 'indiscussion':
-        bg = AppColors.brand100;
-        fg = AppColors.brand700;
+        bg = AppColors.statusInProgressLight;
+        fg = AppColors.statusInProgress;
         icon = Icons.hourglass_top_outlined;
         break;
       case 'resolved':
       case 'closed':
       case 'completed':
       case 'approved':
-        bg = AppColors.brand50;
-        fg = AppColors.brand700;
+        bg = AppColors.statusResolvedLight;
+        fg = AppColors.statusResolved;
         icon = Icons.check_circle_outline;
         break;
       case 'rejected':
-        bg = AppColors.slate100;
-        fg = AppColors.slate700;
+        bg = AppColors.statusPendingLight;
+        fg = AppColors.statusPending;
         icon = Icons.cancel_outlined;
         break;
       default:

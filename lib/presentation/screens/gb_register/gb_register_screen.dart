@@ -1047,48 +1047,55 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen>
                                 ),
                               )
                             else
-                              SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                child: Row(
-                                  children: meetingTypes.map((type) {
-                                    final isSelected = _selectedMeetingType == type;
-                                    return Padding(
-                                      padding: const EdgeInsets.only(right: 8),
-                                      child: ChoiceChip(
-                                        selected: isSelected,
-                                        showCheckmark: false,
-                                        label: Text(
-                                          type == 'All'
-                                              ? AppTranslations.pick(
-                                                  lang,
-                                                  en: 'All Meetings',
-                                                  mr: 'सर्व सभा',
-                                                  hi: 'सभी बैठकें',
-                                                )
-                                              : _getMeetingTypeLabel(type, lang),
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                            color: isSelected ? Colors.white : const Color(0xFF475569),
-                                          ),
-                                        ),
-                                        selectedColor: const Color(0xFF0284C7),
-                                        backgroundColor: Colors.white,
-                                        side: BorderSide(
-                                          color: isSelected ? const Color(0xFF0284C7) : const Color(0xFFCBD5E1),
-                                        ),
-                                        onSelected: (val) {
-                                          if (val) {
-                                            setState(() {
-                                              _selectedMeetingType = type;
-                                              _displayedLimit = 20;
-                                            });
-                                          }
-                                        },
-                                      ),
-                                    );
-                                  }).toList(),
+                              AppDropdown<String>(
+                                title: AppTranslations.pick(
+                                  lang,
+                                  en: 'Filter by Meeting Type',
+                                  mr: 'सभेच्या प्रकारानुसार निवडा',
+                                  hi: 'बैठक प्रकार के अनुसार चुनें',
                                 ),
+                                prefixIcon: const Icon(
+                                  Icons.groups_outlined,
+                                  size: 16,
+                                  color: Color(0xFF0284C7),
+                                ),
+                                value: meetingTypes.contains(_selectedMeetingType)
+                                    ? _selectedMeetingType
+                                    : 'All',
+                                items: meetingTypes.map((type) {
+                                  final count = type == 'All'
+                                      ? _allEntries.length
+                                      : _allEntries
+                                          .where(
+                                            (e) =>
+                                                e.meetingType.trim().toLowerCase() ==
+                                                type.toLowerCase(),
+                                          )
+                                          .length;
+                                  final label = type == 'All'
+                                      ? AppTranslations.pick(
+                                          lang,
+                                          en: 'All Meetings',
+                                          mr: 'सर्व सभा',
+                                          hi: 'सभी बैठकें',
+                                        )
+                                      : _getMeetingTypeLabel(type, lang);
+                                  return DropdownMenuItem(
+                                    value: type,
+                                    child: Text(
+                                      '$label (${AppTranslations.formatDigits(count, lang)})',
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  );
+                                }).toList(),
+                                onChanged: (val) {
+                                  if (val != null) {
+                                    setState(() {
+                                      _selectedMeetingType = val;
+                                      _displayedLimit = 20;
+                                    });
+                                  }
+                                },
                               ),
                             const SizedBox(height: 8),
 
@@ -1267,28 +1274,36 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen>
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: item.meetingTypeBgColor,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: item.meetingTypeColor.withValues(alpha: 0.3)),
-                      ),
-                      child: Text(
-                        _getMeetingTypeDisplay(item.meetingType, lang),
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: item.meetingTypeColor,
-                        ),
+                    Expanded(
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: item.meetingTypeBgColor,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: item.meetingTypeColor.withValues(alpha: 0.3)),
+                            ),
+                            child: Text(
+                              _getMeetingTypeDisplay(item.meetingType, lang),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: item.meetingTypeColor,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            _formatDate(item.meetingDate, lang),
+                            style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B), fontWeight: FontWeight.w500),
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      _formatDate(item.meetingDate, lang),
-                      style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B), fontWeight: FontWeight.w500),
-                    ),
-                    const Spacer(),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(

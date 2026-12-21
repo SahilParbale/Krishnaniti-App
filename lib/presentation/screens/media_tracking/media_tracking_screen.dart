@@ -6,6 +6,7 @@ import '../../../data/models/social_post_model.dart'; // for IntFormatting
 import '../../../data/repositories/media_tracking_repository.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../providers/language_provider.dart';
 import '../../navigation/app_drawer.dart';
 import '../../widgets/app_pdf_button.dart';
@@ -855,7 +856,8 @@ class _MediaTrackingScreenState extends ConsumerState<MediaTrackingScreen> {
                     style: const TextStyle(
                       color: Color(0xFF64748B),
                       fontSize: 10,
-                      fontFamily: 'monospace',
+                      fontFamily: AppTheme.monoFontFamily,
+                      fontFamilyFallback: AppTheme.monoFontFallback,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -866,7 +868,8 @@ class _MediaTrackingScreenState extends ConsumerState<MediaTrackingScreen> {
                       color: Color(0xFF38BDF8),
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
-                      fontFamily: 'monospace',
+                      fontFamily: AppTheme.monoFontFamily,
+                      fontFamilyFallback: AppTheme.monoFontFallback,
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -877,7 +880,8 @@ class _MediaTrackingScreenState extends ConsumerState<MediaTrackingScreen> {
                       style: const TextStyle(
                         color: Color(0xFFCBD5E1),
                         fontSize: 10,
-                        fontFamily: 'monospace',
+                        fontFamily: AppTheme.monoFontFamily,
+                        fontFamilyFallback: AppTheme.monoFontFallback,
                       ),
                     ),
                   ),

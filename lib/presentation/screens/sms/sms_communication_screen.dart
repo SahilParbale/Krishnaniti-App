@@ -403,7 +403,7 @@ class _SmsCommunicationScreenState extends ConsumerState<SmsCommunicationScreen>
                 hi: '$countStr मतदाताओं के लिए एसएमएस प्रसारण कतार में लगाया गया है!',
               ),
             ),
-            backgroundColor: const Color(0xFF0369A1),
+            backgroundColor: const Color(0xFF0284C7),
             duration: const Duration(seconds: 3),
           ),
         );
@@ -518,12 +518,21 @@ class _SmsCommunicationScreenState extends ConsumerState<SmsCommunicationScreen>
                     child: TabBar(
                       controller: _tabController,
                       indicator: BoxDecoration(
-                        color: const Color(0xFF0284C7),
+                        color: Colors.white,
                         borderRadius: BorderRadius.circular(8),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.06),
+                            blurRadius: 4,
+                            offset: const Offset(0, 1),
+                          ),
+                        ],
                       ),
-                      labelColor: Colors.white,
+                      labelColor: const Color(0xFF0284C7),
                       unselectedLabelColor: const Color(0xFF64748B),
-                      labelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                      labelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                      unselectedLabelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
+                      indicatorSize: TabBarIndicatorSize.tab,
                       dividerColor: Colors.transparent,
                       tabs: [
                         Tab(

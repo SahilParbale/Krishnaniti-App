@@ -1580,29 +1580,21 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(14),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Left Accent Color Bar matching LetterCard
-              Container(width: 4.5, color: scheme.color),
-
-              Expanded(
-                child: InkWell(
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => SchemeDetailScreen(
-                          scheme: scheme,
-                          onSchemeUpdated: _loadData,
-                        ),
-                      ),
-                    );
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
+        child: InkWell(
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => SchemeDetailScreen(
+                  scheme: scheme,
+                  onSchemeUpdated: _loadData,
+                ),
+              ),
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // Top Row: Category Pill & Scheme Icon Badge
@@ -1788,10 +1780,6 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                   ),
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 

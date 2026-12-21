@@ -4,12 +4,32 @@ import 'app_colors.dart';
 class AppTheme {
   AppTheme._();
 
+  static const String appFontFamily = 'NotoSans';
+  static const List<String> appFontFallback = ['NotoSansDevanagari'];
+  static const String monoFontFamily = 'Consolas';
+  static const List<String> monoFontFallback = [
+    'Courier New',
+    'Menlo',
+    'monospace',
+    'NotoSans',
+    'NotoSansDevanagari',
+  ];
+
   static ThemeData get lightTheme {
+    final baseTextTheme = Typography.material2021().black.apply(
+          fontFamily: appFontFamily,
+          fontFamilyFallback: appFontFallback,
+          bodyColor: AppColors.textPrimary,
+          displayColor: AppColors.textPrimary,
+        );
+
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
       canvasColor: Colors.white,
       scaffoldBackgroundColor: AppColors.background,
+      textTheme: baseTextTheme,
+      primaryTextTheme: baseTextTheme,
       colorScheme: const ColorScheme.light(
         primary: AppColors.brandPrimary,
         onPrimary: AppColors.textInverse,
@@ -24,7 +44,8 @@ class AppTheme {
         outline: AppColors.border,
         outlineVariant: AppColors.slate100,
       ),
-      fontFamily: null, // Clean system default font
+      fontFamily: appFontFamily,
+      fontFamilyFallback: appFontFallback,
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.surface,
         foregroundColor: AppColors.textPrimary,
@@ -32,6 +53,8 @@ class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
+          fontFamily: appFontFamily,
+          fontFamilyFallback: appFontFallback,
           color: AppColors.textPrimary,
           fontSize: 18,
           fontWeight: FontWeight.w600,
@@ -57,11 +80,15 @@ class AppTheme {
           borderRadius: BorderRadius.circular(18),
         ),
         titleTextStyle: const TextStyle(
+          fontFamily: appFontFamily,
+          fontFamilyFallback: appFontFallback,
           fontSize: 17,
           fontWeight: FontWeight.bold,
           color: AppColors.textPrimary,
         ),
         contentTextStyle: const TextStyle(
+          fontFamily: appFontFamily,
+          fontFamilyFallback: appFontFallback,
           fontSize: 13.5,
           color: AppColors.textSecondary,
         ),
@@ -164,6 +191,8 @@ class AppTheme {
           side: const BorderSide(color: AppColors.border),
         ),
         textStyle: const TextStyle(
+          fontFamily: appFontFamily,
+          fontFamilyFallback: appFontFallback,
           color: AppColors.textPrimary,
           fontSize: 13,
           fontWeight: FontWeight.w600,
@@ -178,6 +207,8 @@ class AppTheme {
         fillColor: Colors.white,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         hintStyle: const TextStyle(
+          fontFamily: appFontFamily,
+          fontFamilyFallback: appFontFallback,
           color: AppColors.textMuted,
           fontSize: 13,
           fontWeight: FontWeight.w400,
@@ -217,6 +248,8 @@ class AppTheme {
             borderRadius: BorderRadius.circular(10),
           ),
           textStyle: const TextStyle(
+            fontFamily: appFontFamily,
+            fontFamilyFallback: appFontFallback,
             fontSize: 13.5,
             fontWeight: FontWeight.w700,
           ),
@@ -232,6 +265,8 @@ class AppTheme {
             borderRadius: BorderRadius.circular(10),
           ),
           textStyle: const TextStyle(
+            fontFamily: appFontFamily,
+            fontFamilyFallback: appFontFallback,
             fontSize: 13,
             fontWeight: FontWeight.w600,
           ),
@@ -241,6 +276,8 @@ class AppTheme {
         style: TextButton.styleFrom(
           foregroundColor: AppColors.brandPrimary,
           textStyle: const TextStyle(
+            fontFamily: appFontFamily,
+            fontFamilyFallback: appFontFallback,
             fontSize: 13,
             fontWeight: FontWeight.w700,
           ),
@@ -252,8 +289,18 @@ class AppTheme {
         unselectedItemColor: AppColors.textMuted,
         type: BottomNavigationBarType.fixed,
         elevation: 0,
-        selectedLabelStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-        unselectedLabelStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+        selectedLabelStyle: TextStyle(
+          fontFamily: appFontFamily,
+          fontFamilyFallback: appFontFallback,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+        unselectedLabelStyle: TextStyle(
+          fontFamily: appFontFamily,
+          fontFamilyFallback: appFontFallback,
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+        ),
       ),
       dividerTheme: const DividerThemeData(
         color: AppColors.border,

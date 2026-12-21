@@ -567,21 +567,45 @@ class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
                 dividerColor: Colors.transparent,
                 tabs: [
                   Tab(
-                    icon: const Icon(Icons.psychology_outlined, size: 16),
-                    text: AppTranslations.pick(
-                      lang,
-                      en: 'Strategy Mode',
-                      mr: 'रणनीती मोड',
-                      hi: 'रणनीति मोड',
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.psychology_outlined, size: 15),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            AppTranslations.pick(
+                              lang,
+                              en: 'Strategy Mode',
+                              mr: 'रणनीती मोड',
+                              hi: 'रणनीति मोड',
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   Tab(
-                    icon: const Icon(Icons.bar_chart_rounded, size: 16),
-                    text: AppTranslations.pick(
-                      lang,
-                      en: 'Analytical Data',
-                      mr: 'विश्लेषणात्मक डेटा',
-                      hi: 'विश्लेषणात्मक डेटा',
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.bar_chart_rounded, size: 15),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            AppTranslations.pick(
+                              lang,
+                              en: 'Analytical Data',
+                              mr: 'विश्लेषणात्मक डेटा',
+                              hi: 'विश्लेषणात्मक डेटा',
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -758,7 +782,7 @@ class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
                 AppTranslations.pick(lang, en: 'Mobile Reach', mr: 'मोबाईल पोहोच', hi: 'मोबाइल पहुंच'),
                 '${AppTranslations.formatDigits(r.mobileReach, lang)}%',
                 Icons.phone_android,
-                const Color(0xFF0284C7),
+                const Color(0xFF10B981),
                 isDark,
               ),
               _buildKpiCard(
@@ -777,7 +801,7 @@ class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
                 ),
                 '${AppTranslations.formatDigits(r.solvedComplaints, lang)}/${AppTranslations.formatDigits(r.totalComplaints, lang)}',
                 Icons.task_alt,
-                const Color(0xFF0EA5E9),
+                const Color(0xFFF59E0B),
                 isDark,
               ),
             ],
@@ -945,7 +969,7 @@ class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
               mr: 'उर्वरित $ongoingFormatted तक्रारी एका आठवड्यात सोडवण्यासाठी पालिका अधिकाऱ्यांसोबत प्रत्यक्ष पाहणी करा.',
               hi: 'शेष $ongoingFormatted शिकायतों को एक सप्ताह के भीतर हल करने के लिए नगर निगम अधिकारियों के साथ जमीनी निरीक्षण करें।',
             ),
-            const Color(0xFF0369A1),
+            const Color(0xFFEF4444),
             isDark,
           ),
           const SizedBox(height: 8),
@@ -963,7 +987,7 @@ class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
               mr: 'मंजूर झालेल्या $provisionsFormatted प्रभाग कामांची अंमलबजावणी वेगवान करा आणि लोकार्पण कार्यक्रमांचे नियोजन करा.',
               hi: 'स्वीकृत $provisionsFormatted वार्ड कार्यों के निष्पादन में तेजी लाएं और उद्घाटन कार्यक्रमों की योजना बनाएं।',
             ),
-            const Color(0xFF0284C7),
+            const Color(0xFF10B981),
             isDark,
           ),
         ],
@@ -1045,7 +1069,7 @@ class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
                       _buildMetricColumn(
                         AppTranslations.getGender('Female', lang),
                         AppTranslations.formatDigits(r.genderFemale, lang),
-                        const Color(0xFF0284C7),
+                        const Color(0xFFEC4899),
                       ),
                       _buildMetricColumn(
                         AppTranslations.getGender('Other', lang),
@@ -1066,12 +1090,12 @@ class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
                       _buildMetricColumn(
                         AppTranslations.pick(lang, en: '36-60 Adult', mr: '३६-६० प्रौढ', hi: '३६-६० वयस्क'),
                         AppTranslations.formatDigits(r.age36_60, lang),
-                        const Color(0xFF0EA5E9),
+                        const Color(0xFFF59E0B),
                       ),
                       _buildMetricColumn(
                         AppTranslations.pick(lang, en: '61+ Senior', mr: '६१+ ज्येष्ठ', hi: '६१+ वरिष्ठ'),
                         AppTranslations.formatDigits(r.age61Plus, lang),
-                        const Color(0xFF0284C7),
+                        const Color(0xFFEF4444),
                       ),
                     ],
                   ),

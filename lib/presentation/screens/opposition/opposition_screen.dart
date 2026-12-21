@@ -14,6 +14,7 @@ import '../../widgets/app_pdf_button.dart';
 import 'opposition_detail_screen.dart';
 import 'opposition_report_generator.dart';
 import '../../widgets/app_dropdown.dart';
+import '../../widgets/app_filter_pickers.dart';
 
 class OppositionScreen extends ConsumerStatefulWidget {
   const OppositionScreen({super.key});
@@ -32,18 +33,9 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen>
   final TextEditingController _searchController = TextEditingController();
   String _selectedType = 'all'; // 'all', 'candidate', 'worker'
   String _selectedParty = 'all'; // 'all', 'INC', 'NCP', 'UBT', 'MNS', 'BJP', 'Independent'
-  String _selectedArea = '';
-  int _viewMode = 0; // 0 = Cards, 1 = Table
 
   bool _isLoading = true;
   List<OppositionMemberModel> _members = [];
-  Map<String, int> _stats = {
-    'total': 0,
-    'candidates': 0,
-    'workers': 0,
-    'controversies': 0,
-    'activities': 0,
-  };
 
   @override
   void initState() {
@@ -64,16 +56,12 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen>
     final members = await repo.getMembers(
       party: _selectedParty == 'all' ? null : _selectedParty,
       type: _selectedType == 'all' ? null : _selectedType,
-      area: _selectedArea.isEmpty ? null : _selectedArea,
       query: _searchController.text.trim(),
     );
-
-    final stats = await repo.getOppositionStats();
 
     if (mounted) {
       setState(() {
         _members = members;
-        _stats = stats;
         _isLoading = false;
       });
     }
@@ -796,232 +784,89 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen>
           ],
         ),
       ),
-      body: RefreshIndicator(
-        onRefresh: _loadOppositionData,
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // ==========================================
-              // 2. SEARCH & VIEW TOGGLE
-              // ==========================================
-              Row(
-                children: [
-                  Expanded(
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      child: TextField(
-                        controller: _searchController,
-                        onChanged: (_) => _loadOppositionData(),
-                        decoration: InputDecoration(
-                          hintText: AppTranslations.pick(
-                            lang,
-                            en: 'Search name, role, strongholds or keywords...',
-                            mr: 'नाव, पद, प्रभाव क्षेत्र किंवा कीवर्ड शोधा...',
-                            hi: 'नाम, पद, प्रभाव क्षेत्र या कीवर्ड खोजें...',
-                          ),
-                          hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
-                          prefixIcon: const Icon(Icons.search_rounded, size: 20, color: Color(0xFF0284C7)),
-                          suffixIcon: _searchController.text.isNotEmpty
-                              ? IconButton(
-                                  icon: const Icon(Icons.clear_rounded, size: 18),
-                                  onPressed: () {
-                                    _searchController.clear();
-                                    _loadOppositionData();
-                                  },
-                                )
-                              : null,
-                          border: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-
-                  // View & Export Controls
-                  Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: Icon(Icons.grid_view_rounded, size: 20, color: _viewMode == 0 ? const Color(0xFF0284C7) : const Color(0xFF94A3B8)),
-                          onPressed: () => setState(() => _viewMode = 0),
-                          tooltip: AppTranslations.pick(lang, en: 'Card View', mr: 'कार्ड दृश्य', hi: 'कार्ड दृश्य'),
-                        ),
-                        IconButton(
-                          icon: Icon(Icons.table_rows_rounded, size: 20, color: _viewMode == 1 ? const Color(0xFF0284C7) : const Color(0xFF94A3B8)),
-                          onPressed: () => setState(() => _viewMode = 1),
-                          tooltip: AppTranslations.pick(lang, en: 'Table View', mr: 'तक्ता दृश्य', hi: 'तालिका दृश्य'),
-                        ),
-                        Container(width: 1, height: 20, color: const Color(0xFFE2E8F0)),
-                        const SizedBox(width: 4),
-                        AppPdfButton.icon(
-                          tooltip: AppTranslations.pick(lang, en: 'Download Report', mr: 'अहवाल डाउनलोड करा', hi: 'रिपोर्ट डाउनलोड करें'),
-                          onPressed: () {
-                            OppositionReportGenerator.generateAndPrintReport(
-                              context: context,
-                              members: _members,
-                              getCandidateName: repo.getCandidateName,
-                              lang: lang,
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 12),
-
-              // ==========================================
-              // 3. FILTER TABS: RECORD TYPE & PARTY
-              // ==========================================
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
+      body: Column(
+        children: [
+          _buildPinnedFiltersHeader(repo, lang),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _loadOppositionData,
+              color: const Color(0xFF0284C7),
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildFilterChip(
-                      '${AppTranslations.pick(lang, en: 'All', mr: 'सर्व', hi: 'सभी')} (${AppTranslations.formatDigits('${_stats['total'] ?? 0}', lang)})',
-                      'all',
-                      _selectedType,
-                      (val) {
-                        setState(() => _selectedType = val);
-                        _loadOppositionData();
-                      },
-                    ),
-                    const SizedBox(width: 6),
-                    _buildFilterChip(
-                      '${AppTranslations.pick(lang, en: 'Candidates', mr: 'उमेदवार', hi: 'उम्मीदवार')} (${AppTranslations.formatDigits('${_stats['candidates'] ?? 0}', lang)})',
-                      'candidate',
-                      _selectedType,
-                      (val) {
-                        setState(() => _selectedType = val);
-                        _loadOppositionData();
-                      },
-                    ),
-                    const SizedBox(width: 6),
-                    _buildFilterChip(
-                      '${AppTranslations.pick(lang, en: 'Cadre', mr: 'कार्यकर्ते', hi: 'कार्यकर्ता')} (${AppTranslations.formatDigits('${_stats['workers'] ?? 0}', lang)})',
-                      'worker',
-                      _selectedType,
-                      (val) {
-                        setState(() => _selectedType = val);
-                        _loadOppositionData();
-                      },
-                    ),
-                    const SizedBox(width: 14),
-
-                    // Party Filters
-                    Container(height: 18, width: 1, color: const Color(0xFFCBD5E1)),
-                    const SizedBox(width: 14),
-                    _buildPartyFilterChip(AppTranslations.pick(lang, en: 'All Parties', mr: 'सर्व पक्ष', hi: 'सभी दल'), 'all'),
-                    const SizedBox(width: 6),
-                    _buildPartyFilterChip(AppTranslations.pick(lang, en: 'Congress', mr: 'काँग्रेस', hi: 'कांग्रेस'), 'INC'),
-                    const SizedBox(width: 6),
-                    _buildPartyFilterChip(AppTranslations.pick(lang, en: 'NCP', mr: 'राष्ट्रवादी', hi: 'राकांपा'), 'NCP'),
-                    const SizedBox(width: 6),
-                    _buildPartyFilterChip(AppTranslations.pick(lang, en: 'Shiv Sena (UBT)', mr: 'शिवसेना (UBT)', hi: 'शिवसेना (UBT)'), 'UBT'),
-                    const SizedBox(width: 6),
-                    _buildPartyFilterChip(AppTranslations.pick(lang, en: 'MNS', mr: 'मनसे', hi: 'मनसे'), 'MNS'),
-                    const SizedBox(width: 6),
-                    _buildPartyFilterChip(AppTranslations.pick(lang, en: 'BJP', mr: 'भाजप', hi: 'भाजपा'), 'BJP'),
-                    const SizedBox(width: 6),
-                    _buildPartyFilterChip(AppTranslations.pick(lang, en: 'Independent', mr: 'अपक्ष', hi: 'निर्दलीय'), 'Independent'),
+                    if (_isLoading)
+                      const Center(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(vertical: 40),
+                          child: CircularProgressIndicator(),
+                        ),
+                      )
+                    else if (_members.isEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 20),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Column(
+                          children: [
+                            const Icon(Icons.person_off_outlined, size: 48, color: Color(0xFF94A3B8)),
+                            const SizedBox(height: 12),
+                            Text(
+                              AppTranslations.pick(
+                                lang,
+                                en: 'No opposition members found.',
+                                mr: 'कोणतेही विरोधी सदस्य आढळले नाहीत.',
+                                hi: 'कोई विपक्षी सदस्य नहीं मिला।',
+                              ),
+                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              AppTranslations.pick(
+                                lang,
+                                en: 'Use the "+ Add Member" button below to create a record.',
+                                mr: 'नोंद तयार करण्यासाठी खालील "+ सदस्य जोडा" बटण वापरा.',
+                                hi: 'रिकॉर्ड बनाने के लिए नीचे "+ सदस्य जोड़ें" बटन का उपयोग करें।',
+                              ),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                            ),
+                            const SizedBox(height: 16),
+                            ElevatedButton.icon(
+                              onPressed: () => _showMemberForm(),
+                              icon: const Icon(Icons.add, size: 16),
+                              label: Text(AppTranslations.pick(lang, en: 'Add Opposition Member', mr: 'विरोधी सदस्य जोडा', hi: 'विपक्षी सदस्य जोड़ें')),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF0284C7),
+                                foregroundColor: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: _members.length,
+                        separatorBuilder: (context, index) => const SizedBox(height: 12),
+                        itemBuilder: (ctx, idx) {
+                          final member = _members[idx];
+                          return _buildMemberCard(member, repo, lang);
+                        },
+                      ),
                   ],
                 ),
               ),
-
-              const SizedBox(height: 16),
-
-              // ==========================================
-              // 4. MAIN CONTENT (CARDS OR TABLE)
-              // ==========================================
-              if (_isLoading)
-                const Center(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(vertical: 40),
-                    child: CircularProgressIndicator(),
-                  ),
-                )
-              else if (_members.isEmpty)
-                Container(
-                  padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 20),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
-                  child: Column(
-                    children: [
-                      const Icon(Icons.person_off_outlined, size: 48, color: Color(0xFF94A3B8)),
-                      const SizedBox(height: 12),
-                      Text(
-                        AppTranslations.pick(
-                          lang,
-                          en: 'No opposition members found.',
-                          mr: 'कोणतेही विरोधी सदस्य आढळले नाहीत.',
-                          hi: 'कोई विपक्षी सदस्य नहीं मिला।',
-                        ),
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        AppTranslations.pick(
-                          lang,
-                          en: 'Use the "+ Add Member" button below to create a record.',
-                          mr: 'नोंद तयार करण्यासाठी खालील "+ सदस्य जोडा" बटण वापरा.',
-                          hi: 'रिकॉर्ड बनाने के लिए नीचे "+ सदस्य जोड़ें" बटन का उपयोग करें।',
-                        ),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                      ),
-                      const SizedBox(height: 16),
-                      ElevatedButton.icon(
-                        onPressed: () => _showMemberForm(),
-                        icon: const Icon(Icons.add, size: 16),
-                        label: Text(AppTranslations.pick(lang, en: 'Add Opposition Member', mr: 'विरोधी सदस्य जोडा', hi: 'विपक्षी सदस्य जोड़ें')),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF0284C7),
-                          foregroundColor: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              else if (_viewMode == 0)
-                // CARDS VIEW
-                ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: _members.length,
-                  separatorBuilder: (context, index) => const SizedBox(height: 12),
-                  itemBuilder: (ctx, idx) {
-                    final member = _members[idx];
-                    return _buildMemberCard(member, repo, lang);
-                  },
-                )
-              else
-                // SPREADSHEET TABLE VIEW
-                _buildSpreadsheetTable(repo, lang),
-
-              const SizedBox(height: 30),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showMemberForm(),
@@ -1035,54 +880,226 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen>
     );
   }
 
-  // ===========================================================================
-  // WIDGET HELPERS
-  // ===========================================================================
-  Widget _buildFilterChip(String label, String value, String current, ValueChanged<String> onSelect) {
-    final isSelected = current == value;
-    return InkWell(
-      onTap: () => onSelect(value),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF0284C7) : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: isSelected ? const Color(0xFF0284C7) : const Color(0xFFCBD5E1)),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-            color: isSelected ? Colors.white : const Color(0xFF475569),
-          ),
-        ),
-      ),
-    );
+  String _typeDisplayLabel(String value, String lang) {
+    switch (value) {
+      case 'candidate':
+        return AppTranslations.pick(lang, en: 'Candidates', mr: 'उमेदवार', hi: 'उम्मीदवार');
+      case 'worker':
+        return AppTranslations.pick(lang, en: 'Cadre', mr: 'कार्यकर्ते', hi: 'कार्यकर्ता');
+      default:
+        return AppTranslations.pick(lang, en: 'All Types', mr: 'सर्व प्रकार', hi: 'सभी प्रकार');
+    }
   }
 
-  Widget _buildPartyFilterChip(String label, String partyCode) {
-    final isSelected = _selectedParty == partyCode;
-    return InkWell(
-      onTap: () {
-        setState(() => _selectedParty = partyCode);
-        _loadOppositionData();
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF0F172A) : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: isSelected ? const Color(0xFF0F172A) : const Color(0xFFCBD5E1)),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-            color: isSelected ? Colors.white : const Color(0xFF475569),
+  String _partyDisplayLabel(String code, String lang) {
+    switch (code) {
+      case 'INC':
+        return AppTranslations.pick(lang, en: 'Congress', mr: 'काँग्रेस', hi: 'कांग्रेस');
+      case 'NCP':
+        return AppTranslations.pick(lang, en: 'NCP', mr: 'राष्ट्रवादी', hi: 'राकांपा');
+      case 'UBT':
+        return AppTranslations.pick(lang, en: 'Shiv Sena (UBT)', mr: 'शिवसेना (UBT)', hi: 'शिवसेना (UBT)');
+      case 'MNS':
+        return AppTranslations.pick(lang, en: 'MNS', mr: 'मनसे', hi: 'मनसे');
+      case 'BJP':
+        return AppTranslations.pick(lang, en: 'BJP', mr: 'भाजप', hi: 'भाजपा');
+      case 'Independent':
+        return AppTranslations.pick(lang, en: 'Independent', mr: 'अपक्ष', hi: 'निर्दलीय');
+      default:
+        return AppTranslations.pick(lang, en: 'All Parties', mr: 'सर्व पक्ष', hi: 'सभी दल');
+    }
+  }
+
+  Widget _buildPinnedFiltersHeader(OppositionRepository repo, String lang) {
+    final hasActiveFilters = _selectedType != 'all' ||
+        _selectedParty != 'all' ||
+        _searchController.text.trim().isNotEmpty;
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 40,
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: (_) => _loadOppositionData(),
+                    style: const TextStyle(fontSize: 13),
+                    decoration: InputDecoration(
+                      hintText: AppTranslations.pick(
+                        lang,
+                        en: 'Search name, role, strongholds or keywords...',
+                        mr: 'नाव, पद, प्रभाव क्षेत्र किंवा कीवर्ड शोधा...',
+                        hi: 'नाम, पद, प्रभाव क्षेत्र या कीवर्ड खोजें...',
+                      ),
+                      hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
+                      prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF64748B)),
+                      suffixIcon: _searchController.text.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.clear_rounded, size: 16, color: Color(0xFF64748B)),
+                              onPressed: () {
+                                _searchController.clear();
+                                _loadOppositionData();
+                              },
+                            )
+                          : null,
+                      filled: true,
+                      fillColor: const Color(0xFFF8FAFC),
+                      contentPadding: EdgeInsets.zero,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: Color(0xFF0284C7), width: 1.5),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              AppPdfButton.icon(
+                tooltip: AppTranslations.pick(lang, en: 'Download Report', mr: 'अहवाल डाउनलोड करा', hi: 'रिपोर्ट डाउनलोड करें'),
+                onPressed: () {
+                  OppositionReportGenerator.generateAndPrintReport(
+                    context: context,
+                    members: _members,
+                    getCandidateName: repo.getCandidateName,
+                    lang: lang,
+                  );
+                },
+              ),
+            ],
           ),
-        ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: AppDropdown<String>(
+                  height: 38,
+                  backgroundColor: const Color(0xFFF8FAFC),
+                  borderColor: const Color(0xFFE2E8F0),
+                  value: _selectedType,
+                  items: [
+                    for (final key in const ['all', 'candidate', 'worker'])
+                      DropdownMenuItem(
+                        value: key,
+                        child: Text(
+                          _typeDisplayLabel(key, lang),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) {
+                      setState(() => _selectedType = val);
+                      _loadOppositionData();
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: AppDropdown<String>(
+                  height: 38,
+                  backgroundColor: const Color(0xFFF8FAFC),
+                  borderColor: const Color(0xFFE2E8F0),
+                  value: _selectedParty,
+                  items: [
+                    for (final code in const ['all', 'INC', 'NCP', 'UBT', 'MNS', 'BJP', 'Independent'])
+                      DropdownMenuItem(
+                        value: code,
+                        child: Text(
+                          _partyDisplayLabel(code, lang),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) {
+                      setState(() => _selectedParty = val);
+                      _loadOppositionData();
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+          if (hasActiveFilters) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (_selectedType != 'all')
+                    AppActiveFilterChip(
+                      label: _typeDisplayLabel(_selectedType, lang),
+                      lang: lang,
+                      onDelete: () {
+                        setState(() => _selectedType = 'all');
+                        _loadOppositionData();
+                      },
+                    ),
+                  if (_selectedParty != 'all')
+                    AppActiveFilterChip(
+                      label: _partyDisplayLabel(_selectedParty, lang),
+                      lang: lang,
+                      onDelete: () {
+                        setState(() => _selectedParty = 'all');
+                        _loadOppositionData();
+                      },
+                    ),
+                  if (_searchController.text.trim().isNotEmpty)
+                    AppActiveFilterChip(
+                      prefix: '${AppTranslations.pick(lang, en: 'Search', mr: 'शोध', hi: 'खोज')}: ',
+                      label: _searchController.text.trim(),
+                      lang: lang,
+                      onDelete: () {
+                        _searchController.clear();
+                        _loadOppositionData();
+                      },
+                    ),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: () {
+                      _searchController.clear();
+                      setState(() {
+                        _selectedType = 'all';
+                        _selectedParty = 'all';
+                      });
+                      _loadOppositionData();
+                    },
+                    child: Text(
+                      AppTranslations.pick(lang, en: 'Clear all', mr: 'सर्व हटवा', hi: 'सभी हटाएं'),
+                      style: const TextStyle(fontSize: 11.5, color: Color(0xFF0284C7), fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -1407,127 +1424,6 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen>
               ],
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  // ===========================================================================
-  // SPREADSHEET TABLE VIEW
-  // ===========================================================================
-  Widget _buildSpreadsheetTable(OppositionRepository repo, String lang) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: DataTable(
-            headingRowColor: WidgetStateProperty.all(const Color(0xFFF1F5F9)),
-            columns: [
-              DataColumn(label: Text(AppTranslations.pick(lang, en: '#', mr: 'क्र.', hi: 'क्र.'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              DataColumn(label: Text(AppTranslations.pick(lang, en: 'Name', mr: 'नाव', hi: 'नाम'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              DataColumn(label: Text(AppTranslations.pick(lang, en: 'Party', mr: 'पक्ष', hi: 'पार्टी'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              DataColumn(label: Text(AppTranslations.pick(lang, en: 'Type', mr: 'प्रकार', hi: 'प्रकार'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              DataColumn(label: Text(AppTranslations.pick(lang, en: 'Role / Designation', mr: 'पद / हुद्दा', hi: 'पद / भूमिका'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              DataColumn(label: Text(AppTranslations.pick(lang, en: 'Work Area', mr: 'कार्यक्षेत्र', hi: 'कार्यक्षेत्र'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              DataColumn(label: Text(AppTranslations.pick(lang, en: 'Strongholds', mr: 'प्रभाव क्षेत्रे', hi: 'प्रभाव क्षेत्र'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              DataColumn(label: Text(AppTranslations.pick(lang, en: 'Status / Candidate', mr: 'स्थिती / उमेदवार', hi: 'स्थिति / उम्मीदवार'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              DataColumn(label: Text(AppTranslations.pick(lang, en: 'Issues', mr: 'प्रकरणे', hi: 'विवाद'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              DataColumn(label: Text(AppTranslations.pick(lang, en: 'Action', mr: 'कृती', hi: 'कार्रवाई'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-            ],
-            rows: List.generate(_members.length, (index) {
-              final m = _members[index];
-              final partyColor = _getPartyColor(m.party);
-
-              final bool isCandStatus = m.isCandidate;
-              final bool hasLinkedCand = !m.isCandidate && m.candidateId != null && m.candidateId!.isNotEmpty;
-              final String linkedCandName = hasLinkedCand ? repo.getCandidateName(m.candidateId!) : '';
-
-              return DataRow(
-                cells: [
-                  DataCell(Text(AppTranslations.formatDigits('${index + 1}', lang), style: const TextStyle(fontSize: 11))),
-                  DataCell(
-                    AppTranslatedText(
-                      m.name,
-                      targetLanguage: lang,
-                      isName: true,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF0F172A)),
-                    ),
-                  ),
-                  DataCell(
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: partyColor.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(m.partyFullLabelFor(lang), style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: partyColor)),
-                    ),
-                  ),
-                  DataCell(
-                    Text(
-                      m.typeLabel(lang),
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: m.isCandidate ? const Color(0xFF0284C7) : const Color(0xFF64748B),
-                      ),
-                    ),
-                  ),
-                  DataCell(
-                    m.role != null && m.role!.trim().isNotEmpty
-                        ? AppTranslatedText(m.role!, targetLanguage: lang, style: const TextStyle(fontSize: 11))
-                        : const Text('-', style: TextStyle(fontSize: 11)),
-                  ),
-                  DataCell(
-                    m.area != null && m.area!.trim().isNotEmpty
-                        ? AppTranslatedText(m.area!, targetLanguage: lang, style: const TextStyle(fontSize: 11))
-                        : const Text('-', style: TextStyle(fontSize: 11)),
-                  ),
-                  DataCell(
-                    m.strongholds.isNotEmpty
-                        ? AppTranslatedText(m.strongholds.take(2).join(', '), targetLanguage: lang, style: const TextStyle(fontSize: 11))
-                        : const Text('-', style: TextStyle(fontSize: 11)),
-                  ),
-                  DataCell(
-                    isCandStatus
-                        ? Text(m.candidacyStatusLabel(lang), style: const TextStyle(fontSize: 11))
-                        : (linkedCandName.isNotEmpty
-                            ? AppTranslatedText(linkedCandName, targetLanguage: lang, isName: true, style: const TextStyle(fontSize: 11))
-                            : const Text('-', style: TextStyle(fontSize: 11))),
-                  ),
-                  DataCell(
-                    Text(
-                      AppTranslations.formatDigits('${m.negativeStories.length}', lang),
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: m.negativeStories.isNotEmpty ? const Color(0xFF334155) : const Color(0xFF64748B),
-                      ),
-                    ),
-                  ),
-                  DataCell(
-                    IconButton(
-                      icon: const Icon(Icons.arrow_forward_rounded, size: 16, color: Color(0xFF0284C7)),
-                      tooltip: AppTranslations.pick(lang, en: 'View Profile', mr: 'प्रोफाईल पहा', hi: 'प्रोफ़ाइल देखें'),
-                      onPressed: () async {
-                        await Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => OppositionDetailScreen(member: m)),
-                        );
-                        _loadOppositionData();
-                      },
-                    ),
-                  ),
-                ],
-              );
-            }),
-          ),
         ),
       ),
     );

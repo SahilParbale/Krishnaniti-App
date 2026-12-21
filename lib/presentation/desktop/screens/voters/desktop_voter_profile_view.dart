@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/translation_service.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/complaint_model.dart';
 import '../../../../data/models/voter_model.dart';
 import '../../../../data/repositories/voters_repository.dart';
@@ -347,7 +348,8 @@ class _DesktopVoterProfileViewState
                                   style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
-                                    fontFamily: 'monospace',
+                                    fontFamily: AppTheme.monoFontFamily,
+                                    fontFamilyFallback: AppTheme.monoFontFallback,
                                     color: Color(0xFF0369A1),
                                   ),
                                 ),

@@ -21,6 +21,7 @@ import 'team_access_control_sheet.dart';
 import 'team_member_profile_screen.dart';
 import 'team_report_generator.dart';
 import '../../widgets/app_dropdown.dart';
+import '../../widgets/app_filter_pickers.dart';
 
 class TeamScreen extends ConsumerStatefulWidget {
   const TeamScreen({super.key});
@@ -41,9 +42,9 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
 
   bool _isLoading = true;
   List<TeamMemberModel> _allMembers = [];
-  Map<String, int> _teamStats = {};
   String _selectedCategory = 'All'; // 'All', 'Office', 'Party', 'Cooperative'
-  String _viewMode = 'cards'; // 'cards' or 'table'
+  String? _selectedAreaValue;
+  String get _selectedArea => _selectedAreaValue ?? 'all';
   int _displayedLimit = 20;
 
   List<TeamMemberModel> get _visibleMembers =>
@@ -69,24 +70,38 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
       category: _selectedCategory != 'All' ? _selectedCategory : null,
       query: _searchCtrl.text.trim(),
     );
-    final stats = await repo.getTeamStats();
 
     if (mounted) {
       setState(() {
         _allMembers = members;
-        _teamStats = stats;
         _isLoading = false;
         _displayedLimit = 20;
       });
     }
   }
 
+  List<String> get _availableAreas {
+    final set = <String>{};
+    for (final m in _allMembers) {
+      final area = m.area?.trim() ?? '';
+      if (area.isNotEmpty) set.add(area);
+    }
+    if (_selectedArea != 'all') {
+      set.add(_selectedArea);
+    }
+    final list = set.toList()..sort();
+    return list;
+  }
+
   List<TeamMemberModel> get _filteredMembers {
     final q = _searchCtrl.text.trim().toLowerCase();
-    if (q.isEmpty) return _allMembers;
     final normQ = AppTranslations.normalizeAsciiDigits(q);
 
     return _allMembers.where((m) {
+      if (_selectedArea != 'all' && (m.area?.trim() ?? '') != _selectedArea) {
+        return false;
+      }
+      if (q.isEmpty) return true;
       final inKeywords = m.keywords.any((k) => k.toLowerCase().contains(q));
       return m.name.toLowerCase().contains(q) ||
           (m.nameMarathi?.toLowerCase().contains(q) ?? false) ||
@@ -1193,46 +1208,41 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
           ),
         ],
       ),
-      body: _isLoading
-          ? const AppShimmerList(count: 6)
-          : RefreshIndicator(
-              onRefresh: _loadTeam,
-              color: const Color(0xFF0284C7),
-              child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                children: [
-                  // Search Bar
-                  _buildSearchBar(filtered, lang),
-                  const SizedBox(height: 10),
+      body: Column(
+        children: [
+          _buildPinnedFiltersHeader(filtered, lang),
+          Expanded(
+            child: _isLoading
+                ? const AppShimmerList(count: 6)
+                : RefreshIndicator(
+                    onRefresh: _loadTeam,
+                    color: const Color(0xFF0284C7),
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
+                      children: [
+                        if (filtered.isEmpty)
+                          _buildEmptyState(lang)
+                        else
+                          ..._visibleMembers.map((m) => _buildTeamCard(m, lang)),
 
-                  // Category Tabs & View Mode Row
-                  _buildCategoryTabsBar(filtered.length, lang),
-                  const SizedBox(height: 14),
-
-                  // Team Members List (Cards or Table)
-                  if (filtered.isEmpty)
-                    _buildEmptyState(lang)
-                  else if (_viewMode == 'table')
-                    _buildTableView(_visibleMembers, lang)
-                  else
-                    ..._visibleMembers.map((m) => _buildTeamCard(m, lang)),
-
-                  if (!_isLoading && filtered.isNotEmpty)
-                    AppLoadMoreFooter(
-                      currentCount: _visibleMembers.length,
-                      totalCount: filtered.length,
-                      pageSize: 20,
-                      onLoadMore: () {
-                        setState(() => _displayedLimit += 20);
-                      },
-                      label: AppTranslations.pick(lang, en: 'members', mr: 'सदस्य', hi: 'सदस्य'),
-                      isMarathi: lang == 'mr',
+                        if (!_isLoading && filtered.isNotEmpty)
+                          AppLoadMoreFooter(
+                            currentCount: _visibleMembers.length,
+                            totalCount: filtered.length,
+                            pageSize: 20,
+                            onLoadMore: () {
+                              setState(() => _displayedLimit += 20);
+                            },
+                            label: AppTranslations.pick(lang, en: 'members', mr: 'सदस्य', hi: 'सदस्य'),
+                            isMarathi: lang == 'mr',
+                          ),
+                      ],
                     ),
-
-                  const SizedBox(height: 80),
-                ],
-              ),
-            ),
+                  ),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: const Color(0xFF0284C7),
         icon: const Icon(Icons.person_add_rounded, color: Colors.white),
@@ -1245,235 +1255,230 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
     );
   }
 
-  Widget _buildKpiStrip(int total, int office, int party, int coop, String lang) {
-    return Row(
-      children: [
-        Expanded(
-          child: _buildKpiCard(
-            title: AppTranslations.pick(lang, en: 'Total Members', mr: 'एकूण सदस्य', hi: 'कुल सदस्य'),
-            value: AppTranslations.formatDigits('$total', lang),
-            subtitle: AppTranslations.pick(lang, en: 'My Team', mr: 'माझी टीम', hi: 'मेरी टीम'),
-            icon: Icons.groups_rounded,
-            color: const Color(0xFF0284C7),
-            bg: const Color(0xFFE0F2FE),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _buildKpiCard(
-            title: AppTranslations.pick(lang, en: 'Office Team', mr: 'कार्यालयीन टीम', hi: 'कार्यालय टीम'),
-            value: AppTranslations.formatDigits('$office', lang),
-            subtitle: AppTranslations.pick(lang, en: 'Office Staff', mr: 'कार्यालयीन कर्मचारी', hi: 'कार्यालय कर्मचारी'),
-            icon: Icons.business_rounded,
-            color: const Color(0xFF0284C7),
-            bg: const Color(0xFFE0F2FE),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _buildKpiCard(
-            title: AppTranslations.pick(lang, en: 'Party Cadre', mr: 'पक्ष कार्यकर्ते', hi: 'पार्टी कार्यकर्ता'),
-            value: AppTranslations.formatDigits('$party', lang),
-            subtitle: AppTranslations.pick(lang, en: 'Wings & Cells', mr: 'आघाडी व सेल', hi: 'प्रकोष्ठ व सेल'),
-            icon: Icons.flag_rounded,
-            color: const Color(0xFF475569),
-            bg: const Color(0xFFF1F5F9),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _buildKpiCard(
-            title: AppTranslations.pick(lang, en: 'Municipal / Coop', mr: 'महापालिका / सहकार', hi: 'नगर निगम / सहकार'),
-            value: AppTranslations.formatDigits('$coop', lang),
-            subtitle: AppTranslations.pick(lang, en: 'Municipal & Orgs', mr: 'महापालिका व संस्था', hi: 'नगर निगम व संस्थाएं'),
-            icon: Icons.handshake_rounded,
-            color: const Color(0xFF0284C7),
-            bg: const Color(0xFFE0F2FE),
-          ),
-        ),
-      ],
-    );
+  String _categoryDisplayLabel(String cat, String lang) {
+    switch (cat) {
+      case 'Office':
+        return AppTranslations.pick(lang, en: 'Office Team', mr: 'कार्यालयीन टीम', hi: 'कार्यालय टीम');
+      case 'Party':
+        return AppTranslations.pick(lang, en: 'Party Workers', mr: 'पक्ष कार्यकर्ते', hi: 'पार्टी कार्यकर्ता');
+      case 'Cooperative':
+        return AppTranslations.pick(lang, en: 'Govt & Cooperative', mr: 'शासकीय व सहकार', hi: 'शासकीय और सहकार');
+      default:
+        return AppTranslations.pick(lang, en: 'All Team', mr: 'सर्व टीम', hi: 'पूरी टीम');
+    }
   }
 
-  Widget _buildKpiCard({
-    required String title,
-    required String value,
-    required String subtitle,
-    required IconData icon,
-    required Color color,
-    required Color bg,
-  }) {
+  Widget _buildPinnedFiltersHeader(List<TeamMemberModel> filtered, String lang) {
+    final areas = _availableAreas;
+    final effectiveArea = (_selectedArea == 'all' || areas.contains(_selectedArea)) ? _selectedArea : 'all';
+    final hasActiveFilters = _selectedCategory != 'All' ||
+        effectiveArea != 'all' ||
+        _searchCtrl.text.trim().isNotEmpty;
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.grey.shade200),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
       ),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.all(5),
-            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
-            child: Icon(icon, size: 15, color: color),
-          ),
-          const SizedBox(height: 6),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
-            ),
-          ),
-          const SizedBox(height: 1),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.grey.shade700),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSearchBar(List<TeamMemberModel> filtered, String lang) {
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _searchCtrl,
-              onChanged: (_) => setState(() => _displayedLimit = 20),
-              decoration: InputDecoration(
-                hintText: AppTranslations.pick(
-                  lang,
-                  en: 'Search name, role, wing, area, or keyword...',
-                  mr: 'नाव, पद, आघाडी, परिसर किंवा कीवर्ड शोधा...',
-                  hi: 'नाम, पद, प्रकोष्ठ, क्षेत्र या कीवर्ड खोजें...',
-                ),
-                hintStyle: TextStyle(fontSize: 12.5, color: Colors.grey.shade400),
-                prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF0284C7), size: 20),
-                suffixIcon: _searchCtrl.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, size: 16),
-                        onPressed: () {
-                          _searchCtrl.clear();
-                          setState(() => _displayedLimit = 20);
-                        },
-                      )
-                    : null,
-                border: InputBorder.none,
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 9),
-              ),
-            ),
-          ),
-
-          AppPdfButton.icon(
-            tooltip: AppTranslations.pick(lang, en: 'Download Team Report', mr: 'टीम अहवाल डाउनलोड करा', hi: 'टीम रिपोर्ट डाउनलोड करें'),
-            onPressed: () => TeamReportGenerator.generateAndPrintReport(
-              context: context,
-              staffList: filtered,
-              activeCategory: _selectedCategory == 'All' ? 'All Team' : _selectedCategory,
-              lang: lang,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCategoryTabsBar(int resultCount, String lang) {
-    final categories = [
-      {'key': 'All', 'label': AppTranslations.pick(lang, en: 'All Team', mr: 'सर्व टीम', hi: 'पूरी टीम')},
-      {'key': 'Office', 'label': AppTranslations.pick(lang, en: 'Office Team', mr: 'कार्यालयीन टीम', hi: 'कार्यालय टीम')},
-      {'key': 'Party', 'label': AppTranslations.pick(lang, en: 'Party Workers', mr: 'पक्ष कार्यकर्ते', hi: 'पार्टी कार्यकर्ता')},
-    ];
-
-    return Row(
-      children: [
-        Flexible(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: categories.map((cat) {
-                final isSel = _selectedCategory == cat['key'];
-                return Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    label: Text(cat['label']!),
-                    selected: isSel,
-                    onSelected: (_) {
-                      setState(() {
-                        _selectedCategory = cat['key']!;
-                        _displayedLimit = 20;
-                      });
-                      _loadTeam();
-                    },
-                    selectedColor: const Color(0xFF0284C7),
-                    labelStyle: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
-                      color: isSel ? Colors.white : Colors.grey.shade700,
-                    ),
-                    backgroundColor: Colors.white,
-                    side: BorderSide(color: isSel ? const Color(0xFF0284C7) : Colors.grey.shade300),
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-        ),
-        // Toggle view
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: Colors.grey.shade200),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+          Row(
             children: [
-              IconButton(
-                icon: Icon(Icons.grid_view_rounded, size: 17, color: _viewMode == 'cards' ? const Color(0xFF0284C7) : Colors.grey),
-                tooltip: AppTranslations.pick(lang, en: 'Card View', mr: 'कार्ड दृश्य', hi: 'कार्ड दृश्य'),
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                padding: EdgeInsets.zero,
-                onPressed: () => setState(() => _viewMode = 'cards'),
+              Expanded(
+                child: SizedBox(
+                  height: 40,
+                  child: TextField(
+                    controller: _searchCtrl,
+                    onChanged: (_) => setState(() => _displayedLimit = 20),
+                    style: const TextStyle(fontSize: 13),
+                    decoration: InputDecoration(
+                      hintText: AppTranslations.pick(
+                        lang,
+                        en: 'Search name, role, wing, area, or keyword...',
+                        mr: 'नाव, पद, आघाडी, परिसर किंवा कीवर्ड शोधा...',
+                        hi: 'नाम, पद, प्रकोष्ठ, क्षेत्र या कीवर्ड खोजें...',
+                      ),
+                      hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
+                      prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF64748B)),
+                      suffixIcon: _searchCtrl.text.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.clear_rounded, size: 16, color: Color(0xFF64748B)),
+                              onPressed: () {
+                                _searchCtrl.clear();
+                                setState(() => _displayedLimit = 20);
+                              },
+                            )
+                          : null,
+                      filled: true,
+                      fillColor: const Color(0xFFF8FAFC),
+                      contentPadding: EdgeInsets.zero,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: Color(0xFF0284C7), width: 1.5),
+                      ),
+                    ),
+                  ),
+                ),
               ),
-              Container(width: 1, height: 18, color: Colors.grey.shade200),
-              IconButton(
-                icon: Icon(Icons.table_rows_rounded, size: 17, color: _viewMode == 'table' ? const Color(0xFF0284C7) : Colors.grey),
-                tooltip: AppTranslations.pick(lang, en: 'Table View', mr: 'तक्ता दृश्य', hi: 'तालिका दृश्य'),
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                padding: EdgeInsets.zero,
-                onPressed: () => setState(() => _viewMode = 'table'),
+              const SizedBox(width: 8),
+              AppPdfButton.icon(
+                tooltip: AppTranslations.pick(lang, en: 'Download Team Report', mr: 'टीम अहवाल डाउनलोड करा', hi: 'टीम रिपोर्ट डाउनलोड करें'),
+                onPressed: () => TeamReportGenerator.generateAndPrintReport(
+                  context: context,
+                  staffList: filtered,
+                  activeCategory: _selectedCategory == 'All' ? 'All Team' : _selectedCategory,
+                  lang: lang,
+                ),
               ),
             ],
           ),
-        ),
-      ],
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: AppDropdown<String>(
+                  height: 38,
+                  backgroundColor: const Color(0xFFF8FAFC),
+                  borderColor: const Color(0xFFE2E8F0),
+                  value: _selectedCategory,
+                  items: [
+                    for (final key in const ['All', 'Office', 'Party', 'Cooperative'])
+                      DropdownMenuItem(
+                        value: key,
+                        child: Text(
+                          _categoryDisplayLabel(key, lang),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (val) {
+                    if (val != null && val != _selectedCategory) {
+                      setState(() {
+                        _selectedCategory = val;
+                        _displayedLimit = 20;
+                      });
+                      _loadTeam();
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: AppDropdown<String>(
+                  height: 38,
+                  backgroundColor: const Color(0xFFF8FAFC),
+                  borderColor: const Color(0xFFE2E8F0),
+                  value: effectiveArea,
+                  items: [
+                    DropdownMenuItem(
+                      value: 'all',
+                      child: Text(
+                        AppTranslations.getAllAreas(lang),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    ...areas.map(
+                      (area) => DropdownMenuItem(
+                        value: area,
+                        child: Text(
+                          AppTranslations.getAreaName(area, lang),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) {
+                      setState(() {
+                        _selectedAreaValue = val;
+                        _displayedLimit = 20;
+                      });
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+          if (hasActiveFilters) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (_selectedCategory != 'All')
+                    AppActiveFilterChip(
+                      label: _categoryDisplayLabel(_selectedCategory, lang),
+                      lang: lang,
+                      onDelete: () {
+                        setState(() {
+                          _selectedCategory = 'All';
+                          _displayedLimit = 20;
+                        });
+                        _loadTeam();
+                      },
+                    ),
+                  if (effectiveArea != 'all')
+                    AppActiveFilterChip(
+                      label: AppTranslations.getAreaName(effectiveArea, lang),
+                      translateDynamic: true,
+                      lang: lang,
+                      onDelete: () => setState(() {
+                        _selectedAreaValue = 'all';
+                        _displayedLimit = 20;
+                      }),
+                    ),
+                  if (_searchCtrl.text.trim().isNotEmpty)
+                    AppActiveFilterChip(
+                      prefix: '${AppTranslations.pick(lang, en: 'Search', mr: 'शोध', hi: 'खोज')}: ',
+                      label: _searchCtrl.text.trim(),
+                      lang: lang,
+                      onDelete: () {
+                        _searchCtrl.clear();
+                        setState(() => _displayedLimit = 20);
+                      },
+                    ),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: () {
+                      _searchCtrl.clear();
+                      final catChanged = _selectedCategory != 'All';
+                      setState(() {
+                        _selectedCategory = 'All';
+                        _selectedAreaValue = 'all';
+                        _displayedLimit = 20;
+                      });
+                      if (catChanged) _loadTeam();
+                    },
+                    child: Text(
+                      AppTranslations.pick(lang, en: 'Clear all', mr: 'सर्व हटवा', hi: 'सभी हटाएं'),
+                      style: const TextStyle(fontSize: 11.5, color: Color(0xFF0284C7), fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
@@ -1818,136 +1823,6 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
       onSaved: (_) {
         if (mounted) _loadTeam(showLoading: false);
       },
-    );
-  }
-
-  Widget _buildTableView(List<TeamMemberModel> list, String lang) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: DataTable(
-            headingRowColor: WidgetStateProperty.all(const Color(0xFFF1F5F9)),
-            columns: [
-              DataColumn(label: Text(AppTranslations.pick(lang, en: '#', mr: 'क्र.', hi: 'क्र.'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              DataColumn(label: Text(AppTranslations.pick(lang, en: 'Name', mr: 'नाव', hi: 'नाम'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              DataColumn(label: Text(AppTranslations.pick(lang, en: 'Role / Designation', mr: 'पद / हुद्दा', hi: 'पद / भूमिका'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              DataColumn(label: Text(AppTranslations.pick(lang, en: 'Category', mr: 'श्रेणी', hi: 'श्रेणी'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              DataColumn(label: Text(AppTranslations.pick(lang, en: 'Wing / Organization', mr: 'आघाडी / संस्था', hi: 'प्रकोष्ठ / संस्था'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              DataColumn(label: Text(AppTranslations.pick(lang, en: 'Work Area', mr: 'कार्यक्षेत्र', hi: 'कार्यक्षेत्र'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              DataColumn(label: Text(AppTranslations.pick(lang, en: 'Mobile', mr: 'मोबाईल', hi: 'मोबाइल'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              DataColumn(label: Text(AppTranslations.pick(lang, en: 'Action', mr: 'कृती', hi: 'कार्रवाई'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-            ],
-            rows: list.asMap().entries.map((entry) {
-              final idx = entry.key;
-              final m = entry.value;
-
-              String sub = '-';
-              if (m.category == 'Party' && m.partyWing != null) {
-                sub = m.partyWing!;
-              } else if (m.category == 'Cooperative' && m.societyName != null) {
-                sub = m.societyName!;
-              }
-
-              return DataRow(
-                cells: [
-                  DataCell(Text(AppTranslations.formatDigits('${idx + 1}', lang), style: const TextStyle(fontSize: 11))),
-                  DataCell(
-                    InkWell(
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => TeamMemberProfileScreen(member: m)),
-                        ).then((res) { if (res == true) _loadTeam(showLoading: false); });
-                      },
-                      child: AppTranslatedText(
-                        m.displayNameFor(lang),
-                        targetLanguage: lang,
-                        isName: true,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF0284C7)),
-                      ),
-                    ),
-                  ),
-                  DataCell(
-                    AppTranslatedText(
-                      m.roleLabel(lang),
-                      targetLanguage: lang,
-                      style: const TextStyle(fontSize: 11),
-                    ),
-                  ),
-                  DataCell(
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: m.category == 'Office'
-                            ? const Color(0xFFE0F2FE)
-                            : (m.category == 'Party' ? const Color(0xFFF1F5F9) : const Color(0xFFE0F2FE)),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        m.categoryLabel(lang),
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: m.category == 'Office'
-                              ? const Color(0xFF0284C7)
-                              : (m.category == 'Party' ? const Color(0xFF475569) : const Color(0xFF0284C7)),
-                        ),
-                      ),
-                    ),
-                  ),
-                  DataCell(
-                    sub == '-'
-                        ? const Text('-', style: TextStyle(fontSize: 11))
-                        : AppTranslatedText(sub, targetLanguage: lang, isName: m.category == 'Cooperative', style: const TextStyle(fontSize: 11)),
-                  ),
-                  DataCell(
-                    (m.area != null && m.area!.trim().isNotEmpty)
-                        ? AppTranslatedText(
-                            AppTranslations.getAreaName(m.area!.trim(), lang),
-                            targetLanguage: lang,
-                            style: const TextStyle(fontSize: 11),
-                          )
-                        : const Text('-', style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
-                  ),
-                  DataCell(Text(AppTranslations.formatDigits(m.displayMobile, lang), style: const TextStyle(fontSize: 11))),
-                  DataCell(
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.admin_panel_settings_outlined, size: 17, color: Color(0xFF0284C7)),
-                          tooltip: AppTranslations.pick(lang, en: 'Manage Access', mr: 'अधिकार बदला', hi: 'एक्सेस संपादित करें'),
-                          onPressed: () => _showAccessControlSheet(m),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.edit_outlined, size: 17, color: Color(0xFF475569)),
-                          tooltip: AppTranslations.pick(lang, en: 'Edit Member', mr: 'माहिती सुधारा', hi: 'जानकारी संपादित करें'),
-                          onPressed: () => _showMemberModal(memberToEdit: m),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.phone, size: 16, color: Color(0xFF0284C7)),
-                          onPressed: () => _callMember(m),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.send_rounded, size: 15, color: Color(0xFF0284C7)),
-                          onPressed: () => _messageOnWhatsApp(m, lang),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              );
-            }).toList(),
-          ),
-        ),
-      ),
     );
   }
 

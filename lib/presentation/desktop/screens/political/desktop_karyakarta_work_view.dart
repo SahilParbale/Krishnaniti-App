@@ -432,8 +432,8 @@ class _DesktopKaryakartaWorkViewState extends ConsumerState<DesktopKaryakartaWor
             AppTranslations.pick(lang, en: 'Pending Tasks', mr: 'प्रलंबित कामे', hi: 'लंबित कार्य'),
             AppTranslations.formatDigits(_summary.pendingLoad, lang),
             Icons.hourglass_empty_rounded,
-            const Color(0xFF475569),
-            const Color(0xFFF8FAFC),
+            const Color(0xFFD97706),
+            const Color(0xFFFFFBEB),
           ),
         ),
         const SizedBox(width: 16),
@@ -452,8 +452,8 @@ class _DesktopKaryakartaWorkViewState extends ConsumerState<DesktopKaryakartaWor
             AppTranslations.pick(lang, en: 'Completed', mr: 'पूर्ण झालेली कामे', hi: 'पूर्ण कार्य'),
             AppTranslations.formatDigits(_summary.completedLoad, lang),
             Icons.check_circle_outline_rounded,
-            const Color(0xFF0284C7),
-            const Color(0xFFF0F9FF),
+            const Color(0xFF16A34A),
+            const Color(0xFFF0FDF4),
           ),
         ),
       ],
@@ -703,7 +703,7 @@ class _DesktopKaryakartaWorkViewState extends ConsumerState<DesktopKaryakartaWor
                       const SizedBox(width: 6),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(color: const Color(0xFFE0F2FE), borderRadius: BorderRadius.circular(100)),
+                        decoration: BoxDecoration(color: const Color(0xFFDCFCE7), borderRadius: BorderRadius.circular(100)),
                         child: Text(
                           AppTranslations.pick(
                             lang,
@@ -711,7 +711,7 @@ class _DesktopKaryakartaWorkViewState extends ConsumerState<DesktopKaryakartaWor
                             mr: '$pctStr पूर्ण',
                             hi: '$pctStr पूर्ण',
                           ),
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
                         ),
                       ),
                     ],
@@ -782,7 +782,13 @@ class _DesktopKaryakartaWorkViewState extends ConsumerState<DesktopKaryakartaWor
                     child: LinearProgressIndicator(
                       value: w.totalAssigned > 0 ? (w.totalCompleted / w.totalAssigned).clamp(0.0, 1.0) : 0,
                       backgroundColor: const Color(0xFFF1F5F9),
-                      valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF0284C7)),
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        w.totalAssigned > 0 && (w.totalCompleted / w.totalAssigned) >= 0.75
+                            ? const Color(0xFF16A34A)
+                            : (w.totalAssigned > 0 && (w.totalCompleted / w.totalAssigned) >= 0.4
+                                ? const Color(0xFFF59E0B)
+                                : const Color(0xFFEF4444)),
+                      ),
                       minHeight: 6,
                     ),
                   ),

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/social_organization_model.dart';
 import '../../../../data/repositories/social_organization_repository.dart';
 import '../../../providers/language_provider.dart';
@@ -1234,10 +1235,10 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
         label: AppTranslations.pick(lang, en: 'Total NGOs', mr: 'एकूण एनजीओ', hi: 'कुल एनजीओ'),
         value: AppTranslations.formatDigits(ngos, lang),
         icon: Icons.apartment_rounded,
-        iconBg: const Color(0xFFEFF6FF),
-        iconColor: const Color(0xFF2563EB),
-        labelColor: const Color(0xFF60A5FA),
-        valueColor: const Color(0xFF1E40AF),
+        iconBg: const Color(0xFFF0F9FF),
+        iconColor: const Color(0xFF0284C7),
+        labelColor: const Color(0xFF64748B),
+        valueColor: const Color(0xFF0F172A),
       ),
       _StatCardData(
         label: AppTranslations.pick(lang, en: 'Cricket / Sports', mr: 'क्रीडा व क्रिकेट क्लब', hi: 'खेल / क्रिकेट क्लब'),
@@ -1245,8 +1246,8 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
         icon: Icons.sports_cricket_outlined,
         iconBg: const Color(0xFFF0F9FF),
         iconColor: const Color(0xFF0284C7),
-        labelColor: const Color(0xFF38BDF8),
-        valueColor: const Color(0xFF0369A1),
+        labelColor: const Color(0xFF64748B),
+        valueColor: const Color(0xFF0284C7),
       ),
       _StatCardData(
         label: AppTranslations.pick(lang, en: 'Festival Mandals', mr: 'उत्सव मंडळे', hi: 'उत्सव मंडल'),
@@ -1254,7 +1255,7 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
         icon: Icons.auto_awesome_outlined,
         iconBg: const Color(0xFFF8FAFC),
         iconColor: const Color(0xFF475569),
-        labelColor: const Color(0xFF38BDF8),
+        labelColor: const Color(0xFF64748B),
         valueColor: const Color(0xFF334155),
       ),
     ];
@@ -1702,7 +1703,8 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
                                                       overflow: TextOverflow.ellipsis,
                                                       style: const TextStyle(
                                                         fontSize: 12,
-                                                        fontFamily: 'monospace',
+                                                        fontFamily: AppTheme.monoFontFamily,
+                                                        fontFamilyFallback: AppTheme.monoFontFallback,
                                                         fontWeight: FontWeight.bold,
                                                         color: Color(0xFF0284C7),
                                                       ),
@@ -1782,7 +1784,8 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
                                             estYearStr,
                                             style: const TextStyle(
                                               fontSize: 12.5,
-                                              fontFamily: 'monospace',
+                                              fontFamily: AppTheme.monoFontFamily,
+                                              fontFamilyFallback: AppTheme.monoFontFallback,
                                               fontWeight: FontWeight.bold,
                                               color: Color(0xFF334155),
                                             ),
@@ -1900,7 +1903,7 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
                                     style: const TextStyle(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w500,
-                                      color: Color(0xFF075985),
+                                      color: Color(0xFF0F172A),
                                       height: 1.4,
                                     ),
                                   ),
@@ -2010,7 +2013,8 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
                                                   AppTranslations.formatDigits(evt.year, lang),
                                                   style: const TextStyle(
                                                     fontSize: 9.5,
-                                                    fontFamily: 'monospace',
+                                                    fontFamily: AppTheme.monoFontFamily,
+                                                    fontFamilyFallback: AppTheme.monoFontFallback,
                                                     fontWeight: FontWeight.bold,
                                                     color: Color(0xFF64748B),
                                                   ),

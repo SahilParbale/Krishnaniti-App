@@ -7,6 +7,7 @@ import '../../common/desktop_responsive.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/housing_society_model.dart';
 import '../../../../data/repositories/housing_society_repository.dart';
 import '../../../providers/language_provider.dart';
@@ -1001,10 +1002,10 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
         label: AppTranslations.pick(lang, en: 'Total Voters', mr: 'एकूण मतदार', hi: 'कुल मतदाता'),
         value: AppTranslations.formatDigits(totalVoters, lang),
         icon: Icons.groups_rounded,
-        iconBg: const Color(0xFFEFF6FF),
-        iconColor: const Color(0xFF2563EB),
-        labelColor: const Color(0xFF60A5FA),
-        valueColor: const Color(0xFF1E40AF),
+        iconBg: const Color(0xFFF0F9FF),
+        iconColor: const Color(0xFF0284C7),
+        labelColor: const Color(0xFF64748B),
+        valueColor: const Color(0xFF0F172A),
       ),
       _SocietyStatData(
         label: AppTranslations.pick(lang, en: 'Favourable Voters', mr: 'फेवर मतदार', hi: 'अनुकूल मतदाता'),
@@ -1012,8 +1013,8 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
         icon: Icons.check_circle_outline_rounded,
         iconBg: const Color(0xFFF0F9FF),
         iconColor: const Color(0xFF0284C7),
-        labelColor: const Color(0xFF38BDF8),
-        valueColor: const Color(0xFF0369A1),
+        labelColor: const Color(0xFF64748B),
+        valueColor: const Color(0xFF0284C7),
       ),
       _SocietyStatData(
         label: AppTranslations.pick(lang, en: 'Support Rating', mr: 'अंदाजे पाठिंबा', hi: 'अनुमानित समर्थन'),
@@ -1021,8 +1022,8 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
         icon: Icons.trending_up_rounded,
         iconBg: const Color(0xFFF0F9FF),
         iconColor: const Color(0xFF0284C7),
-        labelColor: const Color(0xFF38BDF8),
-        valueColor: const Color(0xFF075985),
+        labelColor: const Color(0xFF64748B),
+        valueColor: const Color(0xFF0284C7),
       ),
     ];
 
@@ -1426,7 +1427,8 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
                                               AppTranslations.formatDigits(item.chairmanMobile.trim(), lang),
                                               style: const TextStyle(
                                                 fontSize: 12,
-                                                fontFamily: 'monospace',
+                                                fontFamily: AppTheme.monoFontFamily,
+                                                fontFamilyFallback: AppTheme.monoFontFallback,
                                                 fontWeight: FontWeight.bold,
                                                 color: Color(0xFF0284C7),
                                               ),
@@ -1507,7 +1509,8 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
                                               AppTranslations.formatDigits(item.secretaryMobile.trim(), lang),
                                               style: const TextStyle(
                                                 fontSize: 12,
-                                                fontFamily: 'monospace',
+                                                fontFamily: AppTheme.monoFontFamily,
+                                                fontFamilyFallback: AppTheme.monoFontFallback,
                                                 fontWeight: FontWeight.bold,
                                                 color: Color(0xFF0284C7),
                                               ),
@@ -1558,7 +1561,8 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
                                       totalStr,
                                       style: const TextStyle(
                                         fontSize: 13.5,
-                                        fontFamily: 'monospace',
+                                        fontFamily: AppTheme.monoFontFamily,
+                                        fontFamilyFallback: AppTheme.monoFontFallback,
                                         fontWeight: FontWeight.bold,
                                         color: Color(0xFF1E293B),
                                       ),
@@ -1583,7 +1587,8 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
                                       favStr,
                                       style: const TextStyle(
                                         fontSize: 13.5,
-                                        fontFamily: 'monospace',
+                                        fontFamily: AppTheme.monoFontFamily,
+                                        fontFamilyFallback: AppTheme.monoFontFallback,
                                         fontWeight: FontWeight.bold,
                                         color: Color(0xFF0369A1),
                                       ),

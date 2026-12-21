@@ -130,7 +130,6 @@ class _DesktopStatCardState extends State<DesktopStatCard> {
                             fontSize: 24,
                             fontWeight: FontWeight.w800,
                             color: AppColors.slate900,
-                            fontFamily: 'Inter',
                           ),
                         ),
                         if (widget.subtitle != null) ...[

@@ -4,6 +4,7 @@ import '../../common/desktop_responsive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/translation_service.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/duplicate_voter_group_model.dart';
 import '../../../../data/repositories/duplicate_voters_repository.dart';
 import '../../../providers/language_provider.dart';
@@ -634,7 +635,12 @@ class _DesktopDuplicateVotersViewState extends ConsumerState<DesktopDuplicateVot
                                         mr: 'EPIC: $epicStr · क्र.: $srStr',
                                         hi: 'EPIC: $epicStr · क्र.: $srStr',
                                       ),
-                                      style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: Color(0xFF334155)),
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontFamily: AppTheme.monoFontFamily,
+                                        fontFamilyFallback: AppTheme.monoFontFallback,
+                                        color: Color(0xFF334155),
+                                      ),
                                     ),
                                     const SizedBox(height: 4),
                                     Text(

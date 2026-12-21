@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nagarsevak_mobile/core/localization/app_translations.dart';
 import 'package:nagarsevak_mobile/core/services/realtime_sync_service.dart';
 import 'package:nagarsevak_mobile/core/services/translation_service.dart';
+import 'package:nagarsevak_mobile/core/theme/app_theme.dart';
 import 'package:nagarsevak_mobile/presentation/desktop/shell/desktop_sidebar.dart';
 import '../../../../data/models/voter_model.dart';
 import '../../../../data/repositories/voters_repository.dart';
@@ -1409,7 +1410,16 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView>
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(4)),
-                        child: Text(voter.epicNo, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, fontFamily: 'monospace', color: Color(0xFF334155))),
+                        child: Text(
+                          voter.epicNo,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            fontFamily: AppTheme.monoFontFamily,
+                            fontFamilyFallback: AppTheme.monoFontFallback,
+                            color: Color(0xFF334155),
+                          ),
+                        ),
                       ),
                       Text(
                         AppTranslations.pick(
@@ -1625,7 +1635,17 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView>
                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0F172A)),
                         ),
                       ),
-                      DataCell(Text(v.epicNo, style: const TextStyle(fontFamily: 'monospace', fontSize: 12, color: Color(0xFF334155)))),
+                      DataCell(
+                        Text(
+                          v.epicNo,
+                          style: const TextStyle(
+                            fontFamily: AppTheme.monoFontFamily,
+                            fontFamilyFallback: AppTheme.monoFontFallback,
+                            fontSize: 12,
+                            color: Color(0xFF334155),
+                          ),
+                        ),
+                      ),
                       DataCell(
                         Text(
                           '${AppTranslations.formatDigits(v.age, lang)} / ${v.genderLabel(lang)}',

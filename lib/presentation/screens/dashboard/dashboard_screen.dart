@@ -234,11 +234,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     final isPending = complaint.status.toLowerCase() == 'pending';
     final isResolved = complaint.status.toLowerCase() == 'resolved';
     final statusColor = isPending
-        ? const Color(0xFF334155)
-        : (isResolved ? const Color(0xFF0284C7) : const Color(0xFF475569));
+        ? const Color(0xFFDC2626)
+        : (isResolved ? const Color(0xFF16A34A) : const Color(0xFFD97706));
     final statusBg = isPending
-        ? const Color(0xFFF1F5F9)
-        : (isResolved ? const Color(0xFFE0F2FE) : const Color(0xFFF1F5F9));
+        ? const Color(0xFFFEF2F2)
+        : (isResolved ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7));
 
     showModalBottomSheet(
       context: context,
@@ -760,9 +760,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                             title: AppTranslations.pick(lang, en: 'Pending Issues', mr: 'प्रलंबित तक्रारी', hi: 'लंबित मुद्दे'),
                             value: AppTranslations.formatDigits(NumberFormat.decimalPattern().format(pendingVal), lang),
                             icon: Icons.error_outline_rounded,
-                            iconColor: const Color(0xFF334155),
-                            badgeColor: const Color(0xFFF1F5F9),
-                            borderColor: const Color(0xFFCBD5E1),
+                            iconColor: const Color(0xFFDC2626),
+                            badgeColor: const Color(0xFFFEF2F2),
+                            borderColor: const Color(0xFFFECACA),
                             onTap: canViewComplaints
                                 ? () {
                                     setState(() => _activityFilter = 'pending');
@@ -781,9 +781,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                             title: AppTranslations.pick(lang, en: 'In Progress', mr: 'काम चालू', hi: 'कार्य प्रगति पर'),
                             value: AppTranslations.formatDigits(NumberFormat.decimalPattern().format(inProgressVal), lang),
                             icon: Icons.timelapse_rounded,
-                            iconColor: const Color(0xFF475569),
-                            badgeColor: const Color(0xFFF8FAFC),
-                            borderColor: const Color(0xFFCBD5E1),
+                            iconColor: const Color(0xFFD97706),
+                            badgeColor: const Color(0xFFFFFBEB),
+                            borderColor: const Color(0xFFFDE68A),
                             onTap: canViewComplaints ? () => _openScreen('complaints') : () {},
                           ),
                         ),
@@ -793,9 +793,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                             title: AppTranslations.pick(lang, en: 'Resolved', mr: 'सोडवलेले', hi: 'हल किया गया'),
                             value: AppTranslations.formatDigits(NumberFormat.decimalPattern().format(resolvedVal), lang),
                             icon: Icons.check_circle_outline_rounded,
-                            iconColor: const Color(0xFF0284C7),
-                            badgeColor: const Color(0xFFF0F9FF),
-                            borderColor: const Color(0xFFBAE6FD),
+                            iconColor: const Color(0xFF16A34A),
+                            badgeColor: const Color(0xFFF0FDF4),
+                            borderColor: const Color(0xFFBBF7D0),
                             onTap: canViewComplaints ? () => _openScreen('complaints') : () {},
                           ),
                         ),
@@ -1331,7 +1331,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                             label: AppTranslations.getStatus('pending', lang),
                             count: pendingVal,
                             total: totalVal,
-                            color: const Color(0xFF475569),
+                            color: const Color(0xFFEF4444),
                             lang: lang,
                           ),
                           const SizedBox(height: 10),
@@ -1339,7 +1339,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                             label: AppTranslations.getStatus('in_progress', lang),
                             count: inProgressVal,
                             total: totalVal,
-                            color: const Color(0xFF0EA5E9),
+                            color: const Color(0xFFF59E0B),
                             lang: lang,
                           ),
                           const SizedBox(height: 10),
@@ -1347,7 +1347,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                             label: AppTranslations.getStatus('resolved', lang),
                             count: resolvedVal,
                             total: totalVal,
-                            color: const Color(0xFF0284C7),
+                            color: const Color(0xFF10B981),
                             lang: lang,
                           ),
 
@@ -1480,16 +1480,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFF1F5F9),
+                                      color: const Color(0xFFFEE2E2),
                                       borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(color: const Color(0xFFCBD5E1)),
+                                      border: Border.all(color: const Color(0xFFFECACA)),
                                     ),
                                     child: Text(
                                       '${AppTranslations.formatDigits(pendingVal, lang)} ${AppTranslations.pick(lang, en: 'Pending', mr: 'प्रलंबित', hi: 'लंबित')}',
                                       style: const TextStyle(
                                         fontSize: 10,
                                         fontWeight: FontWeight.w700,
-                                        color: Color(0xFF334155),
+                                        color: Color(0xFFDC2626),
                                       ),
                                     ),
                                   ),
@@ -1552,10 +1552,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                   margin: const EdgeInsets.only(bottom: 8),
                                   padding: const EdgeInsets.all(10),
                                   decoration: BoxDecoration(
-                                    color: isPending ? const Color(0xFFF0F9FF) : const Color(0xFFF8FAFC),
+                                    color: isPending ? const Color(0xFFFFF9F9) : const Color(0xFFF8FAFC),
                                     borderRadius: BorderRadius.circular(10),
                                     border: Border.all(
-                                      color: isPending ? const Color(0xFFBAE6FD) : const Color(0xFFF1F5F9),
+                                      color: isPending ? const Color(0xFFFEE2E2) : const Color(0xFFF1F5F9),
                                     ),
                                   ),
                                   child: Row(
@@ -1568,10 +1568,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                         decoration: BoxDecoration(
                                           shape: BoxShape.circle,
                                           color: isPending
-                                              ? const Color(0xFF0369A1)
-                                              : (isResolved ? const Color(0xFF0284C7) : const Color(0xFF0EA5E9)),
+                                              ? const Color(0xFFEF4444)
+                                              : (isResolved ? const Color(0xFF10B981) : const Color(0xFFF59E0B)),
                                           boxShadow: isPending
-                                              ? const [BoxShadow(color: Color(0x330284C7), blurRadius: 4)]
+                                              ? const [BoxShadow(color: Color(0x66EF4444), blurRadius: 4)]
                                               : null,
                                         ),
                                       ),
@@ -1628,8 +1628,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                                         decoration: BoxDecoration(
                                           color: isPending
-                                              ? const Color(0xFFE0F2FE)
-                                              : (isResolved ? const Color(0xFFF0F9FF) : const Color(0xFFF1F5F9)),
+                                              ? const Color(0xFFFEE2E2)
+                                              : (isResolved ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7)),
                                           borderRadius: BorderRadius.circular(6),
                                         ),
                                         child: Text(
@@ -1638,8 +1638,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                             fontSize: 9.5,
                                             fontWeight: FontWeight.w700,
                                             color: isPending
-                                                ? const Color(0xFF0369A1)
-                                                : (isResolved ? const Color(0xFF0284C7) : const Color(0xFF475569)),
+                                                ? const Color(0xFFDC2626)
+                                                : (isResolved ? const Color(0xFF16A34A) : const Color(0xFFD97706)),
                                           ),
                                         ),
                                       ),
@@ -1727,7 +1727,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
         decoration: BoxDecoration(
           color: isSelected
-              ? (isAlert ? const Color(0xFF0284C7) : Colors.white)
+              ? (isAlert ? const Color(0xFFEF4444) : Colors.white)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
           boxShadow: isSelected

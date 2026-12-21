@@ -883,7 +883,7 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
             // 1. Dual Primary Tabs: 'Area Complaints' & 'Personal Help'
             Container(
               color: Colors.white,
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
               child: Container(
                 decoration: BoxDecoration(
                   color: const Color(0xFFF1F5F9),
@@ -1465,8 +1465,8 @@ class _TabButton extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 12.5,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                  color: isSelected ? const Color(0xFF0F172A) : const Color(0xFF64748B),
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  color: isSelected ? const Color(0xFF0284C7) : const Color(0xFF64748B),
                 ),
               ),
             ),

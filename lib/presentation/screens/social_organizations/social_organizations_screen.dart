@@ -17,6 +17,7 @@ import '../../widgets/app_shimmer_card.dart';
 import 'social_org_detail_screen.dart';
 import 'social_org_report_generator.dart';
 import '../../widgets/app_dropdown.dart';
+import '../../widgets/app_filter_pickers.dart';
 
 class SocialOrganizationsScreen extends ConsumerStatefulWidget {
   const SocialOrganizationsScreen({super.key});
@@ -35,18 +36,12 @@ class _SocialOrganizationsScreenState
   void onRealtimeSync() => _loadOrganizations(showLoading: false);
   final TextEditingController _searchController = TextEditingController();
   String _selectedType = 'all';
-  final String _selectedStatus = 'all';
-  int _viewMode = 0; // 0 = Cards, 1 = Table
+  String? _selectedStatusValue;
+  String get _selectedStatus => _selectedStatusValue ?? 'all';
   String? _expandedOrgId;
 
   bool _isLoading = true;
   List<SocialOrganizationModel> _organizations = [];
-  Map<String, int> _stats = {
-    'total': 0,
-    'ngos': 0,
-    'sports': 0,
-    'mandals': 0,
-  };
 
   int _displayedLimit = 20;
 
@@ -151,12 +146,9 @@ class _SocialOrganizationsScreenState
       query: AppTranslations.normalizeAsciiDigits(_searchController.text.trim()),
     );
 
-    final stats = await repo.getOrganizationStats();
-
     if (mounted) {
       setState(() {
         _organizations = orgs;
-        _stats = stats;
         _isLoading = false;
       });
     }
@@ -1224,7 +1216,6 @@ class _SocialOrganizationsScreenState
   @override
   Widget build(BuildContext context) {
     final lang = ref.watch(appLanguageProvider);
-    final totalFmt = AppTranslations.formatDigits(_stats['total'] ?? 0, lang);
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
@@ -1289,305 +1280,106 @@ class _SocialOrganizationsScreenState
           ],
         ),
       ),
-      body: RefreshIndicator(
-        onRefresh: _loadOrganizations,
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // ==========================================
-              // SEARCH & VIEW TOGGLE
-              // ==========================================
-              Row(
-                children: [
-                  Expanded(
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      child: TextField(
-                        controller: _searchController,
-                        onChanged: (_) {
-                          setState(() => _displayedLimit = 20);
-                          _loadOrganizations();
-                        },
-                        decoration: InputDecoration(
-                          hintText: AppTranslations.pick(
-                            lang,
-                            en: 'Search by name, president, or area...',
-                            mr: 'नाव, अध्यक्ष किंवा परिसरावरून शोधा...',
-                            hi: 'नाम, अध्यक्ष या क्षेत्र से खोजें...',
-                          ),
-                          hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
-                          prefixIcon: const Icon(Icons.search_rounded, size: 20, color: Color(0xFF0284C7)),
-                          suffixIcon: _searchController.text.isNotEmpty
-                              ? IconButton(
-                                  icon: const Icon(Icons.clear_rounded, size: 18),
-                                  onPressed: () {
-                                    _searchController.clear();
-                                    setState(() => _displayedLimit = 20);
-                                    _loadOrganizations();
-                                  },
-                                )
-                              : null,
-                          border: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-
-                  // View & Export Controls
-                  Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: Icon(Icons.grid_view_rounded, size: 20, color: _viewMode == 0 ? const Color(0xFF0284C7) : const Color(0xFF94A3B8)),
-                          onPressed: () => setState(() => _viewMode = 0),
-                          tooltip: AppTranslations.pick(lang, en: 'Card View', mr: 'कार्ड दृश्य', hi: 'कार्ड दृश्य'),
-                        ),
-                        IconButton(
-                          icon: Icon(Icons.table_rows_rounded, size: 20, color: _viewMode == 1 ? const Color(0xFF0284C7) : const Color(0xFF94A3B8)),
-                          onPressed: () => setState(() => _viewMode = 1),
-                          tooltip: AppTranslations.pick(lang, en: 'Table View', mr: 'तक्ता दृश्य', hi: 'तालिका दृश्य'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  AppPdfButton.icon(
-                    tooltip: AppTranslations.getDownloadReport(lang),
-                    onPressed: () {
-                      SocialOrgReportGenerator.generateAndPrintReport(
-                        context: context,
-                        organizations: _organizations,
-                        lang: lang,
-                      );
-                    },
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 12),
-
-              // ==========================================
-              // 3. FILTER TABS: TYPE
-              // ==========================================
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
+      body: Column(
+        children: [
+          _buildPinnedFiltersHeader(lang),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _loadOrganizations,
+              color: const Color(0xFF0284C7),
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildFilterChip(
-                      AppTranslations.pick(
-                        lang,
-                        en: 'All Types ($totalFmt)',
-                        mr: 'सर्व प्रकार ($totalFmt)',
-                        hi: 'सभी प्रकार ($totalFmt)',
-                      ),
-                      'all',
-                      _selectedType,
-                      (val) {
-                        setState(() {
-                          _selectedType = val;
-                          _displayedLimit = 20;
-                        });
-                        _loadOrganizations();
-                      },
-                    ),
-                    const SizedBox(width: 6),
-                    _buildFilterChip(
-                      AppTranslations.pick(lang, en: 'Ganesh Mandals', mr: 'गणेश मंडळे', hi: 'गणेश मंडल'),
-                      'ganpati_mandal',
-                      _selectedType,
-                      (val) {
-                        setState(() {
-                          _selectedType = val;
-                          _displayedLimit = 20;
-                        });
-                        _loadOrganizations();
-                      },
-                    ),
-                    const SizedBox(width: 6),
-                    _buildFilterChip(
-                      AppTranslations.pick(lang, en: 'Navratri Mandals', mr: 'नवरात्र मंडळे', hi: 'नवरात्र मंडल'),
-                      'navratri_mandal',
-                      _selectedType,
-                      (val) {
-                        setState(() {
-                          _selectedType = val;
-                          _displayedLimit = 20;
-                        });
-                        _loadOrganizations();
-                      },
-                    ),
-                    const SizedBox(width: 6),
-                    _buildFilterChip(
-                      AppTranslations.pick(lang, en: 'Sports Clubs', mr: 'क्रीडा क्लब', hi: 'खेल क्लब'),
-                      'sports_cricket',
-                      _selectedType,
-                      (val) {
-                        setState(() {
-                          _selectedType = val;
-                          _displayedLimit = 20;
-                        });
-                        _loadOrganizations();
-                      },
-                    ),
-                    const SizedBox(width: 6),
-                    _buildFilterChip(
-                      AppTranslations.pick(lang, en: 'NGOs & Trusts', mr: 'एनजीओ व ट्रस्ट', hi: 'एनजीओ और ट्रस्ट'),
-                      'ngo',
-                      _selectedType,
-                      (val) {
-                        setState(() {
-                          _selectedType = val;
-                          _displayedLimit = 20;
-                        });
-                        _loadOrganizations();
-                      },
-                    ),
-                    const SizedBox(width: 6),
-                    for (final custom in ref.watch(wardSetupProvider).ngoTypes)
-                      if (custom.trim().isNotEmpty &&
-                          !const {'ngo', 'sports_cricket', 'ganpati_mandal', 'navratri_mandal', 'other', 'all'}
-                              .contains(custom.toLowerCase())) ...[
-                        _buildFilterChip(
-                          custom,
-                          custom,
-                          _selectedType,
-                          (val) {
-                            setState(() {
-                              _selectedType = val;
-                              _displayedLimit = 20;
-                            });
-                            _loadOrganizations();
-                          },
+                    if (_isLoading)
+                      const AppShimmerList(count: 6)
+                    else if (_organizations.isEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 20),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
                         ),
-                        const SizedBox(width: 6),
-                      ],
-                    _buildFilterChip(
-                      AppTranslations.pick(lang, en: 'Other', mr: 'इतर', hi: 'अन्य'),
-                      'other',
-                      _selectedType,
-                      (val) {
-                        setState(() {
-                          _selectedType = val;
-                          _displayedLimit = 20;
-                        });
-                        _loadOrganizations();
-                      },
-                    ),
+                        child: Column(
+                          children: [
+                            const Icon(Icons.apartment_outlined, size: 48, color: Color(0xFF94A3B8)),
+                            const SizedBox(height: 12),
+                            Text(
+                              AppTranslations.pick(
+                                lang,
+                                en: 'No organizations or mandals found.',
+                                mr: 'कोणत्याही संस्था किंवा मंडळे आढळली नाहीत.',
+                                hi: 'कोई संगठन या मंडल नहीं मिला।',
+                              ),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              AppTranslations.pick(
+                                lang,
+                                en: 'Use the "+ Add Organization" button below to register.',
+                                mr: 'नोंदणी करण्यासाठी खालील "+ संस्था जोडा" बटण वापरा.',
+                                hi: 'पंजीकरण के लिए नीचे "+ संगठन जोड़ें" बटन का उपयोग करें।',
+                              ),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                            ),
+                            const SizedBox(height: 16),
+                            ElevatedButton.icon(
+                              onPressed: () => _showOrgForm(),
+                              icon: const Icon(Icons.add, size: 16),
+                              label: Text(
+                                AppTranslations.pick(
+                                  lang,
+                                  en: 'Register Organization',
+                                  mr: 'संस्था नोंदवा',
+                                  hi: 'संगठन पंजीकृत करें',
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF0284C7),
+                                foregroundColor: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else ...[
+                      ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: _visibleOrgs.length,
+                        separatorBuilder: (context, index) => const SizedBox(height: 12),
+                        itemBuilder: (ctx, idx) {
+                          final org = _visibleOrgs[idx];
+                          return _buildOrgCard(org, lang);
+                        },
+                      ),
+                      AppLoadMoreFooter(
+                        currentCount: _visibleOrgs.length,
+                        totalCount: _organizations.length,
+                        pageSize: 20,
+                        onLoadMore: () => setState(() => _displayedLimit += 20),
+                        label: AppTranslations.pick(
+                          lang,
+                          en: 'organizations',
+                          mr: 'संस्था',
+                          hi: 'संगठन',
+                        ),
+                        isMarathi: lang == 'mr',
+                      ),
+                    ],
                   ],
                 ),
               ),
-
-              const SizedBox(height: 16),
-
-              // ==========================================
-              // 4. MAIN CONTENT (CARDS OR TABLE)
-              // ==========================================
-              if (_isLoading)
-                const AppShimmerList(count: 6)
-              else if (_organizations.isEmpty)
-                Container(
-                  padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 20),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
-                  child: Column(
-                    children: [
-                      const Icon(Icons.apartment_outlined, size: 48, color: Color(0xFF94A3B8)),
-                      const SizedBox(height: 12),
-                      Text(
-                        AppTranslations.pick(
-                          lang,
-                          en: 'No organizations or mandals found.',
-                          mr: 'कोणत्याही संस्था किंवा मंडळे आढळली नाहीत.',
-                          hi: 'कोई संगठन या मंडल नहीं मिला।',
-                        ),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        AppTranslations.pick(
-                          lang,
-                          en: 'Use the "+ Add Organization" button below to register.',
-                          mr: 'नोंदणी करण्यासाठी खालील "+ संस्था जोडा" बटण वापरा.',
-                          hi: 'पंजीकरण के लिए नीचे "+ संगठन जोड़ें" बटन का उपयोग करें।',
-                        ),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                      ),
-                      const SizedBox(height: 16),
-                      ElevatedButton.icon(
-                        onPressed: () => _showOrgForm(),
-                        icon: const Icon(Icons.add, size: 16),
-                        label: Text(
-                          AppTranslations.pick(
-                            lang,
-                            en: 'Register Organization',
-                            mr: 'संस्था नोंदवा',
-                            hi: 'संगठन पंजीकृत करें',
-                          ),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF0284C7),
-                          foregroundColor: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              else ...[
-                if (_viewMode == 0)
-                  // CARDS VIEW
-                  ListView.separated(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: _visibleOrgs.length,
-                    separatorBuilder: (context, index) => const SizedBox(height: 12),
-                    itemBuilder: (ctx, idx) {
-                      final org = _visibleOrgs[idx];
-                      return _buildOrgCard(org, lang);
-                    },
-                  )
-                else
-                  // SPREADSHEET TABLE VIEW
-                  _buildSpreadsheetTable(lang),
-                AppLoadMoreFooter(
-                  currentCount: _visibleOrgs.length,
-                  totalCount: _organizations.length,
-                  pageSize: 20,
-                  onLoadMore: () => setState(() => _displayedLimit += 20),
-                  label: AppTranslations.pick(
-                    lang,
-                    en: 'organizations',
-                    mr: 'संस्था',
-                    hi: 'संगठन',
-                  ),
-                  isMarathi: lang == 'mr',
-                ),
-              ],
-
-              const SizedBox(height: 20),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showOrgForm(),
@@ -1606,75 +1398,261 @@ class _SocialOrganizationsScreenState
     );
   }
 
-  // ===========================================================================
-  // WIDGET HELPERS
-  // ===========================================================================
-  Widget _buildKpiCard({
-    required String title,
-    required String value,
-    required IconData icon,
-    required Color color,
-    required Color bg,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(5),
-            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
-            child: Icon(icon, size: 16, color: color),
-          ),
-          const SizedBox(height: 8),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: color),
-            ),
-          ),
-          const SizedBox(height: 2),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
-            ),
-          ),
-        ],
-      ),
-    );
+  String _orgTypeDropdownLabel(String key, String lang) {
+    switch (key) {
+      case 'all':
+        return AppTranslations.pick(lang, en: 'All Types', mr: 'सर्व प्रकार', hi: 'सभी प्रकार');
+      case 'ganpati_mandal':
+        return AppTranslations.pick(lang, en: 'Ganesh Mandals', mr: 'गणेश मंडळे', hi: 'गणेश मंडल');
+      case 'navratri_mandal':
+        return AppTranslations.pick(lang, en: 'Navratri Mandals', mr: 'नवरात्र मंडळे', hi: 'नवरात्र मंडल');
+      case 'sports_cricket':
+        return AppTranslations.pick(lang, en: 'Sports Clubs', mr: 'क्रीडा क्लब', hi: 'खेल क्लब');
+      case 'ngo':
+        return AppTranslations.pick(lang, en: 'NGOs & Trusts', mr: 'एनजीओ व ट्रस्ट', hi: 'एनजीओ और ट्रस्ट');
+      case 'other':
+        return AppTranslations.pick(lang, en: 'Other', mr: 'इतर', hi: 'अन्य');
+      default:
+        return key;
+    }
   }
 
-  Widget _buildFilterChip(String label, String value, String current, ValueChanged<String> onSelect) {
-    final isSelected = current == value;
-    return InkWell(
-      onTap: () => onSelect(value),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF0284C7) : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: isSelected ? const Color(0xFF0284C7) : const Color(0xFFCBD5E1)),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-            color: isSelected ? Colors.white : const Color(0xFF475569),
+  String _orgStatusDropdownLabel(String key, String lang) {
+    switch (key) {
+      case 'Active':
+        return AppTranslations.pick(lang, en: 'Active', mr: 'सक्रिय', hi: 'सक्रिय');
+      case 'Inactive':
+        return AppTranslations.pick(lang, en: 'Inactive', mr: 'निष्क्रिय', hi: 'निष्क्रिय');
+      default:
+        return AppTranslations.pick(lang, en: 'All Status', mr: 'सर्व स्थिती', hi: 'सभी स्थिति');
+    }
+  }
+
+  Widget _buildPinnedFiltersHeader(String lang) {
+    final customTypes = ref
+        .watch(wardSetupProvider)
+        .ngoTypes
+        .where((custom) =>
+            custom.trim().isNotEmpty &&
+            !const {'ngo', 'sports_cricket', 'ganpati_mandal', 'navratri_mandal', 'other', 'all'}
+                .contains(custom.toLowerCase()))
+        .toList();
+    final typeKeys = <String>[
+      'all',
+      'ganpati_mandal',
+      'navratri_mandal',
+      'sports_cricket',
+      'ngo',
+      ...customTypes,
+      'other',
+    ];
+    final effectiveType = typeKeys.contains(_selectedType) ? _selectedType : 'all';
+    final hasActiveFilters = effectiveType != 'all' ||
+        _selectedStatus != 'all' ||
+        _searchController.text.trim().isNotEmpty;
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 40,
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: (_) {
+                      setState(() => _displayedLimit = 20);
+                      _loadOrganizations();
+                    },
+                    style: const TextStyle(fontSize: 13),
+                    decoration: InputDecoration(
+                      hintText: AppTranslations.pick(
+                        lang,
+                        en: 'Search by name, president, or area...',
+                        mr: 'नाव, अध्यक्ष किंवा परिसरावरून शोधा...',
+                        hi: 'नाम, अध्यक्ष या क्षेत्र से खोजें...',
+                      ),
+                      hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
+                      prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF64748B)),
+                      suffixIcon: _searchController.text.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.clear_rounded, size: 16, color: Color(0xFF64748B)),
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() => _displayedLimit = 20);
+                                _loadOrganizations();
+                              },
+                            )
+                          : null,
+                      filled: true,
+                      fillColor: const Color(0xFFF8FAFC),
+                      contentPadding: EdgeInsets.zero,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: Color(0xFF0284C7), width: 1.5),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              AppPdfButton.icon(
+                tooltip: AppTranslations.getDownloadReport(lang),
+                onPressed: () {
+                  SocialOrgReportGenerator.generateAndPrintReport(
+                    context: context,
+                    organizations: _organizations,
+                    lang: lang,
+                  );
+                },
+              ),
+            ],
           ),
-        ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: AppDropdown<String>(
+                  height: 38,
+                  backgroundColor: const Color(0xFFF8FAFC),
+                  borderColor: const Color(0xFFE2E8F0),
+                  value: effectiveType,
+                  items: [
+                    for (final key in typeKeys)
+                      DropdownMenuItem(
+                        value: key,
+                        child: Text(
+                          _orgTypeDropdownLabel(key, lang),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) {
+                      setState(() {
+                        _selectedType = val;
+                        _displayedLimit = 20;
+                      });
+                      _loadOrganizations();
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: AppDropdown<String>(
+                  height: 38,
+                  backgroundColor: const Color(0xFFF8FAFC),
+                  borderColor: const Color(0xFFE2E8F0),
+                  value: _selectedStatus,
+                  items: [
+                    for (final statusKey in const ['all', 'Active', 'Inactive'])
+                      DropdownMenuItem(
+                        value: statusKey,
+                        child: Text(
+                          _orgStatusDropdownLabel(statusKey, lang),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) {
+                      setState(() {
+                        _selectedStatusValue = val;
+                        _displayedLimit = 20;
+                      });
+                      _loadOrganizations();
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+          if (hasActiveFilters) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (effectiveType != 'all')
+                    AppActiveFilterChip(
+                      label: _orgTypeDropdownLabel(effectiveType, lang),
+                      lang: lang,
+                      onDelete: () {
+                        setState(() {
+                          _selectedType = 'all';
+                          _displayedLimit = 20;
+                        });
+                        _loadOrganizations();
+                      },
+                    ),
+                  if (_selectedStatus != 'all')
+                    AppActiveFilterChip(
+                      label: _orgStatusDropdownLabel(_selectedStatus, lang),
+                      lang: lang,
+                      onDelete: () {
+                        setState(() {
+                          _selectedStatusValue = 'all';
+                          _displayedLimit = 20;
+                        });
+                        _loadOrganizations();
+                      },
+                    ),
+                  if (_searchController.text.trim().isNotEmpty)
+                    AppActiveFilterChip(
+                      prefix: '${AppTranslations.pick(lang, en: 'Search', mr: 'शोध', hi: 'खोज')}: ',
+                      label: _searchController.text.trim(),
+                      lang: lang,
+                      onDelete: () {
+                        _searchController.clear();
+                        setState(() => _displayedLimit = 20);
+                        _loadOrganizations();
+                      },
+                    ),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: () {
+                      _searchController.clear();
+                      setState(() {
+                        _selectedType = 'all';
+                        _selectedStatusValue = 'all';
+                        _displayedLimit = 20;
+                      });
+                      _loadOrganizations();
+                    },
+                    child: Text(
+                      AppTranslations.pick(lang, en: 'Clear all', mr: 'सर्व हटवा', hi: 'सभी हटाएं'),
+                      style: const TextStyle(fontSize: 11.5, color: Color(0xFF0284C7), fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -2081,151 +2059,6 @@ class _SocialOrganizationsScreenState
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  // ===========================================================================
-  // SPREADSHEET TABLE VIEW
-  // ===========================================================================
-  Widget _buildSpreadsheetTable(String lang) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: DataTable(
-            headingRowColor: WidgetStateProperty.all(const Color(0xFFF1F5F9)),
-            columns: [
-              DataColumn(label: Text(AppTranslations.pick(lang, en: '#', mr: 'क्र.', hi: 'क्र.'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              DataColumn(label: Text(AppTranslations.pick(lang, en: 'Organization Name', mr: 'संस्थेचे नाव', hi: 'संगठन का नाम'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              DataColumn(label: Text(AppTranslations.pick(lang, en: 'Type', mr: 'प्रकार', hi: 'प्रकार'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              DataColumn(label: Text(AppTranslations.pick(lang, en: 'President', mr: 'अध्यक्ष', hi: 'अध्यक्ष'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              DataColumn(label: Text(AppTranslations.pick(lang, en: 'Mobile', mr: 'मोबाईल', hi: 'मोबाइल'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              DataColumn(label: Text(AppTranslations.pick(lang, en: 'Area / Vicinity', mr: 'परिसर / भाग', hi: 'क्षेत्र / मोहल्ला'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              DataColumn(label: Text(AppTranslations.pick(lang, en: 'Members', mr: 'सदस्य', hi: 'सदस्य'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              DataColumn(label: Text(AppTranslations.pick(lang, en: 'Established', mr: 'स्थापना', hi: 'स्थापना'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              DataColumn(label: Text(AppTranslations.pick(lang, en: 'Support History', mr: 'मदत नोंद', hi: 'सहायता इतिहास'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              DataColumn(label: Text(AppTranslations.pick(lang, en: 'Activities', mr: 'उपक्रम', hi: 'गतिविधियां'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              DataColumn(label: Text(AppTranslations.pick(lang, en: 'Status', mr: 'स्थिती', hi: 'स्थिति'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              DataColumn(label: Text(AppTranslations.pick(lang, en: 'Action', mr: 'कृती', hi: 'कार्रवाई'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-            ],
-            rows: List.generate(_visibleOrgs.length, (index) {
-              final o = _visibleOrgs[index];
-              final theme = _getTheme(o.type);
-              final isActive = o.status == 'Active';
-              final statusLabel = isActive
-                  ? AppTranslations.pick(lang, en: 'Active', mr: 'सक्रिय', hi: 'सक्रिय')
-                  : AppTranslations.pick(lang, en: 'Inactive', mr: 'निष्क्रिय', hi: 'निष्क्रिय');
-
-              return DataRow(
-                cells: [
-                  DataCell(Text(AppTranslations.formatDigits(index + 1, lang), style: const TextStyle(fontSize: 11))),
-                  DataCell(
-                    AppTranslatedText(
-                      _pickOrgName(o, lang),
-                      isName: true,
-                      targetLanguage: lang,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF0F172A)),
-                    ),
-                  ),
-                  DataCell(
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: (theme['color'] as Color).withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        _pickOrgTypeLabel(o.type, lang),
-                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: theme['color'] as Color),
-                      ),
-                    ),
-                  ),
-                  DataCell(
-                    o.presidentName.isNotEmpty
-                        ? AppTranslatedText(
-                            o.presidentName,
-                            isName: true,
-                            targetLanguage: lang,
-                            style: const TextStyle(fontSize: 11),
-                          )
-                        : const Text('-', style: TextStyle(fontSize: 11)),
-                  ),
-                  DataCell(
-                    Text(
-                      o.presidentMobile.isNotEmpty
-                          ? AppTranslations.formatDigits(o.presidentMobile, lang)
-                          : '-',
-                      style: const TextStyle(fontSize: 11),
-                    ),
-                  ),
-                  DataCell(
-                    o.area.isNotEmpty
-                        ? AppTranslatedText(
-                            AppTranslations.getAreaName(o.area, lang),
-                            targetLanguage: lang,
-                            style: const TextStyle(fontSize: 11),
-                          )
-                        : const Text('-', style: TextStyle(fontSize: 11)),
-                  ),
-                  DataCell(Text(AppTranslations.formatDigits(o.membersCount, lang), style: const TextStyle(fontSize: 11))),
-                  DataCell(
-                    Text(
-                      o.establishedYear.isNotEmpty
-                          ? AppTranslations.formatDigits(o.establishedYear, lang)
-                          : '-',
-                      style: const TextStyle(fontSize: 11),
-                    ),
-                  ),
-                  DataCell(
-                    o.supportReceived.isNotEmpty
-                        ? ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 180),
-                            child: AppTranslatedText(
-                              o.supportReceived,
-                              targetLanguage: lang,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 11),
-                            ),
-                          )
-                        : const Text('-', style: TextStyle(fontSize: 11)),
-                  ),
-                  DataCell(Text(AppTranslations.formatDigits(o.eventsConducted.length, lang), style: const TextStyle(fontSize: 11))),
-                  DataCell(
-                    Text(
-                      statusLabel,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: isActive ? const Color(0xFF0369A1) : const Color(0xFF64748B),
-                      ),
-                    ),
-                  ),
-                  DataCell(
-                    IconButton(
-                      icon: const Icon(Icons.arrow_forward_rounded, size: 16, color: Color(0xFF0284C7)),
-                      tooltip: AppTranslations.pick(lang, en: 'View Details', mr: 'तपशील पहा', hi: 'विवरण देखें'),
-                      onPressed: () async {
-                        await Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => SocialOrgDetailScreen(organization: o)),
-                        );
-                        _loadOrganizations();
-                      },
-                    ),
-                  ),
-                ],
-              );
-            }),
-          ),
         ),
       ),
     );

@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../data/models/conference_meeting_model.dart';
 import '../../../data/models/voter_model.dart';
 import '../../../data/repositories/conference_repository.dart';
@@ -12,6 +13,7 @@ import '../../navigation/app_drawer.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_date_picker.dart';
+import '../../widgets/app_filter_pickers.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
@@ -36,7 +38,6 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
   late TabController _tabController;
 
   bool _isLoading = false;
-  String _viewMode = 'grid'; // 'grid' | 'report'
   String? _copiedMeetingId;
   List<ConferenceMeetingModel> _meetings = [];
   int _displayedLimit = 10;
@@ -500,7 +501,8 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
                                       child: SelectableText(
                                         generatedLink,
                                         style: const TextStyle(
-                                          fontFamily: 'monospace',
+                                          fontFamily: AppTheme.monoFontFamily,
+                                          fontFamilyFallback: AppTheme.monoFontFallback,
                                           fontSize: 12,
                                           color: Color(0xFF0F172A),
                                         ),
@@ -1424,108 +1426,45 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
       ),
       body: Column(
         children: [
-          // Header TabBar + View Mode Selector
           Container(
-            color: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+            ),
+            padding: const EdgeInsets.only(right: 16),
             child: Row(
               children: [
-                // Tabs
                 Expanded(
-                  child: Container(
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: TabBar(
-                      controller: _tabController,
-                      indicator: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(8),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.06),
-                            blurRadius: 4,
-                            offset: const Offset(0, 1),
-                          ),
-                        ],
-                      ),
-                      labelColor: const Color(0xFF0284C7),
-                      unselectedLabelColor: const Color(0xFF64748B),
-                      labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
-                      unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 12),
-                      indicatorSize: TabBarIndicatorSize.tab,
-                      dividerColor: Colors.transparent,
-                      tabs: [
-                        Tab(
-                          icon: const Icon(Icons.calendar_today_rounded, size: 14),
-                          text: AppTranslations.pick(
-                            lang,
-                            en: 'Upcoming ($upcomingCountStr)',
-                            mr: 'सक्रिय / आगामी ($upcomingCountStr)',
-                            hi: 'आगामी ($upcomingCountStr)',
-                          ),
+                  child: AnimatedBuilder(
+                    animation: _tabController,
+                    builder: (context, _) {
+                      return AppSegmentedTabToggle(
+                        leftLabel: AppTranslations.pick(
+                          lang,
+                          en: 'Upcoming ($upcomingCountStr)',
+                          mr: 'सक्रिय / आगामी ($upcomingCountStr)',
+                          hi: 'आगामी ($upcomingCountStr)',
                         ),
-                        Tab(
-                          icon: const Icon(Icons.history_rounded, size: 14),
-                          text: AppTranslations.pick(
-                            lang,
-                            en: 'Past ($pastCountStr)',
-                            mr: 'मागील बैठका ($pastCountStr)',
-                            hi: 'पिछली मीटिंग ($pastCountStr)',
-                          ),
+                        leftIcon: Icons.calendar_today_rounded,
+                        rightLabel: AppTranslations.pick(
+                          lang,
+                          en: 'Past ($pastCountStr)',
+                          mr: 'मागील बैठका ($pastCountStr)',
+                          hi: 'पिछली मीटिंग ($pastCountStr)',
                         ),
-                      ],
-                    ),
+                        rightIcon: Icons.history_rounded,
+                        isLeftSelected: _tabController.index == 0,
+                        onChanged: (isLeft) {
+                          final idx = isLeft ? 0 : 1;
+                          if (_tabController.index != idx) {
+                            _tabController.animateTo(idx);
+                          }
+                          setState(() => _displayedLimit = 10);
+                        },
+                      );
+                    },
                   ),
                 ),
-                const SizedBox(width: 10),
-
-                // View Mode Toggle (Grid vs Report)
-                Container(
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
-                  child: Row(
-                    children: [
-                      InkWell(
-                        onTap: () => setState(() => _viewMode = 'grid'),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: _viewMode == 'grid' ? Colors.white : Colors.transparent,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Icon(
-                            Icons.grid_view_rounded,
-                            size: 18,
-                            color: _viewMode == 'grid' ? const Color(0xFF0284C7) : const Color(0xFF64748B),
-                          ),
-                        ),
-                      ),
-                      InkWell(
-                        onTap: () => setState(() => _viewMode = 'report'),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: _viewMode == 'report' ? Colors.white : Colors.transparent,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Icon(
-                            Icons.description_outlined,
-                            size: 18,
-                            color: _viewMode == 'report' ? const Color(0xFF0284C7) : const Color(0xFF64748B),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
                 AppPdfButton.icon(
                   tooltip: AppTranslations.getDownloadReport(lang),
                   onPressed: () => ConferenceMeetingReportGenerator.generateAndPrintMeetingReport(
@@ -1544,9 +1483,7 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
                 : RefreshIndicator(
                     onRefresh: _loadMeetings,
                     color: const Color(0xFF0284C7),
-                    child: _viewMode == 'grid'
-                        ? _buildGridView(_getVisibleMeetings(displayMeetings), displayMeetings.length, lang)
-                        : _buildReportView(_getVisibleMeetings(displayMeetings), displayMeetings.length, lang),
+                    child: _buildGridView(_getVisibleMeetings(displayMeetings), displayMeetings.length, lang),
                   ),
           ),
         ],
@@ -1666,12 +1603,7 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(14),
-            border: const Border(
-              left: BorderSide(color: Color(0xFF0284C7), width: 4),
-              top: BorderSide(color: Color(0xFFE2E8F0)),
-              right: BorderSide(color: Color(0xFFE2E8F0)),
-              bottom: BorderSide(color: Color(0xFFE2E8F0)),
-            ),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.03),
@@ -1808,7 +1740,8 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
                         meeting.meetLink,
                         style: const TextStyle(
                           fontSize: 11.5,
-                          fontFamily: 'monospace',
+                          fontFamily: AppTheme.monoFontFamily,
+                          fontFamilyFallback: AppTheme.monoFontFallback,
                           color: Color(0xFF475569),
                         ),
                         maxLines: 1,
@@ -1885,342 +1818,6 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
           ),
         );
       },
-    );
-  }
-
-  // ─────────────────────────────────────────────────────────────
-  // 5. Report / Table View Layout (matching ConferenceRoom.tsx)
-  // ─────────────────────────────────────────────────────────────
-  Widget _buildReportView(List<ConferenceMeetingModel> list, int totalCount, String lang) {
-    final listCountStr = AppTranslations.formatDigits(list.length, lang);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 90),
-      children: [
-        // Table Container
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.03),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Header
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        AppTranslations.pick(
-                          lang,
-                          en: 'Meetings Report ($listCountStr)',
-                          mr: 'बैठकांचा रिपोर्ट ($listCountStr)',
-                          hi: 'मीटिंग रिपोर्ट ($listCountStr)',
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF0F172A),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AppPdfButton.icon(
-                          tooltip: AppTranslations.getDownloadReport(lang),
-                          onPressed: () => ConferenceMeetingReportGenerator.generateAndPrintMeetingReport(
-                            meetings: list,
-                            lang: lang,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        OutlinedButton.icon(
-                          onPressed: () {
-                            final messenger = ScaffoldMessenger.of(context);
-                            final invitedLabel = AppTranslations.pick(
-                              lang,
-                              en: 'Invited',
-                              mr: 'आमंत्रित',
-                              hi: 'आमंत्रित',
-                            );
-                            Clipboard.setData(ClipboardData(
-                              text: list
-                                  .map((m) =>
-                                      '${AppTranslations.formatDateTime(m.scheduledAt, lang)} | ${DynamicTranslationService.getCachedTranslation(m.title, lang) ?? m.title} | ${_getStatusText(m.status, lang)} | $invitedLabel: ${AppTranslations.formatDigits(m.invitedCount, lang)} | ${m.meetLink}')
-                                  .join('\n'),
-                            ));
-                            messenger.showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  AppTranslations.pick(
-                                    lang,
-                                    en: 'Report data copied!',
-                                    mr: 'रिपोर्ट कॉपी केला!',
-                                    hi: 'रिपोर्ट डेटा कॉपी किया गया!',
-                                  ),
-                                ),
-                                backgroundColor: const Color(0xFF0284C7),
-                              ),
-                            );
-                          },
-                          style: OutlinedButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
-                            side: const BorderSide(color: Color(0xFFCBD5E1)),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          ),
-                          icon: const Icon(Icons.copy_all_rounded, size: 14, color: Color(0xFF0284C7)),
-                          label: Text(
-                            AppTranslations.pick(
-                              lang,
-                              en: 'Copy Report',
-                              mr: 'कॉपी करा',
-                              hi: 'कॉपी करें',
-                            ),
-                            style: const TextStyle(fontSize: 11.5, color: Color(0xFF0284C7), fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(height: 1),
-
-              // Data Table
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: DataTable(
-                  headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
-                  columns: [
-                    DataColumn(
-                      label: Text(
-                        AppTranslations.pick(
-                          lang,
-                          en: 'Date & Time',
-                          mr: 'तारीख व वेळ',
-                          hi: 'तारीख और समय',
-                        ),
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                      ),
-                    ),
-                    DataColumn(
-                      label: Text(
-                        AppTranslations.pick(
-                          lang,
-                          en: 'Meeting Title',
-                          mr: 'बैठकीचा विषय',
-                          hi: 'मीटिंग का विषय',
-                        ),
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                      ),
-                    ),
-                    DataColumn(
-                      label: Text(
-                        AppTranslations.pick(
-                          lang,
-                          en: 'Status',
-                          mr: 'स्थिती',
-                          hi: 'स्थिति',
-                        ),
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                      ),
-                    ),
-                    DataColumn(
-                      label: Text(
-                        AppTranslations.pick(
-                          lang,
-                          en: 'Invited',
-                          mr: 'आमंत्रित',
-                          hi: 'आमंत्रित',
-                        ),
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                      ),
-                    ),
-                    DataColumn(
-                      label: Text(
-                        AppTranslations.pick(
-                          lang,
-                          en: 'Meet Link',
-                          mr: 'मीटिंग लिंक',
-                          hi: 'मीटिंग लिंक',
-                        ),
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                      ),
-                    ),
-                    DataColumn(
-                      label: Text(
-                        AppTranslations.pick(
-                          lang,
-                          en: 'Options',
-                          mr: 'पर्याय',
-                          hi: 'विकल्प',
-                        ),
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                      ),
-                    ),
-                  ],
-                  rows: list.map((meeting) {
-                    final dateStr = AppTranslations.formatDate(meeting.scheduledAt, lang);
-                    final timeStr = AppTranslations.formatTime(meeting.scheduledAt, lang);
-
-                    return DataRow(
-                      cells: [
-                        DataCell(
-                          Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(dateStr, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                              Text(timeStr, style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
-                            ],
-                          ),
-                        ),
-                        DataCell(
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 220),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                AppTranslatedText(
-                                  meeting.title,
-                                  targetLanguage: lang,
-                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                if (meeting.notes != null)
-                                  AppTranslatedText(
-                                    meeting.notes!,
-                                    targetLanguage: lang,
-                                    style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        DataCell(
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: _getStatusBg(meeting.status),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              _getStatusText(meeting.status, lang),
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                color: _getStatusTextColor(meeting.status),
-                              ),
-                            ),
-                          ),
-                        ),
-                        DataCell(
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.people_outline_rounded, size: 14, color: Color(0xFF64748B)),
-                              const SizedBox(width: 4),
-                              Text(
-                                AppTranslations.formatDigits(meeting.invitedCount, lang),
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                              ),
-                            ],
-                          ),
-                        ),
-                        DataCell(
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 160),
-                                child: Text(
-                                  meeting.meetLink.replaceFirst('https://', ''),
-                                  style: const TextStyle(
-                                    fontFamily: 'monospace',
-                                    fontSize: 11,
-                                    color: Color(0xFF0284C7),
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              IconButton(
-                                icon: Icon(
-                                  _copiedMeetingId == meeting.id ? Icons.check_rounded : Icons.copy_rounded,
-                                  size: 14,
-                                  color: _copiedMeetingId == meeting.id ? const Color(0xFF0284C7) : const Color(0xFF64748B),
-                                ),
-                                tooltip: AppTranslations.pick(
-                                  lang,
-                                  en: 'Copy Link',
-                                  mr: 'लिंक कॉपी करा',
-                                  hi: 'लिंक कॉपी करें',
-                                ),
-                                onPressed: () => _copyLink(meeting.meetLink, meetingId: meeting.id),
-                              ),
-                            ],
-                          ),
-                        ),
-                        DataCell(
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                icon: const Icon(Icons.videocam_rounded, size: 18, color: Color(0xFF0284C7)),
-                                tooltip: AppTranslations.pick(lang, en: 'Join', mr: 'सामील व्हा', hi: 'जुड़ें'),
-                                onPressed: () => _joinMeeting(meeting.meetLink),
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.send_rounded, size: 16, color: Color(0xFF0284C7)),
-                                tooltip: AppTranslations.pick(
-                                  lang,
-                                  en: 'Invite Voters',
-                                  mr: 'मतदारांना आमंत्रित करा',
-                                  hi: 'मतदाताओं को आमंत्रित करें',
-                                ),
-                                onPressed: () => _showInviteVoterModal(meeting),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    );
-                  }).toList(),
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (totalCount > 0)
-          AppLoadMoreFooter(
-            currentCount: list.length,
-            totalCount: totalCount,
-            pageSize: 10,
-            label: AppTranslations.pick(lang, en: 'meetings', mr: 'बैठका', hi: 'मीटिंग'),
-            isMarathi: lang == 'mr',
-            onLoadMore: () {
-              setState(() {
-                _displayedLimit += 10;
-              });
-            },
-          ),
-      ],
     );
   }
 }

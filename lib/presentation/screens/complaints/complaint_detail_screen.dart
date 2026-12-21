@@ -12,6 +12,7 @@ import '../../../core/localization/app_translations.dart';
 import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../core/services/supabase_service.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../providers/language_provider.dart';
 import '../../../data/models/complaint_model.dart';
 import '../../../data/models/staff_model.dart';
@@ -2797,7 +2798,13 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
             label: AppTranslations.pick(lang, en: 'Ticket ID', mr: 'तिकीट क्र.', hi: 'टिकट सं.'),
             valueWidget: Text(
               '#${AppTranslations.formatDigits(_complaint.id, lang)}',
-              style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w800, fontSize: 13, color: Colors.black),
+              style: const TextStyle(
+                fontFamily: AppTheme.monoFontFamily,
+                fontFamilyFallback: AppTheme.monoFontFallback,
+                fontWeight: FontWeight.w800,
+                fontSize: 13,
+                color: Colors.black,
+              ),
             ),
           ),
 
@@ -2826,7 +2833,13 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                 children: [
                   Text(
                     AppTranslations.formatDigits(_complaint.citizenMobile!, lang),
-                    style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w600, fontSize: 12.5, color: Colors.black),
+                    style: const TextStyle(
+                      fontFamily: AppTheme.monoFontFamily,
+                      fontFamilyFallback: AppTheme.monoFontFallback,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12.5,
+                      color: Colors.black,
+                    ),
                   ),
                   const SizedBox(width: 8),
                   InkWell(
@@ -2896,7 +2909,12 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                             const SizedBox(width: 3),
                             Text(
                               AppTranslations.formatDigits(assignedMobile, lang),
-                              style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: Color(0xFF475569)),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontFamily: AppTheme.monoFontFamily,
+                                fontFamilyFallback: AppTheme.monoFontFallback,
+                                color: Color(0xFF475569),
+                              ),
                             ),
                           ],
                         ),

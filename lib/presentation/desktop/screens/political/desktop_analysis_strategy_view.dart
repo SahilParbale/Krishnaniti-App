@@ -942,14 +942,14 @@ class _DesktopAnalysisStrategyViewState
                               _buildDemographicBar(
                                 '${AppTranslations.pick(lang, en: 'Middle Aged (36-60)', mr: 'मध्यमवयीन (३६-६०)', hi: 'मध्यम आयु (36-60)')} (${m.age36_60})',
                                 age2Pct,
-                                AppColors.brandPrimary,
+                                const Color(0xFFF59E0B),
                                 lang,
                               ),
                               const SizedBox(height: 12),
                               _buildDemographicBar(
                                 '${AppTranslations.pick(lang, en: 'Seniors (60+)', mr: 'ज्येष्ठ (६०+)', hi: 'वरिष्ठ (60+)')} (${m.age61Plus})',
                                 age3Pct,
-                                const Color(0xFF0369A1),
+                                const Color(0xFFEF4444),
                                 lang,
                               ),
                             ],
@@ -1392,14 +1392,14 @@ class _DesktopAnalysisStrategyViewState
                     _buildDemographicBar(
                       '${AppTranslations.getGender('Female', lang)} (${m.genderFemale})',
                       femalePct,
-                      const Color(0xFF0284C7),
+                      const Color(0xFFEC4899),
                       lang,
                     ),
                     const SizedBox(height: 12),
                     _buildDemographicBar(
                       '${AppTranslations.getGender('Other', lang)} (${m.genderOther})',
                       otherPct,
-                      AppColors.brand800,
+                      const Color(0xFFF59E0B),
                       lang,
                     ),
                     const SizedBox(height: 18),
@@ -1408,21 +1408,21 @@ class _DesktopAnalysisStrategyViewState
                     _buildDemographicBar(
                       '18–35 (${m.age18_35})',
                       age1Pct,
-                      const Color(0xFF0369A1),
+                      const Color(0xFF0284C7),
                       lang,
                     ),
                     const SizedBox(height: 12),
                     _buildDemographicBar(
                       '36–60 (${m.age36_60})',
                       age2Pct,
-                      const Color(0xFF0284C7),
+                      const Color(0xFFF59E0B),
                       lang,
                     ),
                     const SizedBox(height: 12),
                     _buildDemographicBar(
                       '61+ (${m.age61Plus})',
                       age3Pct,
-                      const Color(0xFF0369A1),
+                      const Color(0xFFEF4444),
                       lang,
                     ),
                   ],
@@ -1472,16 +1472,24 @@ class _DesktopAnalysisStrategyViewState
                         ),
                       )
                     else
-                      ...categories.entries.map((entry) {
+                      ...categories.entries.toList().asMap().entries.map((idxEntry) {
+                        final idx = idxEntry.key;
+                        final entry = idxEntry.value;
                         final pct = totalCatCount > 0
                             ? ((entry.value / totalCatCount) * 100).round()
                             : 0;
+                        const palette = [
+                          Color(0xFFEF4444),
+                          Color(0xFFF59E0B),
+                          Color(0xFF0284C7),
+                          Color(0xFF10B981),
+                        ];
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 14),
                           child: _buildDemographicBar(
                             '${entry.key} (${entry.value})',
                             pct,
-                            AppColors.brandPrimary,
+                            palette[idx % palette.length],
                             lang,
                           ),
                         );

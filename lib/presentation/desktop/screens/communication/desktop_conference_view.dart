@@ -6,6 +6,7 @@ import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/conference_meeting_model.dart';
 import '../../../../data/models/voter_model.dart';
 import '../../../../data/repositories/conference_repository.dart';
@@ -457,7 +458,8 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
                                         child: SelectableText(
                                           generatedLink,
                                           style: const TextStyle(
-                                            fontFamily: 'monospace',
+                                            fontFamily: AppTheme.monoFontFamily,
+                                            fontFamilyFallback: AppTheme.monoFontFallback,
                                             fontSize: 12.5,
                                             color: Color(0xFF0F172A),
                                           ),
@@ -1366,7 +1368,12 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
                   Expanded(
                     child: Text(
                       m.meetLink,
-                      style: const TextStyle(fontSize: 11.5, fontFamily: 'monospace', color: AppColors.slate600),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontFamily: AppTheme.monoFontFamily,
+                        fontFamilyFallback: AppTheme.monoFontFallback,
+                        color: AppColors.slate600,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -1509,7 +1516,12 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
                               constraints: const BoxConstraints(maxWidth: 160),
                               child: Text(
                                 m.meetLink.replaceFirst('https://', ''),
-                                style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5, color: Color(0xFF0284C7)),
+                                style: const TextStyle(
+                                  fontFamily: AppTheme.monoFontFamily,
+                                  fontFamilyFallback: AppTheme.monoFontFallback,
+                                  fontSize: 11.5,
+                                  color: Color(0xFF0284C7),
+                                ),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),

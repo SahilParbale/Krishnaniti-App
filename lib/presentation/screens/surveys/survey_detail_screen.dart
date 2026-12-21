@@ -335,13 +335,13 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                           mr: 'नोंदवलेले प्रतिसाद',
                           hi: 'दर्ज प्रतिक्रियाएं',
                         ),
-                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF1E40AF)),
+                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     const SizedBox(width: 4),
-                    const Icon(Icons.how_to_reg_rounded, size: 18, color: Color(0xFF2563EB)),
+                    const Icon(Icons.how_to_reg_rounded, size: 18, color: Color(0xFF0284C7)),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -350,7 +350,7 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     respStr,
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Color(0xFF1E3A8A)),
+                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -361,7 +361,7 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                     mr: 'नमुना उद्दिष्ट: $targetStr पैकी',
                     hi: 'नमूना लक्ष्य: $targetStr में से',
                   ),
-                  style: const TextStyle(fontSize: 11, color: Color(0xFF60A5FA), fontWeight: FontWeight.w500),
+                  style: const TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w500),
                 ),
               ],
             ),
@@ -390,7 +390,7 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                           mr: 'नमुना पूर्णता',
                           hi: 'नमूना पूर्णता',
                         ),
-                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
+                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -405,7 +405,7 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     '$rateStr%',
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Color(0xFF075985)),
+                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -414,7 +414,11 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                   child: LinearProgressIndicator(
                     value: (completionRate / 100).clamp(0.0, 1.0),
                     backgroundColor: const Color(0xFFE0F2FE),
-                    valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF0284C7)),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      completionRate >= 75
+                          ? const Color(0xFF16A34A)
+                          : (completionRate >= 40 ? const Color(0xFFF59E0B) : const Color(0xFFDC2626)),
+                    ),
                     minHeight: 5,
                   ),
                 ),
@@ -529,7 +533,7 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.thumb_up_alt_rounded, size: 14, color: Color(0xFF0284C7)),
+                  const Icon(Icons.thumb_up_alt_rounded, size: 14, color: Color(0xFF16A34A)),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
@@ -539,7 +543,7 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                         mr: 'होय: $yesCountStr मते ($yesPercStr%)',
                         hi: 'हाँ: $yesCountStr वोट ($yesPercStr%)',
                       ),
-                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
                     ),
                   ),
                 ],
@@ -550,7 +554,7 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.thumb_down_alt_rounded, size: 14, color: Color(0xFF475569)),
+                  const Icon(Icons.thumb_down_alt_rounded, size: 14, color: Color(0xFFDC2626)),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
@@ -560,7 +564,7 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                         mr: 'नाही: $noCountStr मते ($noPercStr%)',
                         hi: 'नहीं: $noCountStr वोट ($noPercStr%)',
                       ),
-                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFFB91C1C)),
                     ),
                   ),
                 ],
@@ -575,11 +579,11 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
             children: [
               Expanded(
                 flex: yesPerc > 0 ? yesPerc : 1,
-                child: Container(height: 8, color: const Color(0xFF0284C7)),
+                child: Container(height: 8, color: const Color(0xFF16A34A)),
               ),
               Expanded(
                 flex: noPerc > 0 ? noPerc : 1,
-                child: Container(height: 8, color: const Color(0xFF475569)),
+                child: Container(height: 8, color: const Color(0xFFDC2626)),
               ),
             ],
           ),
@@ -603,12 +607,22 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
       }
     }
 
+    const mcqPalette = [
+      Color(0xFF0284C7), // Blue
+      Color(0xFFEF4444), // Red
+      Color(0xFFF59E0B), // Yellow / Amber
+      Color(0xFF10B981), // Green
+    ];
+
     return Column(
-      children: q.options.map((opt) {
+      children: q.options.asMap().entries.map((entry) {
+        final idx = entry.key;
+        final opt = entry.value;
         final count = counts[opt] ?? 0;
         final perc = totalAnswered > 0 ? ((count / totalAnswered) * 100).round() : 0;
         final cStr = AppTranslations.formatDigits(count, lang);
         final pStr = AppTranslations.formatDigits(perc, lang);
+        final barColor = mcqPalette[idx % mcqPalette.length];
 
         return Padding(
           padding: const EdgeInsets.only(bottom: 8),
@@ -633,7 +647,7 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                       mr: '$cStr मते ($pStr%)',
                       hi: '$cStr वोट ($pStr%)',
                     ),
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: barColor),
                   ),
                 ],
               ),
@@ -643,7 +657,7 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                 child: LinearProgressIndicator(
                   value: (perc / 100).clamp(0.0, 1.0),
                   backgroundColor: const Color(0xFFF1F5F9),
-                  valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF0284C7)),
+                  valueColor: AlwaysStoppedAnimation<Color>(barColor),
                   minHeight: 6,
                 ),
               ),
@@ -678,18 +692,18 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFC),
+            color: const Color(0xFFFFFBEB),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFCBD5E1)),
+            border: Border.all(color: const Color(0xFFFDE68A)),
           ),
           child: Column(
             children: [
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(avgStr, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF334155))),
+                  Text(avgStr, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFFB45309))),
                   const SizedBox(width: 4),
-                  const Icon(Icons.star_rounded, size: 22, color: Color(0xFF0EA5E9)),
+                  const Icon(Icons.star_rounded, size: 22, color: Color(0xFFF59E0B)),
                 ],
               ),
               const SizedBox(height: 2),
@@ -700,7 +714,7 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                   mr: '$totalStr मते',
                   hi: '$totalStr वोट',
                 ),
-                style: const TextStyle(fontSize: 10, color: Color(0xFF334155)),
+                style: const TextStyle(fontSize: 10, color: Color(0xFF92400E)),
               ),
             ],
           ),
@@ -729,7 +743,7 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                         child: LinearProgressIndicator(
                           value: perc.clamp(0.0, 1.0),
                           backgroundColor: const Color(0xFFF1F5F9),
-                          valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF0EA5E9)),
+                          valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFF59E0B)),
                           minHeight: 5,
                         ),
                       ),

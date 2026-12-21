@@ -112,7 +112,7 @@ class QuickActionSheet extends ConsumerWidget {
           'कार्यालयात आलेले नागरिक व शिष्टमंडळ',
           'कार्यालय में आए नागरिक व शिष्टमंडल',
         ),
-        gradient: const [Color(0xFF0284C7), Color(0xFF075985)],
+        gradient: const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
         onTap: () {
           Navigator.pop(context);
           ref.read(activeScreenProvider.notifier).setScreen('visitors');

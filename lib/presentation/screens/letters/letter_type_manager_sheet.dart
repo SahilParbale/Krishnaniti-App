@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../data/models/letter_type_model.dart';
 import '../../../data/repositories/letters_repository.dart';
 import '../../providers/language_provider.dart';
@@ -313,7 +314,12 @@ class _LetterTypeManagerSheetState extends ConsumerState<LetterTypeManagerSheet>
                               TextField(
                                 controller: templateCtrl,
                                 maxLines: 6,
-                                style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5, height: 1.5),
+                                style: const TextStyle(
+                                  fontFamily: AppTheme.monoFontFamily,
+                                  fontFamilyFallback: AppTheme.monoFontFallback,
+                                  fontSize: 12.5,
+                                  height: 1.5,
+                                ),
                                 decoration: InputDecoration(
                                   hintText: AppTranslations.pick(
                                     lang,
@@ -675,7 +681,12 @@ class _LetterTypeManagerSheetState extends ConsumerState<LetterTypeManagerSheet>
       ),
       child: Text(
         '$code - $desc',
-        style: const TextStyle(fontFamily: 'monospace', fontSize: 10.5, color: Color(0xFF0369A1)),
+        style: const TextStyle(
+          fontFamily: AppTheme.monoFontFamily,
+          fontFamilyFallback: AppTheme.monoFontFallback,
+          fontSize: 10.5,
+          color: Color(0xFF0369A1),
+        ),
       ),
     );
   }

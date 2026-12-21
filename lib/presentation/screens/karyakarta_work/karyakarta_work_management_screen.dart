@@ -124,7 +124,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
               hi: 'कार्य स्थिति अपडेट की गई: $statusLabel',
             ),
           ),
-          backgroundColor: const Color(0xFF0369A1),
+          backgroundColor: const Color(0xFF0284C7),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -174,7 +174,7 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
               hi: 'शिकायत स्थिति अपडेट की गई: $statusLabel',
             ),
           ),
-          backgroundColor: const Color(0xFF0369A1),
+          backgroundColor: const Color(0xFF0284C7),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -804,8 +804,8 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
           title: AppTranslations.pick(lang, en: 'Pending', mr: 'प्रलंबित', hi: 'लंबित'),
           value: AppTranslations.formatDigits(_summary.pendingLoad, lang),
           subtitle: AppTranslations.pick(lang, en: 'Needs Attention', mr: 'लक्ष आवश्यक', hi: 'ध्यान आवश्यक'),
-          bg: const Color(0xFFF8FAFC),
-          textColor: const Color(0xFF334155),
+          bg: const Color(0xFFFFFBEB),
+          textColor: const Color(0xFFB45309),
         ),
         const SizedBox(width: 8),
         _buildMetricTile(
@@ -813,15 +813,15 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
           value: AppTranslations.formatDigits(_summary.inProgressLoad, lang),
           subtitle: AppTranslations.pick(lang, en: 'Active Work', mr: 'सक्रिय काम', hi: 'सक्रिय कार्य'),
           bg: const Color(0xFFEFF6FF),
-          textColor: const Color(0xFF1D4ED8),
+          textColor: const Color(0xFF0284C7),
         ),
         const SizedBox(width: 8),
         _buildMetricTile(
           title: AppTranslations.pick(lang, en: 'Completed', mr: 'पूर्ण', hi: 'पूर्ण'),
           value: AppTranslations.formatDigits(_summary.completedLoad, lang),
           subtitle: AppTranslations.pick(lang, en: 'Resolved & Closed', mr: 'निराकरण व बंद', hi: 'समाधान व बंद'),
-          bg: const Color(0xFFF0F9FF),
-          textColor: const Color(0xFF0369A1),
+          bg: const Color(0xFFECFDF5),
+          textColor: const Color(0xFF047857),
         ),
       ],
     );
@@ -1084,7 +1084,13 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
                           ),
                           Text(
                             '${AppTranslations.formatDigits(workload.progressPct, lang)}%',
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: workload.progressPct >= 75
+                                  ? const Color(0xFF047857)
+                                  : (workload.progressPct >= 40 ? const Color(0xFFB45309) : const Color(0xFFDC2626)),
+                            ),
                           ),
                         ],
                       ),
@@ -1095,7 +1101,11 @@ class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkM
                           value: workload.progressPct / 100.0,
                           minHeight: 5,
                           backgroundColor: const Color(0xFFE2E8F0),
-                          valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF0284C7)),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            workload.progressPct >= 75
+                                ? const Color(0xFF10B981)
+                                : (workload.progressPct >= 40 ? const Color(0xFFF59E0B) : const Color(0xFFEF4444)),
+                          ),
                         ),
                       ),
                     ],
@@ -2200,7 +2210,7 @@ class _QuickTaskAssignmentSheetState extends ConsumerState<_QuickTaskAssignmentS
                 hi: '$localizedStaffName को कार्य सफलतापूर्वक सौंपा गया!',
               ),
             ),
-            backgroundColor: const Color(0xFF0369A1),
+            backgroundColor: const Color(0xFF0284C7),
           ),
         );
       }

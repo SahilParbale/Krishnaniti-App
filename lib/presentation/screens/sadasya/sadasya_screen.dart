@@ -388,65 +388,123 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen>
 
         const SizedBox(height: 10),
 
-        // Voter Type Filter Tabs
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              _buildTypeFilterChip(
-                'all',
-                AppTranslations.pick(
+        // Members & Area Dropdown Filters (matching other mobile screens)
+        Row(
+          children: [
+            // Members Filter Dropdown
+            Expanded(
+              child: AppDropdown<String>(
+                title: AppTranslations.pick(
                   lang,
-                  en: 'All Members ($totalMembers)',
-                  mr: 'सर्व सदस्य ($totalMembers)',
-                  hi: 'सभी सदस्य ($totalMembers)',
+                  en: 'Filter by Members',
+                  mr: 'सदस्यांनुसार निवडा',
+                  hi: 'सदस्यों के अनुसार चुनें',
                 ),
-              ),
-              const SizedBox(width: 8),
-              _buildTypeFilterChip(
-                'voter',
-                AppTranslations.pick(
-                  lang,
-                  en: 'Registered Voters ($voterMembers)',
-                  mr: 'नोंदणीकृत मतदार ($voterMembers)',
-                  hi: 'पंजीकृत मतदाता ($voterMembers)',
+                prefixIcon: const Icon(
+                  Icons.people_outline_rounded,
+                  size: 16,
+                  color: Color(0xFF0284C7),
                 ),
-              ),
-              const SizedBox(width: 8),
-              _buildTypeFilterChip(
-                'non-voter',
-                AppTranslations.pick(
-                  lang,
-                  en: 'Party Members Only ($nonVoterMembers)',
-                  mr: 'केवळ पक्ष सदस्य ($nonVoterMembers)',
-                  hi: 'केवल पार्टी सदस्य ($nonVoterMembers)',
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 8),
-
-        // Area Filter Chips
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              _buildAreaChip('All', AppTranslations.getAllAreas(lang), lang),
-              ..._areaCounts.entries.map((entry) {
-                return Padding(
-                  padding: const EdgeInsets.only(left: 6),
-                  child: _buildAreaChip(
-                    entry.key,
-                    AppTranslations.getAreaName(entry.key, lang),
-                    lang,
-                    count: entry.value,
+                value: _voterFilter,
+                items: [
+                  DropdownMenuItem(
+                    value: 'all',
+                    child: Text(
+                      AppTranslations.pick(
+                        lang,
+                        en: 'All Members ($totalMembers)',
+                        mr: 'सर्व सदस्य ($totalMembers)',
+                        hi: 'सभी सदस्य ($totalMembers)',
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                );
-              }),
-            ],
-          ),
+                  DropdownMenuItem(
+                    value: 'voter',
+                    child: Text(
+                      AppTranslations.pick(
+                        lang,
+                        en: 'Registered Voters ($voterMembers)',
+                        mr: 'नोंदणीकृत मतदार ($voterMembers)',
+                        hi: 'पंजीकृत मतदाता ($voterMembers)',
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  DropdownMenuItem(
+                    value: 'non-voter',
+                    child: Text(
+                      AppTranslations.pick(
+                        lang,
+                        en: 'Party Members Only ($nonVoterMembers)',
+                        mr: 'केवळ पक्ष सदस्य ($nonVoterMembers)',
+                        hi: 'केवल पार्टी सदस्य ($nonVoterMembers)',
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+                onChanged: (val) {
+                  if (val != null) {
+                    setState(() {
+                      _voterFilter = val;
+                      _displayedLimit = 20;
+                    });
+                  }
+                },
+              ),
+            ),
+            const SizedBox(width: 8),
+
+            // Area Filter Dropdown
+            Expanded(
+              child: AppDropdown<String>(
+                title: AppTranslations.pick(
+                  lang,
+                  en: 'Filter by Area',
+                  mr: 'परिसरानुसार निवडा',
+                  hi: 'क्षेत्र के अनुसार चुनें',
+                ),
+                prefixIcon: const Icon(
+                  Icons.location_on_outlined,
+                  size: 16,
+                  color: Color(0xFF0284C7),
+                ),
+                value: (_selectedArea == 'All' || _areaCounts.containsKey(_selectedArea))
+                    ? _selectedArea
+                    : 'All',
+                items: [
+                  DropdownMenuItem(
+                    value: 'All',
+                    child: Text(
+                      AppTranslations.getAllAreas(lang),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  ..._areaCounts.entries.map((entry) {
+                    return DropdownMenuItem(
+                      value: entry.key,
+                      child: AppTranslatedText(
+                        AppTranslations.getAreaName(entry.key, lang),
+                        suffix: ' (${AppTranslations.formatDigits(entry.value, lang)})',
+                        targetLanguage: lang,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    );
+                  }),
+                ],
+                onChanged: (val) {
+                  if (val != null) {
+                    setState(() {
+                      _selectedArea = val;
+                      _displayedLimit = 20;
+                    });
+                  }
+                },
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -479,76 +537,6 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen>
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildTypeFilterChip(String key, String label) {
-    final isSelected = _voterFilter == key;
-    return ChoiceChip(
-      label: Text(
-        label,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-          color: isSelected ? Colors.white : const Color(0xFF475569),
-        ),
-      ),
-      selected: isSelected,
-      onSelected: (_) => setState(() {
-        _voterFilter = key;
-        _displayedLimit = 20;
-      }),
-      selectedColor: const Color(0xFF0284C7),
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(
-          color: isSelected ? const Color(0xFF0284C7) : const Color(0xFFCBD5E1),
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-    );
-  }
-
-  Widget _buildAreaChip(String areaKey, String label, String lang, {int? count}) {
-    final isSelected = _selectedArea == areaKey;
-    final textStyle = TextStyle(
-      fontSize: 11.5,
-      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-      color: isSelected ? const Color(0xFF0369A1) : const Color(0xFF64748B),
-    );
-    return FilterChip(
-      label: areaKey == 'All'
-          ? Text(label, style: textStyle)
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppTranslatedText(
-                  label,
-                  targetLanguage: lang,
-                  style: textStyle,
-                ),
-                if (count != null)
-                  Text(
-                    ' (${AppTranslations.formatDigits(count, lang)})',
-                    style: textStyle,
-                  ),
-              ],
-            ),
-      selected: isSelected,
-      onSelected: (_) => setState(() {
-        _selectedArea = areaKey;
-        _displayedLimit = 20;
-      }),
-      selectedColor: const Color(0xFFE0F2FE),
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: isSelected ? const Color(0xFF0284C7) : const Color(0xFFE2E8F0),
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
     );
   }
 
@@ -777,16 +765,24 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen>
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.phone_rounded, size: 13, color: Color(0xFF0284C7)),
-                          const SizedBox(width: 4),
-                          Text(
-                            AppTranslations.formatDigits(member.mobile, lang),
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
-                          ),
-                        ],
+                      Flexible(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.phone_rounded, size: 13, color: Color(0xFF0284C7)),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                AppTranslations.formatDigits(member.mobile, lang),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
+                      const SizedBox(width: 8),
                       Row(
                         children: [
                           InkWell(

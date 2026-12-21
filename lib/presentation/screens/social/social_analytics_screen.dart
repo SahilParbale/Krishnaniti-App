@@ -579,7 +579,7 @@ class _SocialAnalyticsScreenState extends ConsumerState<SocialAnalyticsScreen> {
                 child: Container(
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF0369A1), Color(0xFF0369A1), Color(0xFF0EA5E9)],
+                      colors: [Color(0xFF0284C7), Color(0xFF0EA5E9)],
                     ),
                     borderRadius: BorderRadius.circular(8),
                   ),

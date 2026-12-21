@@ -979,12 +979,21 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen>
               child: TabBar(
                 controller: _tabController,
                 indicator: BoxDecoration(
-                  color: const Color(0xFF0284C7),
+                  color: Colors.white,
                   borderRadius: BorderRadius.circular(8),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.06),
+                      blurRadius: 4,
+                      offset: const Offset(0, 1),
+                    ),
+                  ],
                 ),
-                labelColor: Colors.white,
+                labelColor: const Color(0xFF0284C7),
                 unselectedLabelColor: const Color(0xFF64748B),
-                labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
+                indicatorSize: TabBarIndicatorSize.tab,
                 dividerColor: Colors.transparent,
                 tabs: [
                   Tab(
@@ -1586,107 +1595,6 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen>
             ),
 
           const SizedBox(height: 80),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatsGrid(String lang) {
-    final total = _stats['total'] ?? 0;
-    final approved = _stats['approved'] ?? 0;
-    final pending = _stats['pending'] ?? 0;
-    final submitted = _stats['submitted'] ?? 0;
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isWide = constraints.maxWidth > 600;
-        return GridView.count(
-          crossAxisCount: isWide ? 4 : 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: isWide ? 1.7 : 1.45,
-          children: [
-            _buildStatCard(
-              AppTranslations.pick(lang, en: 'Total Applications', mr: 'एकूण अर्ज', hi: 'कुल आवेदन'),
-              AppTranslations.formatDigits(total, lang),
-              Icons.assignment_outlined,
-              const Color(0xFF0284C7),
-              const Color(0xFFF0F9FF),
-            ),
-            _buildStatCard(
-              AppTranslations.pick(lang, en: 'Approved', mr: 'मंजूर', hi: 'स्वीकृत'),
-              AppTranslations.formatDigits(approved, lang),
-              Icons.check_circle_outlined,
-              const Color(0xFF0284C7),
-              const Color(0xFFF0F9FF),
-            ),
-            _buildStatCard(
-              AppTranslations.pick(lang, en: 'Pending', mr: 'प्रलंबित', hi: 'लंबित'),
-              AppTranslations.formatDigits(pending, lang),
-              Icons.hourglass_top_outlined,
-              const Color(0xFF475569),
-              const Color(0xFFF8FAFC),
-            ),
-            _buildStatCard(
-              AppTranslations.pick(lang, en: 'Submitted', mr: 'दाखल', hi: 'जमा किए गए'),
-              AppTranslations.formatDigits(submitted, lang),
-              Icons.send_outlined,
-              const Color(0xFF0284C7),
-              const Color(0xFFF0F9FF),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildStatCard(String title, String count, IconData icon, Color color, Color bgColor) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: const [
-          BoxShadow(color: Colors.black12, blurRadius: 2, offset: Offset(0, 1)),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: bgColor,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, color: color, size: 24),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(fontSize: 10, color: Color(0xFF64748B), fontWeight: FontWeight.bold),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    count,
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: color),
-                  ),
-                ),
-              ],
-            ),
-          ),
         ],
       ),
     );

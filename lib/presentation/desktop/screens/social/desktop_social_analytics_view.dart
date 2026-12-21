@@ -242,7 +242,7 @@ class _DesktopSocialAnalyticsViewState extends ConsumerState<DesktopSocialAnalyt
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0369A1),
+                backgroundColor: const Color(0xFF0284C7),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 elevation: 0,

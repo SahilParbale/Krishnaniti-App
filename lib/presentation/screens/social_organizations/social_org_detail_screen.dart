@@ -1217,7 +1217,7 @@ class _SocialOrgDetailScreenState extends ConsumerState<SocialOrgDetailScreen> {
                         style: const TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w500,
-                          color: Color(0xFF075985),
+                          color: Color(0xFF0F172A),
                           height: 1.4,
                         ),
                       )

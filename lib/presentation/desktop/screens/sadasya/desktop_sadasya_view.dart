@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
@@ -1511,7 +1512,15 @@ class _DesktopSadasyaViewState extends ConsumerState<DesktopSadasyaView>
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(4), border: Border.all(color: const Color(0xFFE2E8F0))),
-                            child: Text(item.voterId!, style: const TextStyle(fontSize: 10, fontFamily: 'monospace', color: Color(0xFF475569))),
+                            child: Text(
+                              item.voterId!,
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontFamily: AppTheme.monoFontFamily,
+                                fontFamilyFallback: AppTheme.monoFontFallback,
+                                color: Color(0xFF475569),
+                              ),
+                            ),
                           )
                         else
                           const SizedBox(),
@@ -1674,7 +1683,12 @@ class _DesktopSadasyaViewState extends ConsumerState<DesktopSadasyaView>
                       DataCell(
                         Text(
                           item.voterId ?? '-',
-                          style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: Color(0xFF475569)),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontFamily: AppTheme.monoFontFamily,
+                            fontFamilyFallback: AppTheme.monoFontFallback,
+                            color: Color(0xFF475569),
+                          ),
                         ),
                       ),
                       DataCell(

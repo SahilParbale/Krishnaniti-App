@@ -21,6 +21,7 @@ import '../../widgets/newspaper_clipping_image.dart';
 import 'gallery_detail_screen.dart';
 import 'gallery_report_generator.dart';
 import '../../widgets/app_dropdown.dart';
+import '../../widgets/app_filter_pickers.dart';
 
 class GalleryScreen extends ConsumerStatefulWidget {
   const GalleryScreen({super.key});
@@ -38,7 +39,9 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
   void onRealtimeSync() => _loadGallery(showLoading: false);
   final TextEditingController _searchCtrl = TextEditingController();
   String _selectedCategory = 'all'; // 'all' or GalleryCategory.id
-  String _viewMode = 'grid'; // 'grid' | 'list'
+  String? _filterDateState;
+  String get _filterDate => _filterDateState ?? '';
+  set _filterDate(String val) => _filterDateState = val;
   int _displayedLimit = 20;
 
   bool _isLoading = true;
@@ -87,8 +90,94 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
           item.displayCategoryId.toLowerCase() == _selectedCategory.toLowerCase() ||
           item.category.id.toLowerCase() == _selectedCategory.toLowerCase();
 
-      return matchesSearch && matchesCategory;
+      final itemDateKey = item.date.toIso8601String().split('T').first;
+      final matchesDate = _filterDate.isEmpty || itemDateKey == _filterDate;
+
+      return matchesSearch && matchesCategory && matchesDate;
     }).toList();
+  }
+
+  bool get _hasActiveFilters =>
+      _selectedCategory != 'all' ||
+      _filterDate.isNotEmpty ||
+      _searchCtrl.text.trim().isNotEmpty;
+
+  void _clearAllFilters() {
+    setState(() {
+      _selectedCategory = 'all';
+      _filterDate = '';
+      _searchCtrl.clear();
+      _displayedLimit = 20;
+    });
+  }
+
+  List<(String, String)> _categoryOptions(String lang) {
+    final list = <(String, String)>[
+      ('all', AppTranslations.pick(lang, en: 'All Categories', mr: 'सर्व प्रकार', hi: 'सभी श्रेणियां')),
+      ('Event', lang == 'mr' ? 'कार्यक्रम व सोहळे' : (lang == 'hi' ? 'कार्यक्रम व समारोह' : 'Events & Functions')),
+      ('Work', lang == 'mr' ? 'विकास कामे' : (lang == 'hi' ? 'विकास कार्य' : 'Development Works')),
+      ('Award', lang == 'mr' ? 'पुरस्कार' : (lang == 'hi' ? 'पुरस्कार' : 'Awards')),
+      ('Campaign', lang == 'mr' ? 'मोहिमा' : (lang == 'hi' ? 'अभियान' : 'Campaigns')),
+    ];
+    const baseSet = {'event', 'events', 'work', 'works', 'award', 'awards', 'campaign', 'campaigns', 'all'};
+    for (final custom in ref.watch(wardSetupProvider).galleryCategories) {
+      final trimmed = custom.trim();
+      if (trimmed.isNotEmpty && !baseSet.contains(trimmed.toLowerCase())) {
+        list.add((trimmed, trimmed));
+      }
+    }
+    return list;
+  }
+
+  int _categoryCount(String id) {
+    if (id == 'all') return _allGalleryItems.length;
+    return _allGalleryItems
+        .where((item) =>
+            item.displayCategoryId.toLowerCase() == id.toLowerCase() ||
+            item.category.id.toLowerCase() == id.toLowerCase())
+        .length;
+  }
+
+  List<MapEntry<String, int>> get _uniqueDateCounts {
+    final counts = <String, int>{};
+    for (final item in _allGalleryItems) {
+      final key = item.date.toIso8601String().split('T').first;
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+    final list = counts.entries.toList()
+      ..sort((a, b) => b.key.compareTo(a.key));
+    return list;
+  }
+
+  void _openDatePicker(String lang) {
+    AppDateFilterSheet.show(
+      context: context,
+      initialDate: _filterDate,
+      dates: _uniqueDateCounts,
+      lang: lang,
+      onPickCalendar: () async {
+        final picked = await showThemedDatePicker(
+          context: context,
+          initialDate: DateTime.tryParse(_filterDate) ?? DateTime.now(),
+          firstDate: DateTime(2020),
+          lastDate: DateTime(2030),
+        );
+        if (picked != null && mounted) {
+          final formatted =
+              '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+          setState(() {
+            _filterDate = formatted;
+            _displayedLimit = 20;
+          });
+        }
+      },
+      onSelect: (selected) {
+        setState(() {
+          _filterDate = selected ?? '';
+          _displayedLimit = 20;
+        });
+      },
+    );
   }
 
   void _showAddPhotoDialog() {
@@ -630,44 +719,41 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
         ),
         body: _isLoading
             ? const AppShimmerList(count: 6)
-            : RefreshIndicator(
-                onRefresh: _loadGallery,
-                color: const Color(0xFF0284C7),
-                child: SingleChildScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Search & Filter Card
-                      _buildSearchAndFiltersCard(filtered, lang),
-
-                      const SizedBox(height: 16),
-
-                      // Gallery Grid or List Content
-                      if (_viewMode == 'grid')
-                        _buildGridView(_visibleItems, lang)
-                      else
-                        _buildListView(_visibleItems, lang),
-                      if (!_isLoading && filtered.isNotEmpty)
-                        AppLoadMoreFooter(
-                          currentCount: _visibleItems.length,
-                          totalCount: filtered.length,
-                          pageSize: 20,
-                          onLoadMore: () => setState(() => _displayedLimit += 20),
-                          label: AppTranslations.pick(
-                            lang,
-                            en: 'photos',
-                            mr: 'छायाचित्रे',
-                            hi: 'फ़ोटो',
-                          ),
-                          isMarathi: isMarathi,
+            : Column(
+                children: [
+                  _buildPinnedFiltersHeader(filtered, lang),
+                  Expanded(
+                    child: RefreshIndicator(
+                      onRefresh: _loadGallery,
+                      color: const Color(0xFF0284C7),
+                      child: SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 80),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildGridView(_visibleItems, lang),
+                            if (filtered.isNotEmpty)
+                              AppLoadMoreFooter(
+                                currentCount: _visibleItems.length,
+                                totalCount: filtered.length,
+                                pageSize: 20,
+                                onLoadMore: () =>
+                                    setState(() => _displayedLimit += 20),
+                                label: AppTranslations.pick(
+                                  lang,
+                                  en: 'photos',
+                                  mr: 'छायाचित्रे',
+                                  hi: 'फ़ोटो',
+                                ),
+                                isMarathi: isMarathi,
+                              ),
+                          ],
                         ),
-
-                      const SizedBox(height: 60),
-                    ],
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
         floatingActionButton: FloatingActionButton.extended(
           onPressed: _showAddPhotoDialog,
@@ -683,159 +769,209 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
     );
   }
 
-  Widget _buildSearchAndFiltersCard(List<GalleryItemModel> filtered, String lang) {
+  Widget _buildPinnedFiltersHeader(List<GalleryItemModel> filtered, String lang) {
+    final catOptions = _categoryOptions(lang);
+    final selectedCatLabel = catOptions
+        .firstWhere(
+          (e) => e.$1 == _selectedCategory,
+          orElse: () => catOptions.first,
+        )
+        .$2;
+
     return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Column(
         children: [
-          // Search Input & Action Controls
+          // Row 1: Search Input + PDF Download Icon
           Row(
             children: [
               Expanded(
-                child: TextField(
-                  controller: _searchCtrl,
-                  decoration: InputDecoration(
-                    hintText: lang == 'mr'
-                        ? 'गॅलरी किंवा फोटो शोधा...'
-                        : (lang == 'hi' ? 'गैलरी या फोटो खोजें...' : 'Search gallery or photos...'),
-                    hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                    prefixIcon: const Icon(Icons.search_rounded, size: 20, color: Color(0xFF64748B)),
-                    suffixIcon: _searchCtrl.text.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.clear_rounded, size: 18),
-                            onPressed: () => setState(() {
-                              _searchCtrl.clear();
-                              _displayedLimit = 20;
-                            }),
-                          )
-                        : null,
-                    filled: true,
-                    fillColor: const Color(0xFFF8FAFC),
-                    contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                child: SizedBox(
+                  height: 40,
+                  child: TextField(
+                    controller: _searchCtrl,
+                    style: const TextStyle(fontSize: 13),
+                    decoration: InputDecoration(
+                      hintText: lang == 'mr'
+                          ? 'गॅलरी किंवा फोटो शोधा...'
+                          : (lang == 'hi' ? 'गैलरी या फोटो खोजें...' : 'Search gallery or photos...'),
+                      hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
+                      prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF94A3B8)),
+                      suffixIcon: _searchCtrl.text.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.close, size: 16, color: Color(0xFF64748B)),
+                              onPressed: () => setState(() {
+                                _searchCtrl.clear();
+                                _displayedLimit = 20;
+                              }),
+                            )
+                          : null,
+                      filled: true,
+                      fillColor: const Color(0xFFF8FAFC),
+                      contentPadding: EdgeInsets.zero,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: const BorderSide(color: Color(0xFF0284C7)),
+                      ),
+                    ),
+                    onChanged: (_) => setState(() => _displayedLimit = 20),
                   ),
-                  onChanged: (_) => setState(() => _displayedLimit = 20),
                 ),
               ),
               const SizedBox(width: 8),
-              Container(
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFCBD5E1)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      icon: Icon(
-                        _viewMode == 'grid' ? Icons.view_list_rounded : Icons.grid_view_rounded,
-                        color: const Color(0xFF0284C7),
-                        size: 20,
-                      ),
-                      tooltip: _viewMode == 'grid'
-                          ? AppTranslations.pick(
-                              lang,
-                              en: 'List View',
-                              mr: 'यादी दृश्य',
-                              hi: 'सूची दृश्य',
-                            )
-                          : AppTranslations.pick(
-                              lang,
-                              en: 'Grid View',
-                              mr: 'ग्रिड दृश्य',
-                              hi: 'ग्रिड दृश्य',
-                            ),
-                      onPressed: () {
-                        setState(() {
-                          _viewMode = _viewMode == 'grid' ? 'list' : 'grid';
-                        });
-                      },
-                    ),
-                    AppPdfButton.icon(
-                      tooltip: AppTranslations.getDownloadReport(lang),
-                      onPressed: () => GalleryReportGenerator.generateAndPrintReport(
-                        items: filtered,
-                        lang: lang,
-                      ),
-                    ),
-                  ],
+              AppPdfButton.icon(
+                tooltip: AppTranslations.getDownloadReport(lang),
+                onPressed: () => GalleryReportGenerator.generateAndPrintReport(
+                  items: filtered,
+                  lang: lang,
                 ),
               ),
             ],
           ),
 
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
 
-          // Categories Horizontal Filter Chips
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _buildCategoryFilterChip(
-                  AppTranslations.getAll(lang),
-                  'all',
+          // Row 2: Category Dropdown + Date Picker Pill
+          Row(
+            children: [
+              Expanded(
+                child: AppDropdown<String>(
+                  title: AppTranslations.pick(
+                    lang,
+                    en: 'Filter by Category',
+                    mr: 'प्रकार निवडा',
+                    hi: 'श्रेणी चुनें',
+                  ),
+                  value: catOptions.any((e) => e.$1 == _selectedCategory)
+                      ? _selectedCategory
+                      : 'all',
+                  height: 38,
+                  isExpanded: true,
+                  backgroundColor: const Color(0xFFF8FAFC),
+                  borderColor: const Color(0xFFE2E8F0),
+                  prefixIcon: const Icon(
+                    Icons.photo_library_outlined,
+                    size: 15,
+                    color: Color(0xFF0284C7),
+                  ),
+                  items: catOptions.map((opt) {
+                    final count = AppTranslations.formatDigits(_categoryCount(opt.$1), lang);
+                    return DropdownMenuItem(
+                      value: opt.$1,
+                      child: Text(
+                        '${opt.$2} ($count)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12.5),
+                      ),
+                    );
+                  }).toList(),
+                  onChanged: (val) {
+                    if (val != null) {
+                      setState(() {
+                        _selectedCategory = val;
+                        _displayedLimit = 20;
+                      });
+                    }
+                  },
                 ),
-                const SizedBox(width: 6),
-                _buildCategoryFilterChip(
-                  lang == 'mr' ? 'कार्यक्रम व सोहळे' : (lang == 'hi' ? 'कार्यक्रम व समारोह' : 'Events & Functions'),
-                  'Event',
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: AppFilterPickerButton(
+                  icon: Icons.calendar_today_outlined,
+                  placeholder: AppTranslations.pick(
+                    lang,
+                    en: 'Filter by date...',
+                    mr: 'तारीख निवडा...',
+                    hi: 'तारीख चुनें...',
+                  ),
+                  value: _filterDate.isEmpty ? null : _filterDate,
+                  lang: lang,
+                  onTap: () => _openDatePicker(lang),
+                  onClear: () => setState(() {
+                    _filterDate = '';
+                    _displayedLimit = 20;
+                  }),
                 ),
-                const SizedBox(width: 6),
-                _buildCategoryFilterChip(
-                  lang == 'mr' ? 'विकास कामे' : (lang == 'hi' ? 'विकास कार्य' : 'Development Works'),
-                  'Work',
-                ),
-                const SizedBox(width: 6),
-                _buildCategoryFilterChip(
-                  lang == 'mr' ? 'पुरस्कार' : (lang == 'hi' ? 'पुरस्कार' : 'Awards'),
-                  'Award',
-                ),
-                const SizedBox(width: 6),
-                _buildCategoryFilterChip(
-                  lang == 'mr' ? 'मोहिमा' : (lang == 'hi' ? 'अभियान' : 'Campaigns'),
-                  'Campaign',
-                ),
-                for (final custom in ref.watch(wardSetupProvider).galleryCategories)
-                  if (custom.trim().isNotEmpty &&
-                      !const {'event', 'events', 'work', 'works', 'award', 'awards', 'campaign', 'campaigns', 'all'}
-                          .contains(custom.trim().toLowerCase())) ...[
-                    const SizedBox(width: 6),
-                    _buildCategoryFilterChip(custom.trim(), custom.trim()),
-                  ],
-              ],
-            ),
+              ),
+            ],
           ),
+
+          // Active Filter Chips Bar
+          if (_hasActiveFilters) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (_selectedCategory != 'all')
+                    AppActiveFilterChip(
+                      label: selectedCatLabel,
+                      lang: lang,
+                      onDelete: () => setState(() {
+                        _selectedCategory = 'all';
+                        _displayedLimit = 20;
+                      }),
+                    ),
+                  if (_filterDate.isNotEmpty)
+                    AppActiveFilterChip(
+                      label: _filterDate,
+                      prefix: '${AppTranslations.pick(lang, en: "Date", mr: "तारीख", hi: "तिथि")}: ',
+                      lang: lang,
+                      onDelete: () => setState(() {
+                        _filterDate = '';
+                        _displayedLimit = 20;
+                      }),
+                    ),
+                  if (_searchCtrl.text.trim().isNotEmpty)
+                    AppActiveFilterChip(
+                      label: _searchCtrl.text.trim(),
+                      prefix: '${AppTranslations.pick(lang, en: "Search", mr: "शोध", hi: "खोज")}: ',
+                      lang: lang,
+                      onDelete: () => setState(() {
+                        _searchCtrl.clear();
+                        _displayedLimit = 20;
+                      }),
+                    ),
+                  InkWell(
+                    onTap: _clearAllFilters,
+                    borderRadius: BorderRadius.circular(12),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                      child: Text(
+                        AppTranslations.pick(
+                          lang,
+                          en: 'Clear all',
+                          mr: 'सर्व काढा',
+                          hi: 'सभी हटाएं',
+                        ),
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0284C7),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
-    );
-  }
-
-  Widget _buildCategoryFilterChip(String label, String value) {
-    final isSelected = _selectedCategory == value;
-    return ChoiceChip(
-      label: Text(
-        label,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-          color: isSelected ? Colors.white : const Color(0xFF334155),
-        ),
-      ),
-      selected: isSelected,
-      selectedColor: const Color(0xFF0284C7),
-      backgroundColor: const Color(0xFFF1F5F9),
-      side: BorderSide.none,
-      onSelected: (_) => setState(() {
-        _selectedCategory = value;
-        _displayedLimit = 20;
-      }),
     );
   }
 
@@ -1033,13 +1169,22 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          item.formattedDateFor(lang),
-                          style: const TextStyle(fontSize: 9.5, color: Color(0xFF94A3B8)),
+                        Flexible(
+                          child: Text(
+                            item.formattedDateFor(lang),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 9.5, color: Color(0xFF94A3B8)),
+                          ),
                         ),
-                        Text(
-                          '${AppTranslations.formatDigits(item.viewsCount, lang)} ${lang == 'mr' ? 'दृश्य' : (lang == 'hi' ? 'व्यूज' : 'views')}',
-                          style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            '${AppTranslations.formatDigits(item.viewsCount, lang)} ${lang == 'mr' ? 'दृश्य' : (lang == 'hi' ? 'व्यूज' : 'views')}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
+                          ),
                         ),
                       ],
                     ),
@@ -1050,159 +1195,6 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
           ],
         ),
       ),
-    );
-  }
-
-  // ==========================================
-  // VIEW MODE 2: LIST VIEW
-  // ==========================================
-  Widget _buildListView(List<GalleryItemModel> items, String lang) {
-    if (items.isEmpty) {
-      return Center(
-        child: Text(
-          lang == 'mr'
-              ? 'कोणतीही छायाचित्रे उपलब्ध नाहीत.'
-              : (lang == 'hi' ? 'कोई फ़ोटो उपलब्ध नहीं है.' : 'No photos available.'),
-        ),
-      );
-    }
-
-    return ListView.separated(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: items.length,
-      separatorBuilder: (context, index) => const SizedBox(height: 12),
-      itemBuilder: (ctx, idx) {
-        final item = items[idx];
-        final rawTitle =
-            lang == 'mr' && item.titleMr.isNotEmpty ? item.titleMr : item.title;
-        final rawDesc = lang == 'mr' && item.descriptionMr.isNotEmpty
-            ? item.descriptionMr
-            : item.description;
-        return InkWell(
-          onTap: () async {
-            await Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => GalleryDetailScreen(item: item)),
-            );
-            _loadGallery();
-          },
-          borderRadius: BorderRadius.circular(14),
-          child: Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.02),
-                  blurRadius: 4,
-                  offset: const Offset(0, 1),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                // Thumbnail
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: _buildGalleryImage(
-                    item.imageUrl,
-                    width: 80,
-                    height: 80,
-                    fit: BoxFit.cover,
-                    errorBuilder: (ctx, error, stackTrace) {
-                      return Container(
-                        width: 80,
-                        height: 80,
-                        color: const Color(0xFFF1F5F9),
-                        child: Center(
-                          child: Icon(item.category.icon, size: 28, color: Colors.grey.shade400),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(width: 12),
-
-                // Info
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: item.category.color.withOpacity(0.12),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              item.category.title(lang),
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                color: item.category.color,
-                              ),
-                            ),
-                          ),
-                          const Spacer(),
-                          Text(
-                            item.formattedDateFor(lang),
-                            style: const TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8)),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      AppTranslatedText(
-                        rawTitle,
-                        targetLanguage: lang,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF0F172A),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      AppTranslatedText(
-                        rawDesc,
-                        targetLanguage: lang,
-                        style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          const Icon(Icons.location_on_outlined, size: 12, color: Color(0xFF64748B)),
-                          const SizedBox(width: 2),
-                          Expanded(
-                            child: AppTranslatedText(
-                              AppTranslations.getAreaName(item.location, lang),
-                              targetLanguage: lang,
-                              style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          Text(
-                            '${AppTranslations.formatDigits(item.viewsCount, lang)} ${lang == 'mr' ? 'दृश्य' : (lang == 'hi' ? 'व्यूज' : 'views')}',
-                            style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 

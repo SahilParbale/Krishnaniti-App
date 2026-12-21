@@ -11,6 +11,7 @@ import '../../navigation/app_drawer.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_dropdown.dart';
+import '../../widgets/app_filter_pickers.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
@@ -736,169 +737,150 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
         ),
         body: _isLoading
             ? const AppShimmerList(count: 6)
-            : RefreshIndicator(
-                onRefresh: _loadData,
-                child: SingleChildScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.only(bottom: 80),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // 3 Overview KPI Summary Cards matching web BudgetDashboard
-                      Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            final isWide = constraints.maxWidth >= 600;
-                            return Flex(
-                              direction: isWide ? Axis.horizontal : Axis.vertical,
-                              children: [
-                                // Allocated Card
-                                Expanded(
-                                  flex: isWide ? 1 : 0,
-                                  child: _overviewCard(
-                                    title: AppTranslations.t('budget.allocated', lang: lang),
-                                    amount: AppTranslations.formatDigits(numFormat.format(totalAllocated), lang),
-                                    icon: Icons.account_balance_wallet_outlined,
-                                    iconColor: const Color(0xFF0284C7),
-                                    iconBgColor: const Color(0xFFEFF6FF),
-                                    footerWidget: Row(
-                                      children: [
-                                        const Icon(Icons.trending_up, size: 14, color: Color(0xFF64748B)),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          AppTranslations.formatDigits(
-                                            lang == 'mr'
-                                                ? 'आर्थिक वर्ष $_selectedYear'
-                                                : (lang == 'hi' ? 'वित्तीय वर्ष $_selectedYear' : 'Financial Year $_selectedYear'),
-                                            lang,
-                                          ),
-                                          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(width: isWide ? 12 : 0, height: isWide ? 0 : 12),
+            : Column(
+                children: [
+                  // Top Segmented Tab Toggle (Cards View / Report Table)
+                  AppSegmentedTabToggle(
+                    leftLabel: AppTranslations.pick(
+                      lang,
+                      en: 'Cards View',
+                      mr: 'कार्ड्स दृश्य',
+                      hi: 'कार्ड्स दृश्य',
+                    ),
+                    leftIcon: Icons.grid_view_rounded,
+                    rightLabel: AppTranslations.pick(
+                      lang,
+                      en: 'Report Table',
+                      mr: 'अहवाल तक्ता',
+                      hi: 'रिपोर्ट तालिका',
+                    ),
+                    rightIcon: Icons.table_chart_outlined,
+                    isLeftSelected: _viewMode == 'grid',
+                    onChanged: (isLeft) =>
+                        setState(() => _viewMode = isLeft ? 'grid' : 'table'),
+                  ),
 
-                                // Utilized Card
-                                Expanded(
-                                  flex: isWide ? 1 : 0,
-                                  child: _overviewCard(
-                                    title: AppTranslations.t('budget.utilized', lang: lang),
-                                    amount: AppTranslations.formatDigits(numFormat.format(totalUtilized), lang),
-                                    icon: Icons.pie_chart_outline_rounded,
-                                    iconColor: const Color(0xFF0284C7),
-                                    iconBgColor: const Color(0xFFF0F9FF),
-                                    footerWidget: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        ClipRRect(
-                                          borderRadius: BorderRadius.circular(4),
-                                          child: LinearProgressIndicator(
-                                            value: (utilizationPercentage / 100).clamp(0.0, 1.0),
-                                            minHeight: 6,
-                                            backgroundColor: const Color(0xFFE2E8F0),
-                                            valueColor: AlwaysStoppedAnimation<Color>(
-                                              _getPctColor(utilizationPercentage),
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          AppTranslations.formatDigits(
-                                            lang == 'mr'
-                                                ? '${utilizationPercentage.toStringAsFixed(1)}% वापरले'
-                                                : (lang == 'hi' ? '${utilizationPercentage.toStringAsFixed(1)}% उपयोग हुआ' : '${utilizationPercentage.toStringAsFixed(1)}% utilized'),
-                                            lang,
-                                          ),
-                                          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(width: isWide ? 12 : 0, height: isWide ? 0 : 12),
-
-                                // Remaining Card
-                                Expanded(
-                                  flex: isWide ? 1 : 0,
-                                  child: _overviewCard(
-                                    title: AppTranslations.t('budget.remaining', lang: lang),
-                                    amount: AppTranslations.formatDigits(numFormat.format(totalRemaining), lang),
-                                    icon: Icons.savings_outlined,
-                                    iconColor: const Color(0xFF0284C7),
-                                    iconBgColor: const Color(0xFFF0F9FF),
-                                    footerWidget: Text(
-                                      AppTranslations.pick(
-                                        lang,
-                                        en: 'Available for ward works',
-                                        mr: 'पुढील प्रभाग विकास कामांसाठी उपलब्ध',
-                                        hi: 'आगे के वार्ड विकास कार्यों के लिए उपलब्ध',
-                                      ),
-                                      style: const TextStyle(fontSize: 11, color: Color(0xFF0284C7), fontWeight: FontWeight.w500),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            );
-                          },
-                        ),
-                      ),
-
-                      // Search & Area Filter Bar
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Row(
+                  // Pinned Filter Bar (Row 1: Search + PDF, Row 2: Area + FY)
+                  Container(
+                    color: Colors.white,
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                    child: Column(
+                      children: [
+                        Row(
                           children: [
-                            // Search field
                             Expanded(
-                              flex: 3,
-                              child: TextField(
-                                controller: _searchCtrl,
-                                onChanged: (_) => setState(() => _displayedLimit = 20),
-                                decoration: InputDecoration(
-                                  hintText: AppTranslations.t('budget.search_placeholder', lang: lang),
-                                  hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                                  prefixIcon: const Icon(Icons.search, size: 20, color: Color(0xFF64748B)),
-                                  suffixIcon: _searchCtrl.text.isNotEmpty
-                                      ? IconButton(
-                                          icon: const Icon(Icons.clear, size: 18),
-                                          onPressed: () {
-                                            _searchCtrl.clear();
-                                            setState(() => _displayedLimit = 20);
-                                          },
-                                        )
-                                      : null,
-                                  filled: true,
-                                  fillColor: Colors.white,
-                                  contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                                  ),
-                                  enabledBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                              child: SizedBox(
+                                height: 40,
+                                child: TextField(
+                                  controller: _searchCtrl,
+                                  onChanged: (_) =>
+                                      setState(() => _displayedLimit = 20),
+                                  style: const TextStyle(fontSize: 13),
+                                  decoration: InputDecoration(
+                                    hintText: AppTranslations.t(
+                                      'budget.search_placeholder',
+                                      lang: lang,
+                                    ),
+                                    hintStyle: const TextStyle(
+                                      fontSize: 12.5,
+                                      color: Color(0xFF94A3B8),
+                                    ),
+                                    prefixIcon: const Icon(
+                                      Icons.search,
+                                      size: 18,
+                                      color: Color(0xFF94A3B8),
+                                    ),
+                                    suffixIcon: _searchCtrl.text.isNotEmpty
+                                        ? IconButton(
+                                            icon: const Icon(
+                                              Icons.close,
+                                              size: 16,
+                                              color: Color(0xFF64748B),
+                                            ),
+                                            onPressed: () {
+                                              _searchCtrl.clear();
+                                              setState(() => _displayedLimit = 20);
+                                            },
+                                          )
+                                        : null,
+                                    filled: true,
+                                    fillColor: const Color(0xFFF8FAFC),
+                                    contentPadding: EdgeInsets.zero,
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      borderSide: const BorderSide(
+                                        color: Color(0xFFCBD5E1),
+                                      ),
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      borderSide: const BorderSide(
+                                        color: Color(0xFFCBD5E1),
+                                      ),
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      borderSide: const BorderSide(
+                                        color: Color(0xFF0284C7),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                             const SizedBox(width: 8),
-
-                            // Area Dropdown
+                            AppPdfButton.icon(
+                              tooltip: lang == 'mr'
+                                  ? 'अहवाल डाउनलोड करा'
+                                  : (lang == 'hi'
+                                      ? 'रिपोर्ट डाउनलोड करें'
+                                      : 'Download Report'),
+                              onPressed: () {
+                                WardBudgetReportGenerator
+                                    .generateAndPrintBudgetReport(
+                                  budgets: displayed,
+                                  year: _selectedYear,
+                                  areaFilter:
+                                      _selectedArea != 'All' ? _selectedArea : null,
+                                  lang: lang,
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
                             Expanded(
-                              flex: 2,
                               child: AppDropdown<String>(
-                                title: AppTranslations.t('budget.filter_area', lang: lang),
-                                value: _areas.contains(_selectedArea) ? _selectedArea : 'All',
-                                height: 48,
+                                title: AppTranslations.t(
+                                  'budget.filter_area',
+                                  lang: lang,
+                                ),
+                                value: _areas.contains(_selectedArea)
+                                    ? _selectedArea
+                                    : 'All',
+                                height: 38,
+                                isExpanded: true,
+                                backgroundColor: const Color(0xFFF8FAFC),
+                                borderColor: const Color(0xFFE2E8F0),
+                                prefixIcon: const Icon(
+                                  Icons.location_on_outlined,
+                                  size: 15,
+                                  color: Color(0xFF0284C7),
+                                ),
                                 items: _areas.map((a) {
                                   if (a == 'All') {
                                     return DropdownMenuItem(
                                       value: a,
                                       child: Text(
-                                        AppTranslations.pick(lang, en: 'All Areas', mr: 'सर्व परिसर', hi: 'सभी क्षेत्र'),
+                                        AppTranslations.pick(
+                                          lang,
+                                          en: 'All Areas',
+                                          mr: 'सर्व परिसर',
+                                          hi: 'सभी क्षेत्र',
+                                        ),
+                                        style: const TextStyle(fontSize: 12.5),
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     );
@@ -910,6 +892,7 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
                                       targetLanguage: lang,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 12.5),
                                     ),
                                   );
                                 }).toList(),
@@ -924,78 +907,183 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
                               ),
                             ),
                             const SizedBox(width: 8),
-                            // Financial Year Selector
-                            AppDropdown<String>(
-                              title: lang == 'mr' ? 'आर्थिक वर्ष निवडा' : (lang == 'hi' ? 'वित्तीय वर्ष चुनें' : 'Select Financial Year'),
-                              value: _selectedYear,
-                              height: 48,
-                              isExpanded: false,
-                              prefixIcon: const Icon(Icons.calendar_month_rounded, color: Color(0xFF0284C7), size: 18),
-                              items: _years.map((y) {
-                                return DropdownMenuItem(
-                                  value: y,
-                                  child: Text(
-                                    y == 'All'
-                                        ? AppTranslations.pick(lang, en: 'All FY', mr: 'सर्व वर्षे', hi: 'सभी वर्ष')
-                                        : AppTranslations.formatDigits(
-                                            AppTranslations.pick(lang, en: 'FY $y', mr: 'आ.व. $y', hi: 'वि.व. $y'),
-                                            lang,
-                                          ),
-                                    style: const TextStyle(color: Color(0xFF0284C7), fontWeight: FontWeight.bold, fontSize: 12),
-                                  ),
-                                );
-                              }).toList(),
-                              onChanged: (val) {
-                                if (val != null) {
-                                  setState(() {
-                                    _selectedYear = val;
-                                    _displayedLimit = 20;
-                                  });
-                                  _loadData();
-                                }
-                              },
-                            ),
-                            const SizedBox(width: 8),
-                            // View Mode Switcher
-                            InkWell(
-                              onTap: () {
-                                setState(() {
-                                  _viewMode = _viewMode == 'grid' ? 'table' : 'grid';
-                                });
-                              },
-                              borderRadius: BorderRadius.circular(10),
-                              child: Container(
-                                height: 48,
-                                padding: const EdgeInsets.symmetric(horizontal: 10),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                            Expanded(
+                              child: AppDropdown<String>(
+                                title: lang == 'mr'
+                                    ? 'आर्थिक वर्ष निवडा'
+                                    : (lang == 'hi'
+                                        ? 'वित्तीय वर्ष चुनें'
+                                        : 'Select Financial Year'),
+                                value: _selectedYear,
+                                height: 38,
+                                isExpanded: true,
+                                backgroundColor: const Color(0xFFF8FAFC),
+                                borderColor: const Color(0xFFE2E8F0),
+                                prefixIcon: const Icon(
+                                  Icons.calendar_month_rounded,
+                                  color: Color(0xFF0284C7),
+                                  size: 15,
                                 ),
-                                child: Icon(
-                                  _viewMode == 'grid' ? Icons.table_chart_rounded : Icons.grid_view_rounded,
-                                  size: 20,
-                                  color: const Color(0xFF0284C7),
-                                ),
+                                items: _years.map((y) {
+                                  return DropdownMenuItem(
+                                    value: y,
+                                    child: Text(
+                                      y == 'All'
+                                          ? AppTranslations.pick(
+                                              lang,
+                                              en: 'All FY',
+                                              mr: 'सर्व वर्षे',
+                                              hi: 'सभी वर्ष',
+                                            )
+                                          : AppTranslations.formatDigits(
+                                              AppTranslations.pick(
+                                                lang,
+                                                en: 'FY $y',
+                                                mr: 'आ.व. $y',
+                                                hi: 'वि.व. $y',
+                                              ),
+                                              lang,
+                                            ),
+                                      style: const TextStyle(
+                                        color: Color(0xFF0284C7),
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 12.5,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  );
+                                }).toList(),
+                                onChanged: (val) {
+                                  if (val != null) {
+                                    setState(() {
+                                      _selectedYear = val;
+                                      _displayedLimit = 20;
+                                    });
+                                    _loadData();
+                                  }
+                                },
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            // Download PDF
-                            AppPdfButton.icon(
-                              tooltip: lang == 'mr' ? 'अहवाल डाउनलोड करा' : (lang == 'hi' ? 'रिपोर्ट डाउनलोड करें' : 'Download Report'),
-                              onPressed: () {
-                                WardBudgetReportGenerator.generateAndPrintBudgetReport(
-                                  budgets: displayed,
-                                  year: _selectedYear,
-                                  areaFilter: _selectedArea != 'All' ? _selectedArea : null,
-                                  lang: lang,
-                                );
-                              },
                             ),
                           ],
                         ),
-                      ),
-                      const SizedBox(height: 14),
+                      ],
+                    ),
+                  ),
+
+                  Expanded(
+                    child: RefreshIndicator(
+                      onRefresh: _loadData,
+                      color: const Color(0xFF0284C7),
+                      child: SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.only(bottom: 80),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Compact Overview Summary Section
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                              child: LayoutBuilder(
+                                builder: (context, constraints) {
+                                  if (constraints.maxWidth >= 600) {
+                                    return Row(
+                                      children: [
+                                        Expanded(
+                                          child: _overviewCard(
+                                            title: AppTranslations.t('budget.allocated', lang: lang),
+                                            amount: AppTranslations.formatDigits(numFormat.format(totalAllocated), lang),
+                                            icon: Icons.account_balance_wallet_outlined,
+                                            iconColor: const Color(0xFF0284C7),
+                                            iconBgColor: const Color(0xFFEFF6FF),
+                                            footerWidget: Row(
+                                              children: [
+                                                const Icon(Icons.trending_up, size: 14, color: Color(0xFF64748B)),
+                                                const SizedBox(width: 4),
+                                                Expanded(
+                                                  child: Text(
+                                                    AppTranslations.formatDigits(
+                                                      lang == 'mr'
+                                                          ? 'आर्थिक वर्ष $_selectedYear'
+                                                          : (lang == 'hi' ? 'वित्तीय वर्ष $_selectedYear' : 'Financial Year $_selectedYear'),
+                                                      lang,
+                                                    ),
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: _overviewCard(
+                                            title: AppTranslations.t('budget.utilized', lang: lang),
+                                            amount: AppTranslations.formatDigits(numFormat.format(totalUtilized), lang),
+                                            icon: Icons.pie_chart_outline_rounded,
+                                            iconColor: const Color(0xFF0284C7),
+                                            iconBgColor: const Color(0xFFF0F9FF),
+                                            footerWidget: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                ClipRRect(
+                                                  borderRadius: BorderRadius.circular(4),
+                                                  child: LinearProgressIndicator(
+                                                    value: (utilizationPercentage / 100).clamp(0.0, 1.0),
+                                                    minHeight: 5,
+                                                    backgroundColor: const Color(0xFFE2E8F0),
+                                                    valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF0284C7)),
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  AppTranslations.formatDigits(
+                                                    lang == 'mr'
+                                                        ? '${utilizationPercentage.toStringAsFixed(1)}% वापरले'
+                                                        : (lang == 'hi' ? '${utilizationPercentage.toStringAsFixed(1)}% उपयोग हुआ' : '${utilizationPercentage.toStringAsFixed(1)}% utilized'),
+                                                    lang,
+                                                  ),
+                                                  style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: _overviewCard(
+                                            title: AppTranslations.t('budget.remaining', lang: lang),
+                                            amount: AppTranslations.formatDigits(numFormat.format(totalRemaining), lang),
+                                            icon: Icons.savings_outlined,
+                                            iconColor: const Color(0xFF0284C7),
+                                            iconBgColor: const Color(0xFFF0F9FF),
+                                            footerWidget: Text(
+                                              AppTranslations.pick(
+                                                lang,
+                                                en: 'Available for ward works',
+                                                mr: 'पुढील प्रभाग विकास कामांसाठी उपलब्ध',
+                                                hi: 'आगे के वार्ड विकास कार्यों के लिए उपलब्ध',
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(fontSize: 11, color: Color(0xFF0284C7), fontWeight: FontWeight.w500),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    );
+                                  }
+
+                                  return _buildCompactSummaryStrip(
+                                    lang: lang,
+                                    allocated: AppTranslations.formatDigits(numFormat.format(totalAllocated), lang),
+                                    utilized: AppTranslations.formatDigits(numFormat.format(totalUtilized), lang),
+                                    remaining: AppTranslations.formatDigits(numFormat.format(totalRemaining), lang),
+                                    utilizationPercentage: utilizationPercentage,
+                                  );
+                                },
+                              ),
+                            ),
 
                       // Content Section
                       if (displayed.isEmpty)
@@ -1050,6 +1138,158 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
                   ),
                 ),
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCompactSummaryStrip({
+    required String lang,
+    required String allocated,
+    required String utilized,
+    required String remaining,
+    required double utilizationPercentage,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x04000000),
+            blurRadius: 6,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _compactKpiCell(
+                label: AppTranslations.t('budget.allocated', lang: lang),
+                value: allocated,
+                valueColor: const Color(0xFF0F172A),
+                icon: Icons.account_balance_wallet_outlined,
+              ),
+              Container(width: 1, height: 36, color: const Color(0xFFE2E8F0)),
+              const SizedBox(width: 8),
+              _compactKpiCell(
+                label: AppTranslations.t('budget.utilized', lang: lang),
+                value: utilized,
+                valueColor: const Color(0xFF0284C7),
+                icon: Icons.pie_chart_outline_rounded,
+              ),
+              Container(width: 1, height: 36, color: const Color(0xFFE2E8F0)),
+              const SizedBox(width: 8),
+              _compactKpiCell(
+                label: AppTranslations.t('budget.remaining', lang: lang),
+                value: remaining,
+                valueColor: const Color(0xFF0F172A),
+                icon: Icons.savings_outlined,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: (utilizationPercentage / 100).clamp(0.0, 1.0),
+              minHeight: 5,
+              backgroundColor: const Color(0xFFE2E8F0),
+              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF0284C7)),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                AppTranslations.formatDigits(
+                  lang == 'mr'
+                      ? '${utilizationPercentage.toStringAsFixed(1)}% वापरले'
+                      : (lang == 'hi'
+                          ? '${utilizationPercentage.toStringAsFixed(1)}% उपयोग हुआ'
+                          : '${utilizationPercentage.toStringAsFixed(1)}% utilized'),
+                  lang,
+                ),
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF64748B),
+                ),
+              ),
+              Text(
+                AppTranslations.formatDigits(
+                  _selectedYear == 'All'
+                      ? AppTranslations.pick(lang, en: 'All FY', mr: 'सर्व वर्षे', hi: 'सभी वर्ष')
+                      : AppTranslations.pick(lang, en: 'FY $_selectedYear', mr: 'आ.व. $_selectedYear', hi: 'वि.व. $_selectedYear'),
+                  lang,
+                ),
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF0284C7),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _compactKpiCell({
+    required String label,
+    required String value,
+    required Color valueColor,
+    required IconData icon,
+  }) {
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.only(right: 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 12.5, color: const Color(0xFF0284C7)),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: valueColor,
+                  letterSpacing: -0.3,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1161,25 +1401,35 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.location_on_outlined, size: 12, color: Color(0xFF64748B)),
-                          const SizedBox(width: 2),
-                          AppTranslatedText(item.area,
-                            targetLanguage: lang,
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Color(0xFF475569)),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(6),
                           ),
-                        ],
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.location_on_outlined, size: 12, color: Color(0xFF64748B)),
+                              const SizedBox(width: 3),
+                              Flexible(
+                                child: AppTranslatedText(
+                                  item.area,
+                                  targetLanguage: lang,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Color(0xFF475569)),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
@@ -1262,23 +1512,35 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     // Quick update expenditure
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        side: const BorderSide(color: Color(0xFFCBD5E1)),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    Flexible(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          side: const BorderSide(color: Color(0xFFCBD5E1)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                        icon: const Icon(Icons.edit_note_rounded, size: 15, color: Color(0xFF0284C7)),
+                        label: Text(
+                          lang == 'mr' ? 'खर्च अपडेट' : (lang == 'hi' ? 'व्यय अपडेट' : 'Update Utilized'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
+                        ),
+                        onPressed: () => _showQuickUpdateModal(item),
                       ),
-                      icon: const Icon(Icons.edit_note_rounded, size: 16, color: Color(0xFF0284C7)),
-                      label: Text(
-                        lang == 'mr' ? 'खर्च अपडेट' : (lang == 'hi' ? 'व्यय अपडेट' : 'Update Utilized'),
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
-                      ),
-                      onPressed: () => _showQuickUpdateModal(item),
                     ),
-
+                    const SizedBox(width: 6),
                     Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         TextButton(
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
                           onPressed: () async {
                             final res = await Navigator.push(
                               context,
@@ -1287,13 +1549,14 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
                             if (res == true) _loadData(showLoading: false);
                           },
                           child: Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
                                 lang == 'mr' ? 'तपशील' : (lang == 'hi' ? 'विवरण' : 'Details'),
-                                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
                               ),
                               const SizedBox(width: 2),
-                              const Icon(Icons.arrow_forward_rounded, size: 14, color: Color(0xFF475569)),
+                              const Icon(Icons.arrow_forward_rounded, size: 13.5, color: Color(0xFF475569)),
                             ],
                           ),
                         ),
@@ -1301,6 +1564,8 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
                           icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFF94A3B8)),
                           tooltip: AppTranslations.getCommon('delete', lang),
                           visualDensity: VisualDensity.compact,
+                          constraints: const BoxConstraints(),
+                          padding: const EdgeInsets.all(6),
                           onPressed: () => _showDeleteConfirmation(item),
                         ),
                       ],
@@ -1442,11 +1707,5 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
         ),
       ),
     );
-  }
-
-  static Color _getPctColor(double pct) {
-    if (pct >= 80) return const Color(0xFF0284C7);
-    if (pct >= 50) return const Color(0xFF475569);
-    return const Color(0xFF475569);
   }
 }

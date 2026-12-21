@@ -12,6 +12,7 @@ import '../../../core/services/delta_sync_cache.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/services/tenant_branding_helper.dart';
 import '../../../core/services/translation_service.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../navigation/adaptive_scaffold.dart';
 import '../../navigation/app_drawer.dart';
 import '../../providers/auth_provider.dart';
@@ -3736,7 +3737,8 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
                                       child: Text(
                                         displayId,
                                         style: const TextStyle(
-                                          fontFamily: 'monospace',
+                                          fontFamily: AppTheme.monoFontFamily,
+                                          fontFamilyFallback: AppTheme.monoFontFallback,
                                           fontSize: 10.5,
                                           fontWeight: FontWeight.w600,
                                           color: Color(0xFF94A3B8),
