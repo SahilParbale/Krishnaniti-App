@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/localization/app_translations.dart';
@@ -98,31 +99,34 @@ class _CurvedBottomBarState extends State<CurvedBottomBar> {
         final leftItems = resolvedItems.sublist(0, leftCount);
         final rightItems = resolvedItems.sublist(leftCount);
 
+        final totalBarHeight = kTopOverhang + kBarHeight;
+
         return SizedBox(
           height: totalHeight,
           child: Stack(
             clipBehavior: Clip.none,
             alignment: Alignment.bottomCenter,
             children: [
-              // 1) Floating Curved White Background Bar with Soft Shadow & Border on All Edges
+              // 1) Floating Curved White Background Bar merged seamlessly with center cradle
               Positioned(
                 left: kHorizontalMargin,
                 right: kHorizontalMargin,
                 bottom: bottomMargin,
-                height: kBarHeight,
+                height: totalBarHeight,
                 child: CustomPaint(
-                  size: const Size(double.infinity, kBarHeight),
-                  painter: _CurvedNotchPainter(
+                  size: Size(double.infinity, totalBarHeight),
+                  painter: _MergedCurvedBarPainter(
+                    topOverhang: kTopOverhang,
                     barColor: Colors.white,
                     borderColor: const Color(0xFFE2E8F0),
-                    notchRadius: 38.0,
-                    notchDepth: 22.0,
+                    fabOuterRadius: kFabOuterSize / 2,
+                    fabCenterY: 2.0 + (kFabOuterSize / 2),
                     cornerRadius: 24.0,
                   ),
                 ),
               ),
 
-              // 2) Navigation Tab Items inside Floating Bar (balanced on both sides of center notch)
+              // 2) Navigation Tab Items inside Floating Bar (balanced on both sides of center cradle)
               Positioned(
                 left: kHorizontalMargin,
                 right: kHorizontalMargin,
@@ -170,7 +174,7 @@ class _CurvedBottomBarState extends State<CurvedBottomBar> {
                 ),
               ),
 
-          // 3) Elevated Center Action Button (+)
+          // 3) Merged Center Action Button (no inner ring border line separating it from the bar)
           Positioned(
             top: 2.0,
             child: Listener(
@@ -195,29 +199,9 @@ class _CurvedBottomBarState extends State<CurvedBottomBar> {
                 scale: _isFabPressed ? 0.90 : 1.0,
                 duration: const Duration(milliseconds: 140),
                 curve: Curves.easeOutBack,
-                child: Container(
+                child: SizedBox(
                   width: kFabOuterSize,
                   height: kFabOuterSize,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.12),
-                        blurRadius: 14,
-                        offset: const Offset(0, 4),
-                      ),
-                      BoxShadow(
-                        color: const Color(0xFF0284C7).withValues(alpha: _isFabPressed ? 0.40 : 0.25),
-                        blurRadius: _isFabPressed ? 18 : 14,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                    border: Border.all(
-                      color: const Color(0xFFE2E8F0),
-                      width: 1.5,
-                    ),
-                  ),
                   child: Center(
                     child: Container(
                       width: kFabInnerSize,
@@ -231,8 +215,8 @@ class _CurvedBottomBarState extends State<CurvedBottomBar> {
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF0284C7).withValues(alpha: 0.35),
-                            blurRadius: 8,
+                            color: const Color(0xFF0284C7).withValues(alpha: _isFabPressed ? 0.42 : 0.30),
+                            blurRadius: _isFabPressed ? 14 : 10,
                             offset: const Offset(0, 2),
                           ),
                         ],
@@ -318,18 +302,20 @@ class _CurvedBottomBarState extends State<CurvedBottomBar> {
   }
 }
 
-class _CurvedNotchPainter extends CustomPainter {
+class _MergedCurvedBarPainter extends CustomPainter {
+  final double topOverhang;
   final Color barColor;
   final Color borderColor;
-  final double notchRadius;
-  final double notchDepth;
+  final double fabOuterRadius;
+  final double fabCenterY;
   final double cornerRadius;
 
-  _CurvedNotchPainter({
+  _MergedCurvedBarPainter({
+    required this.topOverhang,
     required this.barColor,
     required this.borderColor,
-    required this.notchRadius,
-    required this.notchDepth,
+    required this.fabOuterRadius,
+    required this.fabCenterY,
     required this.cornerRadius,
   });
 
@@ -337,88 +323,86 @@ class _CurvedNotchPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
+    final y0 = topOverhang;
     final cx = w / 2;
     final r = cornerRadius;
-    final R = notchRadius;
-    final D = notchDepth;
-    final c = R * 0.45;
+    final rb = fabOuterRadius;
+    final cy = fabCenterY;
 
-    final path = Path();
-    // 1. Top-left corner: start at (0, r) and arc to (r, 0)
-    path.moveTo(0, r);
-    path.arcToPoint(
-      Offset(r, 0),
-      radius: Radius.circular(r),
-      clockwise: true,
-    );
+    // Join the bar's top edge seamlessly into the raised circular center halo
+    // so there is zero internal stroke or gap between the circle and bar.
+    const double joinAngle = 0.38; // ~21.8 deg above circle equator
+    final double joinDx = rb * math.cos(joinAngle);
+    final double joinY = cy - rb * math.sin(joinAngle);
+    final double shoulderStartX = cx - (joinDx + 16.0);
+    final double shoulderEndX = cx + (joinDx + 16.0);
 
-    // 2. Flat top line to notch start
-    path.lineTo(cx - R, 0);
+    final path = Path()
+      ..moveTo(0, y0 + r)
+      ..arcToPoint(
+        Offset(r, y0),
+        radius: Radius.circular(r),
+        clockwise: true,
+      )
+      ..lineTo(shoulderStartX, y0)
+      ..cubicTo(
+        cx - joinDx - 7.0,
+        y0,
+        cx - joinDx - 3.0,
+        joinY + 1.5,
+        cx - joinDx,
+        joinY,
+      )
+      ..arcTo(
+        Rect.fromCircle(center: Offset(cx, cy), radius: rb),
+        math.pi + joinAngle,
+        math.pi - (2 * joinAngle),
+        false,
+      )
+      ..cubicTo(
+        cx + joinDx + 3.0,
+        joinY + 1.5,
+        cx + joinDx + 7.0,
+        y0,
+        shoulderEndX,
+        y0,
+      )
+      ..lineTo(w - r, y0)
+      ..arcToPoint(
+        Offset(w, y0 + r),
+        radius: Radius.circular(r),
+        clockwise: true,
+      )
+      ..lineTo(w, h - r)
+      ..arcToPoint(
+        Offset(w - r, h),
+        radius: Radius.circular(r),
+        clockwise: true,
+      )
+      ..lineTo(r, h)
+      ..arcToPoint(
+        Offset(0, h - r),
+        radius: Radius.circular(r),
+        clockwise: true,
+      )
+      ..lineTo(0, y0 + r)
+      ..close();
 
-    // 3. Smooth cubic bezier dip to center bottom of notch (cx, D)
-    path.cubicTo(
-      cx - R + c, 0,
-      cx - c, D,
-      cx, D,
-    );
-
-    // 4. Smooth cubic bezier rise to notch end (cx + R, 0)
-    path.cubicTo(
-      cx + c, D,
-      cx + R - c, 0,
-      cx + R, 0,
-    );
-
-    // 5. Flat top line to top-right corner start (w - r, 0)
-    path.lineTo(w - r, 0);
-
-    // 6. Top-right rounded corner: arc to (w, r)
-    path.arcToPoint(
-      Offset(w, r),
-      radius: Radius.circular(r),
-      clockwise: true,
-    );
-
-    // 7. Right vertical edge down to bottom-right corner start (w, h - r)
-    path.lineTo(w, h - r);
-
-    // 8. Bottom-right rounded corner: arc to (w - r, h)
-    path.arcToPoint(
-      Offset(w - r, h),
-      radius: Radius.circular(r),
-      clockwise: true,
-    );
-
-    // 9. Flat bottom edge to bottom-left corner start (r, h)
-    path.lineTo(r, h);
-
-    // 10. Bottom-left rounded corner: arc to (0, h - r)
-    path.arcToPoint(
-      Offset(0, h - r),
-      radius: Radius.circular(r),
-      clockwise: true,
-    );
-
-    // 11. Left vertical edge up to start (0, r)
-    path.lineTo(0, r);
-
-    path.close();
-
-    // 1) Soft ambient shadow underneath the floating white bar
+    // 1) Soft unified ambient shadow underneath the merged bar
     canvas.drawShadow(
       path,
-      Colors.black.withValues(alpha: 0.12),
-      14,
+      Colors.black.withValues(alpha: 0.09),
+      10,
       false,
     );
 
-    // 2) Fill bar with pure white
+    // 2) Fill entire merged silhouette in pure white (zero inner seams)
     final paint = Paint()
       ..color = barColor
       ..style = PaintingStyle.fill;
     canvas.drawPath(path, paint);
 
-    // 3) Complete border around the ENTIRE perimeter of the floating bar
+    // 3) Single outer perimeter border
     final borderPaint = Paint()
       ..color = borderColor
       ..style = PaintingStyle.stroke
@@ -427,11 +411,12 @@ class _CurvedNotchPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _CurvedNotchPainter oldDelegate) {
-    return oldDelegate.barColor != barColor ||
+  bool shouldRepaint(covariant _MergedCurvedBarPainter oldDelegate) {
+    return oldDelegate.topOverhang != topOverhang ||
+        oldDelegate.barColor != barColor ||
         oldDelegate.borderColor != borderColor ||
-        oldDelegate.notchRadius != notchRadius ||
-        oldDelegate.notchDepth != notchDepth ||
+        oldDelegate.fabOuterRadius != fabOuterRadius ||
+        oldDelegate.fabCenterY != fabCenterY ||
         oldDelegate.cornerRadius != cornerRadius;
   }
 }

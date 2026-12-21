@@ -470,53 +470,74 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
             key: _mainScaffoldKey,
             resizeToAvoidBottomInset: false,
             backgroundColor: const Color(0xFFF8FAFC),
-            extendBody: false,
+            extendBody: true,
             drawer: NagarsevakAppDrawer(
               onTabChange: _onTabChange,
             ),
             drawerEdgeDragWidth: 50.0,
             drawerEnableOpenDragGesture: true,
-            body: MediaQuery.removeViewPadding(
-              context: context,
-              removeBottom: true,
-              child: LazyScreenSlider(
-                index: index,
-                builders: _builders,
-                isGoingBack: isGoingBack,
-                onOpenDrawer: () {
-                  if (!(_mainScaffoldKey.currentState?.isDrawerOpen ?? false)) {
-                    _mainScaffoldKey.currentState?.openDrawer();
-                  }
-                },
-                onSwipeRight: main4Screens.contains(activeScreen)
-                    ? () {
-                        // Linear navigation backward across bottom-bar screens only.
-                        final idxIn4 = main4Screens.indexOf(activeScreen);
-                        if (idxIn4 > 0) {
-                          final prevScreen = main4Screens[idxIn4 - 1];
-                          HapticFeedback.lightImpact();
-                          ref.read(activeScreenProvider.notifier).setScreen(prevScreen, isBack: true);
-                          if (prevScreen == 'dashboard') {
-                            ref.read(mainTabIndexProvider.notifier).setTab(0);
-                          }
-                        }
+            body: Builder(
+              builder: (bodyCtx) {
+                final mq = MediaQuery.of(bodyCtx);
+                final sysBottom = mq.viewPadding.bottom > 0
+                    ? mq.viewPadding.bottom
+                    : 12.0;
+                // Keep nested Scaffold FABs & sticky bottom bars comfortably above
+                // the floating CurvedBottomBar while scrolling lists extend smoothly behind it.
+                final barClearance = 64.0 + sysBottom;
+                return MediaQuery(
+                  data: mq.copyWith(
+                    padding: mq.padding.copyWith(
+                      bottom: mq.padding.bottom > barClearance
+                          ? mq.padding.bottom
+                          : barClearance,
+                    ),
+                    viewPadding: mq.viewPadding.copyWith(
+                      bottom: mq.viewPadding.bottom > barClearance
+                          ? mq.viewPadding.bottom
+                          : barClearance,
+                    ),
+                  ),
+                  child: LazyScreenSlider(
+                    index: index,
+                    builders: _builders,
+                    isGoingBack: isGoingBack,
+                    onOpenDrawer: () {
+                      if (!(_mainScaffoldKey.currentState?.isDrawerOpen ?? false)) {
+                        _mainScaffoldKey.currentState?.openDrawer();
                       }
-                    : null,
-                onSwipeLeft: main4Screens.contains(activeScreen)
-                    ? () {
-                        // Linear navigation forward across bottom-bar screens only.
-                        final idxIn4 = main4Screens.indexOf(activeScreen);
-                        if (idxIn4 != -1 && idxIn4 < main4Screens.length - 1) {
-                          final nextScreen = main4Screens[idxIn4 + 1];
-                          HapticFeedback.lightImpact();
-                          ref.read(activeScreenProvider.notifier).setScreen(nextScreen, isBack: false);
-                          if (nextScreen == 'dashboard') {
-                            ref.read(mainTabIndexProvider.notifier).setTab(0);
+                    },
+                    onSwipeRight: main4Screens.contains(activeScreen)
+                        ? () {
+                            // Linear navigation backward across bottom-bar screens only.
+                            final idxIn4 = main4Screens.indexOf(activeScreen);
+                            if (idxIn4 > 0) {
+                              final prevScreen = main4Screens[idxIn4 - 1];
+                              HapticFeedback.lightImpact();
+                              ref.read(activeScreenProvider.notifier).setScreen(prevScreen, isBack: true);
+                              if (prevScreen == 'dashboard') {
+                                ref.read(mainTabIndexProvider.notifier).setTab(0);
+                              }
+                            }
                           }
-                        }
-                      }
-                    : null,
-              ),
+                        : null,
+                    onSwipeLeft: main4Screens.contains(activeScreen)
+                        ? () {
+                            // Linear navigation forward across bottom-bar screens only.
+                            final idxIn4 = main4Screens.indexOf(activeScreen);
+                            if (idxIn4 != -1 && idxIn4 < main4Screens.length - 1) {
+                              final nextScreen = main4Screens[idxIn4 + 1];
+                              HapticFeedback.lightImpact();
+                              ref.read(activeScreenProvider.notifier).setScreen(nextScreen, isBack: false);
+                              if (nextScreen == 'dashboard') {
+                                ref.read(mainTabIndexProvider.notifier).setTab(0);
+                              }
+                            }
+                          }
+                        : null,
+                  ),
+                );
+              },
             ),
             bottomNavigationBar: CurvedBottomBar(
               currentIndex: bottomBarIndex,

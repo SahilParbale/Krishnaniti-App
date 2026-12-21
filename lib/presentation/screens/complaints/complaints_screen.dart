@@ -1237,7 +1237,7 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
                             builder: (context, constraints) {
                               if (constraints.maxWidth < 600) {
                                 return ListView.builder(
-                                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
                                   itemCount: _visibleComplaints.length +
                                       (filtered.isNotEmpty ? 1 : 0),
                                   itemBuilder: (context, index) {
@@ -1273,7 +1273,7 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
                               );
                               final rowCount = (_visibleComplaints.length / cols).ceil();
                               return ListView.builder(
-                                padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                                padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
                                 itemCount: rowCount + (filtered.isNotEmpty ? 1 : 0),
                                 itemBuilder: (context, rowIdx) {
                                   if (rowIdx == rowCount) {

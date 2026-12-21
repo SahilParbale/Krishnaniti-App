@@ -17,6 +17,75 @@ bool _groupHasPermittedItem(UserModel? user, List<String> moduleKeys) {
   return moduleKeys.any((k) => userHasModulePermission(user, k));
 }
 
+String? _drawerGroupForScreen(String screenKey) {
+  switch (screenKey) {
+    case 'complaints':
+    case 'letters':
+    case 'diary':
+    case 'visitors':
+    case 'schemes':
+      return 'daily_work';
+    case 'ward_problems':
+    case 'ward_map':
+    case 'work_history':
+    case 'improvements':
+    case 'provisions':
+      return 'ward_info';
+    case 'gb_register':
+    case 'ward_budget':
+      return 'municipal';
+    case 'social_analytics':
+    case 'newspaper':
+    case 'media_tracking':
+    case 'ai_content':
+    case 'psd_editor':
+      return 'media';
+    case 'events':
+    case 'gallery':
+      return 'programs';
+    case 'result_analysis':
+    case 'sadasya':
+    case 'surveys':
+    case 'voters':
+    case 'team':
+    case 'opposition':
+    case 'ngo_mandals':
+    case 'housing_societies':
+    case 'duplicate_voters':
+    case 'voter_forms':
+    case 'karyakarta_work':
+      return 'political';
+    case 'sms':
+    case 'whatsapp_message':
+    case 'whatsapp_call':
+    case 'voice_call':
+    case 'ai_voice_call':
+    case 'conference_room':
+      return 'public_comm';
+    default:
+      return null;
+  }
+}
+
+class _DrawerActiveAnchorScope extends InheritedWidget {
+  final String activeKey;
+  final GlobalKey activeItemKey;
+
+  const _DrawerActiveAnchorScope({
+    required this.activeKey,
+    required this.activeItemKey,
+    required super.child,
+  });
+
+  static _DrawerActiveAnchorScope? maybeOf(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<_DrawerActiveAnchorScope>();
+  }
+
+  @override
+  bool updateShouldNotify(_DrawerActiveAnchorScope oldWidget) =>
+      activeKey != oldWidget.activeKey || activeItemKey != oldWidget.activeItemKey;
+}
+
 class NagarsevakAppDrawer extends ConsumerStatefulWidget {
   final int currentTabIndex;
   final ValueChanged<int>? onTabChange;
@@ -34,6 +103,8 @@ class NagarsevakAppDrawer extends ConsumerStatefulWidget {
 class _NagarsevakAppDrawerState extends ConsumerState<NagarsevakAppDrawer> {
   // Accordion state matching React AppLayout.tsx
   late Map<String, bool> _openGroups;
+  final ScrollController _scrollController = ScrollController();
+  final GlobalKey _activeItemKey = GlobalKey();
 
   @override
   void initState() {
@@ -48,6 +119,31 @@ class _NagarsevakAppDrawerState extends ConsumerState<NagarsevakAppDrawer> {
       'political': true,
       'public_comm': true,
     };
+    final activeGroup = _drawerGroupForScreen(ref.read(activeScreenProvider));
+    if (activeGroup != null) {
+      _openGroups[activeGroup] = true;
+    }
+    _scheduleScrollToActiveItem(animate: false);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _scheduleScrollToActiveItem({bool animate = false}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final activeCtx = _activeItemKey.currentContext;
+      if (activeCtx == null) return;
+      Scrollable.ensureVisible(
+        activeCtx,
+        alignment: 0.28,
+        duration: animate ? const Duration(milliseconds: 220) : Duration.zero,
+        curve: Curves.easeOutCubic,
+      );
+    });
   }
 
   void _toggleGroup(String groupId) {
@@ -93,6 +189,17 @@ class _NagarsevakAppDrawerState extends ConsumerState<NagarsevakAppDrawer> {
     final tenant = ref.watch(tenantProvider).tenant;
     final activeTier = ref.watch(activeTierProvider);
     final isAmdar = ref.watch(isAmdarProvider);
+    final activeKey = ref.watch(activeScreenProvider);
+
+    ref.listen<String>(activeScreenProvider, (previous, next) {
+      final group = _drawerGroupForScreen(next);
+      if (group != null && _openGroups[group] != true) {
+        setState(() {
+          _openGroups[group] = true;
+        });
+      }
+      _scheduleScrollToActiveItem(animate: true);
+    });
 
     return Drawer(
       width: drawerWidth,
@@ -230,9 +337,9 @@ class _NagarsevakAppDrawerState extends ConsumerState<NagarsevakAppDrawer> {
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                     decoration: BoxDecoration(
-                                      color: Colors.white.withOpacity(0.2),
+                                      color: Colors.white.withValues(alpha: 0.2),
                                       borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(color: Colors.white.withOpacity(0.35), width: 0.8),
+                                      border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 0.8),
                                     ),
                                     child: Text(
                                       badgeLabel,
@@ -295,26 +402,45 @@ class _NagarsevakAppDrawerState extends ConsumerState<NagarsevakAppDrawer> {
               children: [
                 const Icon(Icons.translate_rounded, size: 16, color: Color(0xFF64748B)),
                 const SizedBox(width: 8),
-                Text(
-                  ref.watch(appLanguageProvider) == 'mr'
-                      ? 'भाषा'
-                      : (ref.watch(appLanguageProvider) == 'hi' ? 'भाषा' : 'Language'),
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
+                Flexible(
+                  child: Text(
+                    ref.watch(appLanguageProvider) == 'mr'
+                        ? 'भाषा'
+                        : (ref.watch(appLanguageProvider) == 'hi' ? 'भाषा' : 'Language'),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-                const Spacer(),
-                const AppLanguageSegmentedSelector(isCompact: true),
+                const SizedBox(width: 8),
+                const Flexible(
+                  flex: 2,
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: AppLanguageSegmentedSelector(isCompact: true),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
 
           // Scrollable Menu List exactly matching AppLayout.tsx sequence (Names only, no numbers/indexes)
           Expanded(
-            child: ListView(
+            child: SingleChildScrollView(
+              controller: _scrollController,
               padding: EdgeInsets.only(
                 top: 4,
                 bottom: MediaQuery.of(context).padding.bottom + 16,
               ),
-              children: [
+              child: _DrawerActiveAnchorScope(
+                activeKey: activeKey,
+                activeItemKey: _activeItemKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                 // Top Dashboard / Home Item
                 _DrawerSingleItem(
                   icon: Icons.dashboard_rounded,
@@ -922,7 +1048,9 @@ class _NagarsevakAppDrawerState extends ConsumerState<NagarsevakAppDrawer> {
                 ),
 
                 const SizedBox(height: 16),
-              ],
+                  ],
+                ),
+              ),
             ),
           ),
         ],
@@ -1019,54 +1147,58 @@ class _DrawerSubItem extends ConsumerWidget {
         : AppTranslations.translateDirect(title, lang: lang);
 
     final active = ref.watch(activeScreenProvider) == key;
-    return Container(
-      margin: const EdgeInsets.only(left: 18, right: 8, top: 1, bottom: 1),
-      decoration: BoxDecoration(
-        color: active ? const Color(0xFFF0F9FF) : Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
-        border: Border(
-          left: BorderSide(
-            color: active ? const Color(0xFF0284C7) : const Color(0xFFCBD5E1),
-            width: active ? 2.5 : 1.5,
+    final anchorScope = active ? _DrawerActiveAnchorScope.maybeOf(context) : null;
+    return KeyedSubtree(
+      key: anchorScope?.activeItemKey,
+      child: Container(
+        margin: const EdgeInsets.only(left: 18, right: 8, top: 1, bottom: 1),
+        decoration: BoxDecoration(
+          color: active ? const Color(0xFFF0F9FF) : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+          border: Border(
+            left: BorderSide(
+              color: active ? const Color(0xFF0284C7) : const Color(0xFFCBD5E1),
+              width: active ? 2.5 : 1.5,
+            ),
           ),
         ),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () {
-            HapticFeedback.lightImpact();
-            onTap();
-          },
-          borderRadius: BorderRadius.circular(8),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6.5),
-            child: Row(
-              children: [
-                Icon(
-                  icon,
-                  size: 16,
-                  color: active ? const Color(0xFF0284C7) : const Color(0xFF64748B),
-                ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Text(
-                    displayTitle,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                      color: active ? const Color(0xFF0284C7) : const Color(0xFF334155),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () {
+              HapticFeedback.lightImpact();
+              onTap();
+            },
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6.5),
+              child: Row(
+                children: [
+                  Icon(
+                    icon,
+                    size: 16,
+                    color: active ? const Color(0xFF0284C7) : const Color(0xFF64748B),
                   ),
-                ),
-                Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  size: 9.5,
-                  color: active ? const Color(0xFF0284C7) : const Color(0xFFCBD5E1),
-                ),
-              ],
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      displayTitle,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                        color: active ? const Color(0xFF0284C7) : const Color(0xFF334155),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    size: 9.5,
+                    color: active ? const Color(0xFF0284C7) : const Color(0xFFCBD5E1),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -1106,48 +1238,52 @@ class _DrawerSingleItem extends ConsumerWidget {
         : AppTranslations.translateDirect(title, lang: lang);
 
     final active = ref.watch(activeScreenProvider) == key;
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-      decoration: BoxDecoration(
-        color: active ? const Color(0xFFF0F9FF) : Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () {
-            HapticFeedback.lightImpact();
-            onTap();
-          },
+    final anchorScope = active ? _DrawerActiveAnchorScope.maybeOf(context) : null;
+    return KeyedSubtree(
+      key: anchorScope?.activeItemKey,
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+        decoration: BoxDecoration(
+          color: active ? const Color(0xFFF0F9FF) : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7.5),
-            child: Row(
-              children: [
-                Icon(
-                  icon,
-                  size: 18,
-                  color: active ? const Color(0xFF0284C7) : const Color(0xFF475569),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    displayTitle,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: active ? FontWeight.w700 : FontWeight.w600,
-                      color: active ? const Color(0xFF0284C7) : const Color(0xFF1E293B),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () {
+              HapticFeedback.lightImpact();
+              onTap();
+            },
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7.5),
+              child: Row(
+                children: [
+                  Icon(
+                    icon,
+                    size: 18,
+                    color: active ? const Color(0xFF0284C7) : const Color(0xFF475569),
                   ),
-                ),
-                Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  size: 10,
-                  color: active ? const Color(0xFF0284C7) : const Color(0xFFCBD5E1),
-                ),
-              ],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      displayTitle,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+                        color: active ? const Color(0xFF0284C7) : const Color(0xFF1E293B),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    size: 10,
+                    color: active ? const Color(0xFF0284C7) : const Color(0xFFCBD5E1),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

@@ -65,6 +65,9 @@ class DesktopSidebar extends ConsumerStatefulWidget {
 }
 
 class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
+  final ScrollController _scrollController = ScrollController();
+  final GlobalKey _activeItemKey = GlobalKey();
+
   final Map<String, bool> _openGroups = {
     'daily_work': false,
     'ward_info': false,
@@ -74,6 +77,73 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
     'political': false,
     'communication': false,
   };
+
+  static const List<NavGroupData> _allGroups = [
+    _dailyWorkGroup,
+    _wardInfoGroup,
+    _municipalGroup,
+    _mediaGroup,
+    _programsGroup,
+    _politicalGroup,
+    _communicationGroup,
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _ensureGroupOpenForScreen(ref.read(activeScreenProvider), setStateIfNeeded: false);
+    _scheduleScrollToActiveItem(animate: false);
+  }
+
+  @override
+  void didUpdateWidget(covariant DesktopSidebar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isCollapsed && !widget.isCollapsed) {
+      _ensureGroupOpenForScreen(ref.read(activeScreenProvider), setStateIfNeeded: false);
+      _scheduleScrollToActiveItem(animate: false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  String? _groupIdForScreen(String screenKey) {
+    for (final group in _allGroups) {
+      if (group.items.any((item) => item.key == screenKey)) {
+        return group.id;
+      }
+    }
+    return null;
+  }
+
+  void _ensureGroupOpenForScreen(String screenKey, {bool setStateIfNeeded = true}) {
+    final groupId = _groupIdForScreen(screenKey);
+    if (groupId == null || _openGroups[groupId] == true) return;
+    if (setStateIfNeeded && mounted) {
+      setState(() {
+        _openGroups[groupId] = true;
+      });
+    } else {
+      _openGroups[groupId] = true;
+    }
+  }
+
+  void _scheduleScrollToActiveItem({bool animate = false}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || widget.isCollapsed) return;
+      final activeCtx = _activeItemKey.currentContext;
+      if (activeCtx == null) return;
+      Scrollable.ensureVisible(
+        activeCtx,
+        alignment: 0.28,
+        duration: animate ? const Duration(milliseconds: 220) : Duration.zero,
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
 
   // 1) Daily Work
   static const NavGroupData _dailyWorkGroup = NavGroupData(
@@ -206,6 +276,10 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
   @override
   Widget build(BuildContext context) {
     final activeKey = ref.watch(activeScreenProvider);
+    ref.listen<String>(activeScreenProvider, (previous, next) {
+      _ensureGroupOpenForScreen(next);
+      _scheduleScrollToActiveItem(animate: true);
+    });
     final user = ref.watch(authStateProvider).value;
     final tenantState = ref.watch(tenantProvider);
     final currentLang = ref.watch(desktopLanguageProvider);
@@ -230,12 +304,15 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
 
           // Scrollable Navigation Menu in exact AppLayout.tsx sequence
           Expanded(
-            child: ListView(
+            child: SingleChildScrollView(
+              controller: _scrollController,
               padding: EdgeInsets.symmetric(
                 horizontal: widget.isCollapsed ? 8 : 12,
                 vertical: 14,
               ),
-              children: [
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                 // 1. Dashboard (Always on top)
                 _buildNavItem(
                   key: 'dashboard',
@@ -295,7 +372,8 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
                     isTopLevel: true,
                   ),
                 ],
-              ],
+                ],
+              ),
             ),
           ),
 
@@ -544,6 +622,12 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
         message: label,
         preferBelow: false,
         verticalOffset: 20,
+        child: content,
+      );
+    }
+    if (isActive) {
+      return KeyedSubtree(
+        key: _activeItemKey,
         child: content,
       );
     }

@@ -566,7 +566,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                 onRefresh: _loadDashboardData,
                 color: const Color(0xFF0284C7),
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
                   children: [
                     // ==========================================
                     // 1) HEADER SECTION

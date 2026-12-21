@@ -56,6 +56,7 @@ import 'package:nagarsevak_mobile/data/repositories/duplicate_voters_repository.
 import 'package:nagarsevak_mobile/presentation/screens/voice/conference_room_screen.dart';
 import 'package:nagarsevak_mobile/data/repositories/conference_repository.dart';
 import 'package:nagarsevak_mobile/presentation/widgets/app_filter_pickers.dart';
+import 'package:nagarsevak_mobile/presentation/navigation/curved_bottom_bar.dart';
 import 'package:nagarsevak_mobile/data/repositories/ward_budget_repository.dart';
 import 'package:nagarsevak_mobile/presentation/desktop/screens/ward/desktop_provisions_view.dart';
 import 'package:nagarsevak_mobile/presentation/screens/ward_provisions/ward_provisions_screen.dart';
@@ -67,6 +68,8 @@ import 'package:nagarsevak_mobile/presentation/screens/complaints/complaint_deta
 import 'package:nagarsevak_mobile/presentation/widgets/app_dropdown.dart';
 import 'package:nagarsevak_mobile/data/models/complaint_model.dart';
 import 'package:nagarsevak_mobile/presentation/providers/auth_provider.dart';
+import 'package:nagarsevak_mobile/presentation/navigation/app_drawer.dart';
+import 'package:nagarsevak_mobile/presentation/providers/navigation_provider.dart';
 
 class FakeLoggedInAuthNotifier extends AuthNotifier {
   @override
@@ -1257,6 +1260,153 @@ void main() {
 
     expect(find.byType(AppSegmentedTabToggle), findsOneWidget);
     expect(find.byType(DataTable), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('CurvedBottomBar renders seamlessly merged notch and keeps nested FAB above bar when extendBody is true', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          extendBody: true,
+          body: Builder(
+            builder: (ctx) {
+              final mq = MediaQuery.of(ctx);
+              const barClearance = 64.0 + 12.0;
+              return MediaQuery(
+                data: mq.copyWith(
+                  padding: mq.padding.copyWith(bottom: barClearance),
+                  viewPadding: mq.viewPadding.copyWith(bottom: barClearance),
+                ),
+                child: Scaffold(
+                  body: const Center(child: Text('Body Content')),
+                  floatingActionButton: FloatingActionButton.extended(
+                    onPressed: () {},
+                    label: const Text('New'),
+                  ),
+                ),
+              );
+            },
+          ),
+          bottomNavigationBar: CurvedBottomBar(
+            currentIndex: 0,
+            onTap: (_) {},
+            onFabTap: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final barRect = tester.getRect(find.byType(CurvedBottomBar));
+    final innerFabRect = tester.getRect(find.byType(FloatingActionButton));
+    expect(innerFabRect.bottom, lessThanOrEqualTo(barRect.top + 22.0));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('NagarsevakAppDrawer opens scrolled directly to active lower page', (tester) async {
+    tester.view.physicalSize = const Size(390, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final scaffoldKey = GlobalKey<ScaffoldState>();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authStateProvider.overrideWith(FakeLoggedInAuthNotifier.new),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            key: scaffoldKey,
+            drawer: const NagarsevakAppDrawer(),
+            body: const SizedBox.shrink(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byKey(scaffoldKey)),
+    );
+    container.read(activeScreenProvider.notifier).pushScreen('conference_room');
+    scaffoldKey.currentState!.openDrawer();
+    await tester.pumpAndSettle();
+
+    final drawerFinder = find.byType(NagarsevakAppDrawer);
+    expect(drawerFinder, findsOneWidget);
+
+    final conferenceFinder = find.descendant(
+      of: drawerFinder,
+      matching: find.text('Conference Room'),
+    );
+    expect(conferenceFinder, findsOneWidget);
+    final conferenceRect = tester.getRect(conferenceFinder);
+    expect(conferenceRect.top, greaterThanOrEqualTo(0.0));
+    expect(conferenceRect.bottom, lessThanOrEqualTo(640.0));
+
+    final scrollable = find.descendant(
+      of: drawerFinder,
+      matching: find.byType(SingleChildScrollView),
+    );
+    final scrollView = tester.widget<SingleChildScrollView>(scrollable);
+    expect(scrollView.controller!.offset, greaterThan(0.0));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('DesktopSidebar auto-expands group and scrolls to active page when changed', (tester) async {
+    tester.view.physicalSize = const Size(1280, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authStateProvider.overrideWith(FakeLoggedInAuthNotifier.new),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: Row(
+              children: [
+                DesktopSidebar(
+                  isCollapsed: false,
+                  onToggleCollapse: () {},
+                ),
+                const Expanded(child: SizedBox.shrink()),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final sidebarFinder = find.byType(DesktopSidebar);
+    expect(
+      find.descendant(of: sidebarFinder, matching: find.text('Conference Room')),
+      findsNothing,
+    );
+
+    final container = ProviderScope.containerOf(
+      tester.element(sidebarFinder),
+    );
+    container.read(activeScreenProvider.notifier).pushScreen('conference_room');
+    await tester.pumpAndSettle();
+
+    final conferenceFinder = find.descendant(
+      of: sidebarFinder,
+      matching: find.text('Conference Room'),
+    );
+    expect(conferenceFinder, findsOneWidget);
+    final conferenceRect = tester.getRect(conferenceFinder);
+    expect(conferenceRect.top, greaterThanOrEqualTo(0.0));
+    expect(conferenceRect.bottom, lessThanOrEqualTo(640.0));
     expect(tester.takeException(), isNull);
   });
 }
