@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/constants/app_config.dart';
+import '../../core/services/cloudflare_r2_storage_transport.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/delta_sync_cache.dart';
 import '../../core/services/realtime_sync_service.dart';
@@ -27,10 +28,13 @@ class NewspaperClippingsRepository {
   }
   String get _cacheKey => 'newspaper_clippings_$_resolvedTenantId';
 
-  /// Strips Supabase signed/public URL wrappers so DB always keeps the relative storage path.
+  /// Strips R2/Supabase signed/public URL wrappers so DB always keeps the canonical storage key.
   static String normalizeStoragePathForDb(String rawUrl) {
     final trimmed = rawUrl.trim();
     if (trimmed.isEmpty) return '';
+
+    final r2Key = CloudflareR2MediaStorageTransport.tryExtractR2Key(trimmed);
+    if (r2Key != null) return r2Key;
 
     for (final marker in const [
       '/storage/v1/object/sign/app-assets/',

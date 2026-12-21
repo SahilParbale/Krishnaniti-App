@@ -751,6 +751,7 @@ class _DuplicateVotersScreenState extends ConsumerState<DuplicateVotersScreen> {
         ],
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // First Record vs Duplicate Tag
@@ -892,8 +893,7 @@ class _DuplicateVotersScreenState extends ConsumerState<DuplicateVotersScreen> {
             ),
           ],
 
-          const Spacer(),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
 
           // Actions Row (View Profile & Delete Duplicate)
           Row(

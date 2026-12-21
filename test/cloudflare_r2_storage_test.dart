@@ -6,6 +6,8 @@ import 'package:http/testing.dart';
 import 'package:image/image.dart' as img;
 import 'package:nagarsevak_mobile/core/services/cloudflare_r2_storage_transport.dart';
 import 'package:nagarsevak_mobile/core/services/media_storage_service.dart';
+import 'package:nagarsevak_mobile/data/repositories/complaints_repository.dart';
+import 'package:nagarsevak_mobile/data/repositories/newspaper_clippings_repository.dart';
 
 Uint8List _sampleBmp(int w, int h) {
   final image = img.Image(width: w, height: h);
@@ -183,6 +185,18 @@ void main() {
         ),
         throwsA(isA<CloudflareR2Exception>()),
       );
+    });
+
+    test('extracts canonical r2:// key from presigned R2 URLs for DB & delete', () {
+      const signed =
+          'https://acct123.r2.cloudflarestorage.com/krishnaniti-media/tenant-1/gallery/123_photo.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Signature=deadbeef';
+      const rawR2 = 'r2://tenant-1/gallery/123_photo.jpg';
+
+      expect(CloudflareR2MediaStorageTransport.tryExtractR2Key(rawR2), rawR2);
+      expect(CloudflareR2MediaStorageTransport.tryExtractR2Key(signed), rawR2);
+      expect(NewspaperClippingsRepository.normalizeStoragePathForDb(signed), rawR2);
+      expect(ComplaintsRepository.canonicalMediaKey(signed), rawR2);
+      expect(ComplaintsRepository.canonicalMediaKey(rawR2), rawR2);
     });
   });
 }

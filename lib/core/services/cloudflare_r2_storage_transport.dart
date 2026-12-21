@@ -63,6 +63,36 @@ class CloudflareR2MediaStorageTransport implements MediaStorageTransport {
     return trimmed;
   }
 
+  /// Extracts a canonical `r2://<objectKey>` from an `r2://` key, an R2 public URL,
+  /// or an R2 presigned URL (`https://<acct>.r2.cloudflarestorage.com/<bucket>/<key>?...`).
+  static String? tryExtractR2Key(String? rawUrl) {
+    if (rawUrl == null) return null;
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty) return null;
+    final noQuery = trimmed.split('#').first.split('?').first.trim();
+    if (isR2Key(noQuery)) {
+      final stripped = stripScheme(noQuery);
+      return stripped.isNotEmpty ? 'r2://$stripped' : null;
+    }
+
+    final publicBase = AppConfig.r2PublicBaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    if (publicBase.isNotEmpty && noQuery.startsWith('$publicBase/')) {
+      final objectKey = noQuery.substring(publicBase.length + 1);
+      return objectKey.isNotEmpty ? 'r2://$objectKey' : null;
+    }
+
+    final parsed = Uri.tryParse(noQuery);
+    if (parsed != null &&
+        parsed.host.toLowerCase().endsWith('.r2.cloudflarestorage.com')) {
+      final segments = parsed.pathSegments.where((s) => s.isNotEmpty).toList();
+      if (segments.length >= 2) {
+        final objectKey = segments.sublist(1).map(Uri.decodeComponent).join('/');
+        return objectKey.isNotEmpty ? 'r2://$objectKey' : null;
+      }
+    }
+    return null;
+  }
+
   @override
   Future<StoredMediaReference> uploadCompressed({
     required String tenantId,

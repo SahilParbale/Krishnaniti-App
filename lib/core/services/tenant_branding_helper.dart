@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../presentation/providers/tenant_provider.dart';
 import '../../presentation/widgets/app_storage_image.dart';
+import 'media_compression_service.dart';
 import 'supabase_service.dart';
 
 class PickedBrandingImage {
@@ -119,12 +120,13 @@ class TenantBrandingHelper {
 
     final storagePath = await SupabaseService.instance.uploadBytes(
       bucket: 'app-assets',
-      module: 'profile',
+      module: 'branding',
       bytes: bytes,
       fileName: fileName,
       contentType: contentType ?? inferMimeType(fileName),
       customFileName: customFileName,
       upsert: true,
+      compressionConfig: CompressionConfig.branding,
     );
 
     if (previousPathOrUrl != null &&

@@ -1,8 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:cross_file/cross_file.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../constants/app_config.dart';
+import 'cloudflare_r2_storage_transport.dart';
+import 'media_compression_service.dart';
+import 'media_storage_service.dart';
 import 'storage_cap_guard.dart';
 
 class SupabaseService {
@@ -54,6 +58,13 @@ class SupabaseService {
   String resolveStorageUrl(String? pathOrUrl, {String bucket = 'app-assets'}) {
     if (pathOrUrl == null || pathOrUrl.trim().isEmpty) return '';
     final clean = pathOrUrl.trim();
+    if (CloudflareR2MediaStorageTransport.isR2Key(clean)) {
+      if (AppConfig.r2PublicBaseUrl.isNotEmpty) {
+        final base = AppConfig.r2PublicBaseUrl.replaceAll(RegExp(r'/+$'), '');
+        return '$base/${CloudflareR2MediaStorageTransport.stripScheme(clean)}';
+      }
+      return clean;
+    }
     if (clean.startsWith('http://') ||
         clean.startsWith('https://') ||
         clean.startsWith('data:') ||
@@ -99,8 +110,21 @@ class SupabaseService {
     if (pathOrUrl == null || pathOrUrl.trim().isEmpty) return '';
     String clean = pathOrUrl.trim();
 
+    // 0. Route Cloudflare R2 keys (`r2://...`) through r2-storage presigned URLs
+    if (CloudflareR2MediaStorageTransport.isR2Key(clean)) {
+      try {
+        return await CloudflareR2MediaStorageTransport.instance.getSignedUrl(
+          clean,
+          expiresInSeconds: expiresInSeconds,
+        );
+      } catch (_) {
+        return resolveStorageUrl(clean, bucket: bucket);
+      }
+    }
+
     // 1. If it is already a signed URL with active token, return directly
-    if (clean.contains('/object/sign/') && clean.contains('token=')) {
+    if ((clean.contains('/object/sign/') && clean.contains('token=')) ||
+        clean.contains('X-Amz-Signature=')) {
       return clean;
     }
 
@@ -252,7 +276,7 @@ class SupabaseService {
     return sanitized.isEmpty ? 'file.$fallbackExt' : sanitized;
   }
 
-  /// Cross-platform binary upload (works on Android, iOS, Windows Desktop, and Flutter Web).
+  /// Cross-platform compressed binary upload (works on Android, iOS, Windows Desktop, and Flutter Web).
   Future<String> uploadBytes({
     required String bucket,
     required String module,
@@ -261,6 +285,7 @@ class SupabaseService {
     String? contentType,
     String? customFileName,
     bool upsert = true,
+    CompressionConfig compressionConfig = const CompressionConfig(),
   }) async {
     final metaTenant = client.auth.currentUser?.userMetadata?['tenant_id']?.toString().trim();
     final tenant = (activeTenantId != null && activeTenantId!.trim().isNotEmpty)
@@ -268,50 +293,78 @@ class SupabaseService {
         : (metaTenant != null && metaTenant.isNotEmpty)
             ? metaTenant
             : AppConfig.defaultTenantId;
-    final safeName = sanitizeStorageFileName(fileName);
-    final uniqueId = customFileName != null
-        ? sanitizeStorageFileName(customFileName)
-        : '${DateTime.now().millisecondsSinceEpoch}_${(DateTime.now().microsecondsSinceEpoch % 10000)}_$safeName';
-    final relativePath = '$tenant/files/$module/$uniqueId';
 
-    StorageCapGuard.instance.assertAllowed(additionalBytes: bytes.length);
-    await client.storage.from(bucket).uploadBinary(
-      relativePath,
-      bytes,
-      fileOptions: FileOptions(
-        contentType: contentType ?? 'application/octet-stream',
-        cacheControl: '3600',
-        upsert: upsert,
-      ),
+    final result = await MediaStorageService.instance.uploadBytes(
+      bytes: bytes,
+      fileName: fileName,
+      module: module,
+      bucket: bucket,
+      tenantId: tenant,
+      customFileName: customFileName,
+      upsert: upsert,
+      compressionConfig: compressionConfig,
     );
-
-    return relativePath;
+    return result.storageKey;
   }
 
-  /// Uploads a file to tenant-isolated storage path
-  /// Format: {activeTenantId}/files/{module}/{uniqueId}
+  /// Compresses and uploads a local file to tenant-isolated storage path
   /// Mirrors web version's SecureStorageService.uploadFile
   Future<String> uploadFile({
     required String bucket,
     required String module,
     required File file,
     String? customFileName,
+    CompressionConfig compressionConfig = const CompressionConfig(),
   }) async {
-    final fileName = file.path.split(RegExp(r'[/\\]')).last;
-    final bytes = await file.readAsBytes();
-    return uploadBytes(
-      bucket: bucket,
+    final metaTenant = client.auth.currentUser?.userMetadata?['tenant_id']?.toString().trim();
+    final tenant = (activeTenantId != null && activeTenantId!.trim().isNotEmpty)
+        ? activeTenantId!.trim()
+        : (metaTenant != null && metaTenant.isNotEmpty)
+            ? metaTenant
+            : AppConfig.defaultTenantId;
+
+    final result = await MediaStorageService.instance.uploadFile(
+      file: file,
       module: module,
-      bytes: bytes,
-      fileName: fileName,
+      bucket: bucket,
+      tenantId: tenant,
       customFileName: customFileName,
+      compressionConfig: compressionConfig,
+    );
+    return result.storageKey;
+  }
+
+  /// Cross-platform compressed upload from an [XFile] (Mobile, Web, Desktop).
+  Future<StoredMediaReference> uploadXFile({
+    required XFile xFile,
+    required String module,
+    String bucket = 'documents',
+    String? customFileName,
+    bool upsert = false,
+    bool returnSignedUrl = false,
+    CompressionConfig compressionConfig = const CompressionConfig(),
+  }) {
+    final metaTenant = client.auth.currentUser?.userMetadata?['tenant_id']?.toString().trim();
+    final tenant = (activeTenantId != null && activeTenantId!.trim().isNotEmpty)
+        ? activeTenantId!.trim()
+        : (metaTenant != null && metaTenant.isNotEmpty)
+            ? metaTenant
+            : AppConfig.defaultTenantId;
+
+    return MediaStorageService.instance.uploadXFile(
+      xFile: xFile,
+      module: module,
+      bucket: bucket,
+      tenantId: tenant,
+      customFileName: customFileName,
+      upsert: upsert,
+      returnSignedUrl: returnSignedUrl,
+      compressionConfig: compressionConfig,
     );
   }
 
-  /// Best-effort deletion of a stored object in Supabase Storage.
-  /// Accepts either a relative storage path (e.g. `{tenantId}/files/profile/...`)
-  /// or a Supabase Storage URL. External HTTP(S), blob, data, and local file URLs
-  /// are safely ignored.
+  /// Best-effort deletion of a stored object in Cloudflare R2 or Supabase Storage.
+  /// Accepts an `r2://...` key, an R2 URL, a relative storage path, or a Supabase URL.
   Future<void> deleteStorageObject(
     String? pathOrUrl, {
     String bucket = 'app-assets',
@@ -321,6 +374,14 @@ class SupabaseService {
     if (clean.startsWith('data:') ||
         clean.startsWith('blob:') ||
         clean.startsWith('file:')) {
+      return;
+    }
+
+    final r2Key = CloudflareR2MediaStorageTransport.tryExtractR2Key(clean);
+    if (r2Key != null) {
+      try {
+        await CloudflareR2MediaStorageTransport.instance.deleteObject(r2Key);
+      } catch (_) {}
       return;
     }
 

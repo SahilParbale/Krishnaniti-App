@@ -1,10 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:cross_file/cross_file.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/constants/app_config.dart';
+import '../../core/services/cloudflare_r2_storage_transport.dart';
+import '../../core/services/media_storage_service.dart';
 import '../../core/services/supabase_service.dart';
 import '../models/complaint_model.dart';
 import '../models/paginated_result.dart';
@@ -689,6 +692,8 @@ class ComplaintsRepository {
   }
 
   static String canonicalMediaKey(String url) {
+    final r2Key = CloudflareR2MediaStorageTransport.tryExtractR2Key(url);
+    if (r2Key != null) return r2Key;
     final noQuery = url.trim().split('#').first.split('?').first.trim();
     if (noQuery.isEmpty) return '';
     for (final marker in const ['/object/sign/documents/', '/object/public/documents/']) {
@@ -788,17 +793,19 @@ class ComplaintsRepository {
       await updateQuery;
     }
 
-    // Best-effort cleanup in Supabase Storage when not still referenced in progress logs.
-    final isRelativeStoragePath = !targetKey.startsWith('http://') &&
-        !targetKey.startsWith('https://') &&
-        !targetKey.startsWith('data:') &&
-        !targetKey.startsWith('blob:');
-    if (isRelativeStoragePath) {
+    // Best-effort cleanup in Cloudflare R2 / Supabase Storage when not still referenced in progress logs.
+    final isManagedStorageKey = CloudflareR2MediaStorageTransport.isR2Key(targetKey) ||
+        (!targetKey.startsWith('http://') &&
+            !targetKey.startsWith('https://') &&
+            !targetKey.startsWith('data:') &&
+            !targetKey.startsWith('blob:'));
+    if (isManagedStorageKey) {
       final metaStr = jsonEncode(row['description_meta'] ?? const {});
       if (!metaStr.contains(targetKey)) {
-        try {
-          await _client.storage.from('documents').remove([targetKey]);
-        } catch (_) {}
+        await SupabaseService.instance.deleteStorageObject(
+          targetKey,
+          bucket: 'documents',
+        );
       }
     }
 
@@ -812,6 +819,16 @@ class ComplaintsRepository {
     var deleteQuery = _client.from(table).delete().eq('id', actualId);
     if (_tenantId != null) deleteQuery = deleteQuery.eq('tenant_id', _tenantId!);
     await deleteQuery;
+  }
+
+  /// Cross-platform compressed attachment upload (routes to Cloudflare R2 when enabled).
+  Future<StoredMediaReference> uploadAttachmentFile(XFile xFile) {
+    return SupabaseService.instance.uploadXFile(
+      xFile: xFile,
+      module: 'complaints',
+      bucket: 'documents',
+      upsert: true,
+    );
   }
 
   /// Cross-platform media upload (works on Android, iOS, Desktop, and Web).

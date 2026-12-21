@@ -11,4 +11,14 @@ class AppConfig {
 
   // Default Tenant UUID (Krishnaniti tenant)
   static const String defaultTenantId = 'bf4c7152-6006-41b5-9c7d-84c76ea67da4';
+
+  // Phase 2: Cloudflare R2 Distributed Media Storage
+  static const bool enableCloudflareR2 = bool.fromEnvironment(
+    'ENABLE_R2',
+    defaultValue: true,
+  );
+  static const String r2PublicBaseUrl = String.fromEnvironment(
+    'R2_PUBLIC_BASE_URL',
+    defaultValue: '',
+  );
 }

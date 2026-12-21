@@ -9,7 +9,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/cloudflare_r2_storage_transport.dart';
 import '../../../core/services/realtime_sync_service.dart';
+import '../../../core/services/storage_cap_guard.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/theme/app_theme.dart';
@@ -97,6 +99,8 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
   }
 
   String _canonicalAttachmentKey(String url) {
+    final r2Key = CloudflareR2MediaStorageTransport.tryExtractR2Key(url);
+    if (r2Key != null) return r2Key;
     final noQuery = url.trim().split('#').first.split('?').first.trim();
     if (noQuery.isEmpty) return '';
     for (final marker in const ['/object/sign/documents/', '/object/public/documents/']) {
@@ -135,6 +139,7 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
         type: att.type,
         name: att.name,
         size: att.size,
+        originalSize: att.originalSize,
       ));
     }
 
@@ -1969,6 +1974,16 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
 
     if (allAttachments.isEmpty) return const SizedBox.shrink();
 
+    final totalStoredBytes = allAttachments.fold<int>(0, (sum, a) => sum + a.size);
+    final totalOrigBytes = allAttachments.fold<int>(
+      0,
+      (sum, a) => sum + (a.originalSize ?? 0),
+    );
+    final hasSavings = totalOrigBytes > totalStoredBytes && totalStoredBytes > 0;
+    final sizeBadgeText = hasSavings
+        ? '${StorageCapGuard.formatBytes(totalOrigBytes)} → ${StorageCapGuard.formatBytes(totalStoredBytes)} (-${(((totalOrigBytes - totalStoredBytes) / totalOrigBytes) * 100).toStringAsFixed(0)}%)'
+        : (totalStoredBytes > 0 ? StorageCapGuard.formatBytes(totalStoredBytes) : '');
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1985,6 +2000,29 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                 color: Color(0xFF0F172A),
               ),
             ),
+            if (sizeBadgeText.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE0F2FE),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFBAE6FD)),
+                  ),
+                  child: Text(
+                    sizeBadgeText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF0369A1),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
         const SizedBox(height: 10),
@@ -2073,6 +2111,26 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
             fit: StackFit.expand,
             children: [
               _buildNetworkOrFileImage(att.url, fit: BoxFit.cover),
+              if (att.size > 0)
+                Positioned(
+                  left: 6,
+                  bottom: 6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.68),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      StorageCapGuard.formatBytes(att.size),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
               if (isAdminOrStaff)
                 Positioned(
                   top: 5,
@@ -3317,20 +3375,13 @@ class _StatusUpdateBottomSheetState extends State<_StatusUpdateBottomSheet> {
             name: f.name,
           ));
         } else {
-          final bytes = await f.readAsBytes();
-          final uploadedPath = await repo.uploadMediaBytes(
-            bytes,
-            f.name,
-            contentType: mimeType,
-          );
-          if (uploadedPath == null || uploadedPath.trim().isEmpty) {
-            throw Exception('Failed to upload ${f.name}');
-          }
+          final uploaded = await repo.uploadAttachmentFile(f);
           attachments.add(ComplaintAttachment(
-            url: uploadedPath,
-            type: mimeType,
-            name: f.name,
-            size: bytes.length,
+            url: uploaded.storageKey,
+            type: uploaded.compression.mimeType,
+            name: uploaded.compression.fileName,
+            size: uploaded.compression.compressedSizeBytes,
+            originalSize: uploaded.compression.originalSizeBytes,
           ));
         }
       }

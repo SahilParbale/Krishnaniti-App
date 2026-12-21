@@ -9,6 +9,7 @@ import '../../../data/repositories/complaints_repository.dart';
 import '../../../data/repositories/voters_repository.dart';
 import '../../providers/language_provider.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/storage_cap_guard.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../core/services/ward_setup_service.dart';
 import '../../providers/tenant_provider.dart';
@@ -310,15 +311,26 @@ class _NewComplaintBottomSheetState
     return 'image/jpeg';
   }
 
-  Future<({List<String> photos, List<ComplaintAttachment> attachments})>
-      _uploadPickedFiles(ComplaintsRepository repo) async {
+  Future<({
+    List<String> photos,
+    List<ComplaintAttachment> attachments,
+    int totalOriginalBytes,
+    int totalCompressedBytes,
+  })> _uploadPickedFiles(ComplaintsRepository repo) async {
     if (_pickedFiles.isEmpty) {
-      return (photos: const <String>[], attachments: const <ComplaintAttachment>[]);
+      return (
+        photos: const <String>[],
+        attachments: const <ComplaintAttachment>[],
+        totalOriginalBytes: 0,
+        totalCompressedBytes: 0,
+      );
     }
 
     final uploadedPhotos = <String>[];
     final uploadedAttachments = <ComplaintAttachment>[];
     final seenPaths = <String>{};
+    int totalOrigBytes = 0;
+    int totalCompBytes = 0;
 
     for (final f in _pickedFiles) {
       final path = f.path.trim();
@@ -327,40 +339,39 @@ class _NewComplaintBottomSheetState
       }
       final isRemote = path.startsWith('http://') || path.startsWith('https://');
       final mimeType = _inferMimeType(f.name);
-      String? storedPath;
-      int fileSize = 0;
+      late final ComplaintAttachment attachment;
 
       if (!isRemote) {
-        final bytes = await f.readAsBytes();
-        fileSize = bytes.length;
-        if (bytes.isEmpty) {
-          throw Exception('Selected file is empty: ${f.name}');
-        }
-        storedPath = await repo.uploadMediaBytes(
-          bytes,
-          f.name,
-          contentType: mimeType,
+        final uploaded = await repo.uploadAttachmentFile(f);
+        totalOrigBytes += uploaded.compression.originalSizeBytes;
+        totalCompBytes += uploaded.compression.compressedSizeBytes;
+        attachment = ComplaintAttachment(
+          url: uploaded.storageKey,
+          type: uploaded.compression.mimeType,
+          name: uploaded.compression.fileName,
+          size: uploaded.compression.compressedSizeBytes,
+          originalSize: uploaded.compression.originalSizeBytes,
         );
-        if (storedPath == null || storedPath.trim().isEmpty) {
-          throw Exception('Failed to upload attachment: ${f.name}');
-        }
       } else {
-        storedPath = path;
+        attachment = ComplaintAttachment(
+          url: path,
+          type: mimeType,
+          name: f.name,
+        );
       }
 
-      final attachment = ComplaintAttachment(
-        url: storedPath,
-        type: mimeType,
-        name: f.name,
-        size: fileSize,
-      );
       uploadedAttachments.add(attachment);
       if (attachment.isImage) {
-        uploadedPhotos.add(storedPath);
+        uploadedPhotos.add(attachment.url);
       }
     }
 
-    return (photos: uploadedPhotos, attachments: uploadedAttachments);
+    return (
+      photos: uploadedPhotos,
+      attachments: uploadedAttachments,
+      totalOriginalBytes: totalOrigBytes,
+      totalCompressedBytes: totalCompBytes,
+    );
   }
 
   Future<void> _handleSubmit() async {
@@ -424,11 +435,13 @@ class _NewComplaintBottomSheetState
 
         if (mounted) {
           ref.read(complaintsRefreshProvider.notifier).bump();
-          _showToast(
-            lang == 'mr'
-                ? 'तक्रार यशस्वीरित्या दाखल केली गेली!'
-                : (lang == 'hi' ? 'शिकायत सफलतापूर्वक दर्ज की गई!' : 'Complaint submitted successfully!'),
-          );
+          final baseMsg = lang == 'mr'
+              ? 'तक्रार यशस्वीरित्या दाखल केली गेली!'
+              : (lang == 'hi' ? 'शिकायत सफलतापूर्वक दर्ज की गई!' : 'Complaint submitted successfully!');
+          final compSummary = media.totalCompressedBytes > 0
+              ? ' (${StorageCapGuard.formatBytes(media.totalOriginalBytes)} → ${StorageCapGuard.formatBytes(media.totalCompressedBytes)})'
+              : '';
+          _showToast('$baseMsg$compSummary');
           Navigator.pop(context, true);
         }
       } catch (e) {
@@ -504,11 +517,13 @@ class _NewComplaintBottomSheetState
 
         if (mounted) {
           ref.read(complaintsRefreshProvider.notifier).bump();
-          _showToast(
-            lang == 'mr'
-                ? 'वैयक्तिक मदत विनंती यशस्वीरित्या जतन झाली!'
-                : (lang == 'hi' ? 'व्यक्तिगत सहायता अनुरोध सफलतापूर्वक दर्ज किया गया!' : 'Personal Help Request submitted successfully!'),
-          );
+          final baseMsg = lang == 'mr'
+              ? 'वैयक्तिक मदत विनंती यशस्वीरित्या जतन झाली!'
+              : (lang == 'hi' ? 'व्यक्तिगत सहायता अनुरोध सफलतापूर्वक दर्ज किया गया!' : 'Personal Help Request submitted successfully!');
+          final compSummary = media.totalCompressedBytes > 0
+              ? ' (${StorageCapGuard.formatBytes(media.totalOriginalBytes)} → ${StorageCapGuard.formatBytes(media.totalCompressedBytes)})'
+              : '';
+          _showToast('$baseMsg$compSummary');
           Navigator.pop(context, true);
         }
       } catch (e) {
