@@ -25,8 +25,8 @@ permissions:
   contents: write
 
 env:
-  FLUTTER_VERSION: '3.44.0'
-  JAVA_VERSION: '17'
+  FLUTTER_VERSION: '3.50.4'
+  JAVA_VERSION: '21'
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -161,6 +161,7 @@ jobs:
         with:
           name: release-mobile-android
           path: dist/*
+          if-no-files-found: error
 
   # ---------------------------------------------------------------------------
   # 4. Mobile iOS Release (unsigned IPA ready for App Store signing)
@@ -197,7 +198,7 @@ jobs:
           path: dist/*
 
   # ---------------------------------------------------------------------------
-  # 5. Desktop Windows Release (.zip)
+  # 5. Desktop Windows Release (.exe & .zip)
   # ---------------------------------------------------------------------------
   release-desktop-windows:
     name: Release Desktop (Windows)
@@ -258,6 +259,7 @@ jobs:
         with:
           name: release-desktop-windows
           path: dist/*
+          if-no-files-found: error
 
   # ---------------------------------------------------------------------------
   # 5b. Desktop macOS Release (.dmg)
@@ -295,6 +297,7 @@ jobs:
         with:
           name: release-desktop-macos
           path: dist/*
+          if-no-files-found: error
 
   # ---------------------------------------------------------------------------
   # 6. Desktop Web Release (.tar.gz)

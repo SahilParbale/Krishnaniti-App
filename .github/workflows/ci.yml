@@ -22,8 +22,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FLUTTER_VERSION: '3.44.0'
-  JAVA_VERSION: '17'
+  FLUTTER_VERSION: '3.50.4'
+  JAVA_VERSION: '21'
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -194,6 +194,7 @@ jobs:
           name: krishnaniti-mobile-android-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 14
+          if-no-files-found: error
 
       - name: Upload Mobile Android AAB
         uses: actions/upload-artifact@v4
@@ -201,6 +202,7 @@ jobs:
           name: krishnaniti-mobile-android-aab
           path: build/app/outputs/bundle/release/app-release.aab
           retention-days: 14
+          if-no-files-found: error
 
   # ---------------------------------------------------------------------------
   # 4. Mobile Pipeline: iOS (unsigned archive on macOS runner)
@@ -306,6 +308,7 @@ jobs:
           name: krishnaniti-desktop-windows-exe
           path: dist/*.exe
           retention-days: 14
+          if-no-files-found: error
 
       - name: Upload Desktop Windows Archive
         uses: actions/upload-artifact@v4
@@ -313,6 +316,7 @@ jobs:
           name: krishnaniti-desktop-windows
           path: krishnaniti-desktop-windows.zip
           retention-days: 14
+          if-no-files-found: error
 
   # ---------------------------------------------------------------------------
   # 5b. Desktop Pipeline: macOS (.dmg)
@@ -353,6 +357,7 @@ jobs:
           name: krishnaniti-desktop-macos-dmg
           path: dist/krishnaniti-desktop-macos.dmg
           retention-days: 14
+          if-no-files-found: error
 
   # ---------------------------------------------------------------------------
   # 6. Desktop / Portal Pipeline: Flutter Web Build
