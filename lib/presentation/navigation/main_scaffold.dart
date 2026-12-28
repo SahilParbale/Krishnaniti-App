@@ -483,8 +483,9 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
                     ? mq.viewPadding.bottom
                     : 12.0;
                 // Keep nested Scaffold FABs & sticky bottom bars comfortably above
-                // the floating CurvedBottomBar while scrolling lists extend smoothly behind it.
-                final barClearance = 64.0 + sysBottom;
+                // the full CurvedBottomBar height (including top center notch overhang)
+                // while scrolling lists extend smoothly behind it.
+                final barClearance = 22.0 + 64.0 + sysBottom;
                 return MediaQuery(
                   data: mq.copyWith(
                     padding: mq.padding.copyWith(

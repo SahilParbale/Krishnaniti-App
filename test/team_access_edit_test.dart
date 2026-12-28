@@ -185,7 +185,7 @@ void main() {
     expect(find.text('No Features Assigned'), findsOneWidget);
   });
 
-  testWidgets('Mobile TeamScreen card and table expose Access Control editing to add and remove permissions',
+  testWidgets('Mobile TeamScreen cards expose Access Control editing to add and remove permissions',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -208,6 +208,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
+    expect(find.byIcon(Icons.table_rows_rounded), findsNothing);
     expect(find.text('Access (1)'), findsOneWidget);
     await tester.ensureVisible(find.text('Access (1)'));
     await tester.tap(find.text('Access (1)'));
@@ -229,11 +230,7 @@ void main() {
 
     expect(repo.lastUpdatedAccessPermissions, equals(['letters']));
 
-    // Verify table view also shows Manage Access & Edit buttons
-    await tester.tap(find.byIcon(Icons.table_rows_rounded));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-
+    // Verify card view exposes both Access & Edit actions
     expect(find.byIcon(Icons.admin_panel_settings_outlined), findsWidgets);
     expect(find.byIcon(Icons.edit_outlined), findsWidgets);
   });
