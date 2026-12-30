@@ -13,6 +13,7 @@ import '../../common/desktop_modal_dialog.dart';
 import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
 import '../../../widgets/app_dropdown.dart';
+import '../../../widgets/app_required_fields_dialog.dart';
 
 class DesktopVotersView extends ConsumerStatefulWidget {
   const DesktopVotersView({super.key});
@@ -174,33 +175,25 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView>
                               AppTranslations.normalizeAsciiDigits(ageController.text.trim()),
                             );
 
-                            if (epic.isEmpty) {
-                              setModalState(() {
-                                epicError = AppTranslations.pick(
-                                  lang,
-                                  en: 'Please enter EPIC number',
-                                  mr: 'कृपया ओळखपत्र क्रमांक (EPIC) प्रविष्ट करा',
-                                  hi: 'कृपया मतदाता पहचान पत्र क्रमांक (EPIC) दर्ज करें',
-                                );
-                              });
-                            }
-                            if (epic.isEmpty || nameEn.isEmpty || ageInt == null || ageInt <= 0) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    AppTranslations.pick(
-                                      lang,
-                                      en: 'Please fill EPIC No, Name (English), and Age',
-                                      mr: 'कृपया EPIC क्रमांक, नाव (इंग्रजी) आणि वय भरा',
-                                      hi: 'कृपया EPIC नं., नाम (अंग्रेज़ी) और आयु भरें',
-                                    ),
-                                  ),
-                                  backgroundColor: const Color(0xFFDC2626),
-                                  behavior: SnackBarBehavior.floating,
+                            final ok = await validateAndShowRequiredPopup(
+                              ctx,
+                              lang: lang,
+                              fields: [
+                                RequiredFieldCheck(
+                                  AppTranslations.pick(lang, en: 'EPIC No.', mr: 'ओळखपत्र क्र. (EPIC)', hi: 'मतदाता पहचान पत्र क्र.'),
+                                  epic.isEmpty,
                                 ),
-                              );
-                              return;
-                            }
+                                RequiredFieldCheck(
+                                  AppTranslations.pick(lang, en: 'Name (English)', mr: 'नाव (इंग्रजी)', hi: 'नाम (अंग्रेज़ी)'),
+                                  nameEn.isEmpty,
+                                ),
+                                RequiredFieldCheck(
+                                  AppTranslations.pick(lang, en: 'Age', mr: 'वय', hi: 'आयु'),
+                                  ageInt == null || ageInt <= 0,
+                                ),
+                              ],
+                            );
+                            if (!ok || ageInt == null) return;
 
                             setModalState(() => isSaving = true);
                             try {

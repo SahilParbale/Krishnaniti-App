@@ -10,6 +10,7 @@ import '../../../data/repositories/karyakarta_work_repository.dart';
 import 'karyakarta_work_report_generator.dart';
 import '../../navigation/app_drawer.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_date_picker.dart';
@@ -2170,12 +2171,23 @@ class _QuickTaskAssignmentSheetState extends ConsumerState<_QuickTaskAssignmentS
   }
 
   Future<void> _submit() async {
+    final lang = ref.read(appLanguageProvider);
+    final ok = await validateAndShowRequiredPopup(
+      context,
+      lang: lang,
+      fields: [
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Task Title', mr: 'कामाचे शीर्षक', hi: 'कार्य शीर्षक'),
+          _titleController.text.trim().isEmpty,
+        ),
+      ],
+    );
+    if (!ok) return;
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isSaving = true);
 
     final messenger = ScaffoldMessenger.of(context);
     final repo = ref.read(karyakartaWorkRepoProvider);
-    final lang = ref.read(appLanguageProvider);
     final rawName = (lang == 'en' && widget.staff.name.trim().isNotEmpty)
         ? widget.staff.name
         : widget.staff.displayName;

@@ -8,6 +8,7 @@ import '../../../data/models/opposition_model.dart';
 import '../../../data/repositories/opposition_repository.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_date_picker.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_pagination_bar.dart';
@@ -309,21 +310,17 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                         ),
                         onPressed: () async {
-                          if (titleCtrl.text.trim().isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  AppTranslations.pick(
-                                    lang,
-                                    en: 'Please enter activity title.',
-                                    mr: 'कृपया उपक्रमाचे नाव प्रविष्ट करा.',
-                                    hi: 'कृपया गतिविधि का शीर्षक दर्ज करें।',
-                                  ),
-                                ),
+                          final ok = await validateAndShowRequiredPopup(
+                            ctx,
+                            lang: lang,
+                            fields: [
+                              RequiredFieldCheck(
+                                AppTranslations.pick(lang, en: 'Activity / Program Title', mr: 'उपक्रमाचे नाव / कार्यक्रम', hi: 'गतिविधि / कार्यक्रम का शीर्षक'),
+                                titleCtrl.text.trim().isEmpty,
                               ),
-                            );
-                            return;
-                          }
+                            ],
+                          );
+                          if (!ok) return;
 
                           final newAct = OppositionActivityModel(
                             id: 'act-${DateTime.now().millisecondsSinceEpoch}',
@@ -657,21 +654,21 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                         ),
                         onPressed: () async {
-                          if (titleCtrl.text.trim().isEmpty || descCtrl.text.trim().isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  AppTranslations.pick(
-                                    lang,
-                                    en: 'Please enter title and details.',
-                                    mr: 'कृपया शीर्षक आणि तपशील प्रविष्ट करा.',
-                                    hi: 'कृपया शीर्षक और विवरण दर्ज करें।',
-                                  ),
-                                ),
+                          final ok = await validateAndShowRequiredPopup(
+                            ctx,
+                            lang: lang,
+                            fields: [
+                              RequiredFieldCheck(
+                                AppTranslations.pick(lang, en: 'Incident Title / Issue', mr: 'प्रकरणाचे शीर्षक', hi: 'प्रकरण का शीर्षक'),
+                                titleCtrl.text.trim().isEmpty,
                               ),
-                            );
-                            return;
-                          }
+                              RequiredFieldCheck(
+                                AppTranslations.pick(lang, en: 'Incident Details & Impact', mr: 'प्रकरणाचा तपशील व परिणाम', hi: 'विवरण एवं प्रभाव'),
+                                descCtrl.text.trim().isEmpty,
+                              ),
+                            ],
+                          );
+                          if (!ok) return;
 
                           final story = OppositionNegativeStoryModel(
                             id: storyToEdit?.id ?? 'story-${DateTime.now().millisecondsSinceEpoch}',
@@ -1135,21 +1132,17 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                           ),
                           onPressed: () async {
-                            if (nameCtrl.text.trim().isEmpty) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    AppTranslations.pick(
-                                      lang,
-                                      en: 'Please enter cadre name.',
-                                      mr: 'कृपया कार्यकर्त्याचे नाव प्रविष्ट करा.',
-                                      hi: 'कृपया कार्यकर्ता का नाम दर्ज करें।',
-                                    ),
-                                  ),
+                            final ok = await validateAndShowRequiredPopup(
+                              ctx,
+                              lang: lang,
+                              fields: [
+                                RequiredFieldCheck(
+                                  AppTranslations.pick(lang, en: 'Full Name', mr: 'पूर्ण नाव', hi: 'पूरा नाम'),
+                                  nameCtrl.text.trim().isEmpty,
                                 ),
-                              );
-                              return;
-                            }
+                              ],
+                            );
+                            if (!ok) return;
 
                             final normPhone = AppTranslations.normalizeAsciiDigits(phoneCtrl.text.trim());
                             final newWorker = OppositionMemberModel(

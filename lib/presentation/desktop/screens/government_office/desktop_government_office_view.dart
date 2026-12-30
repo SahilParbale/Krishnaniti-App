@@ -17,6 +17,7 @@ import '../../../../data/repositories/government_office_repository.dart';
 import '../../../../data/repositories/team_repository.dart';
 import '../../../screens/government_office/gov_office_report_generator.dart';
 import '../../../widgets/app_load_more_footer.dart';
+import '../../../widgets/app_required_fields_dialog.dart';
 
 class DesktopGovernmentOfficeView extends ConsumerStatefulWidget {
   const DesktopGovernmentOfficeView({super.key});
@@ -205,27 +206,33 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
                           );
                           final area = areaController.text.trim();
 
-                          if (name.isEmpty ||
-                              address.isEmpty ||
-                              officer.isEmpty ||
-                              normalizedContact.isEmpty ||
-                              area.isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  AppTranslations.pick(
-                                    lang,
-                                    en: 'Please fill all required fields',
-                                    mr: 'कृपया सर्व आवश्यक माहिती भरा',
-                                    hi: 'कृपया सभी आवश्यक फ़ील्ड भरें',
-                                  ),
-                                ),
-                                backgroundColor: const Color(0xFFDC2626),
-                                behavior: SnackBarBehavior.floating,
+                          final ok = await validateAndShowRequiredPopup(
+                            ctx,
+                            lang: lang,
+                            fields: [
+                              RequiredFieldCheck(
+                                AppTranslations.pick(lang, en: 'Office Name', mr: 'कार्यालयाचे नाव', hi: 'कार्यालय का नाम'),
+                                name.isEmpty,
                               ),
-                            );
-                            return;
-                          }
+                              RequiredFieldCheck(
+                                AppTranslations.pick(lang, en: 'Address', mr: 'पत्ता', hi: 'पता'),
+                                address.isEmpty,
+                              ),
+                              RequiredFieldCheck(
+                                AppTranslations.pick(lang, en: 'Officer In-Charge', mr: 'प्रमुख अधिकारी', hi: 'प्रभारी अधिकारी'),
+                                officer.isEmpty,
+                              ),
+                              RequiredFieldCheck(
+                                AppTranslations.pick(lang, en: 'Contact Number', mr: 'संपर्क क्रमांक', hi: 'संपर्क नंबर'),
+                                normalizedContact.isEmpty,
+                              ),
+                              RequiredFieldCheck(
+                                AppTranslations.pick(lang, en: 'Location / Area', mr: 'परिसर / भाग', hi: 'स्थान / क्षेत्र'),
+                                area.isEmpty,
+                              ),
+                            ],
+                          );
+                          if (!ok) return;
 
                           setModalState(() => isSaving = true);
                           try {
@@ -736,40 +743,28 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
                               ? cleanMobile.substring(cleanMobile.length - 10)
                               : cleanMobile;
 
-                          if (name.isEmpty || role.isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  AppTranslations.pick(
-                                    lang,
-                                    en: 'Please fill name and role',
-                                    mr: 'कृपया नाव आणि पद प्रविष्ट करा',
-                                    hi: 'कृपया नाम और पद दर्ज करें',
-                                  ),
-                                ),
-                                backgroundColor: const Color(0xFFDC2626),
-                                behavior: SnackBarBehavior.floating,
+                          final ok = await validateAndShowRequiredPopup(
+                            ctx,
+                            lang: lang,
+                            fields: [
+                              RequiredFieldCheck(
+                                AppTranslations.pick(lang, en: 'Name', mr: 'नाव', hi: 'नाम'),
+                                name.isEmpty,
                               ),
-                            );
-                            return;
-                          }
-                          if (normalizedMobile.length != 10) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  AppTranslations.pick(
-                                    lang,
-                                    en: 'Please enter valid 10-digit mobile number',
-                                    mr: 'कृपया वैध १० अंकी मोबाइल क्रमांक प्रविष्ट करा',
-                                    hi: 'कृपया मान्य १० अंकों का मोबाइल नंबर दर्ज करें',
-                                  ),
-                                ),
-                                backgroundColor: const Color(0xFFDC2626),
-                                behavior: SnackBarBehavior.floating,
+                              RequiredFieldCheck(
+                                AppTranslations.pick(lang, en: 'Mobile Number', mr: 'मोबाईल क्रमांक', hi: 'मोबाइल नंबर'),
+                                normalizedMobile.length != 10,
+                                detail: normalizedMobile.isEmpty
+                                    ? null
+                                    : AppTranslations.pick(lang, en: '10 digits required', mr: '१० अंकी आवश्यक', hi: '१० अंक आवश्यक'),
                               ),
-                            );
-                            return;
-                          }
+                              RequiredFieldCheck(
+                                AppTranslations.pick(lang, en: 'Role / Designation', mr: 'पद / भूमिका', hi: 'पद / भूमिका'),
+                                role.isEmpty,
+                              ),
+                            ],
+                          );
+                          if (!ok) return;
 
                           final keywordsList = keywordsController.text
                               .split(',')

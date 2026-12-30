@@ -8,6 +8,7 @@ import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_date_picker.dart';
 import '../../widgets/app_pdf_button.dart';
 import 'diary_report_generator.dart';
@@ -645,21 +646,17 @@ class _DiaryDetailScreenState extends ConsumerState<DiaryDetailScreen> {
                         child: ElevatedButton(
                           onPressed: () async {
                             final t = titleCtrl.text.trim();
-                            if (t.isEmpty) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    AppTranslations.pick(
-                                      lang,
-                                      en: 'Please enter task title',
-                                      mr: 'कृपया कार्याचे शीर्षक प्रविष्ट करा',
-                                      hi: 'कृपया कार्य का शीर्षक दर्ज करें',
-                                    ),
-                                  ),
+                            final ok = await validateAndShowRequiredPopup(
+                              ctx,
+                              lang: lang,
+                              fields: [
+                                RequiredFieldCheck(
+                                  AppTranslations.pick(lang, en: 'Task Title', mr: 'कार्याचे शीर्षक', hi: 'कार्य का शीर्षक'),
+                                  t.isEmpty,
                                 ),
-                              );
-                              return;
-                            }
+                              ],
+                            );
+                            if (!ok) return;
                             Navigator.pop(ctx);
                             setState(() => _isUpdating = true);
                             try {

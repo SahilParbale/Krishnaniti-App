@@ -9,6 +9,7 @@ import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_pdf_button.dart';
 import 'ward_map_report_generator.dart';
 import '../../widgets/app_dropdown.dart';
@@ -376,21 +377,21 @@ class _WardMapScreenState extends ConsumerState<WardMapScreen> {
                               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                             ),
                             onPressed: () async {
-                              if (titleCtrl.text.trim().isEmpty) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      AppTranslations.pick(
-                                        lang,
-                                        en: 'Please enter location title',
-                                        mr: 'कृपया ठिकाणाचे नाव प्रविष्ट करा',
-                                        hi: 'कृपया स्थान का नाम दर्ज करें',
-                                      ),
-                                    ),
+                              final ok = await validateAndShowRequiredPopup(
+                                sheetCtx,
+                                lang: lang,
+                                fields: [
+                                  RequiredFieldCheck(
+                                    AppTranslations.pick(lang, en: 'Location Title', mr: 'ठिकाणाचे नाव', hi: 'स्थान का नाम'),
+                                    titleCtrl.text.trim().isEmpty,
                                   ),
-                                );
-                                return;
-                              }
+                                  RequiredFieldCheck(
+                                    AppTranslations.pick(lang, en: 'Address / Landmark', mr: 'पत्ता / खूण', hi: 'पता / पहचान'),
+                                    addrCtrl.text.trim().isEmpty,
+                                  ),
+                                ],
+                              );
+                              if (!ok) return;
                               final newPoint = WardMapPointModel(
                                 id: 'pt-${DateTime.now().millisecondsSinceEpoch}',
                                 title: titleCtrl.text.trim(),

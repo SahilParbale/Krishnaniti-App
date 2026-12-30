@@ -12,6 +12,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_image_picker.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import 'letter_form_constants.dart';
 import '../../../data/models/letter_type_model.dart';
 import '../../widgets/app_dropdown.dart';
@@ -452,101 +453,52 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
       final rawMobile = _mobileCtrl.text.trim();
       final mobile = (rawMobile == '+91' || rawMobile == '+91 ') ? '' : rawMobile;
 
-      if (fName.isEmpty) {
-        _showToast(
-          AppTranslations.pick(
-            lang,
-            en: 'Please enter First Name',
-            mr: 'कृपया पहिले नाव प्रविष्ट करा',
-            hi: 'कृपया पहला नाम दर्ज करें',
-          ),
-          isError: true,
-        );
-        return;
-      }
-      if (lName.isEmpty) {
-        _showToast(
-          AppTranslations.pick(
-            lang,
-            en: 'Please enter Last Name',
-            mr: 'कृपया आडनाव प्रविष्ट करा',
-            hi: 'कृपया उपनाम दर्ज करें',
-          ),
-          isError: true,
-        );
-        return;
-      }
-      if (mobile.isEmpty) {
-        _showToast(
-          AppTranslations.pick(
-            lang,
-            en: 'Please enter Mobile Number',
-            mr: 'कृपया मोबाईल नंबर प्रविष्ट करा',
-            hi: 'कृपया मोबाइल नंबर दर्ज करें',
-          ),
-          isError: true,
-        );
-        return;
-      }
-      if (_selectedGender.isEmpty) {
-        _showToast(
-          AppTranslations.pick(
-            lang,
-            en: 'Please select Gender',
-            mr: 'कृपया लिंग निवडा',
-            hi: 'कृपया लिंग चुनें',
-          ),
-          isError: true,
-        );
-        return;
-      }
-      if (_areaCtrl.text.trim().isEmpty) {
-        _showToast(
-          AppTranslations.pick(
-            lang,
-            en: 'Please enter Area',
-            mr: 'कृपया क्षेत्र / परिसर प्रविष्ट करा',
-            hi: 'कृपया क्षेत्र / परिसर दर्ज करें',
-          ),
-          isError: true,
-        );
-        return;
-      }
       final needsAddress =
           _templateFields.contains('address') || _templateFields.contains('text');
-      if (needsAddress && _addressCtrl.text.trim().isEmpty) {
-        _showToast(
-          AppTranslations.pick(
-            lang,
-            en: 'Please enter Address',
-            mr: 'कृपया पत्ता प्रविष्ट करा',
-            hi: 'कृपया पता दर्ज करें',
-          ),
-          isError: true,
-        );
-        return;
-      }
-
       final Map<String, dynamic> additionalDetails = {};
+      final checks = <RequiredFieldCheck>[
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'First Name', mr: 'पहिले नाव', hi: 'पहला नाम'),
+          fName.isEmpty,
+        ),
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Last Name', mr: 'आडनाव', hi: 'उपनाम'),
+          lName.isEmpty,
+        ),
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Mobile Number', mr: 'मोबाईल नंबर', hi: 'मोबाइल नंबर'),
+          mobile.isEmpty,
+        ),
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Gender', mr: 'लिंग', hi: 'लिंग'),
+          _selectedGender.isEmpty,
+        ),
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Area', mr: 'क्षेत्र / परिसर', hi: 'क्षेत्र / परिसर'),
+          _areaCtrl.text.trim().isEmpty,
+        ),
+        if (needsAddress)
+          RequiredFieldCheck(
+            AppTranslations.pick(lang, en: 'Address / Details', mr: 'पत्ता / तपशील', hi: 'पता / विवरण'),
+            _addressCtrl.text.trim().isEmpty,
+          ),
+      ];
       for (final key in _activeDynamicFieldKeys) {
         final ctrl = _dynamicControllers[key];
         final val = ctrl?.text.trim() ?? '';
-        if (val.isEmpty) {
-          final meta = kDynamicFieldDefinitions[key];
-          final fieldLabel = meta?.getLabel(lang) ?? key.replaceAll('_', ' ');
-          _showToast(
-            AppTranslations.pick(
-              lang,
-              en: 'Please enter $fieldLabel',
-              mr: 'कृपया $fieldLabel प्रविष्ट करा',
-              hi: 'कृपया $fieldLabel दर्ज करें',
-            ),
-            isError: true,
-          );
-          return;
+        final meta = kDynamicFieldDefinitions[key];
+        final fieldLabel = meta?.getLabel(lang) ?? key.replaceAll('_', ' ');
+        checks.add(RequiredFieldCheck(fieldLabel, val.isEmpty));
+        if (val.isNotEmpty) {
+          additionalDetails[key] = val;
         }
-        additionalDetails[key] = val;
       }
+      final isValid = await validateAndShowRequiredPopup(
+        context,
+        lang: lang,
+        fields: checks,
+      );
+      if (!isValid) return;
 
       setState(() => _isSubmitting = true);
       try {
@@ -588,32 +540,27 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
       }
     } else {
       // Incoming Letter (matching IncomingLetterUpload.tsx)
-      if (_pickedFiles.isEmpty) {
-        _showToast(
-          AppTranslations.pick(
-            lang,
-            en: 'Please select a file (PDF, JPG, or PNG)',
-            mr: 'कृपया स्कॅन फाईल किंवा फोटो निवडा',
-            hi: 'कृपया स्कैन फ़ाइल या फ़ोटो चुनें',
-          ),
-          isError: true,
-        );
-        return;
-      }
-
       final title = _incomingTitleCtrl.text.trim();
-      if (title.isEmpty) {
-        _showToast(
-          AppTranslations.pick(
-            lang,
-            en: 'Please enter Letter Title',
-            mr: 'कृपया पत्राचे शीर्षक प्रविष्ट करा',
-            hi: 'कृपया पत्र का शीर्षक दर्ज करें',
+      final isIncomingValid = await validateAndShowRequiredPopup(
+        context,
+        lang: lang,
+        fields: [
+          RequiredFieldCheck(
+            AppTranslations.pick(
+              lang,
+              en: 'Scan / Photo File (PDF, JPG, PNG)',
+              mr: 'स्कॅन केलेले पत्र (PDF, JPG, PNG)',
+              hi: 'स्कैन किया गया पत्र (PDF, JPG, PNG)',
+            ),
+            _pickedFiles.isEmpty,
           ),
-          isError: true,
-        );
-        return;
-      }
+          RequiredFieldCheck(
+            AppTranslations.pick(lang, en: 'Letter Title', mr: 'पत्राचे शीर्षक', hi: 'पत्र का शीर्षक'),
+            title.isEmpty,
+          ),
+        ],
+      );
+      if (!isIncomingValid) return;
 
       final bearerName = [
         _bearerFirstNameCtrl.text.trim(),

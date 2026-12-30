@@ -12,6 +12,7 @@ import '../../../screens/ward_provisions/ward_provision_report_generator.dart';
 import '../../../widgets/app_date_picker.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
+import '../../../widgets/app_required_fields_dialog.dart';
 import '../../common/desktop_modal_dialog.dart';
 import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
@@ -232,25 +233,33 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView>
                             final area = areaController.text.trim();
                             final letterRef = refController.text.trim();
 
-                            if (title.isEmpty || parsedAmount == null || category.isEmpty || area.isEmpty || letterRef.isEmpty) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    title.isEmpty
-                                        ? AppTranslations.pick(lang, en: 'Please enter project name', mr: 'कृपया कामाचे नाव प्रविष्ट करा', hi: 'कृपया परियोजना का नाम दर्ज करें')
-                                        : parsedAmount == null
-                                            ? AppTranslations.pick(lang, en: 'Please enter requested amount', mr: 'कृपया मागणी केलेली रक्कम प्रविष्ट करा', hi: 'कृपया मांगी गई राशि दर्ज करें')
-                                            : category.isEmpty
-                                                ? AppTranslations.pick(lang, en: 'Please enter category', mr: 'कृपया वर्गवारी प्रविष्ट करा', hi: 'कृपया श्रेणी दर्ज करें')
-                                                : area.isEmpty
-                                                    ? AppTranslations.pick(lang, en: 'Please enter area / locality', mr: 'कृपया परिसर / क्षेत्र प्रविष्ट करा', hi: 'कृपया क्षेत्र / वार्ड दर्ज करें')
-                                                    : AppTranslations.pick(lang, en: 'Please enter letter reference', mr: 'कृपया पत्र संदर्भ प्रविष्ट करा', hi: 'कृपया पत्र संदर्भ दर्ज करें'),
-                                  ),
-                                  backgroundColor: const Color(0xFFDC2626),
+                            final ok = await validateAndShowRequiredPopup(
+                              ctx,
+                              lang: lang,
+                              fields: [
+                                RequiredFieldCheck(
+                                  AppTranslations.t('ward_provision.form_title', lang: lang),
+                                  title.isEmpty,
                                 ),
-                              );
-                              return;
-                            }
+                                RequiredFieldCheck(
+                                  AppTranslations.t('ward_provision.form_amount', lang: lang),
+                                  parsedAmount == null,
+                                ),
+                                RequiredFieldCheck(
+                                  AppTranslations.t('ward_provision.form_category', lang: lang),
+                                  category.isEmpty,
+                                ),
+                                RequiredFieldCheck(
+                                  AppTranslations.t('ward_provision.form_area', lang: lang),
+                                  area.isEmpty,
+                                ),
+                                RequiredFieldCheck(
+                                  AppTranslations.t('ward_provision.form_letter_ref', lang: lang),
+                                  letterRef.isEmpty,
+                                ),
+                              ],
+                            );
+                            if (!ok || parsedAmount == null) return;
 
                             setModalState(() => isSaving = true);
                             try {
@@ -569,19 +578,21 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView>
                             final parsedAmt = double.tryParse(
                               AppTranslations.normalizeAsciiDigits(sancAmountController.text.trim()),
                             );
-                            if (parsedAmt == null || area.isEmpty) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    parsedAmt == null
-                                        ? AppTranslations.pick(lang, en: 'Please enter sanctioned amount', mr: 'कृपया मंजूर रक्कम प्रविष्ट करा', hi: 'कृपया स्वीकृत राशि दर्ज करें')
-                                        : AppTranslations.pick(lang, en: 'Please enter area / locality', mr: 'कृपया परिसर / क्षेत्र प्रविष्ट करा', hi: 'कृपया क्षेत्र / वार्ड दर्ज करें'),
-                                  ),
-                                  backgroundColor: const Color(0xFFDC2626),
+                            final ok = await validateAndShowRequiredPopup(
+                              ctx,
+                              lang: lang,
+                              fields: [
+                                RequiredFieldCheck(
+                                  AppTranslations.t('ward_provision.sanctioned_amount', lang: lang),
+                                  parsedAmt == null,
                                 ),
-                              );
-                              return;
-                            }
+                                RequiredFieldCheck(
+                                  AppTranslations.t('ward_provision.form_area', lang: lang),
+                                  area.isEmpty,
+                                ),
+                              ],
+                            );
+                            if (!ok || parsedAmt == null) return;
 
                             setModalState(() => isSaving = true);
                             try {

@@ -17,6 +17,7 @@ import '../../../screens/gb_register/gb_register_report_generator.dart';
 import '../../../widgets/app_date_picker.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
+import '../../../widgets/app_required_fields_dialog.dart';
 
 class DesktopGbRegisterView extends ConsumerStatefulWidget {
   const DesktopGbRegisterView({super.key});
@@ -212,22 +213,17 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView>
                       ? () {}
                       : () async {
                           final subject = subjectController.text.trim();
-                          if (subject.isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  AppTranslations.pick(
-                                    lang,
-                                    en: 'Please enter subject',
-                                    mr: 'कृपया विषय प्रविष्ट करा',
-                                    hi: 'कृपया विषय दर्ज करें',
-                                  ),
-                                ),
-                                backgroundColor: const Color(0xFFDC2626),
+                          final ok = await validateAndShowRequiredPopup(
+                            ctx,
+                            lang: lang,
+                            fields: [
+                              RequiredFieldCheck(
+                                AppTranslations.t('diary.subject', lang: lang),
+                                subject.isEmpty,
                               ),
-                            );
-                            return;
-                          }
+                            ],
+                          );
+                          if (!ok) return;
 
                           setModalState(() => isSaving = true);
                           try {

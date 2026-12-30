@@ -10,6 +10,7 @@ import '../../navigation/app_drawer.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/tenant_provider.dart';
 import '../../widgets/app_dropdown.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_pdf_button.dart';
 import 'analysis_strategy_report_generator.dart';
 
@@ -147,21 +148,17 @@ class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
 
   Future<void> _generateReport(String area) async {
     final lang = ref.read(appLanguageProvider);
-    if (area.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Please select an area or type a name',
-              mr: 'कृपया परिसर निवडा किंवा नाव टाईप करा',
-              hi: 'कृपया कोई क्षेत्र चुनें या नाम लिखें',
-            ),
-          ),
+    final ok = await validateAndShowRequiredPopup(
+      context,
+      lang: lang,
+      fields: [
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Area Name', mr: 'परिसराचे नाव', hi: 'क्षेत्र का नाम'),
+          area.trim().isEmpty,
         ),
-      );
-      return;
-    }
+      ],
+    );
+    if (!ok) return;
 
     setState(() {
       _selectedArea = area.trim();

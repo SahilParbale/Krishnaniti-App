@@ -12,6 +12,7 @@ import '../../shell/desktop_sidebar.dart';
 import '../../../screens/voice/communication_history_report_generator.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
+import '../../../widgets/app_required_fields_dialog.dart';
 
 class DesktopAiVoiceView extends ConsumerStatefulWidget {
   const DesktopAiVoiceView({super.key});
@@ -95,36 +96,21 @@ class _DesktopAiVoiceViewState extends ConsumerState<DesktopAiVoiceView> {
   }
 
   Future<void> _startAiVoiceCampaign(String lang) async {
-    if (_selectedVoterIds.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Please select at least one voter',
-              mr: 'कृपया किमान एक मतदार निवडा',
-              hi: 'कृपया कम से कम एक मतदाता चुनें',
-            ),
-          ),
+    final ok = await validateAndShowRequiredPopup(
+      context,
+      lang: lang,
+      fields: [
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Target Voters', mr: 'मतदार निवडा', hi: 'मतदाता चुनें'),
+          _selectedVoterIds.isEmpty,
         ),
-      );
-      return;
-    }
-    if (_callMessageController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Please type voice announcement text',
-              mr: 'कृपया व्हॉइस घोषणेचा मजकूर टाइप करा',
-              hi: 'कृपया वॉइस घोषणा का संदेश लिखें',
-            ),
-          ),
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Voice Announcement Text', mr: 'व्हॉइस घोषणेचा मजकूर', hi: 'वॉइस घोषणा संदेश'),
+          _callMessageController.text.trim().isEmpty,
         ),
-      );
-      return;
-    }
+      ],
+    );
+    if (!ok) return;
 
     setState(() => _isBroadcasting = true);
     await Future.delayed(const Duration(seconds: 1));

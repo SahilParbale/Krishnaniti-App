@@ -11,6 +11,7 @@ import '../../../data/repositories/team_repository.dart';
 import '../../providers/language_provider.dart';
 import 'team_access_control_sheet.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_date_picker.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_pagination_bar.dart';
@@ -374,21 +375,17 @@ class _TeamMemberProfileScreenState extends ConsumerState<TeamMemberProfileScree
                             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                           ),
                           onPressed: () async {
-                            if (titleCtrl.text.trim().isEmpty) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    AppTranslations.pick(
-                                      lang,
-                                      en: 'Please enter task title.',
-                                      mr: 'कृपया कामाचे नाव प्रविष्ट करा.',
-                                      hi: 'कृपया कार्य का शीर्षक दर्ज करें।',
-                                    ),
-                                  ),
+                            final ok = await validateAndShowRequiredPopup(
+                              ctx,
+                              lang: lang,
+                              fields: [
+                                RequiredFieldCheck(
+                                  AppTranslations.pick(lang, en: 'Task Title', mr: 'कामाचे शीर्षक', hi: 'कार्य शीर्षक'),
+                                  titleCtrl.text.trim().isEmpty,
                                 ),
-                              );
-                              return;
-                            }
+                              ],
+                            );
+                            if (!ok) return;
                             final newTask = TeamTaskModel(
                               id: 'tsk-${DateTime.now().millisecondsSinceEpoch}',
                               staffId: _member.id,

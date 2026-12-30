@@ -6,6 +6,7 @@ import '../../../data/models/survey_model.dart';
 import '../../../data/repositories/surveys_repository.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_dropdown.dart';
 
 class CreateSurveyBottomSheet extends ConsumerStatefulWidget {
@@ -106,60 +107,37 @@ class _CreateSurveyBottomSheetState extends ConsumerState<CreateSurveyBottomShee
     final title = _titleCtrl.text.trim();
     final desc = _descCtrl.text.trim();
 
-    if (title.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Please enter a survey title',
-              mr: 'कृपया सर्व्हेक्षण शीर्षक भरा',
-              hi: 'कृपया सर्वेक्षण शीर्षक दर्ज करें',
-            ),
+    final checks = <RequiredFieldCheck>[
+      RequiredFieldCheck(
+        AppTranslations.pick(lang, en: 'Survey Title', mr: 'सर्व्हेक्षण शीर्षक', hi: 'सर्वेक्षण शीर्षक'),
+        title.isEmpty,
+      ),
+      RequiredFieldCheck(
+        AppTranslations.pick(lang, en: 'Questions (At least 1)', mr: 'प्रश्न (किमान १)', hi: 'प्रश्न (कम से कम १)'),
+        _questions.isEmpty,
+      ),
+    ];
+    for (int i = 0; i < _questions.length; i++) {
+      if (_questions[i].textController.text.trim().isEmpty) {
+        final qNum = AppTranslations.formatDigits(i + 1, lang);
+        checks.add(
+          RequiredFieldCheck(
+            AppTranslations.pick(lang, en: 'Question $qNum', mr: 'प्रश्न $qNum', hi: 'प्रश्न $qNum'),
+            true,
           ),
-          backgroundColor: const Color(0xFFDC2626),
-        ),
-      );
-      return;
+        );
+      }
     }
-
-    if (_questions.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Please add at least one question',
-              mr: 'कृपया किमान एक प्रश्न जोडा',
-              hi: 'कृपया कम से कम एक प्रश्न जोड़ें',
-            ),
-          ),
-          backgroundColor: const Color(0xFFDC2626),
-        ),
-      );
-      return;
-    }
+    final ok = await validateAndShowRequiredPopup(
+      context,
+      lang: lang,
+      fields: checks,
+    );
+    if (!ok) return;
 
     final finalQuestions = <SurveyQuestionModel>[];
     for (int i = 0; i < _questions.length; i++) {
       final t = _questions[i].textController.text.trim();
-      if (t.isEmpty) {
-        final qNum = AppTranslations.formatDigits(i + 1, lang);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppTranslations.pick(
-                lang,
-                en: 'Please enter text for Question $qNum',
-                mr: 'कृपया प्रश्न $qNum चा मजकूर भरा',
-                hi: 'कृपया प्रश्न $qNum का पाठ दर्ज करें',
-              ),
-            ),
-            backgroundColor: const Color(0xFFDC2626),
-          ),
-        );
-        return;
-      }
       final cleanOptions = _questions[i]
           .options
           .map((o) => o.trim())

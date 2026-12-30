@@ -7,6 +7,7 @@ import '../../../data/repositories/file_tracker_repository.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_load_more_footer.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_shimmer_card.dart';
 import 'gov_office_report_generator.dart';
@@ -439,21 +440,25 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
                         final subject = subjectCtrl.text.trim();
                         final dept = deptCtrl.text.trim();
 
-                        if (title.isEmpty || dept.isEmpty) {
-                          ScaffoldMessenger.of(bottomCtx).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                AppTranslations.pick(
-                                  lang,
-                                  en: 'Title and Department are required',
-                                  mr: 'शीर्षक व विभाग आवश्यक आहेत',
-                                  hi: 'शीर्षक और विभाग आवश्यक हैं',
-                                ),
-                              ),
+                        final ok = await validateAndShowRequiredPopup(
+                          bottomCtx,
+                          lang: lang,
+                          fields: [
+                            RequiredFieldCheck(
+                              AppTranslations.pick(lang, en: 'File Title', mr: 'फाईल शीर्षक', hi: 'फ़ाइल शीर्षक'),
+                              title.isEmpty,
                             ),
-                          );
-                          return;
-                        }
+                            RequiredFieldCheck(
+                              AppTranslations.pick(lang, en: 'Subject', mr: 'विषय', hi: 'विषय'),
+                              subject.isEmpty,
+                            ),
+                            RequiredFieldCheck(
+                              AppTranslations.pick(lang, en: 'Department', mr: 'संबंधित विभाग', hi: 'संबंधित विभाग'),
+                              dept.isEmpty,
+                            ),
+                          ],
+                        );
+                        if (!ok) return;
 
                         final repo = ref.read(fileTrackerRepoProvider);
                         final user = ref.read(currentUserProvider);
@@ -1018,7 +1023,17 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
           ElevatedButton(
             onPressed: () async {
               final stageName = stageCtrl.text.trim();
-              if (stageName.isEmpty) return;
+              final ok = await validateAndShowRequiredPopup(
+                ctx,
+                lang: lang,
+                fields: [
+                  RequiredFieldCheck(
+                    AppTranslations.pick(lang, en: 'Stage Name', mr: 'टप्प्याचे नाव', hi: 'चरण का नाम'),
+                    stageName.isEmpty,
+                  ),
+                ],
+              );
+              if (!ok) return;
 
               final repo = ref.read(fileTrackerRepoProvider);
               final user = ref.read(currentUserProvider);

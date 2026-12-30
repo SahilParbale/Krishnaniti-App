@@ -17,6 +17,7 @@ import '../../../screens/gallery/gallery_report_generator.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_image_picker.dart';
 import '../../../widgets/app_load_more_footer.dart';
+import '../../../widgets/app_required_fields_dialog.dart';
 import '../../../widgets/newspaper_clipping_image.dart';
 
 class DesktopGalleryView extends ConsumerStatefulWidget {
@@ -156,23 +157,21 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView>
                           final hasImage = pickedImage != null ||
                               typedUrl.isNotEmpty ||
                               (existingImageUrl != null && existingImageUrl!.isNotEmpty);
-                          if (rawTitle.isEmpty || !hasImage) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  AppTranslations.pick(
-                                    lang,
-                                    en: 'Please enter title and upload a photo or provide an image URL',
-                                    mr: 'कृपया शीर्षक आणि फोटो अपलोड किंवा इमेज URL प्रविष्ट करा',
-                                    hi: 'कृपया शीर्षक और फ़ोटो अपलोड या छवि URL दर्ज करें',
-                                  ),
-                                ),
-                                backgroundColor: const Color(0xFFDC2626),
-                                behavior: SnackBarBehavior.floating,
+                          final ok = await validateAndShowRequiredPopup(
+                            ctx,
+                            lang: lang,
+                            fields: [
+                              RequiredFieldCheck(
+                                AppTranslations.pick(lang, en: 'Title', mr: 'शीर्षक', hi: 'शीर्षक'),
+                                rawTitle.isEmpty,
                               ),
-                            );
-                            return;
-                          }
+                              RequiredFieldCheck(
+                                AppTranslations.pick(lang, en: 'Photo', mr: 'फोटो', hi: 'फ़ोटो'),
+                                !hasImage,
+                              ),
+                            ],
+                          );
+                          if (!ok) return;
 
                           setModalState(() => isSaving = true);
                           try {

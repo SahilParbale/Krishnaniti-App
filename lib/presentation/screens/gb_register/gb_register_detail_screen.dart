@@ -9,6 +9,7 @@ import '../../../data/repositories/gb_register_repository.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/tenant_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_date_picker.dart';
 import '../../widgets/app_dropdown.dart';
 
@@ -424,16 +425,17 @@ class _GbRegisterDetailScreenState extends ConsumerState<GbRegisterDetailScreen>
                             ),
                             icon: const Icon(Icons.assignment_turned_in_rounded, size: 18),
                             onPressed: () async {
-                              if (subjectCtrl.text.trim().isEmpty) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      AppTranslations.pick(lang, en: 'Subject is required', mr: 'कृपया विषय प्रविष्ट करा', hi: 'विषय आवश्यक है'),
-                                    ),
+                              final ok = await validateAndShowRequiredPopup(
+                                sheetCtx,
+                                lang: lang,
+                                fields: [
+                                  RequiredFieldCheck(
+                                    AppTranslations.pick(lang, en: 'Subject / Issue', mr: 'विषय / मुद्दा', hi: 'विषय / मुद्दा'),
+                                    subjectCtrl.text.trim().isEmpty,
                                   ),
-                                );
-                                return;
-                              }
+                                ],
+                              );
+                              if (!ok) return;
 
                               final updated = _currentEntry.copyWith(
                                 meetingType: selectedMeetingType,

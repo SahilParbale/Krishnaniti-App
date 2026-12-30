@@ -11,6 +11,7 @@ import '../../../providers/language_provider.dart';
 import '../../../screens/karyakarta_work/karyakarta_work_report_generator.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
+import '../../../widgets/app_required_fields_dialog.dart';
 import '../../common/desktop_modal_dialog.dart';
 
 class DesktopKaryakartaWorkView extends ConsumerStatefulWidget {
@@ -132,7 +133,17 @@ class _DesktopKaryakartaWorkViewState extends ConsumerState<DesktopKaryakartaWor
                         hi: 'कार्य सौंपें',
                       ),
                       onPressed: () async {
-                        if (titleController.text.trim().isEmpty) return;
+                        final ok = await validateAndShowRequiredPopup(
+                          ctx,
+                          lang: lang,
+                          fields: [
+                            RequiredFieldCheck(
+                              AppTranslations.pick(lang, en: 'Task Title', mr: 'कामाचे शीर्षक', hi: 'कार्य का शीर्षक'),
+                              titleController.text.trim().isEmpty,
+                            ),
+                          ],
+                        );
+                        if (!ok) return;
                         final repo = ref.read(karyakartaWorkRepoProvider);
                         await repo.assignTask(
                           staffId: staff.id,

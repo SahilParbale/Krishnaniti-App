@@ -15,6 +15,7 @@ import '../../../core/services/ward_setup_service.dart';
 import '../../providers/tenant_provider.dart';
 import '../../widgets/app_image_picker.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import 'complaint_form_constants.dart';
 import '../../widgets/app_dropdown.dart';
 
@@ -390,24 +391,23 @@ class _NewComplaintBottomSheetState
       final description = _descriptionController.text.trim();
 
       final lang = ref.read(appLanguageProvider);
-      if (title.isEmpty) {
-        _showToast(
-          lang == 'mr'
-              ? 'तक्रारीचे शीर्षक आवश्यक आहे'
-              : (lang == 'hi' ? 'शिकायत का शीर्षक आवश्यक है' : 'Please enter Issue Title'),
-          isError: true,
-        );
-        return;
-      }
-      if (description.isEmpty) {
-        _showToast(
-          lang == 'mr'
-              ? 'तपशीलवार वर्णन आवश्यक आहे'
-              : (lang == 'hi' ? 'विस्तृत विवरण आवश्यक है' : 'Please enter Description'),
-          isError: true,
-        );
-        return;
-      }
+      final isValid = await validateAndShowRequiredPopup(
+        context,
+        lang: lang,
+        fields: [
+          RequiredFieldCheck(
+            lang == 'mr'
+                ? 'तक्रारीचे शीर्षक'
+                : (lang == 'hi' ? 'शिकायत का शीर्षक' : 'Issue Title'),
+            title.isEmpty,
+          ),
+          RequiredFieldCheck(
+            lang == 'mr' ? 'वर्णन' : (lang == 'hi' ? 'विवरण' : 'Description'),
+            description.isEmpty,
+          ),
+        ],
+      );
+      if (!isValid) return;
 
       setState(() => _isSubmitting = true);
       try {
@@ -463,42 +463,31 @@ class _NewComplaintBottomSheetState
       final lName = _lastNameController.text.trim();
       final description = _descriptionController.text.trim();
 
-      if (fName.isEmpty) {
-        _showToast(
-          lang == 'mr'
-              ? 'पहिले नाव आवश्यक आहे'
-              : (lang == 'hi' ? 'पहला नाम आवश्यक है' : 'Please enter First Name'),
-          isError: true,
-        );
-        return;
-      }
-      if (lName.isEmpty) {
-        _showToast(
-          lang == 'mr'
-              ? 'आडनाव आवश्यक आहे'
-              : (lang == 'hi' ? 'अंतिम नाम आवश्यक है' : 'Please enter Last Name'),
-          isError: true,
-        );
-        return;
-      }
-      if (mobile.isEmpty) {
-        _showToast(
-          lang == 'mr'
-              ? 'मोबाईल नंबर आवश्यक आहे'
-              : (lang == 'hi' ? 'मोबाइल नंबर आवश्यक है' : 'Please enter Mobile Number'),
-          isError: true,
-        );
-        return;
-      }
-      if (description.isEmpty) {
-        _showToast(
-          lang == 'mr'
-              ? 'वर्णन आवश्यक आहे'
-              : (lang == 'hi' ? 'विवरण आवश्यक है' : 'Please enter Description'),
-          isError: true,
-        );
-        return;
-      }
+      final isValid = await validateAndShowRequiredPopup(
+        context,
+        lang: lang,
+        fields: [
+          RequiredFieldCheck(
+            lang == 'mr' ? 'पहिले नाव' : (lang == 'hi' ? 'पहला नाम' : 'First Name'),
+            fName.isEmpty,
+          ),
+          RequiredFieldCheck(
+            lang == 'mr' ? 'आडनाव' : (lang == 'hi' ? 'अंतिम नाम' : 'Last Name'),
+            lName.isEmpty,
+          ),
+          RequiredFieldCheck(
+            lang == 'mr'
+                ? 'मोबाईल नंबर'
+                : (lang == 'hi' ? 'मोबाइल नंबर' : 'Mobile Number'),
+            mobile.isEmpty,
+          ),
+          RequiredFieldCheck(
+            lang == 'mr' ? 'वर्णन' : (lang == 'hi' ? 'विवरण' : 'Description'),
+            description.isEmpty,
+          ),
+        ],
+      );
+      if (!isValid) return;
 
       setState(() => _isSubmitting = true);
       try {

@@ -12,6 +12,7 @@ import '../../../providers/language_provider.dart';
 import '../../../providers/navigation_provider.dart';
 import '../../../providers/tenant_provider.dart';
 import '../../../widgets/app_storage_image.dart';
+import '../../../widgets/app_required_fields_dialog.dart';
 import '../../../widgets/tenant_branding_images_card.dart';
 import '../../common/desktop_modal_dialog.dart';
 import 'desktop_bot_dashboard_view.dart';
@@ -412,21 +413,21 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
 
   Future<void> _submitSupportTicket() async {
     final lang = ref.read(desktopLanguageProvider);
-    if (_ticketTitleCtrl.text.trim().isEmpty || _ticketDescCtrl.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Please fill title and description',
-              mr: 'कृपया शीर्षक आणि वर्णन भरा',
-              hi: 'कृपया शीर्षक और विवरण भरें',
-            ),
-          ),
+    final ok = await validateAndShowRequiredPopup(
+      context,
+      lang: lang,
+      fields: [
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Subject / Issue Title', mr: 'विषय / समस्येचे शीर्षक', hi: 'विषय / समस्या शीर्षक'),
+          _ticketTitleCtrl.text.trim().isEmpty,
         ),
-      );
-      return;
-    }
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Description', mr: 'तपशील / वर्णन', hi: 'विवरण'),
+          _ticketDescCtrl.text.trim().isEmpty,
+        ),
+      ],
+    );
+    if (!ok) return;
 
     setState(() => _isSubmittingTicket = true);
     try {

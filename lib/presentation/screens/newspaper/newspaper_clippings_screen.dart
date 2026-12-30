@@ -10,6 +10,7 @@ import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
 import '../../navigation/app_drawer.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_image_picker.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_filter_pickers.dart';
@@ -661,38 +662,21 @@ class _NewspaperClippingsScreenState
                                     : () async {
                                         final title = titleCtrl.text.trim();
                                         final typedUrl = urlCtrl.text.trim();
-                                        if (title.isEmpty) {
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                AppTranslations.pick(
-                                                  lang,
-                                                  en: 'Please enter headline for clipping.',
-                                                  mr: 'कृपया बातमीचे शीर्षक प्रविष्ट करा',
-                                                  hi: 'कृपया कतरन का शीर्षक दर्ज करें।',
-                                                ),
-                                              ),
-                                              backgroundColor: const Color(0xFFDC2626),
+                                        final ok = await validateAndShowRequiredPopup(
+                                          modalCtx,
+                                          lang: lang,
+                                          fields: [
+                                            RequiredFieldCheck(
+                                              AppTranslations.pick(lang, en: 'Headline / Title', mr: 'बातमीचे शीर्षक', hi: 'कतरन का शीर्षक'),
+                                              title.isEmpty,
                                             ),
-                                          );
-                                          return;
-                                        }
-                                        if (pickedImage == null && typedUrl.isEmpty) {
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                AppTranslations.pick(
-                                                  lang,
-                                                  en: 'Please upload a clipping image or enter an image URL.',
-                                                  mr: 'कृपया कात्रण फोटो अपलोड करा किंवा इमेज URL प्रविष्ट करा.',
-                                                  hi: 'कृपया कतरन छवि अपलोड करें या छवि URL दर्ज करें।',
-                                                ),
-                                              ),
-                                              backgroundColor: const Color(0xFFDC2626),
+                                            RequiredFieldCheck(
+                                              AppTranslations.pick(lang, en: 'Clipping Image or URL', mr: 'कात्रण फोटो किंवा इमेज URL', hi: 'कतरन छवि या URL'),
+                                              pickedImage == null && typedUrl.isEmpty,
                                             ),
-                                          );
-                                          return;
-                                        }
+                                          ],
+                                        );
+                                        if (!ok) return;
 
                                         setModalState(() => isSaving = true);
                                         try {

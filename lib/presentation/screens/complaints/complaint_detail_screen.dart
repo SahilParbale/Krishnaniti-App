@@ -22,6 +22,7 @@ import '../../../data/repositories/complaints_repository.dart';
 import '../../../data/repositories/team_repository.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_image_picker.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_pdf_button.dart';
@@ -3342,18 +3343,16 @@ class _StatusUpdateBottomSheetState extends State<_StatusUpdateBottomSheet> {
   Future<void> _submitProgress() async {
     final lang = widget.lang;
     final note = _noteController.text.trim();
-    if (note.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            lang == 'mr'
-                ? 'कृपया प्रगती शेरा प्रविष्ट करा.'
-                : (lang == 'hi' ? 'कृपया प्रगति विवरण दर्ज करें।' : 'Please enter progress remarks.'),
-          ),
-        ),
-      );
-      return;
-    }
+    final isInProgress = _status == 'InProgress';
+    final fieldLabel = isInProgress
+        ? (lang == 'mr' ? 'प्रगती शेरा' : (lang == 'hi' ? 'प्रगति विवरण' : 'Progress Remarks'))
+        : (lang == 'mr' ? 'काम पूर्णत्वाचा अहवाल' : (lang == 'hi' ? 'कार्य पूर्णता रिपोर्ट' : 'Resolution / Closing Remarks'));
+    final ok = await validateAndShowRequiredPopup(
+      context,
+      lang: lang,
+      fields: [RequiredFieldCheck(fieldLabel, note.isEmpty)],
+    );
+    if (!ok) return;
 
     if (_isSaving) return;
     setState(() => _isSaving = true);
@@ -4032,9 +4031,14 @@ class _EditLogBottomSheetState extends State<_EditLogBottomSheet> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: ElevatedButton(
-                          onPressed: () {
+                          onPressed: () async {
                             final note = _noteController.text.trim();
-                            if (note.isEmpty) return;
+                            final ok = await validateAndShowRequiredPopup(
+                              context,
+                              lang: lang,
+                              fields: [RequiredFieldCheck(logNoteLabel, note.isEmpty)],
+                            );
+                            if (!ok) return;
                             final allAttachments = List<ComplaintAttachment>.from(_images);
                             for (final f in _newFiles) {
                               allAttachments.add(ComplaintAttachment(
@@ -4082,9 +4086,14 @@ class _EditLogBottomSheetState extends State<_EditLogBottomSheet> {
                   ),
                   const SizedBox(width: 10),
                   ElevatedButton.icon(
-                    onPressed: () {
+                    onPressed: () async {
                       final note = _noteController.text.trim();
-                      if (note.isEmpty) return;
+                      final ok = await validateAndShowRequiredPopup(
+                        context,
+                        lang: lang,
+                        fields: [RequiredFieldCheck(logNoteLabel, note.isEmpty)],
+                      );
+                      if (!ok) return;
                       final allAttachments = List<ComplaintAttachment>.from(_images);
                       for (final f in _newFiles) {
                         allAttachments.add(ComplaintAttachment(

@@ -10,6 +10,7 @@ import '../../../providers/tenant_provider.dart';
 import '../../../screens/analysis_strategy/analysis_strategy_report_generator.dart';
 import '../../../screens/analysis_strategy/analysis_strategy_screen.dart';
 import '../../../widgets/app_dropdown.dart';
+import '../../../widgets/app_required_fields_dialog.dart';
 
 class DesktopAnalysisStrategyView extends ConsumerStatefulWidget {
   const DesktopAnalysisStrategyView({super.key});
@@ -72,22 +73,17 @@ class _DesktopAnalysisStrategyViewState
   Future<void> _generateReport(String rawArea) async {
     final area = rawArea.trim();
     final lang = ref.read(desktopLanguageProvider);
-    if (area.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Please select or enter an area name.',
-              mr: 'कृपया क्षेत्र निवडा किंवा नाव प्रविष्ट करा.',
-              hi: 'कृपया क्षेत्र चुनें या नाम दर्ज करें।',
-            ),
-          ),
-          backgroundColor: const Color(0xFFDC2626),
+    final ok = await validateAndShowRequiredPopup(
+      context,
+      lang: lang,
+      fields: [
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Area Name', mr: 'परिसराचे नाव', hi: 'क्षेत्र का नाम'),
+          area.isEmpty,
         ),
-      );
-      return;
-    }
+      ],
+    );
+    if (!ok) return;
 
     setState(() {
       _isGenerating = true;

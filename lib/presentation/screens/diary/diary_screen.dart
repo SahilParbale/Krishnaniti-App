@@ -12,6 +12,7 @@ import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
 import '../../navigation/app_drawer.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_date_picker.dart';
@@ -692,21 +693,21 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen>
                             onPressed: () async {
                               final title = titleCtrl.text.trim();
                               final desc = descCtrl.text.trim();
-                              if (title.isEmpty || desc.isEmpty) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      AppTranslations.pick(
-                                        lang,
-                                        en: title.isEmpty ? 'Please enter task title' : 'Please enter task description',
-                                        mr: title.isEmpty ? 'कृपया कामाचे शीर्षक प्रविष्ट करा' : 'कृपया कामाचा तपशील प्रविष्ट करा',
-                                        hi: title.isEmpty ? 'कृपया कार्य का शीर्षक दर्ज करें' : 'कृपया कार्य का विवरण दर्ज करें',
-                                      ),
-                                    ),
+                              final ok = await validateAndShowRequiredPopup(
+                                ctx,
+                                lang: lang,
+                                fields: [
+                                  RequiredFieldCheck(
+                                    AppTranslations.t('tasks.task_title', lang: lang),
+                                    title.isEmpty,
                                   ),
-                                );
-                                return;
-                              }
+                                  RequiredFieldCheck(
+                                    AppTranslations.t('tasks.description', lang: lang),
+                                    desc.isEmpty,
+                                  ),
+                                ],
+                              );
+                              if (!ok) return;
 
                               Navigator.pop(ctx);
                               final String? timeStr = selectedTime == null

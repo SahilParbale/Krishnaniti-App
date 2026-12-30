@@ -8,6 +8,7 @@ import '../../../data/models/government_office_model.dart';
 import '../../../data/repositories/government_office_repository.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 
 class GovernmentOfficeDetailScreen extends ConsumerStatefulWidget {
   final GovernmentOfficeModel office;
@@ -387,22 +388,33 @@ class _GovernmentOfficeDetailScreenState extends ConsumerState<GovernmentOfficeD
                             onPressed: () async {
                               final cleanPhone =
                                   AppTranslations.normalizeAsciiDigits(phoneCtrl.text.trim());
-                              if (nameCtrl.text.trim().isEmpty || cleanPhone.isEmpty) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      AppTranslations.pick(
-                                        lang,
-                                        en: 'Please fill required fields',
-                                        mr: 'कृपया सर्व आवश्यक माहिती भरा',
-                                        hi: 'कृपया सभी आवश्यक फ़ील्ड भरें',
-                                      ),
-                                    ),
-                                    behavior: SnackBarBehavior.floating,
+                              final ok = await validateAndShowRequiredPopup(
+                                sheetCtx,
+                                lang: lang,
+                                fields: [
+                                  RequiredFieldCheck(
+                                    AppTranslations.pick(lang, en: 'Office Name', mr: 'कार्यालयाचे नाव', hi: 'कार्यालय का नाम'),
+                                    nameCtrl.text.trim().isEmpty,
                                   ),
-                                );
-                                return;
-                              }
+                                  RequiredFieldCheck(
+                                    AppTranslations.pick(lang, en: 'Address', mr: 'पत्ता', hi: 'पता'),
+                                    addrCtrl.text.trim().isEmpty,
+                                  ),
+                                  RequiredFieldCheck(
+                                    AppTranslations.pick(lang, en: 'Officer In-charge', mr: 'अधिकारी / प्रमुख', hi: 'प्रभारी अधिकारी'),
+                                    officerCtrl.text.trim().isEmpty,
+                                  ),
+                                  RequiredFieldCheck(
+                                    AppTranslations.pick(lang, en: 'Contact', mr: 'संपर्क', hi: 'संपर्क नंबर'),
+                                    cleanPhone.isEmpty,
+                                  ),
+                                  RequiredFieldCheck(
+                                    AppTranslations.pick(lang, en: 'Location / Area', mr: 'ठिकाण', hi: 'स्थान / क्षेत्र'),
+                                    areaCtrl.text.trim().isEmpty,
+                                  ),
+                                ],
+                              );
+                              if (!ok) return;
 
                               final updated = _currentOffice.copyWith(
                                 name: nameCtrl.text.trim(),

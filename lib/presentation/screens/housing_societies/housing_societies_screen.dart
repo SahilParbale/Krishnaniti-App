@@ -11,6 +11,7 @@ import '../../navigation/app_drawer.dart';
 import '../../providers/language_provider.dart';
 import '../../desktop/common/desktop_responsive.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_filter_pickers.dart';
 import '../../widgets/app_pdf_button.dart';
@@ -662,17 +663,17 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
                                   ? null
                                   : () async {
                                       final name = nameMrCtrl.text.trim().isNotEmpty ? nameMrCtrl.text.trim() : nameEnCtrl.text.trim();
-                                      if (name.isEmpty) {
-                                        setModalState(() {
-                                          formError = AppTranslations.pick(
-                                            lang,
-                                            en: 'Please enter society name.',
-                                            mr: 'कृपया सोसायटीचे नाव प्रविष्ट करा.',
-                                            hi: 'कृपया सोसायटी का नाम दर्ज करें।',
-                                          );
-                                        });
-                                        return;
-                                      }
+                                      final ok = await validateAndShowRequiredPopup(
+                                        ctx,
+                                        lang: lang,
+                                        fields: [
+                                          RequiredFieldCheck(
+                                            AppTranslations.pick(lang, en: 'Society Name (Marathi)', mr: 'सोसायटीचे नाव (मराठी)', hi: 'सोसायटी का नाम (मराठी)'),
+                                            name.isEmpty,
+                                          ),
+                                        ],
+                                      );
+                                      if (!ok) return;
 
                                       final vCount = int.tryParse(AppTranslations.normalizeAsciiDigits(votersCtrl.text.trim())) ?? 0;
                                       final favCount = int.tryParse(AppTranslations.normalizeAsciiDigits(favVotersCtrl.text.trim())) ?? 0;

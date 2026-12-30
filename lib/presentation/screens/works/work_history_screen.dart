@@ -10,6 +10,7 @@ import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
 import '../../navigation/app_drawer.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_date_picker.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_filter_pickers.dart';
@@ -589,17 +590,17 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen>
                                     ? null
                                     : () async {
                                         final title = titleCtrl.text.trim();
-                                        if (title.isEmpty) {
-                                          ScaffoldMessenger.of(sheetCtx).showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                AppTranslations.pick(lang, en: 'Please enter project title', mr: 'कृपया कामाचे नाव प्रविष्ट करा', hi: 'कृपया कार्य का नाम दर्ज करें'),
-                                              ),
-                                              backgroundColor: const Color(0xFFDC2626),
+                                        final ok = await validateAndShowRequiredPopup(
+                                          sheetCtx,
+                                          lang: lang,
+                                          fields: [
+                                            RequiredFieldCheck(
+                                              AppTranslations.t('work_history.project_title', lang: lang),
+                                              title.isEmpty,
                                             ),
-                                          );
-                                          return;
-                                        }
+                                          ],
+                                        );
+                                        if (!ok) return;
 
                                         setModalState(() => isSaving = true);
                                         try {

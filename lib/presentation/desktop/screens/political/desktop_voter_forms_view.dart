@@ -15,6 +15,7 @@ import '../../../../data/repositories/voter_applications_repository.dart';
 import '../../../screens/voter_forms/voter_forms_report_generator.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
+import '../../../widgets/app_required_fields_dialog.dart';
 
 class DesktopVoterFormsView extends ConsumerStatefulWidget {
   const DesktopVoterFormsView({super.key});
@@ -148,17 +149,17 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView>
                             hi: 'परिवर्तन सहेजें',
                           ),
                     onPressed: () async {
-                      if (nameController.text.trim().isEmpty) {
-                        setModalState(() {
-                          formError = AppTranslations.pick(
-                            lang,
-                            en: 'Please enter applicant name.',
-                            mr: 'कृपया अर्जदाराचे नाव प्रविष्ट करा.',
-                            hi: 'कृपया आवेदक का नाम दर्ज करें।',
-                          );
-                        });
-                        return;
-                      }
+                      final ok = await validateAndShowRequiredPopup(
+                        ctx,
+                        lang: lang,
+                        fields: [
+                          RequiredFieldCheck(
+                            AppTranslations.pick(lang, en: 'Applicant Name', mr: 'अर्जदाराचे नाव', hi: 'आवेदक का नाम'),
+                            nameController.text.trim().isEmpty,
+                          ),
+                        ],
+                      );
+                      if (!ok) return;
                       final cleanMobile = AppTranslations.normalizeAsciiDigits(
                         mobileController.text.trim(),
                       ).replaceAll(RegExp(r'\D'), '');

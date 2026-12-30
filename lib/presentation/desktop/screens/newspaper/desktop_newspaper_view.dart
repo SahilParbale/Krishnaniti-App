@@ -14,6 +14,7 @@ import '../../../screens/newspaper/newspaper_report_generator.dart';
 import '../../../widgets/app_date_picker.dart';
 import '../../../widgets/app_image_picker.dart';
 import '../../../widgets/app_load_more_footer.dart';
+import '../../../widgets/app_required_fields_dialog.dart';
 import '../../../widgets/newspaper_clipping_image.dart';
 import '../../common/desktop_modal_dialog.dart';
 
@@ -186,23 +187,25 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView>
                               typedUrl.isNotEmpty ||
                               (existingImageUrl != null && existingImageUrl!.isNotEmpty);
 
-                          if (rawTitle.isEmpty || dateStr.trim().isEmpty || !hasImage) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  AppTranslations.pick(
-                                    lang,
-                                    en: 'Please fill title, date, and upload an image or provide a URL',
-                                    mr: 'कृपया शीर्षक, तारीख आणि कात्रण फोटो किंवा URL प्रविष्ट करा',
-                                    hi: 'कृपया शीर्षक, दिनांक और छवि अपलोड या URL दर्ज करें',
-                                  ),
-                                ),
-                                backgroundColor: const Color(0xFFDC2626),
-                                behavior: SnackBarBehavior.floating,
+                          final ok = await validateAndShowRequiredPopup(
+                            ctx,
+                            lang: lang,
+                            fields: [
+                              RequiredFieldCheck(
+                                AppTranslations.pick(lang, en: 'Date', mr: 'तारीख', hi: 'दिनांक'),
+                                dateStr.trim().isEmpty,
                               ),
-                            );
-                            return;
-                          }
+                              RequiredFieldCheck(
+                                AppTranslations.pick(lang, en: 'Title', mr: 'शीर्षक', hi: 'शीर्षक'),
+                                rawTitle.isEmpty,
+                              ),
+                              RequiredFieldCheck(
+                                AppTranslations.pick(lang, en: 'Clipping Image', mr: 'कात्रण फोटो', hi: 'कतरन छवि'),
+                                !hasImage,
+                              ),
+                            ],
+                          );
+                          if (!ok) return;
 
                           setModalState(() => isSaving = true);
                           try {

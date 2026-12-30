@@ -17,6 +17,7 @@ import 'package:nagarsevak_mobile/presentation/screens/diary/diary_report_genera
 import 'package:nagarsevak_mobile/presentation/widgets/app_date_picker.dart';
 import 'package:nagarsevak_mobile/presentation/widgets/app_dropdown.dart';
 import 'package:nagarsevak_mobile/presentation/widgets/app_load_more_footer.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/app_required_fields_dialog.dart';
 
 /// Desktop Tasks View matching Tasks.tsx verbatim:
 /// - Sticky Header: Title + Found Counter + Help + Scan Doc + New Task
@@ -210,19 +211,21 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView>
                 onPressed: () async {
                   final title = titleCtrl.text.trim();
                   final desc = descCtrl.text.trim();
-                  if (title.isEmpty || desc.isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          title.isEmpty
-                              ? AppTranslations.pick(dlgLang, en: 'Please enter task title', mr: 'कृपया कार्याचे शीर्षक लिहा', hi: 'कृपया कार्य शीर्षक दर्ज करें')
-                              : AppTranslations.pick(dlgLang, en: 'Please enter description', mr: 'कृपया वर्णन लिहा', hi: 'कृपया विवरण दर्ज करें'),
-                        ),
-                        backgroundColor: const Color(0xFFDC2626),
+                  final ok = await validateAndShowRequiredPopup(
+                    ctx,
+                    lang: dlgLang,
+                    fields: [
+                      RequiredFieldCheck(
+                        AppTranslations.t('tasks.task_title', lang: dlgLang),
+                        title.isEmpty,
                       ),
-                    );
-                    return;
-                  }
+                      RequiredFieldCheck(
+                        AppTranslations.t('tasks.description', lang: dlgLang),
+                        desc.isEmpty,
+                      ),
+                    ],
+                  );
+                  if (!ok) return;
 
                   setDlgState(() => isSaving = true);
                   try {

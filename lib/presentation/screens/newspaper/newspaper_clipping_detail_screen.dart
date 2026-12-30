@@ -8,6 +8,7 @@ import '../../../data/models/newspaper_clipping_model.dart';
 import '../../../data/repositories/newspaper_clippings_repository.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_image_picker.dart';
 import '../../widgets/app_date_picker.dart';
 import '../../widgets/newspaper_clipping_image.dart';
@@ -531,22 +532,21 @@ class _NewspaperClippingDetailScreenState
                                         typedUrl.isNotEmpty ||
                                         (existingImageUrl != null &&
                                             existingImageUrl!.isNotEmpty);
-                                    if (text.isEmpty || !hasImage) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            AppTranslations.pick(
-                                              lang,
-                                              en: 'Please enter headline and upload an image or provide a URL',
-                                              mr: 'कृपया बातमी शीर्षक आणि कात्रण फोटो किंवा URL प्रविष्ट करा',
-                                              hi: 'कृपया समाचार शीर्षक और छवि अपलोड या URL दर्ज करें',
-                                            ),
-                                          ),
-                                          backgroundColor: const Color(0xFFDC2626),
+                                    final ok = await validateAndShowRequiredPopup(
+                                      modalCtx,
+                                      lang: lang,
+                                      fields: [
+                                        RequiredFieldCheck(
+                                          AppTranslations.pick(lang, en: 'Headline / Title', mr: 'बातमी शीर्षक', hi: 'समाचार शीर्षक'),
+                                          text.isEmpty,
                                         ),
-                                      );
-                                      return;
-                                    }
+                                        RequiredFieldCheck(
+                                          AppTranslations.pick(lang, en: 'Clipping Image or URL', mr: 'कात्रण फोटो किंवा URL', hi: 'कतरन छवि या URL'),
+                                          !hasImage,
+                                        ),
+                                      ],
+                                    );
+                                    if (!ok) return;
 
                                     setModalState(() => isSaving = true);
                                     try {

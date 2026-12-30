@@ -14,6 +14,7 @@ import '../../../providers/language_provider.dart';
 import '../../../screens/voice/conference_meeting_report_generator.dart';
 import '../../../widgets/app_date_picker.dart';
 import '../../../widgets/app_load_more_footer.dart';
+import '../../../widgets/app_required_fields_dialog.dart';
 import '../../common/desktop_modal_dialog.dart';
 import '../../common/desktop_responsive.dart';
 import '../../shell/desktop_sidebar.dart';
@@ -172,18 +173,18 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
                             mr: 'लिंक तयार करा',
                             hi: 'लिंक बनाएं',
                           ),
-                          onPressed: () {
-                            if (titleCtrl.text.trim().isEmpty) {
-                              setDlgState(() {
-                                titleError = AppTranslations.pick(
-                                  lang,
-                                  en: 'Please enter a meeting subject',
-                                  mr: 'कृपया बैठकीचा विषय प्रविष्ट करा',
-                                  hi: 'कृपया बैठक का विषय दर्ज करें',
-                                );
-                              });
-                              return;
-                            }
+                          onPressed: () async {
+                            final ok = await validateAndShowRequiredPopup(
+                              ctx,
+                              lang: lang,
+                              fields: [
+                                RequiredFieldCheck(
+                                  AppTranslations.pick(lang, en: 'Meeting Title / Topic', mr: 'बैठकीचा विषय / शीर्षक', hi: 'मीटिंग का विषय / शीर्षक'),
+                                  titleCtrl.text.trim().isEmpty,
+                                ),
+                              ],
+                            );
+                            if (!ok) return;
                             setDlgState(() {
                               generatedLink = ConferenceRepository.generateMeetLink(titleCtrl.text.trim());
                               step = 'link';

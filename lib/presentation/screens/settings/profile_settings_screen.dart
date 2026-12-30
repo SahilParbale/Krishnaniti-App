@@ -20,6 +20,7 @@ import '../../providers/custom_navigation_provider.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/tenant_provider.dart';
 import '../../widgets/app_storage_image.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/tenant_branding_images_card.dart';
 import '../../desktop/screens/settings/desktop_ward_setup_section.dart';
 import 'bar_customization_screen.dart';
@@ -309,6 +310,38 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
 
   Future<void> _saveSettings() async {
     if (_isSaving) return;
+    final lang = ref.read(appLanguageProvider);
+    final ok = await validateAndShowRequiredPopup(
+      context,
+      lang: lang,
+      fields: [
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Full Name (English)', mr: 'पूर्ण नाव (इंग्रजीत)', hi: 'पूरा नाम (अंग्रेजी में)'),
+          _nameEnglishCtrl.text.trim().isEmpty,
+        ),
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Full Name (Marathi)', mr: 'पूर्ण नाव (मराठीत)', hi: 'पूरा नाम (मराठी में)'),
+          _nameMarathiCtrl.text.trim().isEmpty,
+        ),
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Ward / Constituency Name', mr: 'प्रभाग नाव / मतदारसंघ', hi: 'वार्ड / निर्वाचन क्षेत्र का नाम'),
+          _wardNameCtrl.text.trim().isEmpty,
+        ),
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Ward Number', mr: 'प्रभाग क्रमांक', hi: 'वार्ड नंबर'),
+          _wardNumCtrl.text.trim().isEmpty,
+        ),
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Official Phone Number', mr: 'अधिकृत दूरध्वनी / मोबाईल', hi: 'आधिकारिक फ़ोन / मोबाइल नंबर'),
+          _phoneCtrl.text.trim().isEmpty,
+        ),
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Official Email Address', mr: 'अधिकृत ईमेल पत्ता', hi: 'आधिकारिक ईमेल पता'),
+          _emailCtrl.text.trim().isEmpty,
+        ),
+      ],
+    );
+    if (!ok) return;
     HapticFeedback.mediumImpact();
     setState(() => _isSaving = true);
     try {
@@ -741,22 +774,21 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
     final desc = _supportDescCtrl.text.trim();
     final lang = ref.read(appLanguageProvider);
 
-    if (title.isEmpty || desc.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Please fill in both title and description.',
-              mr: 'कृपया शीर्षक आणि तपशील दोन्ही भरा.',
-              hi: 'कृपया शीर्षक और विवरण दोनों भरें।',
-            ),
-          ),
-          backgroundColor: const Color(0xFFDC2626),
+    final ok = await validateAndShowRequiredPopup(
+      context,
+      lang: lang,
+      fields: [
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Issue Title', mr: 'समस्येचे शीर्षक', hi: 'समस्या का शीर्षक'),
+          title.isEmpty,
         ),
-      );
-      return;
-    }
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Description', mr: 'तपशील / वर्णन', hi: 'विवरण'),
+          desc.isEmpty,
+        ),
+      ],
+    );
+    if (!ok) return;
 
     setState(() => _isSubmittingTicket = true);
 

@@ -16,6 +16,7 @@ import '../../../providers/tenant_provider.dart';
 import '../../../screens/team/team_report_generator.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
+import '../../../widgets/app_required_fields_dialog.dart';
 
 class DesktopTeamView extends ConsumerStatefulWidget {
   const DesktopTeamView({super.key});
@@ -201,96 +202,57 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                         ? AppTranslations.pick(lang, en: 'Add Member', mr: 'सदस्य जोडा', hi: 'सदस्य जोड़ें')
                         : AppTranslations.pick(lang, en: 'Save Changes', mr: 'बदल जतन करा', hi: 'परिवर्तन सहेजें'),
                     onPressed: () async {
-                      if (nameController.text.trim().isEmpty) {
-                        setModalState(() {
-                          nameError = AppTranslations.pick(
-                            lang,
-                            en: 'Please enter full name',
-                            mr: 'कृपया पूर्ण नाव प्रविष्ट करा',
-                            hi: 'कृपया पूरा नाम दर्ज करें',
-                          );
-                        });
-                        return;
-                      }
-
                       final cleanDigits = AppTranslations.normalizeAsciiDigits(mobileController.text.trim())
                           .replaceAll(RegExp(r'[^0-9]'), '');
-                      if (cleanDigits.length != 10) {
-                        setModalState(() {
-                          formError = AppTranslations.pick(
-                            lang,
-                            en: 'Please enter a valid 10-digit mobile number.',
-                            mr: 'कृपया वैध १० अंकी मोबाईल नंबर प्रविष्ट करा.',
-                            hi: 'कृपया मान्य १० अंकों का मोबाइल नंबर दर्ज करें।',
-                          );
-                        });
-                        return;
-                      }
-                      final fullMobile = '+91$cleanDigits';
-
-                      if (item == null) {
-                        final cleanEmail = emailController.text.trim();
-                        final password = passwordController.text;
-                        if (cleanEmail.isEmpty || password.isEmpty) {
-                          setModalState(() {
-                            formError = AppTranslations.pick(
-                              lang,
-                              en: 'Email and Password are required for new staff.',
-                              mr: 'नवीन सदस्यासाठी ईमेल आणि पासवर्ड आवश्यक आहे.',
-                              hi: 'नए स्टाफ के लिए ईमेल और पासवर्ड आवश्यक हैं।',
-                            );
-                          });
-                          return;
-                        }
-                        if (password.length < 6) {
-                          setModalState(() {
-                            formError = AppTranslations.pick(
-                              lang,
-                              en: 'Password must be at least 6 characters long.',
-                              mr: 'पासवर्ड किमान ६ अक्षरांचा असावा.',
-                              hi: 'पासवर्ड कम से कम ६ अक्षरों का होना चाहिए।',
-                            );
-                          });
-                          return;
-                        }
-                        final emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
-                        if (!emailRegex.hasMatch(cleanEmail)) {
-                          setModalState(() {
-                            formError = AppTranslations.pick(
-                              lang,
-                              en: 'Please enter a valid Email address.',
-                              mr: 'कृपया वैध ईमेल पत्ता प्रविष्ट करा.',
-                              hi: 'कृपया मान्य ईमेल पता दर्ज करें।',
-                            );
-                          });
-                          return;
-                        }
-                      }
-
-                      if (roleController.text.trim().isEmpty) {
-                        setModalState(() {
-                          formError = AppTranslations.pick(
-                            lang,
-                            en: 'Please enter role / designation.',
-                            mr: 'कृपया पद / हुद्दा प्रविष्ट करा.',
-                            hi: 'कृपया पद / भूमिका दर्ज करें।',
-                          );
-                        });
-                        return;
-                      }
-
+                      final cleanEmail = emailController.text.trim();
+                      final password = passwordController.text;
+                      final emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
                       final validPermissions = sanitizeSelectedStaffPermissions(selectedPermissions, tenantState);
-                      if (item == null && validPermissions.isEmpty) {
-                        setModalState(() {
-                          formError = AppTranslations.pick(
-                            lang,
-                            en: 'Please select at least one permission.',
-                            mr: 'कृपया किमान एक परवानगी निवडा.',
-                            hi: 'कृपया कम से कम एक अनुमति चुनें।',
-                          );
-                        });
-                        return;
-                      }
+
+                      final checks = <RequiredFieldCheck>[
+                        RequiredFieldCheck(
+                          AppTranslations.pick(lang, en: 'Full Name', mr: 'पूर्ण नाव', hi: 'पूरा नाम'),
+                          nameController.text.trim().isEmpty,
+                        ),
+                        RequiredFieldCheck(
+                          AppTranslations.pick(lang, en: 'Mobile', mr: 'मोबाईल', hi: 'मोबाइल'),
+                          cleanDigits.length != 10,
+                          detail: AppTranslations.pick(lang, en: '10 digits required', mr: '१० अंकी आवश्यक', hi: '१० अंक आवश्यक'),
+                        ),
+                        if (item == null) ...[
+                          RequiredFieldCheck(
+                            AppTranslations.pick(lang, en: 'Email (Login ID)', mr: 'ईमेल (Login ID)', hi: 'ईमेल (Login ID)'),
+                            cleanEmail.isEmpty || !emailRegex.hasMatch(cleanEmail),
+                            detail: cleanEmail.isNotEmpty && !emailRegex.hasMatch(cleanEmail)
+                                ? AppTranslations.pick(lang, en: 'Enter valid email', mr: 'वैध ईमेल भरा', hi: 'मान्य ईमेल भरें')
+                                : null,
+                          ),
+                          RequiredFieldCheck(
+                            AppTranslations.pick(lang, en: 'Password', mr: 'पासवर्ड', hi: 'पासवर्ड'),
+                            password.isEmpty || password.length < 6,
+                            detail: password.isNotEmpty && password.length < 6
+                                ? AppTranslations.pick(lang, en: 'Minimum 6 characters', mr: 'किमान ६ अक्षरे', hi: 'कम से कम ६ अक्षर')
+                                : null,
+                          ),
+                        ],
+                        RequiredFieldCheck(
+                          AppTranslations.pick(lang, en: 'Role / Designation', mr: 'पद / भूमिका', hi: 'पद / भूमिका'),
+                          roleController.text.trim().isEmpty,
+                        ),
+                        if (item == null)
+                          RequiredFieldCheck(
+                            AppTranslations.pick(lang, en: 'Feature Permissions', mr: 'परवानग्या निवडा', hi: 'अनुमतियाँ चुनें'),
+                            validPermissions.isEmpty,
+                          ),
+                      ];
+
+                      final ok = await validateAndShowRequiredPopup(
+                        ctx,
+                        lang: lang,
+                        fields: checks,
+                      );
+                      if (!ok) return;
+                      final fullMobile = '+91$cleanDigits';
 
                       final manualKw = keywordsController.text
                           .split(',')

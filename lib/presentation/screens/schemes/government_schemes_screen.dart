@@ -11,6 +11,7 @@ import '../../../data/models/scheme_model.dart';
 import '../../../data/repositories/schemes_repository.dart';
 import '../../navigation/app_drawer.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
@@ -729,12 +730,33 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
                             onPressed: () async {
-                              if (nameCtrl.text.trim().isEmpty) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text(AppTranslations.pick(lang, en: 'Please enter scheme name', mr: 'कृपया योजनेचे नाव प्रविष्ट करा', hi: 'कृपया योजना का नाम दर्ज करें'))),
-                                );
-                                return;
-                              }
+                              final ok = await validateAndShowRequiredPopup(
+                                sheetCtx,
+                                lang: lang,
+                                fields: [
+                                  RequiredFieldCheck(
+                                    AppTranslations.pick(lang, en: 'Scheme Name', mr: 'योजनेचे नाव', hi: 'योजना का नाम'),
+                                    nameCtrl.text.trim().isEmpty,
+                                  ),
+                                  RequiredFieldCheck(
+                                    AppTranslations.pick(lang, en: 'Financial Benefits & Grants', mr: 'आर्थिक लाभ व अनुदान', hi: 'वित्तीय लाभ और अनुदान'),
+                                    benCtrl.text.trim().isEmpty,
+                                  ),
+                                  RequiredFieldCheck(
+                                    AppTranslations.pick(lang, en: 'Eligibility Criteria', mr: 'पात्रता अटी', hi: 'पात्रता शर्तें'),
+                                    eligCtrl.text.trim().isEmpty,
+                                  ),
+                                  RequiredFieldCheck(
+                                    AppTranslations.pick(lang, en: 'Documents Required Checklist', mr: 'आवश्यक कागदपत्रे', hi: 'आवश्यक दस्तावेज़ सूची'),
+                                    docCtrl.text.trim().isEmpty,
+                                  ),
+                                  RequiredFieldCheck(
+                                    AppTranslations.pick(lang, en: 'Description & Objectives', mr: 'योजनेचा तपशील व उद्दिष्ट', hi: 'विवरण और उद्देश्य'),
+                                    descCtrl.text.trim().isEmpty,
+                                  ),
+                                ],
+                              );
+                              if (!ok) return;
                               final newScheme = SchemeModel(
                                 id: 0,
                                 name: nameCtrl.text.trim(),

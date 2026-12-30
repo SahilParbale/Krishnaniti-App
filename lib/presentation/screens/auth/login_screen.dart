@@ -6,6 +6,7 @@ import '../../../core/services/translation_service.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/krishnaniti_logo.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../navigation/adaptive_scaffold.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -57,22 +58,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final password = _passwordController.text.trim();
     final lang = ref.read(appLanguageProvider);
 
-    if (email.isEmpty || password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Please enter both Email and Password',
-              mr: 'कृपया ईमेल आणि पासवर्ड दोन्ही प्रविष्ट करा',
-              hi: 'कृपया ईमेल और पासवर्ड दोनों दर्ज करें',
-            ),
-          ),
-          backgroundColor: const Color(0xFFDC2626),
+    final ok = await validateAndShowRequiredPopup(
+      context,
+      lang: lang,
+      fields: [
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Email', mr: 'ईमेल', hi: 'ईमेल'),
+          email.isEmpty,
         ),
-      );
-      return;
-    }
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Password', mr: 'पासवर्ड', hi: 'पासवर्ड'),
+          password.isEmpty,
+        ),
+      ],
+    );
+    if (!ok) return;
 
     setState(() => _isSigningIn = true);
 

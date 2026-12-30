@@ -9,6 +9,7 @@ import '../../../data/repositories/improvements_repository.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/tenant_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_dropdown.dart';
 
 class ImprovementDetailScreen extends ConsumerStatefulWidget {
@@ -360,6 +361,17 @@ class _ImprovementDetailScreenState extends ConsumerState<ImprovementDetailScree
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
                             onPressed: () async {
+                              final ok = await validateAndShowRequiredPopup(
+                                sheetCtx,
+                                lang: lang,
+                                fields: [
+                                  RequiredFieldCheck(
+                                    AppTranslations.pick(lang, en: 'Proposal Title', mr: 'प्रस्तावित कामाचे नाव', hi: 'प्रस्तावित कार्य नाम'),
+                                    titleCtrl.text.trim().isEmpty,
+                                  ),
+                                ],
+                              );
+                              if (!ok) return;
                               final updated = _currentImp.copyWith(
                                 title: titleCtrl.text.trim(),
                                 description: descCtrl.text.trim(),

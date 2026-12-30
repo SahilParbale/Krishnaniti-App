@@ -10,6 +10,7 @@ import '../../../data/repositories/voters_repository.dart';
 import '../../navigation/app_drawer.dart';
 import '../../widgets/app_date_picker.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
@@ -604,21 +605,17 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen>
                           child: ElevatedButton(
                             onPressed: () async {
                               final name = nameCtrl.text.trim();
-                              if (name.isEmpty) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      AppTranslations.pick(
-                                        lang,
-                                        en: 'Please enter visitor name',
-                                        mr: 'कृपया अभ्यागताचे नाव प्रविष्ट करा',
-                                        hi: 'कृपया आगंतुक का नाम दर्ज करें',
-                                      ),
-                                    ),
+                              final ok = await validateAndShowRequiredPopup(
+                                ctx,
+                                lang: lang,
+                                fields: [
+                                  RequiredFieldCheck(
+                                    AppTranslations.pick(lang, en: 'Visitor Name', mr: 'अभ्यागताचे नाव', hi: 'आगंतुक का नाम'),
+                                    name.isEmpty,
                                   ),
-                                );
-                                return;
-                              }
+                                ],
+                              );
+                              if (!ok) return;
 
                               Navigator.pop(ctx);
                               final resolvedInvType = isGreeting

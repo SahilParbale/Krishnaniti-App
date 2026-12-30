@@ -13,6 +13,7 @@ import '../../shell/desktop_sidebar.dart';
 import '../../../screens/sms/sms_history_report_generator.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
+import '../../../widgets/app_required_fields_dialog.dart';
 
 class DesktopSmsView extends ConsumerStatefulWidget {
   const DesktopSmsView({super.key});
@@ -125,37 +126,23 @@ class _DesktopSmsViewState extends ConsumerState<DesktopSmsView> {
     });
   }
 
-  void _confirmAndSend(String lang) {
-    if (_selectedVoterIds.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Please select at least one voter',
-              mr: 'कृपया किमान एक मतदार निवडा',
-              hi: 'कृपया कम से कम एक मतदाता चुनें',
-            ),
-          ),
+  Future<void> _confirmAndSend(String lang) async {
+    final ok = await validateAndShowRequiredPopup(
+      context,
+      lang: lang,
+      fields: [
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Recipients (Voters)', mr: 'मतदार निवडा', hi: 'मतदाता चुनें'),
+          _selectedVoterIds.isEmpty,
         ),
-      );
-      return;
-    }
-    if (_messageController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Please enter message content',
-              mr: 'कृपया संदेशाचा मजकूर लिहा',
-              hi: 'कृपया संदेश लिखें',
-            ),
-          ),
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Message Content', mr: 'संदेशाचा मजकूर', hi: 'संदेश सामग्री'),
+          _messageController.text.trim().isEmpty,
         ),
-      );
-      return;
-    }
+      ],
+    );
+    if (!ok) return;
+    if (!mounted) return;
 
     showDialog(
       context: context,

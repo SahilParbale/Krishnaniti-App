@@ -9,6 +9,7 @@ import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_dropdown.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_pagination_bar.dart';
@@ -352,6 +353,21 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
                             onPressed: () async {
+                              final ok = await validateAndShowRequiredPopup(
+                                sheetCtx,
+                                lang: lang,
+                                fields: [
+                                  RequiredFieldCheck(
+                                    AppTranslations.pick(lang, en: 'Project Title', mr: 'कामाचे नाव / शीर्षक', hi: 'परियोजना का नाम'),
+                                    titleCtrl.text.trim().isEmpty,
+                                  ),
+                                  RequiredFieldCheck(
+                                    AppTranslations.pick(lang, en: 'Work Description', mr: 'कामाचा तपशील', hi: 'कार्य विवरण'),
+                                    descCtrl.text.trim().isEmpty,
+                                  ),
+                                ],
+                              );
+                              if (!ok) return;
                               final updated = _currentWork.copyWith(
                                 title: titleCtrl.text.trim(),
                                 description: descCtrl.text.trim(),
@@ -523,21 +539,21 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                               ),
                               onPressed: () async {
-                                if (nameCtrl.text.trim().isEmpty || commentCtrl.text.trim().isEmpty) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        AppTranslations.pick(
-                                          lang,
-                                          en: 'Please enter citizen name and comment',
-                                          mr: 'कृपया नागरिकाचे नाव आणि शेरा प्रविष्ट करा',
-                                          hi: 'कृपया नागरिक का नाम और टिप्पणी दर्ज करें',
-                                        ),
-                                      ),
+                                final ok = await validateAndShowRequiredPopup(
+                                  sheetCtx,
+                                  lang: lang,
+                                  fields: [
+                                    RequiredFieldCheck(
+                                      AppTranslations.pick(lang, en: 'Citizen Name', mr: 'नागरिकाचे नाव', hi: 'नागरिक का नाम'),
+                                      nameCtrl.text.trim().isEmpty,
                                     ),
-                                  );
-                                  return;
-                                }
+                                    RequiredFieldCheck(
+                                      AppTranslations.pick(lang, en: 'Review / Comment', mr: 'अभिप्राय / शेरा', hi: 'समीक्षा / टिप्पणी'),
+                                      commentCtrl.text.trim().isEmpty,
+                                    ),
+                                  ],
+                                );
+                                if (!ok) return;
 
                                 final fb = WorkFeedbackModel(
                                   id: 'fb-${DateTime.now().millisecondsSinceEpoch}',

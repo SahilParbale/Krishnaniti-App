@@ -12,6 +12,7 @@ import '../../../data/repositories/voters_repository.dart';
 import '../../navigation/app_drawer.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
@@ -1417,38 +1418,38 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen>
                                   AppTranslations.normalizeAsciiDigits(ageCtrl.text.trim()),
                                 );
                                 final addr = addressCtrl.text.trim();
-                                if (fName.isEmpty || lName.isEmpty || ageInt == null || ageInt < 18 || addr.isEmpty) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        AppTranslations.pick(
-                                          lang,
-                                          en: 'Please enter First Name, Last Name, Age (18+), and Address',
-                                          mr: 'कृपया पहिले नाव, आडनाव, वय (१८+) आणि पत्ता भरा',
-                                          hi: 'कृपया पहला नाम, उपनाम, आयु (१८+) और पता दर्ज करें',
-                                        ),
-                                      ),
-                                      backgroundColor: const Color(0xFFDC2626),
+                                final ok = await validateAndShowRequiredPopup(
+                                  ctx,
+                                  lang: lang,
+                                  fields: [
+                                    RequiredFieldCheck(
+                                      AppTranslations.pick(lang, en: 'First Name', mr: 'पहिले नाव', hi: 'पहला नाम'),
+                                      fName.isEmpty,
                                     ),
-                                  );
-                                  return;
-                                }
-                                if (mobileCtrl.text.trim().isNotEmpty && mobileDigits.length != 10) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        AppTranslations.pick(
-                                          lang,
-                                          en: 'Please enter valid 10-digit mobile number',
-                                          mr: 'कृपया वैध १० अंकी मोबाईल नंबर भरा',
-                                          hi: 'कृपया मान्य १० अंकों का मोबाइल नंबर दर्ज करें',
-                                        ),
-                                      ),
-                                      backgroundColor: const Color(0xFFDC2626),
+                                    RequiredFieldCheck(
+                                      AppTranslations.pick(lang, en: 'Last Name', mr: 'आडनाव', hi: 'उपनाम'),
+                                      lName.isEmpty,
                                     ),
-                                  );
-                                  return;
-                                }
+                                    RequiredFieldCheck(
+                                      AppTranslations.pick(lang, en: 'Age (18+)', mr: 'वय (१८+)', hi: 'आयु (१८+)'),
+                                      ageInt == null || ageInt < 18,
+                                      detail: ageInt != null && ageInt < 18
+                                          ? AppTranslations.pick(lang, en: 'Minimum 18 years', mr: 'किमान १८ वर्षे', hi: 'न्यूनतम १८ वर्ष')
+                                          : null,
+                                    ),
+                                    RequiredFieldCheck(
+                                      AppTranslations.pick(lang, en: 'Address', mr: 'पत्ता', hi: 'पता'),
+                                      addr.isEmpty,
+                                    ),
+                                    if (mobileCtrl.text.trim().isNotEmpty)
+                                      RequiredFieldCheck(
+                                        AppTranslations.pick(lang, en: 'Mobile Number', mr: 'मोबाईल क्रमांक', hi: 'मोबाइल नंबर'),
+                                        mobileDigits.length != 10,
+                                        detail: AppTranslations.pick(lang, en: '10 digits required', mr: '१० अंकी आवश्यक', hi: '१० अंक आवश्यक'),
+                                      ),
+                                  ],
+                                );
+                                if (!ok || ageInt == null) return;
 
                                 setDialogState(() => isSaving = true);
                                 try {
@@ -2252,22 +2253,18 @@ class _AddSadasyaModalState extends ConsumerState<_AddSadasyaModal> with SingleT
     if (voter == null || _isSaving) return;
 
     final mobileDigits = SadasyaRepository.extractLocalMobileDigits(_confirmMobileCtrl.text);
-    if (mobileDigits.length != 10) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Please enter valid 10-digit mobile number',
-              mr: 'कृपया वैध १० अंकी मोबाईल नंबर भरा',
-              hi: 'कृपया मान्य १० अंकों का मोबाइल नंबर दर्ज करें',
-            ),
-          ),
-          backgroundColor: const Color(0xFFDC2626),
+    final ok = await validateAndShowRequiredPopup(
+      context,
+      lang: lang,
+      fields: [
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Mobile Number', mr: 'मोबाईल क्रमांक', hi: 'मोबाइल नंबर'),
+          mobileDigits.length != 10,
+          detail: AppTranslations.pick(lang, en: '10 digits required', mr: '१० अंकी आवश्यक', hi: '१० अंक आवश्यक'),
         ),
-      );
-      return;
-    }
+      ],
+    );
+    if (!ok) return;
 
     setState(() => _isSaving = true);
     try {
@@ -2342,39 +2339,38 @@ class _AddSadasyaModalState extends ConsumerState<_AddSadasyaModal> with SingleT
     );
     final address = _manualAddressCtrl.text.trim();
 
-    if (fName.isEmpty || lName.isEmpty || ageInt == null || ageInt < 18 || address.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Please enter First Name, Last Name, Age (18+), and Address',
-              mr: 'कृपया पहिले नाव, आडनाव, वय (१८+) आणि पत्ता भरा',
-              hi: 'कृपया पहला नाम, उपनाम, आयु (१८+) और पता दर्ज करें',
-            ),
-          ),
-          backgroundColor: const Color(0xFFDC2626),
+    final ok = await validateAndShowRequiredPopup(
+      context,
+      lang: lang,
+      fields: [
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'First Name', mr: 'पहिले नाव', hi: 'पहला नाम'),
+          fName.isEmpty,
         ),
-      );
-      return;
-    }
-
-    if (_manualMobileCtrl.text.trim().isNotEmpty && mobileDigits.length != 10) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Please enter valid 10-digit mobile number',
-              mr: 'कृपया वैध १० अंकी मोबाईल नंबर भरा',
-              hi: 'कृपया मान्य १० अंकों का मोबाइल नंबर दर्ज करें',
-            ),
-          ),
-          backgroundColor: const Color(0xFFDC2626),
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Last Name', mr: 'आडनाव', hi: 'उपनाम'),
+          lName.isEmpty,
         ),
-      );
-      return;
-    }
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Age (18+)', mr: 'वय (१८+)', hi: 'आयु (१८+)'),
+          ageInt == null || ageInt < 18,
+          detail: ageInt != null && ageInt < 18
+              ? AppTranslations.pick(lang, en: 'Minimum 18 years', mr: 'किमान १८ वर्षे', hi: 'न्यूनतम १८ वर्ष')
+              : null,
+        ),
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Address', mr: 'पत्ता', hi: 'पता'),
+          address.isEmpty,
+        ),
+        if (_manualMobileCtrl.text.trim().isNotEmpty)
+          RequiredFieldCheck(
+            AppTranslations.pick(lang, en: 'Mobile Number', mr: 'मोबाईल क्रमांक', hi: 'मोबाइल नंबर'),
+            mobileDigits.length != 10,
+            detail: AppTranslations.pick(lang, en: '10 digits required', mr: '१० अंकी आवश्यक', hi: '१० अंक आवश्यक'),
+          ),
+      ],
+    );
+    if (!ok || ageInt == null) return;
 
     setState(() => _isSaving = true);
     try {

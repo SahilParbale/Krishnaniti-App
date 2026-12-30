@@ -13,6 +13,7 @@ import '../../providers/language_provider.dart';
 import '../../providers/tenant_provider.dart';
 import '../../navigation/app_drawer.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
@@ -1228,22 +1229,25 @@ class _VotersScreenState extends ConsumerState<VotersScreen>
                                       final ageInt = int.tryParse(
                                         AppTranslations.normalizeAsciiDigits(ageCtrl.text.trim()),
                                       );
-                                      if (epic.isEmpty || nameEn.isEmpty || ageInt == null || ageInt <= 0) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              AppTranslations.pick(
-                                                lang,
-                                                en: 'Please fill EPIC No, Name (English), and Age.',
-                                                mr: 'कृपया EPIC क्र., नाव (इंग्रजी) आणि वय प्रविष्ट करा.',
-                                                hi: 'कृपया EPIC नं., नाम (अंग्रेज़ी) और उम्र दर्ज करें।',
-                                              ),
-                                            ),
-                                            backgroundColor: const Color(0xFFDC2626),
+                                      final ok = await validateAndShowRequiredPopup(
+                                        ctx,
+                                        lang: lang,
+                                        fields: [
+                                          RequiredFieldCheck(
+                                            AppTranslations.pick(lang, en: 'EPIC No.', mr: 'मतदार ओळखपत्र क्र. (EPIC)', hi: 'मतदाता पहचान पत्र क्र. (EPIC)'),
+                                            epic.isEmpty,
                                           ),
-                                        );
-                                        return;
-                                      }
+                                          RequiredFieldCheck(
+                                            AppTranslations.pick(lang, en: 'Name (English)', mr: 'नाव (इंग्रजी)', hi: 'नाम (अंग्रेज़ी)'),
+                                            nameEn.isEmpty,
+                                          ),
+                                          RequiredFieldCheck(
+                                            AppTranslations.pick(lang, en: 'Age', mr: 'वय', hi: 'उम्र'),
+                                            ageInt == null || ageInt <= 0,
+                                          ),
+                                        ],
+                                      );
+                                      if (!ok || ageInt == null) return;
 
                                       setModalState(() => isSaving = true);
                                       try {

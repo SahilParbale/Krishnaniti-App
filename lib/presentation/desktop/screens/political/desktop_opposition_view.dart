@@ -14,6 +14,7 @@ import '../../../screens/opposition/opposition_detail_screen.dart';
 import '../../../screens/opposition/opposition_report_generator.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
+import '../../../widgets/app_required_fields_dialog.dart';
 
 class DesktopOppositionView extends ConsumerStatefulWidget {
   const DesktopOppositionView({super.key});
@@ -192,28 +193,21 @@ class _DesktopOppositionViewState extends ConsumerState<DesktopOppositionView>
                             hi: 'परिवर्तन सहेजें',
                           ),
                     onPressed: () async {
-                      if (nameController.text.trim().isEmpty) {
-                        setModalState(() {
-                          formError = AppTranslations.pick(
-                            lang,
-                            en: 'Please enter full name.',
-                            mr: 'कृपया पूर्ण नाव प्रविष्ट करा.',
-                            hi: 'कृपया पूरा नाम दर्ज करें।',
-                          );
-                        });
-                        return;
-                      }
-                      if (partyController.text.trim().isEmpty) {
-                        setModalState(() {
-                          formError = AppTranslations.pick(
-                            lang,
-                            en: 'Please enter party / affiliation.',
-                            mr: 'कृपया पक्ष / संलग्नता प्रविष्ट करा.',
-                            hi: 'कृपया दल / संबद्धता दर्ज करें।',
-                          );
-                        });
-                        return;
-                      }
+                      final ok = await validateAndShowRequiredPopup(
+                        ctx,
+                        lang: lang,
+                        fields: [
+                          RequiredFieldCheck(
+                            AppTranslations.pick(lang, en: 'Full Name', mr: 'पूर्ण नाव', hi: 'पूरा नाम'),
+                            nameController.text.trim().isEmpty,
+                          ),
+                          RequiredFieldCheck(
+                            AppTranslations.pick(lang, en: 'Party / Affiliation', mr: 'पक्ष / संलग्नता', hi: 'पार्टी / संबद्धता'),
+                            partyController.text.trim().isEmpty,
+                          ),
+                        ],
+                      );
+                      if (!ok) return;
 
                       final cleanMobile = AppTranslations.normalizeAsciiDigits(mobileController.text.trim())
                           .replaceAll(RegExp(r'[^0-9]'), '');

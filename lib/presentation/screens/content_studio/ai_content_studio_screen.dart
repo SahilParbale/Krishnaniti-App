@@ -11,6 +11,7 @@ import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
 import '../../navigation/app_drawer.dart';
 import '../../widgets/app_dropdown.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_filter_pickers.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
@@ -119,22 +120,18 @@ class _AiContentStudioScreenState extends ConsumerState<AiContentStudioScreen>
   Future<void> _handleGenerate() async {
     final lang = ref.read(appLanguageProvider);
     final topic = _topicCtrl.text.trim();
-    if (topic.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Please enter a topic or context first',
-              mr: 'कृपया प्रथम विषय किंवा संदर्भ प्रविष्ट करा',
-              hi: 'कृपया पहले विषय या संदर्भ दर्ज करें',
-            ),
-          ),
-          backgroundColor: const Color(0xFFDC2626),
+    final ok = await validateAndShowRequiredPopup(
+      context,
+      lang: lang,
+      fields: [
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Topic / Context', mr: 'विषय / संदर्भ', hi: 'विषय / संदर्भ'),
+          topic.isEmpty,
         ),
-      );
-      return;
-    }
+      ],
+    );
+    if (!ok) return;
+    if (!mounted) return;
 
     // Dismiss keyboard
     FocusScope.of(context).unfocus();

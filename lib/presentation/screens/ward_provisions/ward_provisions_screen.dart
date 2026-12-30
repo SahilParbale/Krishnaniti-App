@@ -9,6 +9,7 @@ import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_date_picker.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_filter_pickers.dart';
@@ -581,25 +582,33 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen>
                                     final area = areaCtrl.text.trim();
                                     final letterRef = refCtrl.text.trim();
 
-                                    if (title.isEmpty || parsedAmt == null || cat.isEmpty || area.isEmpty || letterRef.isEmpty) {
-                                      ScaffoldMessenger.of(sheetCtx).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            title.isEmpty
-                                                ? AppTranslations.pick(lang, en: 'Please enter project name', mr: 'कृपया कामाचे नाव प्रविष्ट करा.', hi: 'कृपया परियोजना का नाम दर्ज करें।')
-                                                : parsedAmt == null
-                                                    ? AppTranslations.pick(lang, en: 'Please enter requested amount', mr: 'कृपया मागणी रक्कम प्रविष्ट करा.', hi: 'कृपया मांगी गई राशि दर्ज करें।')
-                                                    : cat.isEmpty
-                                                        ? AppTranslations.pick(lang, en: 'Please enter category', mr: 'कृपया वर्गवारी प्रविष्ट करा.', hi: 'कृपया श्रेणी दर्ज करें।')
-                                                        : area.isEmpty
-                                                            ? AppTranslations.pick(lang, en: 'Please enter area / locality', mr: 'कृपया परिसर प्रविष्ट करा.', hi: 'कृपया क्षेत्र दर्ज करें।')
-                                                            : AppTranslations.pick(lang, en: 'Please enter letter reference', mr: 'कृपया पत्र संदर्भ क्र. प्रविष्ट करा.', hi: 'कृपया पत्र संदर्भ दर्ज करें।'),
-                                          ),
-                                          backgroundColor: const Color(0xFFDC2626),
+                                    final ok = await validateAndShowRequiredPopup(
+                                      sheetCtx,
+                                      lang: lang,
+                                      fields: [
+                                        RequiredFieldCheck(
+                                          AppTranslations.t('ward_provision.form_title', lang: lang),
+                                          title.isEmpty,
                                         ),
-                                      );
-                                      return;
-                                    }
+                                        RequiredFieldCheck(
+                                          AppTranslations.t('ward_provision.form_amount', lang: lang),
+                                          parsedAmt == null,
+                                        ),
+                                        RequiredFieldCheck(
+                                          AppTranslations.t('ward_provision.form_category', lang: lang),
+                                          cat.isEmpty,
+                                        ),
+                                        RequiredFieldCheck(
+                                          AppTranslations.t('ward_provision.form_area', lang: lang),
+                                          area.isEmpty,
+                                        ),
+                                        RequiredFieldCheck(
+                                          AppTranslations.t('ward_provision.form_letter_ref', lang: lang),
+                                          letterRef.isEmpty,
+                                        ),
+                                      ],
+                                    );
+                                    if (!ok || parsedAmt == null) return;
 
                                     setModalState(() => isSaving = true);
                                     try {
@@ -877,8 +886,28 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen>
                             ),
                             onPressed: () async {
                               final normalizedSancAmt = AppTranslations.normalizeAsciiDigits(sancAmtCtrl.text.trim());
+                              final parsedSancAmt = double.tryParse(normalizedSancAmt);
+                              final ok = await validateAndShowRequiredPopup(
+                                sheetCtx,
+                                lang: lang,
+                                fields: [
+                                  RequiredFieldCheck(
+                                    AppTranslations.pick(lang, en: 'Sanctioned Amount (₹)', mr: 'मंजूर रक्कम (₹)', hi: 'स्वीकृत राशि (₹)'),
+                                    parsedSancAmt == null,
+                                  ),
+                                  RequiredFieldCheck(
+                                    AppTranslations.pick(lang, en: 'Sanctioned Date', mr: 'मंजूर तारीख', hi: 'स्वीकृति तिथि'),
+                                    sancDateCtrl.text.trim().isEmpty,
+                                  ),
+                                  RequiredFieldCheck(
+                                    AppTranslations.pick(lang, en: 'Area / Ward Sector', mr: 'परिसर / प्रभाग भाग', hi: 'क्षेत्र / वार्ड सेक्टर'),
+                                    areaCtrl.text.trim().isEmpty,
+                                  ),
+                                ],
+                              );
+                              if (!ok) return;
                               final updated = item.copyWith(
-                                sanctionedAmount: double.tryParse(normalizedSancAmt),
+                                sanctionedAmount: parsedSancAmt,
                                 area: areaCtrl.text.trim(),
                                 sanctionedDate: sancDateCtrl.text.trim(),
                                 status: status,

@@ -11,6 +11,7 @@ import '../../../data/repositories/social_organization_repository.dart';
 import '../../navigation/app_drawer.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
@@ -1039,17 +1040,17 @@ class _SocialOrganizationsScreenState
                                     final name = nameMrCtrl.text.trim().isNotEmpty
                                         ? nameMrCtrl.text.trim()
                                         : nameEnCtrl.text.trim();
-                                    if (name.isEmpty) {
-                                      setModalState(() {
-                                        formError = AppTranslations.pick(
-                                          lang,
-                                          en: 'Please enter organization name.',
-                                          mr: 'कृपया संस्थेचे नाव टाका.',
-                                          hi: 'कृपया संगठन का नाम दर्ज करें।',
-                                        );
-                                      });
-                                      return;
-                                    }
+                                    final ok = await validateAndShowRequiredPopup(
+                                      ctx,
+                                      lang: lang,
+                                      fields: [
+                                        RequiredFieldCheck(
+                                          AppTranslations.pick(lang, en: 'Organization Name (Marathi)', mr: 'संस्थेचे नाव (मराठी)', hi: 'संगठन का नाम (मराठी)'),
+                                          name.isEmpty,
+                                        ),
+                                      ],
+                                    );
+                                    if (!ok) return;
 
                                     final cleanPhone = AppTranslations.normalizeAsciiDigits(presPhoneCtrl.text.trim())
                                         .replaceAll(RegExp(r'[^0-9]'), '');

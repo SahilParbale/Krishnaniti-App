@@ -12,6 +12,7 @@ import '../../../../data/repositories/surveys_repository.dart';
 import '../../../screens/surveys/survey_report_generator.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
+import '../../../widgets/app_required_fields_dialog.dart';
 
 class DesktopSurveysView extends ConsumerStatefulWidget {
   const DesktopSurveysView({super.key});
@@ -171,62 +172,42 @@ class _DesktopSurveysViewState extends ConsumerState<DesktopSurveysView>
                       ? () {}
                       : () async {
                           final title = titleController.text.trim();
-                          if (title.isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
+                          final checks = <RequiredFieldCheck>[
+                            RequiredFieldCheck(
+                              AppTranslations.pick(lang, en: 'Survey Title', mr: 'सर्व्हेचे शीर्षक', hi: 'सर्वेक्षण शीर्षक'),
+                              title.isEmpty,
+                            ),
+                            RequiredFieldCheck(
+                              AppTranslations.pick(lang, en: 'Questions (At least 1)', mr: 'प्रश्न (किमान १)', hi: 'प्रश्न (कम से कम १)'),
+                              draftQuestions.isEmpty,
+                            ),
+                          ];
+                          for (int i = 0; i < draftQuestions.length; i++) {
+                            if (draftQuestions[i].textController.text.trim().isEmpty) {
+                              checks.add(
+                                RequiredFieldCheck(
                                   AppTranslations.pick(
                                     lang,
-                                    en: 'Please enter a survey title',
-                                    mr: 'कृपया सर्व्हेचे शीर्षक भरा',
-                                    hi: 'कृपया सर्वेक्षण शीर्षक दर्ज करें',
+                                    en: 'Question ${i + 1}',
+                                    mr: 'प्रश्न ${AppTranslations.formatDigits(i + 1, lang)}',
+                                    hi: 'प्रश्न ${AppTranslations.formatDigits(i + 1, lang)}',
                                   ),
+                                  true,
                                 ),
-                                backgroundColor: const Color(0xFFDC2626),
-                                behavior: SnackBarBehavior.floating,
-                              ),
-                            );
-                            return;
+                              );
+                            }
                           }
-                          if (draftQuestions.isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  AppTranslations.pick(
-                                    lang,
-                                    en: 'Please add at least one question',
-                                    mr: 'कृपया किमान एक प्रश्न जोडा',
-                                    hi: 'कृपया कम से कम एक प्रश्न जोड़ें',
-                                  ),
-                                ),
-                                backgroundColor: const Color(0xFFDC2626),
-                                behavior: SnackBarBehavior.floating,
-                              ),
-                            );
-                            return;
-                          }
+                          final ok = await validateAndShowRequiredPopup(
+                            ctx,
+                            lang: lang,
+                            fields: checks,
+                          );
+                          if (!ok) return;
 
                           final questions = <SurveyQuestionModel>[];
                           for (int i = 0; i < draftQuestions.length; i++) {
                             final qDraft = draftQuestions[i];
                             final qText = qDraft.textController.text.trim();
-                            if (qText.isEmpty) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    AppTranslations.pick(
-                                      lang,
-                                      en: 'Please enter text for Question ${i + 1}',
-                                      mr: 'कृपया प्रश्न ${AppTranslations.formatDigits(i + 1, lang)} चा मजकूर भरा',
-                                      hi: 'कृपया प्रश्न ${AppTranslations.formatDigits(i + 1, lang)} का पाठ दर्ज करें',
-                                    ),
-                                  ),
-                                  backgroundColor: const Color(0xFFDC2626),
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                              return;
-                            }
                             final opts = qDraft.type == SurveyQuestionType.mcq
                                 ? qDraft.optionControllers
                                     .map((c) => c.text.trim())

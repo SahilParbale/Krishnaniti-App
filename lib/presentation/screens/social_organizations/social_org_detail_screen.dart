@@ -8,6 +8,7 @@ import '../../../data/models/social_organization_model.dart';
 import '../../../data/repositories/social_organization_repository.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_pagination_bar.dart';
 
@@ -802,21 +803,29 @@ class _SocialOrgDetailScreenState extends ConsumerState<SocialOrgDetailScreen> {
                       child: ElevatedButton(
                         onPressed: () async {
                           final name = nameMrCtrl.text.trim().isNotEmpty ? nameMrCtrl.text.trim() : nameEnCtrl.text.trim();
-                          if (name.isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  AppTranslations.pick(
-                                    lang,
-                                    en: 'Please enter organization name.',
-                                    mr: 'कृपया संस्थेचे नाव टाका.',
-                                    hi: 'कृपया संगठन का नाम दर्ज करें।',
-                                  ),
-                                ),
+                          final ok = await validateAndShowRequiredPopup(
+                            ctx,
+                            lang: lang,
+                            fields: [
+                              RequiredFieldCheck(
+                                AppTranslations.pick(lang, en: 'Organization Name (Marathi)', mr: 'संस्थेचे नाव (मराठी)', hi: 'संगठन का नाम (मराठी)'),
+                                name.isEmpty,
                               ),
-                            );
-                            return;
-                          }
+                              RequiredFieldCheck(
+                                AppTranslations.pick(lang, en: 'President Name', mr: 'प्रमुख व्यक्ती / अध्यक्ष नाव', hi: 'अध्यक्ष का नाम'),
+                                presNameCtrl.text.trim().isEmpty,
+                              ),
+                              RequiredFieldCheck(
+                                AppTranslations.pick(lang, en: 'Mobile (+91)', mr: 'मोबाईल नंबर (+९१)', hi: 'मोबाइल नंबर (+९१)'),
+                                presPhoneCtrl.text.trim().isEmpty,
+                              ),
+                              RequiredFieldCheck(
+                                AppTranslations.pick(lang, en: 'Area / Vicinity', mr: 'परिसर / प्रभाग क्षेत्र', hi: 'क्षेत्र / मोहल्ला'),
+                                areaCtrl.text.trim().isEmpty,
+                              ),
+                            ],
+                          );
+                          if (!ok) return;
 
                           final updated = _org.copyWith(
                             name: name,

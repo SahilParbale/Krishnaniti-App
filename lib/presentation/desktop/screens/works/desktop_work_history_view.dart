@@ -18,6 +18,7 @@ import '../../../screens/works/ahwal_report_generator.dart';
 import '../../../widgets/app_date_picker.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
+import '../../../widgets/app_required_fields_dialog.dart';
 
 class DesktopWorkHistoryView extends ConsumerStatefulWidget {
   const DesktopWorkHistoryView({super.key});
@@ -200,22 +201,17 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
                       ? () {}
                       : () async {
                           final title = titleController.text.trim();
-                          if (title.isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  AppTranslations.pick(
-                                    lang,
-                                    en: 'Please enter project title',
-                                    mr: 'कृपया कामाचे नाव प्रविष्ट करा',
-                                    hi: 'कृपया कार्य का नाम दर्ज करें',
-                                  ),
-                                ),
-                                backgroundColor: const Color(0xFFDC2626),
+                          final ok = await validateAndShowRequiredPopup(
+                            ctx,
+                            lang: lang,
+                            fields: [
+                              RequiredFieldCheck(
+                                AppTranslations.t('work_history.project_title', lang: lang),
+                                title.isEmpty,
                               ),
-                            );
-                            return;
-                          }
+                            ],
+                          );
+                          if (!ok) return;
                           setModalState(() => isSaving = true);
                           try {
                             final parsedAmount = double.tryParse(

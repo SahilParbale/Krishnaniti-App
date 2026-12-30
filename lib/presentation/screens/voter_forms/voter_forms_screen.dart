@@ -13,6 +13,7 @@ import '../../providers/language_provider.dart';
 import 'voter_forms_report_generator.dart';
 import '../../navigation/app_drawer.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
@@ -699,17 +700,17 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen>
                                   ? null
                                   : () async {
                                       final name = nameCtrl.text.trim();
-                                      if (name.isEmpty) {
-                                        setModalState(() {
-                                          formError = AppTranslations.pick(
-                                            lang,
-                                            en: 'Please enter applicant name.',
-                                            mr: 'कृपया अर्जदाराचे नाव प्रविष्ट करा.',
-                                            hi: 'कृपया आवेदक का नाम दर्ज करें।',
-                                          );
-                                        });
-                                        return;
-                                      }
+                                      final ok = await validateAndShowRequiredPopup(
+                                        ctx,
+                                        lang: lang,
+                                        fields: [
+                                          RequiredFieldCheck(
+                                            AppTranslations.pick(lang, en: 'Applicant Name', mr: 'अर्जदाराचे नाव', hi: 'आवेदक का नाम'),
+                                            name.isEmpty,
+                                          ),
+                                        ],
+                                      );
+                                      if (!ok) return;
 
                                       final normalizedMob = AppTranslations.normalizeAsciiDigits(
                                         mobileCtrl.text.trim(),

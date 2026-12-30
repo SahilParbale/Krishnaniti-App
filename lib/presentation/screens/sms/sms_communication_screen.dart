@@ -9,6 +9,7 @@ import '../../../data/repositories/sms_repository.dart';
 import '../../navigation/app_drawer.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_dropdown.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_pdf_button.dart';
 import 'sms_history_report_generator.dart';
 
@@ -164,41 +165,24 @@ class _SmsCommunicationScreenState extends ConsumerState<SmsCommunicationScreen>
     });
   }
 
-  void _showConfirmationDialog() {
+  Future<void> _showConfirmationDialog() async {
     final lang = ref.read(appLanguageProvider);
-    if (_selectedVoterIds.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Please select at least one voter.',
-              mr: 'कृपया किमान एक मतदार निवडा.',
-              hi: 'कृपया कम से कम एक मतदाता चुनें।',
-            ),
-          ),
-          backgroundColor: const Color(0xFFDC2626),
+    final ok = await validateAndShowRequiredPopup(
+      context,
+      lang: lang,
+      fields: [
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Recipients (Voters)', mr: 'मतदार निवडा', hi: 'मतदाता चुनें'),
+          _selectedVoterIds.isEmpty,
         ),
-      );
-      return;
-    }
-
-    if (_messageController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Please enter message text.',
-              mr: 'कृपया संदेश मजकूर टाका.',
-              hi: 'कृपया संदेश पाठ दर्ज करें।',
-            ),
-          ),
-          backgroundColor: const Color(0xFFDC2626),
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Message Content', mr: 'संदेश मजकूर', hi: 'संदेश पाठ'),
+          _messageController.text.trim().isEmpty,
         ),
-      );
-      return;
-    }
+      ],
+    );
+    if (!ok) return;
+    if (!mounted) return;
 
     showDialog(
       context: context,

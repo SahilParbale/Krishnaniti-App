@@ -15,6 +15,7 @@ import '../../../screens/housing_societies/housing_society_detail_screen.dart';
 import '../../../screens/housing_societies/housing_society_report_generator.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
+import '../../../widgets/app_required_fields_dialog.dart';
 import '../../common/desktop_modal_dialog.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -209,17 +210,22 @@ class _DesktopHousingSocietiesViewState extends ConsumerState<DesktopHousingSoci
                     final rawMr = nameMrController.text.trim();
                     final rawEn = nameEnController.text.trim();
                     final nameMain = rawMr.isNotEmpty ? rawMr : rawEn;
-                    if (nameMain.isEmpty) {
-                      setModalState(() {
-                        formError = AppTranslations.pick(
-                          lang,
-                          en: 'Please enter society name.',
-                          mr: 'कृपया सोसायटीचे नाव टाका.',
-                          hi: 'कृपया सोसायटी का नाम दर्ज करें।',
-                        );
-                      });
-                      return;
-                    }
+                    final ok = await validateAndShowRequiredPopup(
+                      ctx,
+                      lang: lang,
+                      fields: [
+                        RequiredFieldCheck(
+                          AppTranslations.pick(
+                            lang,
+                            en: 'Society Name (Marathi)',
+                            mr: 'सोसायटीचे नाव (मराठी)',
+                            hi: 'सोसायटी का नाम (मराठी)',
+                          ),
+                          nameMain.isEmpty,
+                        ),
+                      ],
+                    );
+                    if (!ok) return;
 
                     final vCount = int.tryParse(
                           AppTranslations.normalizeAsciiDigits(voterCountController.text.trim()),

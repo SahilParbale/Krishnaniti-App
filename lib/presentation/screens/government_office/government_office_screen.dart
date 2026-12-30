@@ -13,6 +13,7 @@ import '../../../data/repositories/team_repository.dart';
 import '../../navigation/app_drawer.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
@@ -496,27 +497,33 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
                                         final cleanPhone =
                                             AppTranslations.normalizeAsciiDigits(phoneCtrl.text.trim());
                                         final area = areaCtrl.text.trim();
-                                        if (name.isEmpty ||
-                                            address.isEmpty ||
-                                            officer.isEmpty ||
-                                            cleanPhone.isEmpty ||
-                                            area.isEmpty) {
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                AppTranslations.pick(
-                                                  lang,
-                                                  en: 'Please fill all required fields',
-                                                  mr: 'कृपया सर्व आवश्यक माहिती भरा',
-                                                  hi: 'कृपया सभी आवश्यक फ़ील्ड भरें',
-                                                ),
-                                              ),
-                                              backgroundColor: const Color(0xFFDC2626),
-                                              behavior: SnackBarBehavior.floating,
+                                        final ok = await validateAndShowRequiredPopup(
+                                          sheetCtx,
+                                          lang: lang,
+                                          fields: [
+                                            RequiredFieldCheck(
+                                              AppTranslations.pick(lang, en: 'Office Name', mr: 'कार्यालयाचे नाव', hi: 'कार्यालय का नाम'),
+                                              name.isEmpty,
                                             ),
-                                          );
-                                          return;
-                                        }
+                                            RequiredFieldCheck(
+                                              AppTranslations.pick(lang, en: 'Address', mr: 'पत्ता', hi: 'पता'),
+                                              address.isEmpty,
+                                            ),
+                                            RequiredFieldCheck(
+                                              AppTranslations.pick(lang, en: 'Officer In-charge', mr: 'अधिकारी / प्रमुख', hi: 'प्रभारी अधिकारी'),
+                                              officer.isEmpty,
+                                            ),
+                                            RequiredFieldCheck(
+                                              AppTranslations.pick(lang, en: 'Contact', mr: 'संपर्क', hi: 'संपर्क नंबर'),
+                                              cleanPhone.isEmpty,
+                                            ),
+                                            RequiredFieldCheck(
+                                              AppTranslations.pick(lang, en: 'Location / Area', mr: 'ठिकाण', hi: 'स्थान / क्षेत्र'),
+                                              area.isEmpty,
+                                            ),
+                                          ],
+                                        );
+                                        if (!ok) return;
 
                                         setModalState(() => isSaving = true);
                                         try {
@@ -782,47 +789,34 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
                                 onPressed: isSaving
                                     ? null
                                     : () async {
-                                        if (staffNameCtrl.text.trim().isEmpty || staffRoleCtrl.text.trim().isEmpty) {
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                AppTranslations.pick(
-                                                  lang,
-                                                  en: 'Please fill name and role',
-                                                  mr: 'कृपया नाव आणि पद प्रविष्ट करा',
-                                                  hi: 'कृपया नाम और पद दर्ज करें',
-                                                ),
-                                              ),
-                                              backgroundColor: const Color(0xFFDC2626),
-                                              behavior: SnackBarBehavior.floating,
-                                            ),
-                                          );
-                                          return;
-                                        }
-
                                         final rawMobile = AppTranslations.normalizeAsciiDigits(
                                           staffMobileCtrl.text.trim(),
                                         ).replaceAll(RegExp(r'[^0-9]'), '');
                                         final cleanMobile = rawMobile.length > 10 && rawMobile.startsWith('91')
                                             ? rawMobile.substring(rawMobile.length - 10)
                                             : rawMobile;
-                                        if (cleanMobile.length != 10) {
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                AppTranslations.pick(
-                                                  lang,
-                                                  en: 'Please enter valid 10-digit mobile number',
-                                                  mr: 'कृपया वैध १० अंकी मोबाइल क्रमांक प्रविष्ट करा',
-                                                  hi: 'कृपया मान्य १० अंकों का मोबाइल नंबर दर्ज करें',
-                                                ),
-                                              ),
-                                              backgroundColor: const Color(0xFFDC2626),
-                                              behavior: SnackBarBehavior.floating,
+                                        final ok = await validateAndShowRequiredPopup(
+                                          sheetCtx,
+                                          lang: lang,
+                                          fields: [
+                                            RequiredFieldCheck(
+                                              AppTranslations.pick(lang, en: 'Full Name', mr: 'पूर्ण नाव', hi: 'पूरा नाम'),
+                                              staffNameCtrl.text.trim().isEmpty,
                                             ),
-                                          );
-                                          return;
-                                        }
+                                            RequiredFieldCheck(
+                                              AppTranslations.pick(lang, en: 'Mobile Number', mr: 'मोबाइल क्रमांक', hi: 'मोबाइल नंबर'),
+                                              cleanMobile.length != 10,
+                                              detail: cleanMobile.isEmpty
+                                                  ? null
+                                                  : AppTranslations.pick(lang, en: '10 digits required', mr: '१० अंकी आवश्यक', hi: '१० अंक आवश्यक'),
+                                            ),
+                                            RequiredFieldCheck(
+                                              AppTranslations.pick(lang, en: 'Role / Designation', mr: 'पद / भूमिका', hi: 'पद / भूमिका'),
+                                              staffRoleCtrl.text.trim().isEmpty,
+                                            ),
+                                          ],
+                                        );
+                                        if (!ok) return;
 
                                         final fullMobile = '+91$cleanMobile';
                                         final keywordsList = staffKeywordsCtrl.text

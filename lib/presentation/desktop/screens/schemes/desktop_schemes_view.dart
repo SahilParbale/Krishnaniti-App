@@ -15,6 +15,7 @@ import 'package:nagarsevak_mobile/presentation/desktop/common/desktop_modal_dial
 import 'package:nagarsevak_mobile/presentation/screens/schemes/scheme_report_generator.dart';
 import 'package:nagarsevak_mobile/presentation/widgets/app_dropdown.dart';
 import 'package:nagarsevak_mobile/presentation/widgets/app_load_more_footer.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/app_required_fields_dialog.dart';
 
 /// Desktop Government Schemes View matching SchemeList.tsx verbatim:
 /// - Sticky Header: Title + Subtitle + Help + Find Schemes (AI) + Add Scheme
@@ -184,7 +185,17 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView>
               DesktopModalDialog.primaryButton(
                 text: AppTranslations.pick(dlgLang, en: 'Save Scheme', mr: 'योजना जतन करा', hi: 'योजना सहेजें'),
                 onPressed: () async {
-                  if (nameCtrl.text.trim().isEmpty) return;
+                  final ok = await validateAndShowRequiredPopup(
+                    ctx,
+                    lang: dlgLang,
+                    fields: [
+                      RequiredFieldCheck(
+                        AppTranslations.pick(dlgLang, en: 'Scheme Name', mr: 'योजनेचे नाव', hi: 'योजना का नाम'),
+                        nameCtrl.text.trim().isEmpty,
+                      ),
+                    ],
+                  );
+                  if (!ok) return;
                   final newScheme = SchemeModel(
                     id: 0,
                     name: nameCtrl.text.trim(),
@@ -1555,22 +1566,21 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView>
                 onPressed: saving
                     ? () {}
                     : () async {
-                        if (nameCtrl.text.trim().isEmpty) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                AppTranslations.pick(
-                                  dlgLang,
-                                  en: 'Please enter applicant name',
-                                  mr: 'कृपया अर्जदाराचे नाव प्रविष्ट करा',
-                                  hi: 'कृपया आवेदक का नाम दर्ज करें',
-                                ),
-                              ),
-                              backgroundColor: const Color(0xFFDC2626),
+                        final ok = await validateAndShowRequiredPopup(
+                          ctx,
+                          lang: dlgLang,
+                          fields: [
+                            RequiredFieldCheck(
+                              AppTranslations.pick(dlgLang, en: 'Select Scheme', mr: 'योजना निवडा', hi: 'योजना चुनें'),
+                              selectedSchemeId <= 0,
                             ),
-                          );
-                          return;
-                        }
+                            RequiredFieldCheck(
+                              AppTranslations.pick(dlgLang, en: 'Applicant Name', mr: 'अर्जदाराचे नाव', hi: 'आवेदक का नाम'),
+                              nameCtrl.text.trim().isEmpty,
+                            ),
+                          ],
+                        );
+                        if (!ok) return;
                         setDlgState(() => saving = true);
                         try {
                           final app = SchemeApplicationModel(

@@ -10,6 +10,7 @@ import '../../../data/repositories/ward_budget_repository.dart';
 import '../../navigation/app_drawer.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_filter_pickers.dart';
 import '../../widgets/app_pdf_button.dart';
@@ -292,39 +293,22 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
                             onPressed: isSaving
                                 ? null
                                 : () async {
-                                    if (catCtrl.text.trim().isEmpty) {
-                                      ScaffoldMessenger.of(sheetCtx).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            AppTranslations.pick(
-                                              lang,
-                                              en: 'Please enter category head',
-                                              mr: 'कृपया वर्गवारी / बजेट शीर्ष प्रविष्ट करा',
-                                              hi: 'कृपया श्रेणी / बजट शीर्ष दर्ज करें',
-                                            ),
-                                          ),
-                                          backgroundColor: const Color(0xFFDC2626),
-                                        ),
-                                      );
-                                      return;
-                                    }
                                     final alloc = double.tryParse(AppTranslations.normalizeAsciiDigits(allocCtrl.text.trim()));
-                                    if (alloc == null || alloc < 0) {
-                                      ScaffoldMessenger.of(sheetCtx).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            AppTranslations.pick(
-                                              lang,
-                                              en: 'Please enter a valid total allocation amount',
-                                              mr: 'कृपया वैध एकूण तरतूद रक्कम प्रविष्ट करा',
-                                              hi: 'कृपया मान्य कुल आवंटन राशि दर्ज करें',
-                                            ),
-                                          ),
-                                          backgroundColor: const Color(0xFFDC2626),
+                                    final ok = await validateAndShowRequiredPopup(
+                                      sheetCtx,
+                                      lang: lang,
+                                      fields: [
+                                        RequiredFieldCheck(
+                                          AppTranslations.t('budget.category_head', lang: lang),
+                                          catCtrl.text.trim().isEmpty,
                                         ),
-                                      );
-                                      return;
-                                    }
+                                        RequiredFieldCheck(
+                                          AppTranslations.t('budget.amount', lang: lang),
+                                          alloc == null || alloc < 0,
+                                        ),
+                                      ],
+                                    );
+                                    if (!ok || alloc == null) return;
                                     final util = double.tryParse(AppTranslations.normalizeAsciiDigits(utilCtrl.text.trim())) ?? 0.0;
 
                                     setModalState(() => isSaving = true);
@@ -532,15 +516,17 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
                                 ? null
                                 : () async {
                                     final newUtil = double.tryParse(AppTranslations.normalizeAsciiDigits(utilCtrl.text.trim()));
-                                    if (newUtil == null || newUtil < 0) {
-                                      ScaffoldMessenger.of(sheetCtx).showSnackBar(
-                                        SnackBar(
-                                          content: Text(AppTranslations.pick(lang, en: 'Please enter a valid amount', mr: 'कृपया वैध रक्कम प्रविष्ट करा', hi: 'कृपया मान्य राशि दर्ज करें')),
-                                          backgroundColor: const Color(0xFFDC2626),
+                                    final ok = await validateAndShowRequiredPopup(
+                                      sheetCtx,
+                                      lang: lang,
+                                      fields: [
+                                        RequiredFieldCheck(
+                                          AppTranslations.t('budget.new_utilized', lang: lang),
+                                          newUtil == null || newUtil < 0,
                                         ),
-                                      );
-                                      return;
-                                    }
+                                      ],
+                                    );
+                                    if (!ok || newUtil == null) return;
 
                                     setModalState(() => isSaving = true);
                                     try {

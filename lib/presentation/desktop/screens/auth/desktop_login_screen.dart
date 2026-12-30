@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nagarsevak_mobile/core/localization/app_translations.dart';
 import 'package:nagarsevak_mobile/core/services/translation_service.dart';
 import 'package:nagarsevak_mobile/presentation/widgets/krishnaniti_logo.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/app_required_fields_dialog.dart';
 import 'package:nagarsevak_mobile/presentation/providers/auth_provider.dart';
 import 'package:nagarsevak_mobile/presentation/providers/language_provider.dart';
 import 'package:nagarsevak_mobile/presentation/navigation/adaptive_scaffold.dart';
@@ -38,22 +39,21 @@ class _DesktopLoginScreenState extends ConsumerState<DesktopLoginScreen> {
     final password = _passwordController.text.trim();
     final lang = ref.read(appLanguageProvider);
 
-    if (email.isEmpty || password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Please enter both email and password.',
-              mr: 'कृपया ईमेल आणि पासवर्ड दोन्ही प्रविष्ट करा.',
-              hi: 'कृपया ईमेल और पासवर्ड दोनों दर्ज करें।',
-            ),
-          ),
-          backgroundColor: const Color(0xFFDC2626),
+    final ok = await validateAndShowRequiredPopup(
+      context,
+      lang: lang,
+      fields: [
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Email', mr: 'ईमेल', hi: 'ईमेल'),
+          email.isEmpty,
         ),
-      );
-      return;
-    }
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Password', mr: 'पासवर्ड', hi: 'पासवर्ड'),
+          password.isEmpty,
+        ),
+      ],
+    );
+    if (!ok) return;
 
     setState(() => _loading = true);
     try {

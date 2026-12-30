@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../data/models/letter_type_model.dart';
 import '../../../data/repositories/letters_repository.dart';
 import '../../providers/language_provider.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 
 /// Letter Type Manager Sheet / Modal matching LetterTypeManager.tsx 100% on desktop,
 /// while preserving the mobile bottom-sheet presentation for mobile screens.
@@ -407,21 +408,22 @@ class _LetterTypeManagerSheetState extends ConsumerState<LetterTypeManagerSheet>
                                   ? null
                                   : () async {
                                       final name = nameCtrl.text.trim();
-                                      if (name.isEmpty) {
-                                        ScaffoldMessenger.of(dialogCtx).showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              AppTranslations.pick(
-                                                lang,
-                                                en: 'Name is required',
-                                                mr: 'कृपया नाव प्रविष्ट करा',
-                                                hi: 'कृपया नाम दर्ज करें',
-                                              ),
+                                      final ok = await validateAndShowRequiredPopup(
+                                        dialogCtx,
+                                        lang: lang,
+                                        fields: [
+                                          RequiredFieldCheck(
+                                            AppTranslations.pick(
+                                              lang,
+                                              en: 'Name (English)',
+                                              mr: 'नाव (इंग्रजी)',
+                                              hi: 'नाम (अंग्रेज़ी)',
                                             ),
+                                            name.isEmpty,
                                           ),
-                                        );
-                                        return;
-                                      }
+                                        ],
+                                      );
+                                      if (!ok) return;
 
                                       setDlgState(() => isSubmitting = true);
                                       final repo = ref.read(lettersRepoProvider);
@@ -612,21 +614,22 @@ class _LetterTypeManagerSheetState extends ConsumerState<LetterTypeManagerSheet>
                       ? null
                       : () async {
                           final name = nameCtrl.text.trim();
-                          if (name.isEmpty) {
-                            ScaffoldMessenger.of(dialogCtx).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  AppTranslations.pick(
-                                    lang,
-                                    en: 'Name is required',
-                                    mr: 'कृपया नाव प्रविष्ट करा',
-                                    hi: 'कृपया नाम दर्ज करें',
-                                  ),
+                          final ok = await validateAndShowRequiredPopup(
+                            dialogCtx,
+                            lang: lang,
+                            fields: [
+                              RequiredFieldCheck(
+                                AppTranslations.pick(
+                                  lang,
+                                  en: 'Type Name (English)',
+                                  mr: 'इंग्रजी नाव',
+                                  hi: 'प्रकार नाम (अंग्रेज़ी)',
                                 ),
+                                name.isEmpty,
                               ),
-                            );
-                            return;
-                          }
+                            ],
+                          );
+                          if (!ok) return;
 
                           setDlgState(() => isSubmitting = true);
                           final repo = ref.read(lettersRepoProvider);

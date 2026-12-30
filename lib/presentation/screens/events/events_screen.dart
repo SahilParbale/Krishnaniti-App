@@ -10,6 +10,7 @@ import '../../../data/repositories/events_repository.dart';
 import '../../navigation/app_drawer.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_filter_pickers.dart';
 import '../../widgets/app_pdf_button.dart';
@@ -681,22 +682,25 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
                                   final title = titleCtrl.text.trim();
                                   final desc = descCtrl.text.trim();
                                   final loc = locCtrl.text.trim();
-                                  if (title.isEmpty || desc.isEmpty || loc.isEmpty) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          AppTranslations.pick(
-                                            lang,
-                                            en: 'Please fill title, description, and location',
-                                            mr: 'कृपया शीर्षक, तपशील आणि ठिकाण भरा',
-                                            hi: 'कृपया शीर्षक, विवरण और स्थान भरें',
-                                          ),
-                                        ),
-                                        backgroundColor: const Color(0xFFDC2626),
+                                  final ok = await validateAndShowRequiredPopup(
+                                    ctx,
+                                    lang: lang,
+                                    fields: [
+                                      RequiredFieldCheck(
+                                        AppTranslations.pick(lang, en: 'Event Title', mr: 'कार्यक्रमाचे शीर्षक', hi: 'कार्यक्रम का शीर्षक'),
+                                        title.isEmpty,
                                       ),
-                                    );
-                                    return;
-                                  }
+                                      RequiredFieldCheck(
+                                        AppTranslations.pick(lang, en: 'Description', mr: 'वर्णन / तपशील', hi: 'विवरण'),
+                                        desc.isEmpty,
+                                      ),
+                                      RequiredFieldCheck(
+                                        AppTranslations.pick(lang, en: 'Location / Venue', mr: 'ठिकाण / पत्ता', hi: 'स्थान / पता'),
+                                        loc.isEmpty,
+                                      ),
+                                    ],
+                                  );
+                                  if (!ok) return;
 
                                   setModalState(() => isSaving = true);
                                   try {

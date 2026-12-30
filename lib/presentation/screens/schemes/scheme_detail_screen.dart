@@ -9,6 +9,7 @@ import '../../../data/models/voter_model.dart';
 import '../../../data/repositories/schemes_repository.dart';
 import '../../../data/repositories/voters_repository.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_pdf_button.dart';
 import 'scheme_report_generator.dart';
 import '../../widgets/app_dropdown.dart';
@@ -269,6 +270,33 @@ class _SchemeDetailScreenState extends ConsumerState<SchemeDetailScreen> {
                             onPressed: _isSaving
                                 ? null
                                 : () async {
+                                    final ok = await validateAndShowRequiredPopup(
+                                      sheetCtx,
+                                      lang: lang,
+                                      fields: [
+                                        RequiredFieldCheck(
+                                          AppTranslations.pick(lang, en: 'Scheme Name', mr: 'योजनेचे नाव', hi: 'योजना का नाम'),
+                                          nameCtrl.text.trim().isEmpty,
+                                        ),
+                                        RequiredFieldCheck(
+                                          AppTranslations.pick(lang, en: 'Benefits & Entitlements', mr: 'आर्थिक लाभ व अनुदान', hi: 'वित्तीय लाभ और पात्रता'),
+                                          benCtrl.text.trim().isEmpty,
+                                        ),
+                                        RequiredFieldCheck(
+                                          AppTranslations.pick(lang, en: 'Eligibility Criteria', mr: 'पात्रता अटी', hi: 'पात्रता मानदंड'),
+                                          eligCtrl.text.trim().isEmpty,
+                                        ),
+                                        RequiredFieldCheck(
+                                          AppTranslations.pick(lang, en: 'Required Documents Checklist', mr: 'आवश्यक कागदपत्रे', hi: 'आवश्यक दस्तावेज़ सूची'),
+                                          docCtrl.text.trim().isEmpty,
+                                        ),
+                                        RequiredFieldCheck(
+                                          AppTranslations.pick(lang, en: 'Description & Objectives', mr: 'योजनेचा तपशील व उद्दिष्ट', hi: 'विवरण और उद्देश्य'),
+                                          descCtrl.text.trim().isEmpty,
+                                        ),
+                                      ],
+                                    );
+                                    if (!ok) return;
                                     final updated = _scheme.copyWith(
                                       name: nameCtrl.text.trim(),
                                       category: selectedCat,
@@ -1183,17 +1211,17 @@ class _SchemeApplicationSheetState extends ConsumerState<SchemeApplicationSheet>
                     onPressed: _isSubmitting
                         ? null
                         : () async {
-                            if (_nameCtrl.text.trim().isEmpty) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    AppTranslations.pick(lang, en: 'Please enter applicant name', mr: 'कृपया अर्जदाराचे नाव प्रविष्ट करा', hi: 'कृपया आवेदक का नाम दर्ज करें'),
-                                  ),
-                                  backgroundColor: const Color(0xFFDC2626),
+                            final ok = await validateAndShowRequiredPopup(
+                              context,
+                              lang: lang,
+                              fields: [
+                                RequiredFieldCheck(
+                                  AppTranslations.pick(lang, en: 'Applicant Name', mr: 'अर्जदाराचे नाव', hi: 'आवेदक का नाम'),
+                                  _nameCtrl.text.trim().isEmpty,
                                 ),
-                              );
-                              return;
-                            }
+                              ],
+                            );
+                            if (!ok) return;
 
                             setState(() => _isSubmitting = true);
                             final nav = Navigator.of(context);

@@ -13,6 +13,7 @@ import 'package:nagarsevak_mobile/presentation/screens/visitors/visitor_thanksgi
 import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
 import 'package:nagarsevak_mobile/presentation/widgets/app_dropdown.dart';
 import 'package:nagarsevak_mobile/presentation/widgets/app_load_more_footer.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/app_required_fields_dialog.dart';
 import 'package:nagarsevak_mobile/core/localization/app_translations.dart';
 import 'package:nagarsevak_mobile/core/services/translation_service.dart';
 import 'package:nagarsevak_mobile/presentation/providers/language_provider.dart';
@@ -208,7 +209,17 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView>
                   icon: Icons.check_rounded,
                   isLoading: saving,
                   onPressed: () async {
-                    if (nameCtrl.text.trim().isEmpty) return;
+                    final ok = await validateAndShowRequiredPopup(
+                      ctx,
+                      lang: activeLang,
+                      fields: [
+                        RequiredFieldCheck(
+                          AppTranslations.pick(activeLang, en: 'Full Name', mr: 'पूर्ण नाव', hi: 'पूरा नाम'),
+                          nameCtrl.text.trim().isEmpty,
+                        ),
+                      ],
+                    );
+                    if (!ok) return;
                     setModalState(() => saving = true);
                     final repo = ref.read(visitorsRepoProvider);
 

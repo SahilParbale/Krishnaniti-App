@@ -12,6 +12,7 @@ import '../../../data/repositories/conference_repository.dart';
 import '../../navigation/app_drawer.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_date_picker.dart';
 import '../../widgets/app_filter_pickers.dart';
 import '../../widgets/app_pdf_button.dart';
@@ -425,14 +426,23 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
                             Expanded(
                               flex: 2,
                               child: ElevatedButton.icon(
-                                onPressed: titleController.text.trim().isEmpty
-                                    ? null
-                                    : () {
-                                        setDlgState(() {
-                                          generatedLink = _generateMeetLink(titleController.text.trim());
-                                          currentStep = 'link';
-                                        });
-                                      },
+                                onPressed: () async {
+                                  final ok = await validateAndShowRequiredPopup(
+                                    modalCtx,
+                                    lang: lang,
+                                    fields: [
+                                      RequiredFieldCheck(
+                                        AppTranslations.pick(lang, en: 'Meeting Title / Topic', mr: 'बैठकीचा विषय / शीर्षक', hi: 'बैठक का विषय / शीर्षक'),
+                                        titleController.text.trim().isEmpty,
+                                      ),
+                                    ],
+                                  );
+                                  if (!ok) return;
+                                  setDlgState(() {
+                                    generatedLink = _generateMeetLink(titleController.text.trim());
+                                    currentStep = 'link';
+                                  });
+                                },
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: const Color(0xFF0284C7),
                                   foregroundColor: Colors.white,

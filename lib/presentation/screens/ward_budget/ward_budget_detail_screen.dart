@@ -8,6 +8,7 @@ import '../../providers/language_provider.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_dropdown.dart';
 
 class WardBudgetDetailScreen extends ConsumerStatefulWidget {
@@ -40,15 +41,17 @@ class _WardBudgetDetailScreenState extends ConsumerState<WardBudgetDetailScreen>
   Future<void> _handleUpdateUtilization() async {
     final lang = ref.read(appLanguageProvider);
     final newAmount = double.tryParse(AppTranslations.normalizeAsciiDigits(_utilizeCtrl.text.trim()));
-    if (newAmount == null || newAmount < 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppTranslations.pick(lang, en: 'Please enter a valid amount', mr: 'कृपया वैध रक्कम प्रविष्ट करा', hi: 'कृपया मान्य राशि दर्ज करें')),
-          backgroundColor: const Color(0xFFDC2626),
+    final ok = await validateAndShowRequiredPopup(
+      context,
+      lang: lang,
+      fields: [
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Utilized Amount (₹)', mr: 'खर्च झालेली रक्कम (₹)', hi: 'व्यय राशि (₹)'),
+          newAmount == null || newAmount < 0,
         ),
-      );
-      return;
-    }
+      ],
+    );
+    if (!ok || newAmount == null) return;
 
     final repo = ref.read(wardBudgetRepoProvider);
     await repo.updateUtilization(_currentBudget.id, newAmount);
@@ -339,14 +342,17 @@ class _WardBudgetDetailScreenState extends ConsumerState<WardBudgetDetailScreen>
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
                             onPressed: () async {
-                              if (catCtrl.text.trim().isEmpty) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(AppTranslations.pick(lang, en: 'Category head is required', mr: 'कृपया वर्गवारी / बजेट शीर्ष प्रविष्ट करा', hi: 'श्रेणी / बजट शीर्ष आवश्यक है')),
+                              final ok = await validateAndShowRequiredPopup(
+                                sheetCtx,
+                                lang: lang,
+                                fields: [
+                                  RequiredFieldCheck(
+                                    AppTranslations.pick(lang, en: 'Category Head', mr: 'वर्गवारी / बजेट शीर्ष', hi: 'श्रेणी / बजट शीर्ष'),
+                                    catCtrl.text.trim().isEmpty,
                                   ),
-                                );
-                                return;
-                              }
+                                ],
+                              );
+                              if (!ok) return;
 
                               final totalAlloc = double.tryParse(AppTranslations.normalizeAsciiDigits(allocCtrl.text.trim())) ?? _currentBudget.totalAllocation;
                               final utilized = double.tryParse(AppTranslations.normalizeAsciiDigits(utilCtrl.text.trim())) ?? _currentBudget.utilizedAmount;

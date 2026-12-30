@@ -11,6 +11,7 @@ import '../../navigation/app_drawer.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/tenant_provider.dart';
 import '../../widgets/app_pdf_button.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
 import 'communication_history_report_generator.dart';
@@ -187,37 +188,21 @@ class _AiVoiceCallScreenState extends ConsumerState<AiVoiceCallScreen>
   Future<void> _startAiCalls() async {
     final lang = ref.read(appLanguageProvider);
     final text = _speechMessageController.text.trim();
-    if (text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Please enter speech text to be spoken by AI',
-              mr: 'कृपया AI ने बोलण्याचा मजकूर प्रविष्ट करा',
-              hi: 'कृपया AI द्वारा बोला जाने वाला संदेश दर्ज करें',
-            ),
-          ),
+    final ok = await validateAndShowRequiredPopup(
+      context,
+      lang: lang,
+      fields: [
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Speech Announcement Text', mr: 'AI ने बोलण्याचा मजकूर', hi: 'AI द्वारा बोला जाने वाला संदेश'),
+          text.isEmpty,
         ),
-      );
-      return;
-    }
-
-    if (_selectedVoterIds.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'Please select at least one voter to initiate AI call',
-              mr: 'AI कॉल सुरू करण्यासाठी कृपया किमान एक मतदार निवडा',
-              hi: 'AI कॉल शुरू करने के लिए कृपया कम से कम एक मतदाता चुनें',
-            ),
-          ),
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Recipients (Voters)', mr: 'मतदार निवडा', hi: 'मतदाता चुनें'),
+          _selectedVoterIds.isEmpty,
         ),
-      );
-      return;
-    }
+      ],
+    );
+    if (!ok) return;
 
     setState(() => _isCalling = true);
 

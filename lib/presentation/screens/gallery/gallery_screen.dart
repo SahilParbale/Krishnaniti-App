@@ -12,6 +12,7 @@ import '../../providers/language_provider.dart';
 import '../../desktop/common/desktop_responsive.dart';
 import '../../navigation/app_drawer.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_image_picker.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_date_picker.dart';
@@ -513,38 +514,21 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
                                   : () async {
                                       final title = titleCtrl.text.trim();
                                       final typedUrl = urlCtrl.text.trim();
-                                      if (title.isEmpty) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              AppTranslations.pick(
-                                                lang,
-                                                en: 'Please enter photo title.',
-                                                mr: 'कृपया फोटोचे शीर्षक प्रविष्ट करा',
-                                                hi: 'कृपया फ़ोटो का शीर्षक दर्ज करें।',
-                                              ),
-                                            ),
-                                            backgroundColor: const Color(0xFFDC2626),
+                                      final ok = await validateAndShowRequiredPopup(
+                                        ctx,
+                                        lang: lang,
+                                        fields: [
+                                          RequiredFieldCheck(
+                                            AppTranslations.pick(lang, en: 'Title', mr: 'शीर्षक', hi: 'शीर्षक'),
+                                            title.isEmpty,
                                           ),
-                                        );
-                                        return;
-                                      }
-                                      if (pickedImage == null && typedUrl.isEmpty) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              AppTranslations.pick(
-                                                lang,
-                                                en: 'Please select a photo or enter an image URL.',
-                                                mr: 'कृपया फोटो निवडा किंवा इमेज URL प्रविष्ट करा.',
-                                                hi: 'कृपया फ़ोटो चुनें या छवि URL दर्ज करें।',
-                                              ),
-                                            ),
-                                            backgroundColor: const Color(0xFFDC2626),
+                                          RequiredFieldCheck(
+                                            AppTranslations.pick(lang, en: 'Select Photo or Image URL', mr: 'फोटो निवडा किंवा इमेज URL', hi: 'फ़ोटो चुनें या छवि URL'),
+                                            pickedImage == null && typedUrl.isEmpty,
                                           ),
-                                        );
-                                        return;
-                                      }
+                                        ],
+                                      );
+                                      if (!ok) return;
 
                                       setModalState(() => isSaving = true);
                                       try {

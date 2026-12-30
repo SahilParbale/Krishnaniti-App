@@ -12,6 +12,7 @@ import '../../providers/language_provider.dart';
 import '../../providers/tenant_provider.dart';
 import '../../navigation/app_drawer.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_date_picker.dart';
@@ -613,23 +614,17 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen>
                               onPressed: isSaving
                                   ? null
                                   : () async {
-                                      if (subjectCtrl.text.trim().isEmpty) {
-                                        ScaffoldMessenger.of(sheetCtx).showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              AppTranslations.pick(
-                                                lang,
-                                                en: 'Please enter a subject',
-                                                mr: 'कृपया विषय प्रविष्ट करा',
-                                                hi: 'कृपया विषय दर्ज करें',
-                                              ),
-                                            ),
-                                            backgroundColor: const Color(0xFFDC2626),
-                                            behavior: SnackBarBehavior.floating,
+                                      final ok = await validateAndShowRequiredPopup(
+                                        sheetCtx,
+                                        lang: lang,
+                                        fields: [
+                                          RequiredFieldCheck(
+                                            AppTranslations.t('diary.subject', lang: lang),
+                                            subjectCtrl.text.trim().isEmpty,
                                           ),
-                                        );
-                                        return;
-                                      }
+                                        ],
+                                      );
+                                      if (!ok) return;
 
                                       setModalState(() => isSaving = true);
                                       try {

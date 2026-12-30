@@ -10,6 +10,7 @@ import '../../../providers/language_provider.dart';
 import '../../../screens/content_studio/ai_content_report_generator.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
+import '../../../widgets/app_required_fields_dialog.dart';
 
 class DesktopAiContentView extends ConsumerStatefulWidget {
   const DesktopAiContentView({super.key});
@@ -75,8 +76,18 @@ class _DesktopAiContentViewState extends ConsumerState<DesktopAiContentView>
 
   Future<void> _generateContent() async {
     final topic = _topicController.text.trim();
-    if (topic.isEmpty) return;
     final lang = ref.read(desktopLanguageProvider);
+    final ok = await validateAndShowRequiredPopup(
+      context,
+      lang: lang,
+      fields: [
+        RequiredFieldCheck(
+          AppTranslations.pick(lang, en: 'Topic / Event Prompt', mr: 'विषय / इव्हेंट प्रॉम्ट', hi: 'विषय / इवेंट प्रॉम्प्ट'),
+          topic.isEmpty,
+        ),
+      ],
+    );
+    if (!ok) return;
 
     setState(() => _isGenerating = true);
     try {

@@ -10,6 +10,7 @@ import '../../../data/repositories/opposition_repository.dart';
 import '../../providers/language_provider.dart';
 import '../../navigation/app_drawer.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_pdf_button.dart';
 import 'opposition_detail_screen.dart';
 import 'opposition_report_generator.dart';
@@ -580,28 +581,21 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen>
                         onPressed: isSaving
                             ? null
                             : () async {
-                                if (nameCtrl.text.trim().isEmpty) {
-                                  setModalState(() {
-                                    formError = AppTranslations.pick(
-                                      lang,
-                                      en: 'Please enter opposition member name.',
-                                      mr: 'कृपया विरोधी सदस्याचे नाव प्रविष्ट करा.',
-                                      hi: 'कृपया विपक्षी सदस्य का नाम दर्ज करें।',
-                                    );
-                                  });
-                                  return;
-                                }
-                                if (partyCtrl.text.trim().isEmpty) {
-                                  setModalState(() {
-                                    formError = AppTranslations.pick(
-                                      lang,
-                                      en: 'Please enter party / affiliation.',
-                                      mr: 'कृपया पक्ष / संलग्नता प्रविष्ट करा.',
-                                      hi: 'कृपया दल / संबद्धता दर्ज करें।',
-                                    );
-                                  });
-                                  return;
-                                }
+                                final ok = await validateAndShowRequiredPopup(
+                                  ctx,
+                                  lang: lang,
+                                  fields: [
+                                    RequiredFieldCheck(
+                                      AppTranslations.pick(lang, en: 'Full Name', mr: 'पूर्ण नाव', hi: 'पूरा नाम'),
+                                      nameCtrl.text.trim().isEmpty,
+                                    ),
+                                    RequiredFieldCheck(
+                                      AppTranslations.pick(lang, en: 'Party / Affiliation', mr: 'पक्ष / गट', hi: 'पार्टी / दल'),
+                                      partyCtrl.text.trim().isEmpty,
+                                    ),
+                                  ],
+                                );
+                                if (!ok) return;
 
                                 final strongholdsList = strongholdsCtrl.text
                                     .split(',')

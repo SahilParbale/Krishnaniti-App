@@ -9,6 +9,7 @@ import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_date_picker.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
@@ -544,21 +545,25 @@ class _PossibleImprovementsScreenState extends ConsumerState<PossibleImprovement
                                     final title = titleCtrl.text.trim();
                                     final desc = descCtrl.text.trim();
                                     final loc = locCtrl.text.trim();
-                                    if (title.isEmpty || desc.isEmpty || loc.isEmpty) {
-                                      ScaffoldMessenger.of(sheetCtx).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            title.isEmpty
-                                                ? AppTranslations.pick(lang, en: 'Please enter improvement title', mr: 'कृपया सुधारणा कामाचे नाव प्रविष्ट करा', hi: 'कृपया सुधार कार्य का नाम दर्ज करें')
-                                                : desc.isEmpty
-                                                    ? AppTranslations.pick(lang, en: 'Please enter description', mr: 'कृपया वर्णन प्रविष्ट करा', hi: 'कृपया विवरण दर्ज करें')
-                                                    : AppTranslations.pick(lang, en: 'Please enter location', mr: 'कृपया ठिकाण प्रविष्ट करा', hi: 'कृपया स्थान दर्ज करें'),
-                                          ),
-                                          backgroundColor: const Color(0xFFDC2626),
+                                    final ok = await validateAndShowRequiredPopup(
+                                      sheetCtx,
+                                      lang: lang,
+                                      fields: [
+                                        RequiredFieldCheck(
+                                          AppTranslations.t('improvements.form_title', lang: lang),
+                                          title.isEmpty,
                                         ),
-                                      );
-                                      return;
-                                    }
+                                        RequiredFieldCheck(
+                                          AppTranslations.t('improvements.form_desc', lang: lang),
+                                          desc.isEmpty,
+                                        ),
+                                        RequiredFieldCheck(
+                                          AppTranslations.t('improvements.form_location', lang: lang),
+                                          loc.isEmpty,
+                                        ),
+                                      ],
+                                    );
+                                    if (!ok) return;
 
                                     setModalState(() => isSaving = true);
                                     try {

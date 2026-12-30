@@ -16,6 +16,7 @@ import '../../../screens/social_organizations/social_org_detail_screen.dart';
 import '../../../screens/social_organizations/social_org_report_generator.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
+import '../../../widgets/app_required_fields_dialog.dart';
 import '../../common/desktop_modal_dialog.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -300,17 +301,22 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
                     final rawMr = nameMrController.text.trim();
                     final rawEn = nameEnController.text.trim();
                     final nameMain = rawMr.isNotEmpty ? rawMr : rawEn;
-                    if (nameMain.isEmpty) {
-                      setModalState(() {
-                        formError = AppTranslations.pick(
-                          lang,
-                          en: 'Please enter organization name.',
-                          mr: 'कृपया संस्थेचे नाव टाका.',
-                          hi: 'कृपया संगठन का नाम दर्ज करें।',
-                        );
-                      });
-                      return;
-                    }
+                    final ok = await validateAndShowRequiredPopup(
+                      ctx,
+                      lang: lang,
+                      fields: [
+                        RequiredFieldCheck(
+                          AppTranslations.pick(
+                            lang,
+                            en: 'Organization Name (Marathi)',
+                            mr: 'संस्थेचे नाव (मराठी)',
+                            hi: 'संगठन का नाम (मराठी)',
+                          ),
+                          nameMain.isEmpty,
+                        ),
+                      ],
+                    );
+                    if (!ok) return;
 
                     final cleanMobile = AppTranslations.normalizeAsciiDigits(presMobileController.text.trim())
                         .replaceAll(RegExp(r'[^0-9]'), '');
