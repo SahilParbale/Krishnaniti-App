@@ -40,7 +40,7 @@ class GbRegisterEntryModel {
     required this.subject,
     required this.description,
     required this.department,
-    this.area = 'Ward 12',
+    this.area = '',
     this.status = 'Raised',
     this.beneficiaries,
     this.response,

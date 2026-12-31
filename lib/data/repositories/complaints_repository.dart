@@ -900,10 +900,10 @@ class ComplaintsRepository {
 
       if (allRows.isEmpty) {
         return {
-          'total': 48,
-          'pending': 12,
-          'inProgress': 18,
-          'resolved': 18,
+          'total': 0,
+          'pending': 0,
+          'inProgress': 0,
+          'resolved': 0,
         };
       }
       return {
@@ -913,7 +913,7 @@ class ComplaintsRepository {
         'resolved': resolved,
       };
     } catch (_) {
-      return {'total': 48, 'pending': 12, 'inProgress': 18, 'resolved': 18};
+      return {'total': 0, 'pending': 0, 'inProgress': 0, 'resolved': 0};
     }
   }
 
@@ -1108,7 +1108,7 @@ class ComplaintsRepository {
       title: title,
       description: description,
       category: category.isEmpty ? 'SelfIdentified' : category,
-      ward: location ?? 'Ward 12',
+      ward: location ?? '',
       area: area,
       citizenName: citizenName,
       citizenMobile: citizenMobile,

@@ -8,6 +8,7 @@ import '../../navigation/app_drawer.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_pdf_button.dart';
@@ -773,35 +774,42 @@ class _WardMapScreenState extends ConsumerState<WardMapScreen> {
                         ],
                         border: Border.all(color: const Color(0xFF0284C7), width: 1.5),
                       ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            AppTranslations.pick(
-                              lang,
-                              en: 'Ward No. 12',
-                              mr: 'प्रभाग क्र. १२',
-                              hi: 'वार्ड क्र. १२',
-                            ),
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF0F172A),
-                            ),
-                          ),
-                          Text(
-                            AppTranslations.formatDigits(
+                      child: Builder(
+                        builder: (_) {
+                          final tenant = ref.watch(tenantProvider).tenant;
+                          final mapTitle = tenant?.resolvedWardBadge(lang) ??
                               AppTranslations.pick(
                                 lang,
-                                en: 'Navi Peth - Parvati | 42,560 Voters',
-                                mr: 'नवी पेठ - पर्वती | ४२,५६० मतदार',
-                                hi: 'नवी पेठ - पर्वती | ४२,५६० मतदाता',
+                                en: 'Ward Map',
+                                mr: 'प्रभाग नकाशा',
+                                hi: 'वार्ड मानचित्र',
+                              );
+                          return Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                mapTitle,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF0F172A),
+                                ),
                               ),
-                              lang,
-                            ),
-                            style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
-                          ),
-                        ],
+                              Text(
+                                AppTranslations.formatDigits(
+                                  AppTranslations.pick(
+                                    lang,
+                                    en: '${displayed.length} Mapped Locations',
+                                    mr: '${displayed.length} नोंदवलेली ठिकाणे',
+                                    hi: '${displayed.length} चिह्नित स्थान',
+                                  ),
+                                  lang,
+                                ),
+                                style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
+                              ),
+                            ],
+                          );
+                        },
                       ),
                     ),
                   ),

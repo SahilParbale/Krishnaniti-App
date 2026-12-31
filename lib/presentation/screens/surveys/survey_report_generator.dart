@@ -82,7 +82,7 @@ class SurveyReportGenerator {
     BuildContext? context,
     required List<SurveyModel> surveys,
     required Map<String, int> responseCounts,
-    int totalVoters = 42560,
+    int totalVoters = 0,
     String? lang,
   }) async {
     final activeLang =

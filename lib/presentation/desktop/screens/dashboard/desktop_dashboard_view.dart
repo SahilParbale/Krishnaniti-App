@@ -99,27 +99,10 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
         final activities = results[3] as List<ComplaintModel>;
         final visitorCount = results[4] as int;
 
-        int total = cStats['total'] ?? 0;
-        int pending = cStats['pending'] ?? 0;
-        int inProgress = cStats['inProgress'] ?? 0;
-        int resolved = cStats['resolved'] ?? 0;
-        int voters = vCount;
-        int letters = lCount;
-        int visitors = visitorCount;
-        List<ComplaintModel> activitiesList = activities;
-
-        // If backend returned zero (restricted quota or offline demo),
-        // populate rich baseline sample data so the frontend renders with full fidelity!
-        if (total == 0 && activitiesList.isEmpty) {
-          total = 48;
-          pending = 12;
-          inProgress = 18;
-          resolved = 18;
-          voters = 2450;
-          letters = 34;
-          visitors = 68;
-          activitiesList = _getDemoActivities();
-        }
+        final int total = cStats['total'] ?? 0;
+        final int pending = cStats['pending'] ?? 0;
+        final int inProgress = cStats['inProgress'] ?? 0;
+        final int resolved = cStats['resolved'] ?? 0;
 
         setState(() {
           _stats = {
@@ -127,11 +110,11 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
             'pending': pending,
             'inProgress': inProgress,
             'resolved': resolved,
-            'voters': voters,
-            'totalLetters': letters,
-            'totalVisitors': visitors,
+            'voters': vCount,
+            'totalLetters': lCount,
+            'totalVisitors': visitorCount,
           };
-          _recentActivity = activitiesList;
+          _recentActivity = activities;
           _loading = false;
         });
       }
@@ -139,90 +122,19 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
       if (mounted) {
         setState(() {
           _stats = {
-            'total': 48,
-            'pending': 12,
-            'inProgress': 18,
-            'resolved': 18,
-            'voters': 2450,
-            'totalLetters': 34,
-            'totalVisitors': 68,
+            'total': 0,
+            'pending': 0,
+            'inProgress': 0,
+            'resolved': 0,
+            'voters': 0,
+            'totalLetters': 0,
+            'totalVisitors': 0,
           };
-          _recentActivity = _getDemoActivities();
+          _recentActivity = const [];
           _loading = false;
         });
       }
     }
-  }
-
-  List<ComplaintModel> _getDemoActivities() {
-    final now = DateTime.now();
-    return [
-      ComplaintModel(
-        id: '101',
-        title: 'Water Pipeline Leakage at Ward 12 Main Road',
-        description: 'Main drinking water pipeline is leaking continuously near the bus stop.',
-        category: 'Water Supply',
-        status: 'Pending',
-        ward: 'Prabhag 12',
-        area: 'Shivaji Chowk, Main Road',
-        citizenName: 'Ramesh Patil',
-        citizenMobile: '9822012345',
-        createdAt: now.subtract(const Duration(hours: 3)),
-        updatedAt: now.subtract(const Duration(hours: 3)),
-      ),
-      ComplaintModel(
-        id: '102',
-        title: 'Streetlight Replacement near Market Chowk',
-        description: 'Two streetlights are non-functional causing darkness during evening hours.',
-        category: 'Electrical',
-        status: 'InProgress',
-        ward: 'Prabhag 12',
-        area: 'Market Chowk',
-        citizenName: 'Sunita Deshmukh',
-        citizenMobile: '9833054321',
-        createdAt: now.subtract(const Duration(hours: 7)),
-        updatedAt: now.subtract(const Duration(hours: 2)),
-      ),
-      ComplaintModel(
-        id: '103',
-        title: 'Garbage Disposal & Sanitation in Sector 4',
-        description: 'Regular garbage collection van missed the morning round today.',
-        category: 'Sanitation',
-        status: 'Resolved',
-        ward: 'Prabhag 12',
-        area: 'Sector 4, Near School',
-        citizenName: 'Amit Shinde',
-        citizenMobile: '9876543210',
-        createdAt: now.subtract(const Duration(days: 1)),
-        updatedAt: now.subtract(const Duration(hours: 4)),
-      ),
-      ComplaintModel(
-        id: '104',
-        title: 'Road Pothole Filling near Bus Depot',
-        description: 'Deep potholes causing traffic disruption and minor two-wheeler accidents.',
-        category: 'Roads & Works',
-        status: 'InProgress',
-        ward: 'Prabhag 12',
-        area: 'Bus Depot Road',
-        citizenName: 'Ganesh Kadam',
-        citizenMobile: '9765432109',
-        createdAt: now.subtract(const Duration(days: 2)),
-        updatedAt: now.subtract(const Duration(days: 1)),
-      ),
-      ComplaintModel(
-        id: '105',
-        title: 'Storm Water Drainage Cleaning Request',
-        description: 'Drainage channel choked with plastic waste before upcoming monsoon.',
-        category: 'Drainage',
-        status: 'Pending',
-        ward: 'Prabhag 12',
-        area: 'Gandhi Nagar',
-        citizenName: 'Pooja Joshi',
-        citizenMobile: '9123456780',
-        createdAt: now.subtract(const Duration(days: 2)),
-        updatedAt: now.subtract(const Duration(days: 2)),
-      ),
-    ];
   }
 
   void _openNewRequestModal() {

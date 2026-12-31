@@ -643,56 +643,65 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView>
 
   Widget _buildHeader(String lang) {
     final formattedTotal = AppTranslations.formatDigits(_totalCount, lang);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.person_search_rounded, size: 26, color: Color(0xFF0369A1)),
-                const SizedBox(width: 10),
-                Text(
-                  AppTranslations.pick(lang, en: 'Voter Search', mr: 'मतदार शोध', hi: 'मतदाता खोज'),
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF0F172A), letterSpacing: -0.5),
-                ),
-                const SizedBox(width: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF0F9FF),
-                    borderRadius: BorderRadius.circular(100),
-                    border: Border.all(color: const Color(0xFFBAE6FD)),
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        spacing: 16,
+        runSpacing: 12,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Wrap(
+                spacing: 10,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const Icon(Icons.person_search_rounded, size: 26, color: Color(0xFF0369A1)),
+                  Text(
+                    AppTranslations.pick(lang, en: 'Voter Search', mr: 'मतदार शोध', hi: 'मतदाता खोज'),
+                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF0F172A), letterSpacing: -0.5),
                   ),
-                  child: Text(
-                    AppTranslations.pick(
-                      lang,
-                      en: 'Total: $formattedTotal',
-                      mr: 'एकूण: $formattedTotal',
-                      hi: 'कुल: $formattedTotal',
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0F9FF),
+                      borderRadius: BorderRadius.circular(100),
+                      border: Border.all(color: const Color(0xFFBAE6FD)),
                     ),
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
+                    child: Text(
+                      AppTranslations.pick(
+                        lang,
+                        en: 'Total: $formattedTotal',
+                        mr: 'एकूण: $formattedTotal',
+                        hi: 'कुल: $formattedTotal',
+                      ),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              AppTranslations.pick(
-                lang,
-                en: 'Voter directory, polling booths, family trees and voting favor',
-                mr: 'मतदार यादी, मतदान केंद्रे, कुटुंब वृक्ष आणि मतदार कल',
-                hi: 'मतदाता सूची, मतदान केंद्र, परिवार वृक्ष और मतदाता रुझान',
+                ],
               ),
-              style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
-            ),
-          ],
-        ),
+              const SizedBox(height: 4),
+              Text(
+                AppTranslations.pick(
+                  lang,
+                  en: 'Voter directory, polling booths, family trees and voting favor',
+                  mr: 'मतदार यादी, मतदान केंद्रे, कुटुंब वृक्ष आणि मतदार कल',
+                  hi: 'मतदाता सूची, मतदान केंद्र, परिवार वृक्ष और मतदाता रुझान',
+                ),
+                style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+              ),
+            ],
+          ),
 
-        // Actions: Download Report + Add Voter
-        Row(
-          children: [
+          // Actions: Download Report + Add Voter
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
             OutlinedButton.icon(
               onPressed: () {
                 VoterSlipGenerator.downloadVotersListReport(
@@ -714,7 +723,6 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView>
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
             ),
-            const SizedBox(width: 8),
 
             // Add Voter
             ElevatedButton(
@@ -746,7 +754,8 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView>
           ],
         ),
       ],
-    );
+    ),
+  );
   }
 
   Widget _buildViewToggleButton({
@@ -973,16 +982,27 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView>
           const SizedBox(height: 12),
 
           // Row 2: Dropdowns & View Mode
-          Row(
-            children: [
-              // Booth Filter
-              AppDropdown<String>(
-                value: _selectedBooth,
-                height: 40,
-                width: 145,
-                prefixIcon: const Icon(Icons.how_to_vote_outlined, size: 16, color: Color(0xFF94A3B8)),
-                backgroundColor: Colors.white,
-                borderColor: const Color(0xFFE2E8F0),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    // Booth Filter
+                    AppDropdown<String>(
+                      value: _selectedBooth,
+                      height: 40,
+                      width: 136,
+                      prefixIcon: const Icon(Icons.how_to_vote_outlined, size: 16, color: Color(0xFF94A3B8)),
+                      backgroundColor: Colors.white,
+                      borderColor: const Color(0xFFE2E8F0),
                 items: _availableBooths.map((b) {
                   final label = b == 'All'
                       ? AppTranslations.pick(lang, en: 'All Booths', mr: 'सर्व बूथ', hi: 'सभी बूथ')
@@ -1008,13 +1028,11 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView>
                   }
                 },
               ),
-              const SizedBox(width: 10),
-
               // Age Range Filter
               AppDropdown<String>(
                 value: _selectedAgeRange,
                 height: 40,
-                width: 145,
+                width: 134,
                 prefixIcon: const Icon(Icons.cake_outlined, size: 16, color: Color(0xFF94A3B8)),
                 backgroundColor: Colors.white,
                 borderColor: const Color(0xFFE2E8F0),
@@ -1083,13 +1101,11 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView>
                   }
                 },
               ),
-              const SizedBox(width: 10),
-
               // Gender Filter
               AppDropdown<String>(
                 value: _selectedGender,
                 height: 40,
-                width: 140,
+                width: 132,
                 prefixIcon: const Icon(Icons.people_outline, size: 16, color: Color(0xFF94A3B8)),
                 backgroundColor: Colors.white,
                 borderColor: const Color(0xFFE2E8F0),
@@ -1135,13 +1151,11 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView>
                   }
                 },
               ),
-              const SizedBox(width: 10),
-
               // Favour Filter
               AppDropdown<String>(
                 value: _selectedFavour,
                 height: 40,
-                width: 150,
+                width: 138,
                 prefixIcon: const Icon(Icons.sentiment_satisfied_alt_outlined, size: 16, color: Color(0xFF94A3B8)),
                 backgroundColor: Colors.white,
                 borderColor: const Color(0xFFE2E8F0),
@@ -1210,8 +1224,6 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView>
                   }
                 },
               ),
-              const SizedBox(width: 10),
-
               // Reset filters button
               InkWell(
                 onTap: () {
@@ -1254,8 +1266,8 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView>
                   ),
                 ),
               ),
-
-              const Spacer(),
+                  ],
+                ),
 
               // View Mode Toggle
               Container(
@@ -1265,6 +1277,7 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView>
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     _buildViewToggleButton(
                       icon: Icons.grid_view_rounded,
@@ -1282,7 +1295,8 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView>
                   ],
                 ),
               ),
-            ],
+              ],
+            ),
           ),
         ],
       ),

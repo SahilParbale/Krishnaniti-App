@@ -80,7 +80,8 @@ class _DesktopCommandPaletteState extends ConsumerState<DesktopCommandPalette> {
     _CommandItem(key: 'gov_office', title: 'Government Offices', categoryEn: 'Government Office', categoryMr: 'शासकीय कार्यालये', categoryHi: 'सरकारी कार्यालय', icon: Icons.account_balance_outlined),
 
     // Media & Promotion
-    _CommandItem(key: 'social_analytics', title: 'Social Media Analytics', categoryEn: 'Media & Promotion', categoryMr: 'माध्यम व प्रसिद्धी', categoryHi: 'मीडिया और प्रचार', icon: Icons.insights_rounded),
+    // Hidden globally across all IDs:
+    // _CommandItem(key: 'social_analytics', title: 'Social Media Analytics', categoryEn: 'Media & Promotion', categoryMr: 'माध्यम व प्रसिद्धी', categoryHi: 'मीडिया और प्रचार', icon: Icons.insights_rounded),
     _CommandItem(key: 'newspaper', title: 'Newspaper Clippings', categoryEn: 'Media & Promotion', categoryMr: 'माध्यम व प्रसिद्धी', categoryHi: 'मीडिया और प्रचार', icon: Icons.newspaper_outlined),
     _CommandItem(key: 'media_tracking', title: 'Media Tracking', categoryEn: 'Media & Promotion', categoryMr: 'माध्यम व प्रसिद्धी', categoryHi: 'मीडिया और प्रचार', icon: Icons.public_outlined),
     _CommandItem(key: 'ai_content', title: 'AI Content Studio', categoryEn: 'Media & Promotion', categoryMr: 'माध्यम व प्रसिद्धी', categoryHi: 'मीडिया और प्रचार', icon: Icons.auto_awesome_outlined),

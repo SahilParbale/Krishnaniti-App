@@ -667,7 +667,7 @@ class _NagarsevakAppDrawerState extends ConsumerState<NagarsevakAppDrawer> {
                 // ==========================================
                 // 5) MEDIA & PROMOTION (nav.media_promotion)
                 // ==========================================
-                if (!isStaff || _groupHasPermittedItem(user, ['social_analytics', 'newspaper', 'media_tracking', 'ai_content', 'psd_editor'])) ...[
+                if (!isStaff || _groupHasPermittedItem(user, ['newspaper', 'media_tracking', 'ai_content', 'psd_editor'])) ...[
                   _DrawerGroupHeader(
                     title: 'Media & Promotion',
                     icon: Icons.campaign_outlined,
@@ -675,18 +675,19 @@ class _NagarsevakAppDrawerState extends ConsumerState<NagarsevakAppDrawer> {
                     onToggle: () => _toggleGroup('media'),
                   ),
                   if (_openGroups['media'] ?? true) ...[
-                    _DrawerSubItem(
-                      icon: Icons.trending_up_rounded,
-                      title: 'Social Analytics',
-                      onTap: () => _navigateToModule(
-                        title: 'Social Analytics',
-                        subtitle: 'Social media reach, engagement, and constituent sentiment',
-                        category: 'Media & Promotion',
-                        icon: Icons.trending_up_rounded,
-                        description: 'Track Facebook, Instagram, and Twitter reach for Prabhag 12 public updates.',
-                        highlights: ['48K Monthly Impressions', '+24% Engagement', '85% Positive Sentiment'],
-                      ),
-                    ),
+                    // Hidden globally across all IDs:
+                    // _DrawerSubItem(
+                    //   icon: Icons.trending_up_rounded,
+                    //   title: 'Social Analytics',
+                    //   onTap: () => _navigateToModule(
+                    //     title: 'Social Analytics',
+                    //     subtitle: 'Social media reach, engagement, and constituent sentiment',
+                    //     category: 'Media & Promotion',
+                    //     icon: Icons.trending_up_rounded,
+                    //     description: 'Track Facebook, Instagram, and Twitter reach for Prabhag 12 public updates.',
+                    //     highlights: ['48K Monthly Impressions', '+24% Engagement', '85% Positive Sentiment'],
+                    //   ),
+                    // ),
                     _DrawerSubItem(
                       icon: Icons.newspaper_outlined,
                       title: 'Newspaper Clipping',

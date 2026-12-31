@@ -21,7 +21,8 @@ import '../screens/ward/desktop_provisions_view.dart';
 import '../screens/gb_register/desktop_gb_register_view.dart';
 import '../screens/ward_budget/desktop_ward_budget_view.dart';
 import '../screens/government_office/desktop_government_office_view.dart';
-import '../screens/social/desktop_social_analytics_view.dart';
+// Hidden globally across all IDs:
+// import '../screens/social/desktop_social_analytics_view.dart';
 import '../screens/newspaper/desktop_newspaper_view.dart';
 import '../screens/media_tracking/desktop_media_tracking_view.dart';
 import '../screens/content_studio/desktop_ai_content_view.dart';
@@ -90,7 +91,8 @@ class _DesktopScaffoldState extends ConsumerState<DesktopScaffold> {
     'dashboard', 'complaints', 'letters', 'profile_settings', 'diary',
     'visitors', 'schemes', 'ward_problems', 'ward_map', 'work_history',
     'improvements', 'provisions', 'gb_register', 'ward_budget', 'gov_office',
-    'social_analytics', 'newspaper', 'media_tracking', 'ai_content', 'psd_editor', 'events',
+    // Hidden globally across all IDs: 'social_analytics',
+    'newspaper', 'media_tracking', 'ai_content', 'psd_editor', 'events',
     'gallery', 'result_analysis', 'sadasya', 'surveys', 'voters', 'team',
     'opposition', 'ngo_mandals', 'housing_societies', 'duplicate_voters',
     'voter_forms', 'karyakarta_work', 'sms', 'whatsapp_message', 'whatsapp_call',
@@ -178,8 +180,9 @@ class _DesktopScaffoldState extends ConsumerState<DesktopScaffold> {
         return const DesktopWardBudgetView();
       case 'gov_office':
         return const DesktopGovernmentOfficeView();
-      case 'social_analytics':
-        return const DesktopSocialAnalyticsView();
+      // Hidden globally across all IDs:
+      // case 'social_analytics':
+      //   return const DesktopSocialAnalyticsView();
       case 'newspaper':
         return const DesktopNewspaperView();
       case 'media_tracking':

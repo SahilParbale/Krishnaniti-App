@@ -688,7 +688,7 @@ class VoterSlipGenerator {
     BuildContext? context,
     required List<VoterModel> voters,
     String? currentFilterSummary,
-    int totalCount = 42560,
+    int totalCount = 0,
     String? lang,
   }) async {
     final activeLang =

@@ -117,9 +117,9 @@ class VisitorsRepository {
         query = query.eq('tenant_id', _tenantId!);
       }
       final res = await query.count(CountOption.exact);
-      if (res.count > 0) return res.count;
+      return res.count;
     } catch (_) {}
-    return 68;
+    return 0;
   }
 
   Future<VisitorModel?> addVisitor(VisitorModel visitor) async {

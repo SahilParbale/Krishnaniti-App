@@ -44,7 +44,7 @@ class WardProvisionModel {
       status: json['status'] ?? 'Pending',
       financialYear: json['financial_year'] ?? json['financialYear'] ?? '2024-2025',
       category: json['category'] ?? 'General',
-      area: json['area'] ?? 'Ward 12',
+      area: json['area'] ?? '',
       letterReference: json['letter_reference'] ?? json['letterReference'] ?? '',
     );
   }

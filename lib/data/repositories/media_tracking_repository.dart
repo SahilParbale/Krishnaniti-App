@@ -20,7 +20,7 @@ class MediaTrackingRepository {
       nameMarathi: 'नगरसेवक कार्यालय',
       category: 'Leader',
       query: 'Nagarsevak',
-      mentionsCount: 24,
+      mentionsCount: 0,
     ),
     TrackingProfileModel(
       id: 'prof_02',
@@ -28,7 +28,7 @@ class MediaTrackingRepository {
       nameMarathi: 'प्रभाग विकासकामे',
       category: 'Ward',
       query: 'Prabhag',
-      mentionsCount: 18,
+      mentionsCount: 0,
     ),
   ];
 
@@ -54,9 +54,9 @@ class MediaTrackingRepository {
           url: c.imageUrl,
           summary: c.description,
           summaryMarathi: c.descriptionMarathi,
-          reachEstimate: 15000,
+          reachEstimate: 0,
           isSavedToClipping: true,
-          keywords: [c.newspaper, '#Prabhag'],
+          keywords: [if (c.newspaper.isNotEmpty) c.newspaper],
         )).toList();
       } catch (_) {}
     }

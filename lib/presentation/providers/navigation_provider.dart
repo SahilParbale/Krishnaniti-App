@@ -105,7 +105,8 @@ String? resolveScreenKey(String raw) {
   if (lower.contains('provision') || lower.contains('तरतूद')) return 'provisions';
   if (lower.contains('budget') || lower.contains('अंदाजपत्रक')) return 'ward_budget';
   if (lower.contains('government office') || lower.contains('gov_office') || lower.contains('कार्यालय')) return 'gov_office';
-  if (lower.contains('social analytics') || lower == 'social' || lower.contains('social media') || lower.contains('सोशल मीडिया')) return 'social_analytics';
+  // Hidden globally across all IDs:
+  // if (lower.contains('social analytics') || lower == 'social' || lower.contains('social media') || lower.contains('सोशल मीडिया')) return 'social_analytics';
   if (lower.contains('newspaper') || lower.contains('clipping') || lower.contains('वृत्तपत्र')) return 'newspaper';
   if (lower.contains('media tracking') || (lower.contains('tracking') && !lower.contains('visitor')) || lower.contains('मागोवा')) return 'media_tracking';
   if (lower.contains('ai content') || lower.contains('content studio') || lower.contains('कंटेंट स्टुडिओ')) return 'ai_content';

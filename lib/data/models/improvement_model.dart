@@ -20,7 +20,7 @@ class ImprovementModel {
     required this.description,
     this.votes = 0,
     required this.location,
-    this.area = 'Ward 12',
+    this.area = '',
     this.status = 'Pending',
     this.completionDate,
     this.peopleBenefited,
@@ -36,7 +36,7 @@ class ImprovementModel {
       description: json['description'] ?? '',
       votes: (json['votes'] as num?)?.toInt() ?? 0,
       location: json['location'] ?? '',
-      area: json['area'] ?? 'Ward 12',
+      area: json['area'] ?? '',
       status: json['status'] ?? 'Pending',
       completionDate: json['completion_date'] ?? json['completionDate'],
       peopleBenefited: (json['metadata']?['people_benefited'] is num

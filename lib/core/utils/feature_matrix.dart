@@ -12,7 +12,8 @@ class FeatureMatrix {
     'ward_problems',     // Ward Issues Management (प्रभाग समस्या) - Problems
     'ward_info',         // Ward Issues Management (प्रभाग समस्या) - Map
     'work_history',      // Completed Works Tracking (केलेली कामे) - History
-    'social',            // Social Media Management
+    // Hidden globally across all IDs:
+    // 'social',            // Social Media Management
     'psd_editor',        // PSD & Banner Editor (accessible on all plans)
     'voters',            // Voter Search (मतदार शोध)
     'housing_societies', // Society Chairman Directory
@@ -56,6 +57,9 @@ class FeatureMatrix {
   };
 
   static bool checkFeatureAccess(String featureKey, String plan) {
+    if (featureKey == 'social' || featureKey == 'social_analytics') {
+      return false;
+    }
     final normalizedPlan = plan.trim().toLowerCase();
 
     // 1. Basic features are accessible to all plans

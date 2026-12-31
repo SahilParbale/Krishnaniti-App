@@ -120,13 +120,14 @@ const List<NavItemConfig> kAllAvailableModules = [
     icon: Icons.location_city_rounded,
     category: 'Office & Records',
   ),
-  NavItemConfig(
-    key: 'social_analytics',
-    titleEn: 'Social Analytics',
-    titleMr: 'सोशल मीडिया विश्लेषण',
-    icon: Icons.analytics_rounded,
-    category: 'Media & PR',
-  ),
+  // Hidden globally across all IDs:
+  // NavItemConfig(
+  //   key: 'social_analytics',
+  //   titleEn: 'Social Analytics',
+  //   titleMr: 'सोशल मीडिया विश्लेषण',
+  //   icon: Icons.analytics_rounded,
+  //   category: 'Media & PR',
+  // ),
   NavItemConfig(
     key: 'newspaper',
     titleEn: 'Newspaper Clipping',
@@ -329,6 +330,7 @@ NavItemConfig getModuleConfig(String key) {
 /// Admins have full access to all modules. Team members (staff) only have access
 /// to modules matching their assigned permissions list.
 bool userHasModulePermission(UserModel? user, String moduleKey) {
+  if (moduleKey == 'social_analytics' || moduleKey == 'social') return false;
   if (user == null || user.isAdmin) return true;
   if (!user.isStaff) return true;
 
@@ -370,7 +372,7 @@ bool userHasModulePermission(UserModel? user, String moduleKey) {
     case 'gov_office':
       return perms.contains('gov_office');
     case 'social_analytics':
-      return perms.contains('social') || perms.contains('social_analytics');
+      return false;
     case 'newspaper':
       return perms.contains('newspaper');
     case 'media_tracking':
@@ -479,8 +481,10 @@ class CustomBottomBarNotifier extends Notifier<List<String>> {
   }
 
   List<String> _sanitizeForUser(List<String> rawSlots, UserModel? user) {
+    final validKeys = kAllAvailableModules.map((m) => m.key).toSet();
     if (user == null || user.isAdmin || !user.isStaff) {
-      return rawSlots.take(3).toList();
+      final filtered = rawSlots.where(validKeys.contains).take(3).toList();
+      return filtered.isNotEmpty ? filtered : List<String>.from(kDefaultBottomBarSlots);
     }
     final permitted = kAllAvailableModules
         .where((m) => userHasModulePermission(user, m.key))
@@ -593,8 +597,10 @@ class CustomQuickActionsNotifier extends Notifier<List<String>> {
   }
 
   List<String> _sanitizeForUser(List<String> rawSlots, UserModel? user) {
+    final validKeys = kAllAvailableModules.map((m) => m.key).toSet();
     if (user == null || user.isAdmin || !user.isStaff) {
-      return rawSlots.take(5).toList();
+      final filtered = rawSlots.where(validKeys.contains).take(5).toList();
+      return filtered.isNotEmpty ? filtered : List<String>.from(kDefaultQuickActionSlots);
     }
     // Quick access shows only the staff member's explicitly assigned modules
     final permittedActions = kAllAvailableModules

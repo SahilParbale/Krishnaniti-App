@@ -22,7 +22,6 @@ void main() {
       'GB Register': 'gb_register',
       'Ward Budget': 'ward_budget',
       'Government office': 'gov_office',
-      'Social Analytics': 'social_analytics',
       'Newspaper Clipping': 'newspaper',
       'Media Tracking': 'media_tracking',
       'AI Content Studio': 'ai_content',
@@ -51,14 +50,19 @@ void main() {
       'Bar Customization': 'bar_customization',
     };
 
-    expect(MainScaffold.registeredScreenKeys.toSet().length, 41);
+    expect(MainScaffold.registeredScreenKeys.toSet().length, 40);
     expect(
       setEquals(
         MainScaffold.registeredScreenKeys.toSet(),
         DesktopScaffold.registeredScreenKeys.toSet(),
       ),
       isTrue,
-      reason: 'DesktopScaffold and MainScaffold must expose the exact same 41 screen keys',
+      reason: 'DesktopScaffold and MainScaffold must expose the exact same 40 screen keys',
+    );
+    expect(
+      MainScaffold.registeredScreenKeys.contains('social_analytics'),
+      isFalse,
+      reason: 'Social Analytics is hidden globally across all IDs',
     );
     for (final entry in titleToExpectedKey.entries) {
       final resolved = resolveScreenKey(entry.key);

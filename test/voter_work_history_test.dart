@@ -328,4 +328,34 @@ void main() {
     expect(find.byType(DesktopVoterProfileView), findsNothing);
     expect(find.text('Voters Overview'), findsOneWidget);
   });
+
+  testWidgets('DesktopVotersView filter toolbar wraps cleanly with zero overflow on narrow desktop widths',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    // 850px content area simulates ~1100px window next to 250px sidebar (the exact overflow width)
+    tester.view.physicalSize = const Size(850, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+    appLanguageValueNotifier.value = 'en';
+
+    final repo = _FakeVotersRepo(voters: const [], workItems: const []);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authStateProvider.overrideWith(_FakeAuthNotifier.new),
+          votersRepoProvider.overrideWithValue(repo),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: DesktopVotersView()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('All Booths'), findsOneWidget);
+    expect(find.text('Grid'), findsOneWidget);
+    expect(find.text('Table'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -329,10 +329,9 @@ class LettersRepository {
         query = query.eq('tenant_id', _tenantId!);
       }
       final response = await query;
-      final count = (response as List<dynamic>).length;
-      return count > 0 ? count : 34;
+      return (response as List<dynamic>).length;
     } catch (_) {
-      return 34;
+      return 0;
     }
   }
 

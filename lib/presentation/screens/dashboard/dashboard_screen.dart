@@ -979,20 +979,21 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                               ),
                             ),
                           ),
-                          (
-                            'social_analytics',
-                            _QuickActionPill(
-                              icon: Icons.trending_up_rounded,
-                              label: AppTranslations.pick(lang, en: 'Social Analytics', mr: 'सोशल मीडिया विश्लेषण', hi: 'सोशल मीडिया विश्लेषण'),
-                              onTap: () => _openModuleDetail(
-                                'Social Analytics',
-                                'Social media engagement and public interaction',
-                                'Media',
-                                Icons.trending_up_rounded,
-                                const [],
-                              ),
-                            ),
-                          ),
+                          // Hidden globally across all IDs:
+                          // (
+                          //   'social_analytics',
+                          //   _QuickActionPill(
+                          //     icon: Icons.trending_up_rounded,
+                          //     label: AppTranslations.pick(lang, en: 'Social Analytics', mr: 'सोशल मीडिया विश्लेषण', hi: 'सोशल मीडिया विश्लेषण'),
+                          //     onTap: () => _openModuleDetail(
+                          //       'Social Analytics',
+                          //       'Social media engagement and public interaction',
+                          //       'Media',
+                          //       Icons.trending_up_rounded,
+                          //       const [],
+                          //     ),
+                          //   ),
+                          // ),
                           (
                             'newspaper',
                             _QuickActionPill(

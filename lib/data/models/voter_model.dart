@@ -237,37 +237,10 @@ class VoterModel {
     if (pollingStation != null && pollingStation!.isNotEmpty) {
       return pollingStation!;
     }
-    // Standard booth-to-station mapping in Prabhag 12 (Kasba Peth - 214)
-    if (booth.contains('28') || booth.contains('२८')) {
-      return lang == 'en'
-          ? 'New English School, Shaniwar Peth, Pune - 411030'
-          : (lang == 'hi'
-              ? 'न्यू इंग्लिश स्कूल, शनिवार पेठ, पुणे - ४११०३०'
-              : 'न्यू इंग्लिश स्कूल, शनिवार पेठ, पुणे - ४११०३०');
-    } else if (booth.contains('29') || booth.contains('२९')) {
-      return lang == 'en'
-          ? 'Pune Municipal School No. 15 (Boys), Kasba Peth, Pune'
-          : (lang == 'hi'
-              ? 'पुणे मनपा स्कूल क्र. १५ (लड़के), कसबा पेठ, पुणे'
-              : 'पुणे मनपा शाळा क्र. १५ (मुलांची), कसबा पेठ, पुणे');
-    } else if (booth.contains('30') || booth.contains('३०')) {
-      return lang == 'en'
-          ? 'Ahilyadevi High School, Shaniwar Peth, Pune - 411030'
-          : (lang == 'hi'
-              ? 'अहिल्यादेवी हाई स्कूल, शनिवार पेठ, पुणे - ४११०३०'
-              : 'अहिल्यादेवी हायस्कूल, शनिवार पेठ, पुणे - ४११०३०');
-    } else if (booth.contains('31') || booth.contains('३१')) {
-      return lang == 'en'
-          ? 'K.P.B. Hindu High School, Raviwar Peth, Pune'
-          : (lang == 'hi'
-              ? 'के.पी.बी. हिंदू हाई स्कूल, रविवार पेठ, पुणे'
-              : 'के.पी.बी. हिंदू हायस्कूल, रविवार पेठ, पुणे');
-    }
+    if (booth.trim().isEmpty) return '';
     return lang == 'en'
-        ? 'Polling Station No. $booth, Ward 12, Pune'
-        : (lang == 'hi'
-            ? 'मतदान केंद्र क्र. $booth, वार्ड १२, पुणे'
-            : 'मतदान केंद्र क्र. $booth, प्रभाग १२, पुणे');
+        ? 'Polling Station No. $booth'
+        : 'मतदान केंद्र क्र. $booth';
   }
 
   VoterModel copyWith({

@@ -858,7 +858,7 @@ class _DesktopSurveysViewState extends ConsumerState<DesktopSurveysView>
               mr: 'प्रतिसाद',
               hi: 'प्रतिक्रियाएं',
             ),
-            AppTranslations.formatDigits(_totalResponses > 0 ? _totalResponses : 142, lang),
+            AppTranslations.formatDigits(_totalResponses, lang),
             Icons.record_voice_over_outlined,
             const Color(0xFF0284C7),
             const Color(0xFFF0F9FF),

@@ -194,7 +194,8 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
     labelMr: 'Media & Promotion',
     icon: Icons.campaign_outlined,
     items: [
-      NavItemData(key: 'social_analytics', label: 'Social Analytics', labelMr: 'Social Analytics', icon: Icons.insights_rounded, permission: 'social'),
+      // Hidden globally across all IDs:
+      // NavItemData(key: 'social_analytics', label: 'Social Analytics', labelMr: 'Social Analytics', icon: Icons.insights_rounded, permission: 'social'),
       NavItemData(key: 'newspaper', label: 'Newspaper Clipping', labelMr: 'Newspaper Clipping', icon: Icons.feed_outlined, permission: 'newspaper'),
       NavItemData(key: 'media_tracking', label: 'Media Tracking', labelMr: 'Media Tracking', icon: Icons.public_rounded, permission: 'media_tracking'),
       NavItemData(key: 'ai_content', label: 'AI Content Studio', labelMr: 'AI Content Studio', icon: Icons.auto_awesome_rounded, permission: 'ai_content'),

@@ -66,10 +66,11 @@ List<StaffPermissionOption> getAllStaffPermissions(String lang) {
       id: 'gov_office',
       label: AppTranslations.pick(lang, en: 'Government Offices', mr: 'शासकीय कार्यालये', hi: 'सरकारी कार्यालय'),
     ),
-    StaffPermissionOption(
-      id: 'social',
-      label: AppTranslations.pick(lang, en: 'Social Media Analytics', mr: 'सोशल मीडिया ॲनालिटिक्स', hi: 'सोशल मीडिया एनालिटिक्स'),
-    ),
+    // Hidden globally across all IDs:
+    // StaffPermissionOption(
+    //   id: 'social',
+    //   label: AppTranslations.pick(lang, en: 'Social Media Analytics', mr: 'सोशल मीडिया ॲनालिटिक्स', hi: 'सोशल मीडिया एनालिटिक्स'),
+    // ),
     StaffPermissionOption(
       id: 'newspaper',
       label: AppTranslations.pick(lang, en: 'Newspaper Clippings', mr: 'वर्तमानपत्र कात्रणे', hi: 'समाचार पत्र कतरनें'),

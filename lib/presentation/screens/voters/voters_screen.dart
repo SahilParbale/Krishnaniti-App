@@ -1325,7 +1325,7 @@ class _VotersScreenState extends ConsumerState<VotersScreen>
   Widget build(BuildContext context) {
     final lang = ref.watch(appLanguageProvider);
     final filtered = _filteredVoters;
-    final totalRoll = _voterStats['total'] ?? 42560;
+    final totalRoll = _voterStats['total'] ?? 0;
 
     return Scaffold(
       key: _scaffoldKey,

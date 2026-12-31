@@ -335,13 +335,13 @@ class VotersRepository {
     } catch (_) {
       final exactTotal = await getVotersCount();
       return {
-        'total': exactTotal > 0 ? exactTotal : 2450,
-        'favourable': 1420,
-        'against': 280,
-        'neutral': 540,
-        'swing': 210,
-        'friends': 185,
-        'booths': 8,
+        'total': exactTotal,
+        'favourable': 0,
+        'against': 0,
+        'neutral': 0,
+        'swing': 0,
+        'friends': 0,
+        'booths': 0,
       };
     }
   }

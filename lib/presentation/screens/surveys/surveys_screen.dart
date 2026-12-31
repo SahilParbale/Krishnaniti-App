@@ -41,7 +41,7 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen>
   bool _isLoading = true;
   List<SurveyModel> _allSurveys = [];
   Map<String, int> _surveyResponseCounts = {};
-  int _totalVoters = 42560;
+  int _totalVoters = 0;
   String _selectedArea = 'All';
   String _statusFilter = 'All'; // 'All', 'Active', 'Draft', 'Closed'
   Map<String, int> _areaCounts = {};
@@ -69,7 +69,7 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen>
 
     try {
       final vCount = await votersRepo.getVotersCount();
-      if (vCount > 0) _totalVoters = vCount;
+      _totalVoters = vCount;
     } catch (_) {}
 
     final surveys = await repo.getSurveys();
@@ -301,9 +301,9 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen>
               ),
               desc: AppTranslations.pick(
                 lang,
-                en: 'Surveying a representative sample of 1% (426 citizens) out of 42,560 voters gives 95% statistical confidence in public opinion.',
-                mr: '४२,५६० मतदारांपैकी १% (४२६ नागरिक) प्रातिनिधिक नमुन्याचे सर्वेक्षण केल्यास जनमताबाबत ९५% अचूक निष्कर्ष मिळतात.',
-                hi: '४२,५६० मतदाताओं में से १% (४२६ नागरिकों) के प्रतिनिधि नमूने का सर्वेक्षण जनमत में ९५% सांख्यिकीय विश्वास प्रदान करता है।',
+                en: 'Surveying a representative 1% sample of registered citizens gives 95% statistical confidence in public opinion.',
+                mr: 'नोंदणीकृत मतदारांच्या १% प्रातिनिधिक नमुन्याचे सर्वेक्षण केल्यास जनमताबाबत ९५% अचूक निष्कर्ष मिळतात.',
+                hi: 'पंजीकृत मतदाताओं के १% प्रतिनिधि नमूने का सर्वेक्षण जनमत में ९५% सांख्यिकीय विश्वास प्रदान करता है।',
               ),
             ),
             const SizedBox(height: 12),
@@ -1229,87 +1229,15 @@ class _WhatsAppShareModalState extends ConsumerState<_WhatsAppShareModal> {
       if (withMobile.isNotEmpty) {
         _allVoters = withMobile;
       } else {
-        // Fallback simulated list of Prabhag 12 voters
-        _allVoters = _getSimulatedVoters();
+        _allVoters = [];
       }
     } catch (_) {
-      _allVoters = _getSimulatedVoters();
+      _allVoters = [];
     }
 
     if (mounted) {
       setState(() => _isLoading = false);
     }
-  }
-
-  List<VoterModel> _getSimulatedVoters() {
-    return [
-      VoterModel(
-        id: 'v1',
-        nameMarathi: 'Rajesh Dattatray Joshi',
-        nameEnglish: 'Rajesh Dattatraya Joshi',
-        epicNo: 'MH/12/042/102941',
-        booth: '28/Shaniwar Peth',
-        address: 'Sadashiv Sadan, Shaniwar Peth',
-        age: 48,
-        gender: 'M',
-        mobile: '9822014589',
-      ),
-      VoterModel(
-        id: 'v2',
-        nameMarathi: 'Suvarna Mangesh Kulkarni',
-        nameEnglish: 'Suvarna Mangesh Kulkarni',
-        epicNo: 'MH/12/042/102942',
-        booth: '28/Shaniwar Peth',
-        address: '102, Anand Apt, Kasba Peth',
-        age: 42,
-        gender: 'F',
-        mobile: '9850123490',
-      ),
-      VoterModel(
-        id: 'v3',
-        nameMarathi: 'Sachin Vitthalrao Deshpande',
-        nameEnglish: 'Sachin Vitthalrao Deshpande',
-        epicNo: 'MH/12/042/103115',
-        booth: '29/Raviwar Peth',
-        address: 'House No. 415, Raviwar Peth',
-        age: 39,
-        gender: 'M',
-        mobile: '9422033481',
-      ),
-      VoterModel(
-        id: 'v4',
-        nameMarathi: 'Anita Chandrashekhar Bapat',
-        nameEnglish: 'Anita Chandrashekhar Bapat',
-        epicNo: 'MH/12/042/104210',
-        booth: '30/Somwar Peth',
-        address: 'Bapat Wada, Somwar Peth',
-        age: 52,
-        gender: 'F',
-        mobile: '9890456123',
-      ),
-      VoterModel(
-        id: 'v5',
-        nameMarathi: 'Mahesh Prabhakar Phadke',
-        nameEnglish: 'Mahesh Prabhakar Phadke',
-        epicNo: 'MH/12/042/105118',
-        booth: '31/Mangalwar Peth',
-        address: 'Phadke Galli, Mangalwar Peth',
-        age: 35,
-        gender: 'M',
-        mobile: '9764512980',
-      ),
-      VoterModel(
-        id: 'v6',
-        nameMarathi: 'Deepali Gajanan More',
-        nameEnglish: 'Deepali Gajanan More',
-        epicNo: 'MH/12/042/106720',
-        booth: '28/Shaniwar Peth',
-        address: 'Opp. Shaniwar Wada, Shaniwar Peth',
-        age: 29,
-        gender: 'F',
-        mobile: '9823412567',
-      ),
-    ];
   }
 
   List<VoterModel> get _filteredVoters {
