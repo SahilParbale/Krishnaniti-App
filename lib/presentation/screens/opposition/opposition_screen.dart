@@ -831,16 +831,6 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen>
                               textAlign: TextAlign.center,
                               style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
                             ),
-                            const SizedBox(height: 16),
-                            ElevatedButton.icon(
-                              onPressed: () => _showMemberForm(),
-                              icon: const Icon(Icons.add, size: 16),
-                              label: Text(AppTranslations.pick(lang, en: 'Add Opposition Member', mr: 'विरोधी सदस्य जोडा', hi: 'विपक्षी सदस्य जोड़ें')),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF0284C7),
-                                foregroundColor: Colors.white,
-                              ),
-                            ),
                           ],
                         ),
                       )

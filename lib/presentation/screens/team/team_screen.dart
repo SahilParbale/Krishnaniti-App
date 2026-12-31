@@ -1792,25 +1792,12 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
           Text(
             AppTranslations.pick(
               lang,
-              en: 'Check your search terms or add a new team member.',
-              mr: 'तुमचा शोध तपासा किंवा नवीन टीम सदस्य जोडा.',
-              hi: 'अपने खोज शब्द जांचें या नया टीम सदस्य जोड़ें।',
+              en: 'Check your search terms or use the button below to add a member.',
+              mr: 'तुमचा शोध तपासा किंवा नवीन टीम सदस्य जोडण्यासाठी खालील बटण वापरा.',
+              hi: 'अपने खोज शब्द जांचें या नया टीम सदस्य जोड़ने के लिए नीचे बटन का उपयोग करें।',
             ),
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12.5, color: Colors.grey.shade500),
-          ),
-          const SizedBox(height: 14),
-          ElevatedButton.icon(
-            icon: const Icon(Icons.add, size: 16, color: Colors.white),
-            label: Text(
-              AppTranslations.pick(lang, en: 'Add New Member', mr: 'नवीन सदस्य जोडा', hi: 'नया सदस्य जोड़ें'),
-              style: const TextStyle(color: Colors.white),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF0284C7),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            ),
-            onPressed: _showAddMemberModal,
           ),
         ],
       ),

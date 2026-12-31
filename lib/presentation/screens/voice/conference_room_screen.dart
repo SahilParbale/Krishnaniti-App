@@ -1554,30 +1554,12 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
               Text(
                 AppTranslations.pick(
                   lang,
-                  en: 'Create a room to start video conferencing with citizens',
+                  en: 'Create a room using the button below to start video conferencing with citizens',
                   mr: 'नवीन व्हिडिओ रूम तयार करण्यासाठी खालील बटण दाबा',
-                  hi: 'नागरिकों के साथ वीडियो कॉन्फ्रेंसिंग शुरू करने के लिए नया रूम बनाएं',
+                  hi: 'नागरिकों के साथ वीडियो कॉन्फ्रेंसिंग शुरू करने के लिए नीचे बटन से नया रूम बनाएं',
                 ),
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
-              ),
-              const SizedBox(height: 18),
-              ElevatedButton.icon(
-                onPressed: _showCreateMeetingDialog,
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: Text(
-                  AppTranslations.pick(
-                    lang,
-                    en: 'Schedule First Meeting',
-                    mr: 'पहिली बैठक आयोजित करा',
-                    hi: 'पहली मीटिंग शेड्यूल करें',
-                  ),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0284C7),
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                ),
               ),
             ],
           ),

@@ -897,24 +897,6 @@ class _WardProblemsScreenState extends ConsumerState<WardProblemsScreen>
               ),
               style: const TextStyle(fontSize: 14, color: Color(0xFF64748B), fontWeight: FontWeight.w600),
             ),
-            const SizedBox(height: 16),
-            ElevatedButton.icon(
-              onPressed: _openNewWardProblemModal,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0284C7),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-              icon: const Icon(Icons.add, size: 16),
-              label: Text(
-                AppTranslations.pick(
-                  lang,
-                  en: 'New Request',
-                  mr: 'नवीन तक्रार नोंदवा',
-                  hi: 'नया अनुरोध दर्ज करें',
-                ),
-              ),
-            ),
           ],
         ),
       );

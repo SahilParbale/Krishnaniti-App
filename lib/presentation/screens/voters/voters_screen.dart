@@ -1400,16 +1400,6 @@ class _VotersScreenState extends ConsumerState<VotersScreen>
             ),
             onPressed: () => _showHelpGuide(lang),
           ),
-          IconButton(
-            icon: const Icon(Icons.person_add_rounded, color: Colors.white),
-            tooltip: AppTranslations.pick(
-              lang,
-              en: 'Add Voter',
-              mr: 'मतदार जोडा',
-              hi: 'मतदाता जोड़ें',
-            ),
-            onPressed: _showAddVoterModal,
-          ),
           const SizedBox(width: 4),
         ],
       ),

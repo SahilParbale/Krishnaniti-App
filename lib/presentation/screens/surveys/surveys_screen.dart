@@ -1158,28 +1158,12 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen>
           const SizedBox(height: 6),
           Text(
             lang == 'mr'
-                ? 'नागरिकांचा अभिप्राय गोळा करण्यासाठी नवीन सर्वेक्षण तयार करा.'
+                ? 'नागरिकांचा अभिप्राय गोळा करण्यासाठी खालील बटणावरून नवीन सर्वेक्षण तयार करा.'
                 : (lang == 'hi'
-                    ? 'नागरिक प्रतिक्रिया एकत्र करने के लिए नया सर्वेक्षण बनाएं.'
-                    : 'Create a new survey to gather citizen feedback.'),
+                    ? 'नागरिक प्रतिक्रिया एकत्र करने के लिए नीचे बटन से नया सर्वेक्षण बनाएं.'
+                    : 'Use the button below to create a survey and gather citizen feedback.'),
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12.5, color: Colors.grey.shade500),
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton.icon(
-            onPressed: () => _openSurveyModal(),
-            icon: const Icon(Icons.add, size: 18, color: Colors.white),
-            label: Text(
-              lang == 'mr'
-                  ? 'पहिले सर्वेक्षण तयार करा'
-                  : (lang == 'hi' ? 'पहला सर्वेक्षण बनाएं' : 'Create First Survey'),
-              style: const TextStyle(color: Colors.white),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF0284C7),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            ),
           ),
         ],
       ),

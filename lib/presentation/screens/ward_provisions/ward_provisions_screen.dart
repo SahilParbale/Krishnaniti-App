@@ -1704,26 +1704,6 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen>
                   hi: 'फ़िल्टर हटाएं',
                 ),
               ),
-            )
-          else
-            ElevatedButton.icon(
-              onPressed: _openAddModal,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0284C7),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              icon: const Icon(Icons.add, size: 16),
-              label: Text(
-                AppTranslations.pick(
-                  lang,
-                  en: 'New Provision',
-                  mr: 'नवीन मागणी',
-                  hi: 'नया प्रावधान',
-                ),
-              ),
             ),
         ],
       ),

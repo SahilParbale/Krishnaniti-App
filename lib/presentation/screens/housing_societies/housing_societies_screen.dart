@@ -998,29 +998,12 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
                             Text(
                               AppTranslations.pick(
                                 lang,
-                                en: 'Change search filters or register a new society.',
-                                mr: 'शोध फिल्टर बदला किंवा नवीन सोसायटी नोंदवा.',
-                                hi: 'खोज फ़िल्टर बदलें या नई सोसायटी पंजीकृत करें।',
+                                en: 'Change search filters or use the button below to register.',
+                                mr: 'शोध फिल्टर बदला किंवा नोंदणीसाठी खालील बटण वापरा.',
+                                hi: 'खोज फ़िल्टर बदलें या पंजीकरण के लिए नीचे बटन का उपयोग करें।',
                               ),
                               textAlign: TextAlign.center,
                               style: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                            ),
-                            const SizedBox(height: 16),
-                            ElevatedButton.icon(
-                              onPressed: () => _openAddEditModal(),
-                              icon: const Icon(Icons.add, size: 18),
-                              label: Text(
-                                AppTranslations.pick(
-                                  lang,
-                                  en: 'Register Society',
-                                  mr: 'सोसायटी नोंदवा',
-                                  hi: 'सोसायटी पंजीकृत करें',
-                                ),
-                              ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF0284C7),
-                                foregroundColor: Colors.white,
-                              ),
                             ),
                           ],
                         ),

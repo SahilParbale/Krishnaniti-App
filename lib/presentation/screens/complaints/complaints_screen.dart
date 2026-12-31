@@ -1131,103 +1131,111 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
                   ? const AppShimmerList(count: 6)
                   : filtered.isEmpty
                       ? Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
-                                width: 56,
-                                height: 56,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF1F5F9),
-                                  borderRadius: BorderRadius.circular(16),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 24),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  width: 56,
+                                  height: 56,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF1F5F9),
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: const Icon(Icons.assignment_late_outlined, size: 28, color: Color(0xFF94A3B8)),
                                 ),
-                                child: const Icon(Icons.assignment_late_outlined, size: 28, color: Color(0xFF94A3B8)),
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                AppTranslations.pick(
-                                  lang,
-                                  en: 'No matching requests found',
-                                  mr: 'कोणतीही तक्रार आढळली नाही',
-                                  hi: 'कोई शिकायत नहीं मिली',
-                                ),
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF334155),
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                AppTranslations.pick(
-                                  lang,
-                                  en: 'Try clearing filters or register a new request',
-                                  mr: 'नवीन तक्रार अथवा विनंती नोंदवा',
-                                  hi: 'नई शिकायत या अनुरोध दर्ज करें',
-                                ),
-                                style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
-                              ),
-                              const SizedBox(height: 14),
-                              Wrap(
-                                spacing: 10,
-                                runSpacing: 8,
-                                alignment: WrapAlignment.center,
-                                children: [
-                                  if (_hasActiveFilters)
-                                    OutlinedButton.icon(
-                                      onPressed: _clearAllFilters,
-                                      icon: const Icon(Icons.filter_alt_off_rounded, size: 17),
-                                      label: Text(
-                                        AppTranslations.pick(
-                                          lang,
-                                          en: 'Clear Filters',
-                                          mr: 'फिल्टर काढा',
-                                          hi: 'फ़िल्टर हटाएं',
-                                        ),
-                                        style: const TextStyle(fontWeight: FontWeight.w600),
-                                      ),
-                                      style: OutlinedButton.styleFrom(
-                                        foregroundColor: const Color(0xFF0284C7),
-                                        side: const BorderSide(color: Color(0xFFBAE6FD)),
-                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                      ),
-                                    ),
-                                  ElevatedButton.icon(
-                                onPressed: () async {
-                                  final created = await NewComplaintBottomSheet.show(
-                                    context,
-                                    initialTab: _activeTab,
-                                  );
-                                  if (created == true) {
-                                    _fetchComplaints(showLoading: false);
-                                  }
-                                },
-                                icon: const Icon(Icons.add_rounded, size: 18),
-                                label: Text(
-                                  _activeTab == 'Complaints'
-                                      ? AppTranslations.pick(
-                                          lang,
-                                          en: 'Add New Complaint',
-                                          mr: 'नवीन तक्रार नोंदवा',
-                                          hi: 'नई शिकायत दर्ज करें',
-                                        )
-                                      : AppTranslations.pick(
-                                          lang,
-                                          en: 'Add Personal Request',
-                                          mr: 'नवीन वैयक्तिक विनंती',
-                                          hi: 'नया व्यक्तिगत अनुरोध',
-                                        ),
-                                  style: const TextStyle(fontWeight: FontWeight.w700),
-                                ),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF0284C7),
-                                    foregroundColor: Colors.white,
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                const SizedBox(height: 12),
+                                Text(
+                                  _hasActiveFilters
+                                      ? (_activeTab == 'Complaints'
+                                          ? AppTranslations.pick(
+                                              lang,
+                                              en: 'No matching complaints found',
+                                              mr: 'निवडलेल्या फिल्टरनुसार कोणतीही तक्रार आढळली नाही',
+                                              hi: 'फ़िल्टर के अनुसार कोई शिकायत नहीं मिली',
+                                            )
+                                          : AppTranslations.pick(
+                                              lang,
+                                              en: 'No matching personal requests found',
+                                              mr: 'निवडलेल्या फिल्टरनुसार कोणतीही वैयक्तिक विनंती आढळली नाही',
+                                              hi: 'फ़िल्टर के अनुसार कोई व्यक्तिगत अनुरोध नहीं मिला',
+                                            ))
+                                      : (_activeTab == 'Complaints'
+                                          ? AppTranslations.pick(
+                                              lang,
+                                              en: 'No complaints yet',
+                                              mr: 'अद्याप कोणतीही तक्रार नाही',
+                                              hi: 'अभी तक कोई शिकायत नहीं है',
+                                            )
+                                          : AppTranslations.pick(
+                                              lang,
+                                              en: 'No personal requests yet',
+                                              mr: 'अद्याप कोणतीही वैयक्तिक विनंती नाही',
+                                              hi: 'अभी तक कोई व्यक्तिगत अनुरोध नहीं है',
+                                            )),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF334155),
                                   ),
                                 ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  _hasActiveFilters
+                                      ? (_activeTab == 'Complaints'
+                                          ? AppTranslations.pick(
+                                              lang,
+                                              en: 'Try clearing filters or add a new complaint below',
+                                              mr: 'फिल्टर काढा किंवा खालील बटणावरून नवीन तक्रार नोंदवा',
+                                              hi: 'फ़िल्टर हटाएं या नीचे से नई शिकायत जोड़ें',
+                                            )
+                                          : AppTranslations.pick(
+                                              lang,
+                                              en: 'Try clearing filters or add a new personal request below',
+                                              mr: 'फिल्टर काढा किंवा खालील बटणावरून नवीन वैयक्तिक विनंती नोंदवा',
+                                              hi: 'फ़िल्टर हटाएं या नीचे से नया व्यक्तिगत अनुरोध जोड़ें',
+                                            ))
+                                      : (_activeTab == 'Complaints'
+                                          ? AppTranslations.pick(
+                                              lang,
+                                              en: 'Add a new complaint using the button below',
+                                              mr: 'नवीन तक्रार नोंदवण्यासाठी खालील बटण वापरा',
+                                              hi: 'नई शिकायत जोड़ने के लिए नीचे दिए गए बटन का उपयोग करें',
+                                            )
+                                          : AppTranslations.pick(
+                                              lang,
+                                              en: 'Add a new personal request using the button below',
+                                              mr: 'नवीन वैयक्तिक विनंती नोंदवण्यासाठी खालील बटण वापरा',
+                                              hi: 'नया व्यक्तिगत अनुरोध जोड़ने के लिए नीचे दिए गए बटन का उपयोग करें',
+                                            )),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+                                ),
+                                if (_hasActiveFilters) ...[
+                                  const SizedBox(height: 14),
+                                  OutlinedButton.icon(
+                                    onPressed: _clearAllFilters,
+                                    icon: const Icon(Icons.filter_alt_off_rounded, size: 17),
+                                    label: Text(
+                                      AppTranslations.pick(
+                                        lang,
+                                        en: 'Clear Filters',
+                                        mr: 'फिल्टर काढा',
+                                        hi: 'फ़िल्टर हटाएं',
+                                      ),
+                                      style: const TextStyle(fontWeight: FontWeight.w600),
+                                    ),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: const Color(0xFF0284C7),
+                                      side: const BorderSide(color: Color(0xFFBAE6FD)),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
-                            ],
                           ),
                         )
                       : RefreshIndicator(

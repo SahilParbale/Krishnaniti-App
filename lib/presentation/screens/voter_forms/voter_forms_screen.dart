@@ -1931,23 +1931,12 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen>
           Text(
             AppTranslations.pick(
               lang,
-              en: 'Change search filters or log a new application.',
-              mr: 'शोध फिल्टर बदला किंवा नवीन अर्ज नोंदवा.',
-              hi: 'खोज फ़िल्टर बदलें या नया आवेदन दर्ज करें।',
+              en: 'Change search filters or use the button below to log a new application.',
+              mr: 'शोध फिल्टर बदला किंवा नवीन अर्ज नोंदवण्यासाठी खालील बटण वापरा.',
+              hi: 'खोज फ़िल्टर बदलें या नया आवेदन दर्ज करने के लिए नीचे बटन का उपयोग करें।',
             ),
+            textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton.icon(
-            onPressed: () => _openAddEditModal(),
-            icon: const Icon(Icons.add, size: 18),
-            label: Text(
-              AppTranslations.pick(lang, en: 'Log Application', mr: 'अर्ज नोंदवा', hi: 'आवेदन दर्ज करें'),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF0284C7),
-              foregroundColor: Colors.white,
-            ),
           ),
         ],
       ),
