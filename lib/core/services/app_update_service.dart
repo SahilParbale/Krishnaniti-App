@@ -594,13 +594,14 @@ class AppUpdateService {
         );
       }
 
-      // Windows: silent in-place update + automatic relaunch
+      // Windows: zero-click silent in-place update + automatic relaunch
       if (Platform.isWindows) {
         if (safeName.toLowerCase().endsWith('.exe')) {
           await Process.start(
             file.path,
             const [
-              '/SILENT',
+              '/VERYSILENT',
+              '/SUPPRESSMSGBOXES',
               '/CLOSEAPPLICATIONS',
               '/FORCECLOSEAPPLICATIONS',
               '/NORESTART',
@@ -613,7 +614,7 @@ class AppUpdateService {
             launchedInstaller: true,
             localFilePath: file.path,
             message:
-                'Updating Krishnaniti… the app will close and reopen automatically.',
+                'Updating Krishnaniti automatically… the app will close and reopen on the new version.',
           );
         }
         await Process.start(
@@ -629,8 +630,78 @@ class AppUpdateService {
         );
       }
 
-      // macOS: open DMG to replace existing Krishnaniti.app cleanly
+      // macOS: silent mount + replace existing .app in place + auto-relaunch
       if (Platform.isMacOS) {
+        final appBundleMatch = RegExp(r'^(.+\.app)/Contents/MacOS/').firstMatch(
+          Platform.resolvedExecutable,
+        );
+        final targetAppPath = appBundleMatch?.group(1);
+        final isWritableTarget = targetAppPath != null &&
+            await Directory(File(targetAppPath).parent.path).exists();
+
+        if (targetAppPath != null && isWritableTarget) {
+          final scriptFile = File(
+            '${updateDir.path}${Platform.pathSeparator}apply_macos_update.sh',
+          );
+          final escapedDmg = file.path.replaceAll("'", "'\"'\"'");
+          final escapedTarget = targetAppPath.replaceAll("'", "'\"'\"'");
+          final mntPath = '${updateDir.path}${Platform.pathSeparator}mnt';
+          final escapedMnt = mntPath.replaceAll("'", "'\"'\"'");
+          final currentPid = pid;
+
+          final script = '''#!/usr/bin/env bash
+set -e
+APP_PID=$currentPid
+DMG_PATH='$escapedDmg'
+TARGET_APP='$escapedTarget'
+MNT_DIR='$escapedMnt'
+
+while kill -0 "\$APP_PID" 2>/dev/null; do
+  sleep 0.3
+done
+
+mkdir -p "\$MNT_DIR"
+if hdiutil attach "\$DMG_PATH" -nobrowse -quiet -mountpoint "\$MNT_DIR"; then
+  NEW_APP=""
+  for candidate in "\$MNT_DIR"/*.app; do
+    if [ -d "\$candidate" ]; then
+      NEW_APP="\$candidate"
+      break
+    fi
+  done
+  if [ -n "\$NEW_APP" ]; then
+    rm -rf "\$TARGET_APP.bak"
+    if mv "\$TARGET_APP" "\$TARGET_APP.bak" 2>/dev/null; then
+      if cp -R "\$NEW_APP" "\$TARGET_APP"; then
+        rm -rf "\$TARGET_APP.bak"
+      else
+        mv "\$TARGET_APP.bak" "\$TARGET_APP"
+      fi
+    fi
+  fi
+  hdiutil detach "\$MNT_DIR" -quiet || true
+fi
+rm -f "\$DMG_PATH"
+open -n "\$TARGET_APP" || open "\$TARGET_APP"
+rm -f "\$0"
+''';
+          await scriptFile.writeAsString(script);
+          await Process.run('chmod', ['+x', scriptFile.path]);
+          await Process.start(
+            '/bin/bash',
+            [scriptFile.path],
+            mode: ProcessStartMode.detached,
+          );
+          Timer(const Duration(milliseconds: 500), () => exit(0));
+          return AppUpdateInstallResult(
+            success: true,
+            launchedInstaller: true,
+            localFilePath: file.path,
+            message:
+                'Updating Krishnaniti automatically… the app will close and reopen on the new version.',
+          );
+        }
+
         await Process.start('open', [file.path], mode: ProcessStartMode.detached);
         return AppUpdateInstallResult(
           success: true,
