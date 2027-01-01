@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/voter_model.dart';
 import '../../../data/models/duplicate_voter_group_model.dart';
@@ -23,7 +24,13 @@ class DuplicateVotersScreen extends ConsumerStatefulWidget {
   ConsumerState<DuplicateVotersScreen> createState() => _DuplicateVotersScreenState();
 }
 
-class _DuplicateVotersScreenState extends ConsumerState<DuplicateVotersScreen> {
+class _DuplicateVotersScreenState extends ConsumerState<DuplicateVotersScreen>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['voters'];
+
+  @override
+  void onRealtimeSync() => _loadDuplicates();
   final TextEditingController _searchController = TextEditingController();
   final Set<String> _expandedGroups = {};
   String _selectedMatchType = 'name'; // 'name' | 'epic' | 'mobile'

@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../data/models/psd_layer_model.dart';
 import 'supabase_service.dart';
+import '../utils/server_time_service.dart';
 
 /// Parsed output returned by [PsdParserService] containing document canvas dimensions
 /// and layers ordered top-to-bottom for the Layers Panel.
@@ -485,7 +486,7 @@ class PsdParserService {
         fileName: document.fileName,
       );
 
-      final updatedAt = DateTime.now().toUtc().toIso8601String();
+      final updatedAt = await ServerTimeService.instance.getServerNowUtcIso();
       final payload = {
         'tenantId': safeTenant,
         'updatedAt': updatedAt,
@@ -535,8 +536,9 @@ class PsdParserService {
       final currentConfig = existing?['config'] is Map
           ? Map<String, dynamic>.from(existing!['config'] as Map)
           : <String, dynamic>{};
+      final serverNow = await ServerTimeService.instance.getServerNowUtcIso();
       currentConfig['psd_editor'] = payload;
-      currentConfig['updated_at'] = DateTime.now().toUtc().toIso8601String();
+      currentConfig['updated_at'] = serverNow;
       await client
           .from('tenants')
           .update({'config': currentConfig}).eq('id', rawTenantId);

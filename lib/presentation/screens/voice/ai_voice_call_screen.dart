@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/form_draft_service.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/utils/server_time_service.dart';
 import '../../../core/services/translation_service.dart';
@@ -31,7 +32,15 @@ class AiVoiceCallScreen extends ConsumerStatefulWidget {
 }
 
 class _AiVoiceCallScreenState extends ConsumerState<AiVoiceCallScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['message_logs', 'voters'];
+
+  @override
+  void onRealtimeSync() {
+    _loadHistory();
+    _loadVoters();
+  }
   late TabController _tabController;
 
   // Search & Filter

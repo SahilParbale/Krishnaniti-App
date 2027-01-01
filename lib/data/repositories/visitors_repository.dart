@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/constants/app_config.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/delta_sync_cache.dart';
+import '../../core/utils/server_time_service.dart';
 import '../models/paginated_result.dart';
 import '../models/visitor_model.dart';
 
@@ -124,7 +125,8 @@ class VisitorsRepository {
 
   Future<VisitorModel?> addVisitor(VisitorModel visitor) async {
     try {
-      final payload = visitor.toJson(tenantId: _resolvedTenantId);
+      // Omit `visit_date` on insert so PostgreSQL applies DEFAULT timezone('utc', now()) on the server.
+      final payload = visitor.toJson(tenantId: _resolvedTenantId)..remove('visit_date');
       final response = await _client.from('visitors').insert(payload).select().single();
       await DeltaSyncCache.clear(_cacheKey);
       return VisitorModel.fromJson(response);
@@ -136,6 +138,10 @@ class VisitorsRepository {
 
   Future<void> updateVisitor(String id, Map<String, dynamic> updates) async {
     try {
+      // Refresh server-synced clock before updating when needed
+      if (!ServerTimeService.instance.hasSynced) {
+        await ServerTimeService.instance.getServerNowUtcIso();
+      }
       var query = _client.from('visitors').update(updates).eq('id', id);
 
       if (_tenantId != null && _tenantId!.isNotEmpty) {

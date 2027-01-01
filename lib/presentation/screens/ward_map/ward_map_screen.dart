@@ -8,6 +8,7 @@ import '../../../data/models/ward_map_point_model.dart';
 import '../../../data/repositories/ward_map_repository.dart';
 import '../../navigation/app_drawer.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/tenant_provider.dart';
@@ -24,7 +25,13 @@ class WardMapScreen extends ConsumerStatefulWidget {
   ConsumerState<WardMapScreen> createState() => _WardMapScreenState();
 }
 
-class _WardMapScreenState extends ConsumerState<WardMapScreen> {
+class _WardMapScreenState extends ConsumerState<WardMapScreen>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['government_offices', 'complaints', 'area_problems'];
+
+  @override
+  void onRealtimeSync() => _loadData();
   final TransformationController _transformCtrl = TransformationController();
   final TextEditingController _searchCtrl = TextEditingController();
 

@@ -10,6 +10,7 @@ import 'package:nagarsevak_mobile/data/models/user_model.dart';
 import 'package:nagarsevak_mobile/data/repositories/complaints_repository.dart';
 import 'package:nagarsevak_mobile/presentation/providers/auth_provider.dart';
 import 'package:nagarsevak_mobile/presentation/providers/navigation_provider.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
 import 'package:nagarsevak_mobile/presentation/screens/complaints/complaints_screen.dart';
 import 'package:nagarsevak_mobile/presentation/screens/complaints/new_complaint_bottom_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -28,6 +29,15 @@ class _FakeAuthNotifier extends AuthNotifier {
       ),
     );
   }
+}
+
+class _FakeTenantNotifier extends TenantNotifier {
+  @override
+  TenantState build() => const TenantState(
+        tenant: null,
+        isLoading: false,
+        featureAccessReady: true,
+      );
 }
 
 class _FakeComplaintsRepo extends ComplaintsRepository {
@@ -505,6 +515,7 @@ void main() {
       ProviderScope(
         overrides: [
           authStateProvider.overrideWith(_FakeAuthNotifier.new),
+          tenantProvider.overrideWith(_FakeTenantNotifier.new),
           complaintsRepoProvider.overrideWithValue(fakeRepo),
         ],
         child: const MaterialApp(home: ComplaintsScreen()),

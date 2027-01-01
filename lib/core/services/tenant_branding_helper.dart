@@ -7,6 +7,7 @@ import '../../presentation/providers/tenant_provider.dart';
 import '../../presentation/widgets/app_storage_image.dart';
 import 'media_compression_service.dart';
 import 'supabase_service.dart';
+import '../utils/server_time_service.dart';
 
 class PickedBrandingImage {
   final Uint8List bytes;
@@ -222,13 +223,14 @@ class TenantBrandingHelper {
       }
     } catch (_) {}
 
+    final serverNow = await ServerTimeService.instance.getServerNowUtcIso();
     final providerCfg = ref.read(tenantProvider).tenant?.config ?? const {};
     final mergedConfig = <String, dynamic>{
       ...providerCfg,
       ...baseConfig,
       ...latestRemote,
       configKey: value,
-      'updated_at': DateTime.now().toIso8601String(),
+      'updated_at': serverNow,
     };
 
     await client

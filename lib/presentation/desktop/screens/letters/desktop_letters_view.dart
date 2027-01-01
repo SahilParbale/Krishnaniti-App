@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/ward_setup_service.dart';
@@ -14,8 +15,10 @@ import 'package:nagarsevak_mobile/presentation/screens/letters/letter_report_gen
 import 'package:nagarsevak_mobile/presentation/widgets/app_dropdown.dart';
 import 'package:nagarsevak_mobile/presentation/widgets/app_load_more_footer.dart';
 import 'package:nagarsevak_mobile/core/localization/app_translations.dart';
+import 'package:nagarsevak_mobile/core/services/supabase_service.dart';
 import 'package:nagarsevak_mobile/core/services/translation_service.dart';
 import 'package:nagarsevak_mobile/presentation/providers/language_provider.dart';
+import 'package:nagarsevak_mobile/presentation/providers/navigation_provider.dart';
 import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
 
 /// Desktop Letters Dashboard View matching LetterDashboard.tsx verbatim:
@@ -31,7 +34,7 @@ class DesktopLettersView extends ConsumerStatefulWidget {
 }
 
 class _DesktopLettersViewState extends ConsumerState<DesktopLettersView>
-    with RealtimeSyncMixin {
+    with RealtimeSyncMixin, WidgetsBindingObserver {
   @override
   List<String> get realtimeTables =>
       const ['letter_requests', 'incoming_letters', 'letter_types'];
@@ -46,6 +49,10 @@ class _DesktopLettersViewState extends ConsumerState<DesktopLettersView>
   String _previewLang = 'mr'; // 'mr' | 'hi' | 'en'
 
   bool _loading = true;
+  bool _isFetching = false;
+  Timer? _activePollTimer;
+  ProviderSubscription<TenantState>? _tenantSub;
+  ProviderSubscription<String>? _screenSub;
   List<LetterModel> _outgoingLetters = [];
   List<LetterModel> _incomingLetters = [];
   LetterModel? _selectedLetter;
@@ -57,29 +64,89 @@ class _DesktopLettersViewState extends ConsumerState<DesktopLettersView>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadLetters();
+
+    _tenantSub = ref.listenManual<TenantState>(tenantProvider, (prev, next) {
+      final prevId = prev?.tenant?.id;
+      final nextId = next.tenant?.id;
+      final becameReady = (prev?.featureAccessReady != true) && next.featureAccessReady;
+      if (nextId != null && nextId.isNotEmpty && (prevId != nextId || becameReady)) {
+        _loadLetters(showLoading: _outgoingLetters.isEmpty && _incomingLetters.isEmpty);
+      }
+    });
+
+    _screenSub = ref.listenManual<String>(activeScreenProvider, (prev, next) {
+      if (next == 'letters') {
+        _loadLetters(showLoading: false);
+        _startActivePollTimer();
+      } else {
+        _activePollTimer?.cancel();
+        _activePollTimer = null;
+      }
+    });
+
+    if (ref.read(activeScreenProvider) == 'letters') {
+      _startActivePollTimer();
+    }
+  }
+
+  void _startActivePollTimer() {
+    _activePollTimer?.cancel();
+    _activePollTimer = Timer.periodic(const Duration(seconds: 12), (_) {
+      if (mounted && ref.read(activeScreenProvider) == 'letters') {
+        _loadLetters(showLoading: false);
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _loadLetters(showLoading: false);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _activePollTimer?.cancel();
+    _tenantSub?.close();
+    _screenSub?.close();
+    super.dispose();
   }
 
   Future<void> _loadLetters({bool showLoading = true}) async {
-    if (showLoading) setState(() => _loading = true);
+    if (_isFetching) return;
+    _isFetching = true;
+    if (showLoading && mounted) setState(() => _loading = true);
     try {
+      final activeTenantId = ref.read(tenantProvider).tenant?.id;
+      if (activeTenantId != null && activeTenantId.isNotEmpty) {
+        SupabaseService.instance.setActiveTenant(activeTenantId);
+      }
       final repo = ref.read(lettersRepoProvider);
-      final outgoing = await repo.getLetters(isIncoming: false, limit: 100);
-      final incoming = await repo.getLetters(isIncoming: true, limit: 100);
+      final outgoing = await repo.getLetters(isIncoming: false, limit: 200);
+      final incoming = await repo.getLetters(isIncoming: true, limit: 200);
       if (mounted) {
         setState(() {
           _outgoingLetters = outgoing;
           _incomingLetters = incoming;
           _loading = false;
-          if (_activeTab == 'outgoing' && _outgoingLetters.isNotEmpty) {
-            _selectedLetter = _outgoingLetters.first;
-          } else if (_activeTab == 'incoming' && _incomingLetters.isNotEmpty) {
-            _selectedLetter = _incomingLetters.first;
+          final activeList = _activeTab == 'outgoing' ? _outgoingLetters : _incomingLetters;
+          final prevSelectedId = _selectedLetter?.id;
+          if (prevSelectedId != null && prevSelectedId.isNotEmpty) {
+            final match = activeList.where((l) => l.id == prevSelectedId).firstOrNull;
+            _selectedLetter = match ?? (activeList.isNotEmpty ? activeList.first : null);
+          } else {
+            _selectedLetter = activeList.isNotEmpty ? activeList.first : null;
           }
         });
       }
     } catch (_) {
       if (mounted) setState(() => _loading = false);
+    } finally {
+      _isFetching = false;
     }
   }
 
@@ -261,10 +328,26 @@ class _DesktopLettersViewState extends ConsumerState<DesktopLettersView>
           ],
         ),
 
-        // Action Buttons: Download Report + Manage Types + New Request / Upload
+        // Action Buttons: Refresh + Download Report + Manage Types + New Request / Upload
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            IconButton(
+              onPressed: () => _loadLetters(),
+              tooltip: AppTranslations.pick(
+                lang,
+                en: 'Refresh Letters',
+                mr: 'पत्रे रिफ्रेश करा',
+                hi: 'पत्र रीफ़्रेश करें',
+              ),
+              icon: const Icon(Icons.refresh_rounded, size: 20, color: Color(0xFF0284C7)),
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.white,
+                side: const BorderSide(color: Color(0xFFE2E8F0)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+            const SizedBox(width: 8),
             OutlinedButton.icon(
               onPressed: () {
                 LetterReportGenerator.generateAndPrintLetterReport(

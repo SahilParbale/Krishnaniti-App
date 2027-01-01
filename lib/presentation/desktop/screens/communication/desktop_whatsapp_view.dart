@@ -3,7 +3,9 @@ import '../../common/desktop_responsive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/utils/server_time_service.dart';
 import '../../../../core/services/form_draft_service.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
 import '../../../providers/tenant_provider.dart';
@@ -26,7 +28,16 @@ class DesktopWhatsappView extends ConsumerStatefulWidget {
   ConsumerState<DesktopWhatsappView> createState() => _DesktopWhatsappViewState();
 }
 
-class _DesktopWhatsappViewState extends ConsumerState<DesktopWhatsappView> {
+class _DesktopWhatsappViewState extends ConsumerState<DesktopWhatsappView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['message_logs', 'voters'];
+
+  @override
+  void onRealtimeSync() {
+    _loadHistory();
+    _loadVoters();
+  }
   String _activeTab = 'send'; // 'send' | 'history'
 
   final _nameController = TextEditingController();
@@ -195,7 +206,7 @@ class _DesktopWhatsappViewState extends ConsumerState<DesktopWhatsappView> {
                     final repo = ref.read(whatsAppRepoProvider);
                     final selectedVoters = _voters.where((v) => _selectedVoterIds.contains(v.id)).toList();
                     await repo.sendBulkWhatsApp(
-                      title: 'WhatsApp Broadcast ${AppTranslations.formatDateTime(DateTime.now(), 'en')}',
+                      title: 'WhatsApp Broadcast ${AppTranslations.formatDateTime(ServerTimeService.instance.nowIst(), 'en')}',
                       recipients: selectedVoters,
                       message: _messageController.text,
                     );

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../utils/server_time_service.dart';
 
 /// Reusable Delta Sync + Local Cache helper backed by [SharedPreferences].
 ///
@@ -65,7 +66,7 @@ class DeltaSyncCache {
 
     final merged = order.take(maxCachedRows).map((id) => byId[id]!).toList();
 
-    String newSyncAt = DateTime.now().toUtc().toIso8601String();
+    String newSyncAt = ServerTimeService.instance.nowUtcIso();
     for (final row in merged) {
       final ts = row[updatedField]?.toString() ?? row['created_at']?.toString();
       if (ts != null && ts.compareTo(newSyncAt) > 0) {
@@ -97,6 +98,9 @@ class DeltaSyncCache {
     if (normalized.isEmpty) return;
 
     const tableToCachePrefixes = <String, List<String>>{
+      'complaints': ['complaints'],
+      'personal_requests': ['complaints', 'personal_requests'],
+      'area_problems': ['complaints', 'ward_problems', 'area_problems'],
       'works': ['work_history', 'works'],
       'work_feedback': ['work_history', 'works'],
       'work_trackers': ['file_tracker'],
@@ -115,10 +119,11 @@ class DeltaSyncCache {
       'opposition_karyakartas': ['opposition'],
       'social_organizations': ['social_organizations'],
       'housing_societies': ['housing_societies'],
+      'conference_rooms': ['conference_rooms', 'conference'],
       'surveys': ['surveys'],
       'survey_responses': ['surveys'],
       'election_results': ['election_results'],
-      'message_logs': ['whatsapp'],
+      'message_logs': ['whatsapp', 'ai_voice'],
       'sms_campaigns': ['sms'],
       'ai_history': ['ai_content'],
       'gallery': ['gallery', 'newspaper'],
@@ -127,6 +132,11 @@ class DeltaSyncCache {
       'letter_requests': ['letters'],
       'incoming_letters': ['letters', 'incoming_letters'],
       'letter_types': ['letters', 'letter_types'],
+      'staff': ['team', 'staff'],
+      'tenants': ['tenants'],
+      'tenant_feature_overrides': ['tenant_feature_overrides'],
+      'support_tickets': ['support_tickets'],
+      'login_logs': ['login_logs'],
     };
 
     final candidates = <String>{normalized, ...?tableToCachePrefixes[normalized]};
@@ -157,8 +167,10 @@ class DeltaSyncCache {
     } catch (_) {}
   }
 
-  /// Convenience wrapper: loads cached rows, runs [fetchDelta] with `lastSyncedAt`
-  /// (null on first load), merges the delta into the cache, and returns the full list.
+  /// Convenience wrapper: always requests a fresh snapshot from the server
+  /// (`fetchDelta(null)`) so cross-device inserts, edits, deletes, and clock
+  /// skew from Web/Mobile/Desktop are never missed due to stale `updated_at`
+  /// watermarks. Falls back to cached rows if the remote request throws.
   static Future<List<Map<String, dynamic>>> sync(
     String cacheKey,
     Future<List<Map<String, dynamic>>> Function(String? lastSyncedAt) fetchDelta, {
@@ -166,17 +178,19 @@ class DeltaSyncCache {
     String updatedField = 'updated_at',
   }) async {
     final cached = await load(cacheKey);
-    final syncArg = (cached.lastSyncedAt != null && cached.rows.isNotEmpty)
-        ? cached.lastSyncedAt
-        : null;
-    final delta = await fetchDelta(syncArg);
-    return mergeAndSave(
-      cacheKey,
-      cached.rows,
-      delta,
-      idField: idField,
-      updatedField: updatedField,
-    );
+    try {
+      final fresh = await fetchDelta(null);
+      return await mergeAndSave(
+        cacheKey,
+        const [],
+        fresh,
+        idField: idField,
+        updatedField: updatedField,
+      );
+    } catch (_) {
+      if (cached.rows.isNotEmpty) return cached.rows;
+      rethrow;
+    }
   }
 }
 

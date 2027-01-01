@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/form_draft_service.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/whatsapp_broadcast_model.dart';
 import '../../../data/models/voter_model.dart';
@@ -33,7 +34,15 @@ class WhatsAppCommunicationScreen extends ConsumerStatefulWidget {
 
 class _WhatsAppCommunicationScreenState
     extends ConsumerState<WhatsAppCommunicationScreen>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['message_logs', 'voters'];
+
+  @override
+  void onRealtimeSync() {
+    _loadHistory();
+    _loadVoters();
+  }
   late TabController _tabController;
 
   // Filter controllers

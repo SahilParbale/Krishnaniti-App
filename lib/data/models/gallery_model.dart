@@ -141,7 +141,7 @@ class GalleryItemModel {
       AppTranslations.formatDate(date, lang, pattern: 'd MMMM yyyy');
 
   String get relativeTime {
-    final diff = DateTime.now().difference(date);
+    final diff = ServerTimeService.instance.nowIst().difference(IstDateTime.toIst(date));
     if (diff.inDays == 0) return 'आज';
     if (diff.inDays == 1) return 'काल';
     if (diff.inDays < 7) return '${diff.inDays} दिवसांपूर्वी';
@@ -151,7 +151,7 @@ class GalleryItemModel {
   }
 
   String relativeTimeFor(String lang) {
-    final diff = DateTime.now().difference(date);
+    final diff = ServerTimeService.instance.nowIst().difference(IstDateTime.toIst(date));
     if (diff.inDays == 0) {
       return AppTranslations.pick(lang, en: 'Today', mr: 'आज', hi: 'आज');
     }

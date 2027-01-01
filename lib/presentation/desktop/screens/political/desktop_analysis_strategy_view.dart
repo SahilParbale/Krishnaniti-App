@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/ward_setup_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../data/repositories/analysis_strategy_repository.dart';
@@ -21,7 +22,20 @@ class DesktopAnalysisStrategyView extends ConsumerStatefulWidget {
 }
 
 class _DesktopAnalysisStrategyViewState
-    extends ConsumerState<DesktopAnalysisStrategyView> {
+    extends ConsumerState<DesktopAnalysisStrategyView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const [
+        'complaints',
+        'personal_requests',
+        'voters',
+        'staff',
+        'ward_provisions',
+        'election_results',
+      ];
+
+  @override
+  void onRealtimeSync() => _loadAreaOptions();
   String _activeTab = 'strategy'; // 'strategy' | 'analytical'
   String _selectedTone = 'Development'; // 'Development' | 'Grievance' | 'Campaign'
 

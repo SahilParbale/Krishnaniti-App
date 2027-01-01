@@ -4,6 +4,7 @@ import '../../common/desktop_responsive.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/utils/server_time_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
 import '../../../../data/models/voter_model.dart';
@@ -131,7 +132,7 @@ class _DesktopVoiceCallViewState extends ConsumerState<DesktopVoiceCallView> {
                       id: 'call-${v.id}',
                       title: 'Manual Voice Call - ${v.displayNameFor(lang)}',
                       message: 'Direct constituent voice call record for Ward 12 constituency.',
-                      sentAt: DateTime.now(),
+                      sentAt: ServerTimeService.instance.nowIst(),
                       channel: 'voice',
                       recipients: 1,
                       sentCount: 1,

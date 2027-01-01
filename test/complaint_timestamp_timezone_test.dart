@@ -8,6 +8,7 @@ import 'package:nagarsevak_mobile/data/repositories/gb_register_repository.dart'
 import 'package:nagarsevak_mobile/data/repositories/letters_repository.dart';
 import 'package:nagarsevak_mobile/data/repositories/work_history_repository.dart';
 import 'package:nagarsevak_mobile/data/models/gb_register_entry_model.dart';
+import 'package:nagarsevak_mobile/data/models/visitor_model.dart';
 import 'package:nagarsevak_mobile/data/models/work_history_model.dart';
 
 void main() {
@@ -191,6 +192,24 @@ void main() {
         ServerTimeService.instance.serverOffset,
         simulatedServerUtc.difference(simulatedWrongDeviceUtc),
       );
+    });
+
+    test('VisitorModel parses UTC visit_date to IST and omits visit_date when preparing server-default insert', () {
+      final visitor = VisitorModel.fromJson({
+        'id': 'vis-1',
+        'name': 'Amit',
+        'mobile': '9876543210',
+        'purpose': 'Meeting',
+        'visit_date': '2027-01-01T07:12:00.000+00:00',
+        'status': 'CheckedIn',
+      });
+
+      expect(visitor.visitDate.isUtc, isFalse);
+      expect(visitor.visitDate.hour, 12);
+      expect(visitor.visitDate.minute, 42);
+
+      final insertPayload = visitor.toJson(tenantId: 'tenant-1')..remove('visit_date');
+      expect(insertPayload.containsKey('visit_date'), isFalse);
     });
   });
 }

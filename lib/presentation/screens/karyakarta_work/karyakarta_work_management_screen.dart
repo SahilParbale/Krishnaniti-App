@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/form_draft_service.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/tenant_provider.dart';
@@ -27,7 +28,14 @@ class KaryakartaWorkManagementScreen extends ConsumerStatefulWidget {
   ConsumerState<KaryakartaWorkManagementScreen> createState() => _KaryakartaWorkManagementScreenState();
 }
 
-class _KaryakartaWorkManagementScreenState extends ConsumerState<KaryakartaWorkManagementScreen> {
+class _KaryakartaWorkManagementScreenState
+    extends ConsumerState<KaryakartaWorkManagementScreen>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['staff', 'tasks', 'complaints'];
+
+  @override
+  void onRealtimeSync() => _loadData(showLoading: false);
   String _activeTab = 'Office'; // 'Office', 'Cooperative', 'Party'
   String _searchQuery = '';
   String _selectedArea = 'All';

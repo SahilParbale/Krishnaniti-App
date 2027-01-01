@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/form_draft_service.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/sms_campaign_model.dart';
 import '../../../data/models/voter_model.dart';
@@ -23,7 +24,16 @@ class SmsCommunicationScreen extends ConsumerStatefulWidget {
   ConsumerState<SmsCommunicationScreen> createState() => _SmsCommunicationScreenState();
 }
 
-class _SmsCommunicationScreenState extends ConsumerState<SmsCommunicationScreen> with SingleTickerProviderStateMixin {
+class _SmsCommunicationScreenState extends ConsumerState<SmsCommunicationScreen>
+    with SingleTickerProviderStateMixin, RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['sms_campaigns', 'voters'];
+
+  @override
+  void onRealtimeSync() {
+    _loadHistory();
+    _loadVoters();
+  }
   late TabController _tabController;
 
   // Search & Filter state

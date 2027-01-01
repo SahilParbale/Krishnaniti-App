@@ -3,7 +3,9 @@ import '../../common/desktop_responsive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/utils/server_time_service.dart';
 import '../../../../core/services/form_draft_service.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
 import '../../../providers/tenant_provider.dart';
@@ -24,7 +26,13 @@ class DesktopAiVoiceView extends ConsumerStatefulWidget {
   ConsumerState<DesktopAiVoiceView> createState() => _DesktopAiVoiceViewState();
 }
 
-class _DesktopAiVoiceViewState extends ConsumerState<DesktopAiVoiceView> {
+class _DesktopAiVoiceViewState extends ConsumerState<DesktopAiVoiceView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['message_logs', 'voters'];
+
+  @override
+  void onRealtimeSync() => _loadVoters();
   String _activeTab = 'call'; // 'call' | 'history'
 
   final _nameController = TextEditingController();
@@ -222,7 +230,7 @@ class _DesktopAiVoiceViewState extends ConsumerState<DesktopAiVoiceView> {
                       id: 'ai-${v.id}',
                       title: 'AI Voice Broadcast: ${v.displayNameFor(lang)}',
                       message: 'Automated AI voice broadcast campaign delivered in $voiceLangLabel.',
-                      sentAt: DateTime.now(),
+                      sentAt: ServerTimeService.instance.nowIst(),
                       channel: 'ai_call',
                       recipients: 1,
                       sentCount: 1,

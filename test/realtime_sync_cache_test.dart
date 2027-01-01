@@ -54,5 +54,57 @@ void main() {
     await subComplaints.cancel();
     await subVisitors.cancel();
   });
+
+  test('RealtimeSyncService.setActiveScreen and notifyTenantReady trigger target screen listeners', () async {
+    var visitorsTriggered = 0;
+    var tasksTriggered = 0;
+
+    final subVisitors = RealtimeSyncService.instance.listen(
+      const ['visitors'],
+      () => visitorsTriggered++,
+    );
+    final subTasks = RealtimeSyncService.instance.listen(
+      const ['tasks'],
+      () => tasksTriggered++,
+    );
+
+    RealtimeSyncService.instance.setActiveScreen('visitors');
+    await Future<void>.delayed(Duration.zero);
+
+    expect(visitorsTriggered, 1);
+    expect(tasksTriggered, 0);
+
+    RealtimeSyncService.instance.notifyTenantReady('tenant-abc', tenantChanged: false);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(visitorsTriggered, 2);
+    expect(tasksTriggered, 1);
+
+    await subVisitors.cancel();
+    await subTasks.cancel();
+  });
+
+  test('DeltaSyncCache.sync always requests a full fresh snapshot and prunes deleted rows', () async {
+    SharedPreferences.setMockInitialValues({});
+    await DeltaSyncCache.mergeAndSave(
+      'diary_tenant1',
+      const [],
+      const [
+        {'id': '1', 'subject': 'Old deleted entry', 'updated_at': '2026-12-18T10:00:00Z'}
+      ],
+    );
+
+    String? receivedWatermark = 'should-become-null';
+    final result = await DeltaSyncCache.sync('diary_tenant1', (lastSyncedAt) async {
+      receivedWatermark = lastSyncedAt;
+      return const [
+        {'id': '2', 'subject': 'Fresh Web entry', 'updated_at': '2027-01-01T08:00:00Z'}
+      ];
+    });
+
+    expect(receivedWatermark, isNull);
+    expect(result.length, 1);
+    expect(result.first['id'], '2');
+  });
 }
 

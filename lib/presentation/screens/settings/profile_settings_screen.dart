@@ -10,6 +10,7 @@ import '../../../core/localization/app_translations.dart';
 import '../../../core/services/cache_service.dart';
 import '../../../core/services/delta_sync_cache.dart';
 import '../../../core/services/form_draft_service.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/utils/server_time_service.dart';
 import '../../../core/services/tenant_branding_helper.dart';
@@ -50,7 +51,16 @@ class ProfileSettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
-    with SingleTickerProviderStateMixin, AutomaticKeepAliveClientMixin {
+    with SingleTickerProviderStateMixin, AutomaticKeepAliveClientMixin, RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables =>
+      const ['support_tickets', 'login_logs', 'tenant_feature_overrides'];
+
+  @override
+  void onRealtimeSync() {
+    _loadSupportTickets();
+    _loadSecurityLogs();
+  }
   @override
   bool get wantKeepAlive => true;
 

@@ -57,7 +57,7 @@ class VisitorModel {
   }
 
   bool get isToday {
-    final now = DateTime.now();
+    final now = ServerTimeService.instance.nowIst();
     return visitDate.year == now.year &&
         visitDate.month == now.month &&
         visitDate.day == now.day;
@@ -155,7 +155,7 @@ class VisitorModel {
       'reference': reference,
       'area': area,
       'remarks': remarks,
-      'visit_date': visitDate.toIso8601String(),
+      'visit_date': IstDateTime.toUtcIso(visitDate),
       'status': status,
       'metadata': {
         if (invitationType != null && invitationType!.trim().isNotEmpty)

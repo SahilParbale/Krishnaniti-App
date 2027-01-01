@@ -5,6 +5,7 @@ import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart'
 import '../../../../core/services/ward_setup_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/utils/server_time_service.dart';
 import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -96,14 +97,14 @@ class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsVie
 
   String _canonicalDateKey(String raw) {
     if (raw.isEmpty) return '';
-    final dt = DateTime.tryParse(raw);
+    final dt = IstDateTime.tryParseToIst(raw);
     if (dt == null) return raw.trim();
     return '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
   }
 
   String _formatDate(String raw, String lang) {
     if (raw.isEmpty) return '';
-    final dt = DateTime.tryParse(raw);
+    final dt = IstDateTime.tryParseToIst(raw);
     if (dt != null) {
       return AppTranslations.formatDate(dt, lang, pattern: 'MMM d, yyyy');
     }

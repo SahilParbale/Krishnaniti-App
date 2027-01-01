@@ -119,11 +119,21 @@ class TenantNotifier extends Notifier<TenantState> {
       tenant ??= await repo.getFallbackTenant();
 
       Map<String, bool> overrides = const {};
+      final previousTenantId = state.tenant?.id;
       if (tenant != null) {
         overrides = await repo.getFeatureOverrides(tenant.id);
         SupabaseService.instance.setActiveTenant(tenant.id);
         if (userId != null) {
           RealtimeSyncService.instance.startForTenant(tenant.id);
+          final tenantChanged =
+              previousTenantId != null && previousTenantId != tenant.id;
+          TenantModel.activeTenantSnapshot = tenant;
+          if (!silent || tenantChanged) {
+            RealtimeSyncService.instance.notifyTenantReady(
+              tenant.id,
+              tenantChanged: tenantChanged,
+            );
+          }
         }
       } else {
         RealtimeSyncService.instance.stop();

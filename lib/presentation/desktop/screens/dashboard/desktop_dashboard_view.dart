@@ -13,6 +13,7 @@ import 'package:nagarsevak_mobile/presentation/providers/custom_navigation_provi
 import 'package:nagarsevak_mobile/presentation/providers/navigation_provider.dart';
 import 'package:nagarsevak_mobile/presentation/providers/language_provider.dart';
 import 'package:nagarsevak_mobile/core/localization/app_translations.dart';
+import 'package:nagarsevak_mobile/core/utils/server_time_service.dart';
 import 'package:nagarsevak_mobile/core/services/translation_service.dart';
 import 'package:nagarsevak_mobile/presentation/screens/complaints/new_complaint_screen.dart';
 import '../../common/desktop_responsive.dart';
@@ -348,7 +349,9 @@ class _DesktopDashboardViewState extends ConsumerState<DesktopDashboardView> {
   }
 
   String _formatRelativeTime(DateTime dt, String lang) {
-    final diff = DateTime.now().difference(dt);
+    final nowIst = ServerTimeService.instance.nowIst();
+    final targetIst = IstDateTime.toIst(dt);
+    final diff = nowIst.difference(targetIst);
     if (diff.inMinutes < 60) {
       final mins = diff.inMinutes.clamp(1, 59);
       if (lang == 'mr') return '${AppTranslations.formatDigits(mins, lang)} मिनिटांपूर्वी';

@@ -4,6 +4,7 @@ import '../../common/desktop_responsive.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/utils/server_time_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
 import '../../../../data/models/voter_model.dart';
@@ -164,7 +165,7 @@ class _DesktopWhatsappCallingViewState extends ConsumerState<DesktopWhatsappCall
                           id: 'wacall-${v.id}',
                           title: 'WhatsApp Call - ${v.displayNameFor(lang)}',
                           message: 'WhatsApp voice call outreach record for Ward 12 constituency.',
-                          sentAt: DateTime.now(),
+                          sentAt: ServerTimeService.instance.nowIst(),
                           channel: 'whatsapp',
                           recipients: 1,
                           sentCount: 1,

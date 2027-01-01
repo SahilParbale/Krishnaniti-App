@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/delta_sync_cache.dart';
+import '../../core/utils/server_time_service.dart';
 import '../models/karyakarta_work_model.dart';
 
 final karyakartaWorkRepoProvider = Provider<KaryakartaWorkRepository>((ref) {
@@ -183,12 +184,14 @@ class KaryakartaWorkRepository {
     String? dueTime,
     String? address,
   }) async {
+    final effectiveDueDate =
+        dueDate ?? ServerTimeService.instance.nowIst().add(const Duration(days: 1));
     final payload = {
       'title': title,
       'description': description,
       'priority': priority,
       'status': 'Pending',
-      'due_date': (dueDate ?? DateTime.now().add(const Duration(days: 1))).toIso8601String(),
+      'due_date': '${effectiveDueDate.year.toString().padLeft(4, '0')}-${effectiveDueDate.month.toString().padLeft(2, '0')}-${effectiveDueDate.day.toString().padLeft(2, '0')}',
       'due_time': dueTime ?? '10:00',
       'address': address,
       'assigned_to': staffId,

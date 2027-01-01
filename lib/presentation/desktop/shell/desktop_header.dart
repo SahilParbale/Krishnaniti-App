@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/utils/server_time_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/custom_navigation_provider.dart';
@@ -26,7 +27,7 @@ class DesktopHeader extends ConsumerWidget {
     final user = ref.watch(currentUserProvider);
     final canAddComplaint = userHasModulePermission(user, 'complaints');
     final activeTitle = AppTranslations.getNavTitle(activeKey, currentLang);
-    final now = DateTime.now();
+    final now = ServerTimeService.instance.nowIst();
     final String nowFormatted;
     if (currentLang == 'mr') {
       const weekdays = {1: 'सोमवार', 2: 'मंगळवार', 3: 'बुधवार', 4: 'गुरुवार', 5: 'शुक्रवार', 6: 'शनिवार', 7: 'रविवार'};

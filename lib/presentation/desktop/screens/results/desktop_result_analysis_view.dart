@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../common/desktop_overview_card.dart';
 import 'package:nagarsevak_mobile/core/localization/app_translations.dart';
+import 'package:nagarsevak_mobile/core/services/realtime_sync_service.dart';
 import 'package:nagarsevak_mobile/core/services/translation_service.dart';
 import 'package:nagarsevak_mobile/core/services/ward_setup_service.dart';
 import '../../../providers/language_provider.dart';
@@ -18,7 +19,13 @@ class DesktopResultAnalysisView extends ConsumerStatefulWidget {
   ConsumerState<DesktopResultAnalysisView> createState() => _DesktopResultAnalysisViewState();
 }
 
-class _DesktopResultAnalysisViewState extends ConsumerState<DesktopResultAnalysisView> {
+class _DesktopResultAnalysisViewState extends ConsumerState<DesktopResultAnalysisView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['election_results'];
+
+  @override
+  void onRealtimeSync() => _loadInitialData();
   bool _loading = true;
   String _selectedWard = '';
   List<String> _availableWards = [];

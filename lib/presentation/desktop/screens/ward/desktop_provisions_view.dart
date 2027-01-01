@@ -5,6 +5,7 @@ import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/utils/server_time_service.dart';
 import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -165,7 +166,7 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView>
 
   String _formatDate(String raw, String lang) {
     if (raw.isEmpty) return '-';
-    final dt = DateTime.tryParse(raw);
+    final dt = IstDateTime.tryParseToIst(raw);
     if (dt != null) {
       return AppTranslations.formatDate(dt, lang, pattern: 'dd/MM/yyyy');
     }

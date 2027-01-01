@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/delta_sync_cache.dart';
+import '../../core/utils/server_time_service.dart';
 import '../models/voter_model.dart';
 import '../models/whatsapp_broadcast_model.dart';
 import 'voters_repository.dart';
@@ -159,11 +160,12 @@ class WhatsAppRepository {
     final validRecipients = recipients.where((v) => v.mobile != null && v.mobile!.isNotEmpty).toList();
     final count = validRecipients.length;
 
+    final nowIst = ServerTimeService.instance.nowIst();
     final newBroadcast = WhatsAppBroadcastModel(
-      id: 'wa-${DateTime.now().millisecondsSinceEpoch % 10000}',
-      title: title.isNotEmpty ? title : 'WhatsApp Broadcast ${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}',
+      id: 'wa-${nowIst.millisecondsSinceEpoch % 10000}',
+      title: title.isNotEmpty ? title : 'WhatsApp Broadcast ${nowIst.hour}:${nowIst.minute.toString().padLeft(2, '0')}',
       message: message,
-      sentAt: DateTime.now(),
+      sentAt: nowIst,
       channel: 'whatsapp',
       recipients: count,
       sentCount: count,

@@ -3,6 +3,7 @@ import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/duplicate_voter_group_model.dart';
@@ -20,7 +21,13 @@ class DesktopDuplicateVotersView extends ConsumerStatefulWidget {
   ConsumerState<DesktopDuplicateVotersView> createState() => _DesktopDuplicateVotersViewState();
 }
 
-class _DesktopDuplicateVotersViewState extends ConsumerState<DesktopDuplicateVotersView> {
+class _DesktopDuplicateVotersViewState extends ConsumerState<DesktopDuplicateVotersView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['voters'];
+
+  @override
+  void onRealtimeSync() => _fetchDuplicates();
   bool _loading = true;
   List<DuplicateVoterGroupModel> _groups = [];
   int _displayedLimit = 20;

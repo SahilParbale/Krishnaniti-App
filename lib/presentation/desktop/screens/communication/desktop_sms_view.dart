@@ -3,7 +3,9 @@ import '../../common/desktop_responsive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/utils/server_time_service.dart';
 import '../../../../core/services/form_draft_service.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
 import '../../../providers/tenant_provider.dart';
@@ -25,7 +27,16 @@ class DesktopSmsView extends ConsumerStatefulWidget {
   ConsumerState<DesktopSmsView> createState() => _DesktopSmsViewState();
 }
 
-class _DesktopSmsViewState extends ConsumerState<DesktopSmsView> {
+class _DesktopSmsViewState extends ConsumerState<DesktopSmsView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['sms_campaigns', 'voters'];
+
+  @override
+  void onRealtimeSync() {
+    _loadHistory();
+    _loadVoters();
+  }
   String _activeTab = 'send'; // 'send' | 'history'
   
   // Filters
@@ -197,7 +208,7 @@ class _DesktopSmsViewState extends ConsumerState<DesktopSmsView> {
                     final repo = ref.read(smsRepoProvider);
                     final selectedVoters = _voters.where((v) => _selectedVoterIds.contains(v.id)).toList();
                     await repo.sendSmsCampaign(
-                      campaignName: 'SMS Broadcast ${AppTranslations.formatDateTime(DateTime.now(), 'en')}',
+                      campaignName: 'SMS Broadcast ${AppTranslations.formatDateTime(ServerTimeService.instance.nowIst(), 'en')}',
                       recipients: selectedVoters,
                       message: _messageController.text,
                     );

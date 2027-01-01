@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/form_draft_service.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/work_tracker_model.dart';
 import '../../../data/repositories/file_tracker_repository.dart';
@@ -22,7 +23,13 @@ class FileTrackerTabView extends ConsumerStatefulWidget {
   ConsumerState<FileTrackerTabView> createState() => _FileTrackerTabViewState();
 }
 
-class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
+class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['work_trackers', 'work_tracker_history'];
+
+  @override
+  void onRealtimeSync() => _fetchTrackers(showLoading: false);
   final TextEditingController _searchCtrl = TextEditingController();
   String _selectedStatus = 'All';
   bool _isLoading = true;

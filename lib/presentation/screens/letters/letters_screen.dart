@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,10 +6,12 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/realtime_sync_service.dart';
+import '../../../core/services/supabase_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/letter_model.dart';
 import '../../../data/models/tenant_model.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/navigation_provider.dart';
 import '../../providers/tenant_provider.dart';
 import '../dashboard/dashboard_screen.dart';
 import 'letter_detail_screen.dart';
@@ -33,7 +36,10 @@ class LettersScreen extends ConsumerStatefulWidget {
 }
 
 class _LettersScreenState extends ConsumerState<LettersScreen>
-    with AutomaticKeepAliveClientMixin, RealtimeSyncMixin {
+    with
+        AutomaticKeepAliveClientMixin,
+        RealtimeSyncMixin,
+        WidgetsBindingObserver {
   @override
   List<String> get realtimeTables =>
       const ['letter_requests', 'incoming_letters', 'letter_types'];
@@ -54,6 +60,10 @@ class _LettersScreenState extends ConsumerState<LettersScreen>
   String _dateSearch = '';
   String _selectedStatus = 'All'; // 'All', 'Pending', 'Approved', 'Rejected'
   bool _isLoading = false;
+  bool _isFetching = false;
+  Timer? _activePollTimer;
+  ProviderSubscription<TenantState>? _tenantSub;
+  ProviderSubscription<String>? _screenSub;
 
   int _displayedLimit = 20;
 
@@ -63,11 +73,55 @@ class _LettersScreenState extends ConsumerState<LettersScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _fetchLetters();
+
+    _tenantSub = ref.listenManual<TenantState>(tenantProvider, (prev, next) {
+      final prevId = prev?.tenant?.id;
+      final nextId = next.tenant?.id;
+      final becameReady = (prev?.featureAccessReady != true) && next.featureAccessReady;
+      if (nextId != null && nextId.isNotEmpty && (prevId != nextId || becameReady)) {
+        _fetchLetters(showLoading: _outgoingLetters.isEmpty && _incomingLetters.isEmpty);
+      }
+    });
+
+    _screenSub = ref.listenManual<String>(activeScreenProvider, (prev, next) {
+      if (next == 'letters') {
+        _fetchLetters(showLoading: false);
+        _startActivePollTimer();
+      } else {
+        _activePollTimer?.cancel();
+        _activePollTimer = null;
+      }
+    });
+
+    if (ref.read(activeScreenProvider) == 'letters') {
+      _startActivePollTimer();
+    }
+  }
+
+  void _startActivePollTimer() {
+    _activePollTimer?.cancel();
+    _activePollTimer = Timer.periodic(const Duration(seconds: 12), (_) {
+      if (mounted && ref.read(activeScreenProvider) == 'letters') {
+        _fetchLetters(showLoading: false);
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _fetchLetters(showLoading: false);
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _activePollTimer?.cancel();
+    _tenantSub?.close();
+    _screenSub?.close();
     _searchController.dispose();
     _areaController.dispose();
     _dateController.dispose();
@@ -75,11 +129,17 @@ class _LettersScreenState extends ConsumerState<LettersScreen>
   }
 
   Future<void> _fetchLetters({bool showLoading = true}) async {
-    if (showLoading) setState(() => _isLoading = true);
+    if (_isFetching) return;
+    _isFetching = true;
+    if (showLoading && mounted) setState(() => _isLoading = true);
     try {
+      final activeTenantId = ref.read(tenantProvider).tenant?.id;
+      if (activeTenantId != null && activeTenantId.isNotEmpty) {
+        SupabaseService.instance.setActiveTenant(activeTenantId);
+      }
       final repo = ref.read(lettersRepoProvider);
-      final outRes = await repo.getLetters(isIncoming: false);
-      final inRes = await repo.getLetters(isIncoming: true);
+      final outRes = await repo.getLetters(isIncoming: false, limit: 200);
+      final inRes = await repo.getLetters(isIncoming: true, limit: 200);
 
       if (mounted) {
         setState(() {
@@ -90,6 +150,8 @@ class _LettersScreenState extends ConsumerState<LettersScreen>
       }
     } catch (_) {
       if (mounted) setState(() => _isLoading = false);
+    } finally {
+      _isFetching = false;
     }
   }
 
@@ -406,6 +468,16 @@ class _LettersScreenState extends ConsumerState<LettersScreen>
             ],
           ),
           actions: [
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded, color: Colors.white, size: 22),
+              tooltip: AppTranslations.pick(
+                lang,
+                en: 'Refresh Letters',
+                mr: 'पत्रे रिफ्रेश करा',
+                hi: 'पत्र रीफ़्रेश करें',
+              ),
+              onPressed: () => _fetchLetters(),
+            ),
             IconButton(
               icon: const Icon(Icons.tune_rounded, color: Colors.white, size: 22),
               tooltip: lang == 'mr'

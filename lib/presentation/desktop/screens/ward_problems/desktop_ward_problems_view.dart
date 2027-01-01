@@ -1,10 +1,14 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nagarsevak_mobile/core/localization/app_translations.dart';
 import 'package:nagarsevak_mobile/core/services/realtime_sync_service.dart';
+import 'package:nagarsevak_mobile/core/services/supabase_service.dart';
 import 'package:nagarsevak_mobile/core/services/translation_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/navigation_provider.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
 import 'package:nagarsevak_mobile/data/models/complaint_model.dart';
 import 'package:nagarsevak_mobile/data/repositories/complaints_repository.dart';
 import 'package:nagarsevak_mobile/presentation/desktop/shell/desktop_sidebar.dart';
@@ -28,7 +32,7 @@ class DesktopWardProblemsView extends ConsumerStatefulWidget {
 }
 
 class _DesktopWardProblemsViewState extends ConsumerState<DesktopWardProblemsView>
-    with RealtimeSyncMixin {
+    with RealtimeSyncMixin, WidgetsBindingObserver {
   @override
   List<String> get realtimeTables => const ['complaints', 'area_problems'];
 
@@ -43,6 +47,10 @@ class _DesktopWardProblemsViewState extends ConsumerState<DesktopWardProblemsVie
   int _displayedLimit = 20;
 
   bool _loading = true;
+  bool _isFetching = false;
+  Timer? _activePollTimer;
+  ProviderSubscription<TenantState>? _tenantSub;
+  ProviderSubscription<String>? _screenSub;
   List<ComplaintModel> _problems = [];
 
   List<ComplaintModel> get _visibleProblems =>
@@ -51,28 +59,80 @@ class _DesktopWardProblemsViewState extends ConsumerState<DesktopWardProblemsVie
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadWardProblems();
+
+    _tenantSub = ref.listenManual<TenantState>(tenantProvider, (prev, next) {
+      final prevId = prev?.tenant?.id;
+      final nextId = next.tenant?.id;
+      final becameReady = (prev?.featureAccessReady != true) && next.featureAccessReady;
+      if (nextId != null && nextId.isNotEmpty && (prevId != nextId || becameReady)) {
+        _loadWardProblems(showLoading: _problems.isEmpty);
+      }
+    });
+
+    _screenSub = ref.listenManual<String>(activeScreenProvider, (prev, next) {
+      if (next == 'ward_problems') {
+        _loadWardProblems(showLoading: false);
+        _startActivePollTimer();
+      } else {
+        _activePollTimer?.cancel();
+        _activePollTimer = null;
+      }
+    });
+
+    if (ref.read(activeScreenProvider) == 'ward_problems') {
+      _startActivePollTimer();
+    }
+  }
+
+  void _startActivePollTimer() {
+    _activePollTimer?.cancel();
+    _activePollTimer = Timer.periodic(const Duration(seconds: 12), (_) {
+      if (mounted && ref.read(activeScreenProvider) == 'ward_problems') {
+        _loadWardProblems(showLoading: false);
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _loadWardProblems(showLoading: false);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _activePollTimer?.cancel();
+    _tenantSub?.close();
+    _screenSub?.close();
+    super.dispose();
   }
 
   Future<void> _loadWardProblems({bool showLoading = true}) async {
-    if (showLoading) setState(() => _loading = true);
+    if (_isFetching) return;
+    _isFetching = true;
+    if (showLoading && mounted) setState(() => _loading = true);
     try {
+      final activeTenantId = ref.read(tenantProvider).tenant?.id;
+      if (activeTenantId != null && activeTenantId.isNotEmpty) {
+        SupabaseService.instance.setActiveTenant(activeTenantId);
+      }
       final repo = ref.read(complaintsRepoProvider);
-      final all = await repo.getComplaints(limit: 100);
-      // Filter for ward problems / self-identified issues
-      final wardList = all.where((c) {
-        final cat = c.category.toLowerCase();
-        return cat == 'selfidentified' || cat == 'ward problem' || cat == 'area problem' || cat.contains('ward');
-      }).toList();
+      final wardList = await repo.getWardProblems();
 
       if (mounted) {
         setState(() {
-          _problems = wardList.isNotEmpty ? wardList : all;
+          _problems = wardList;
           _loading = false;
         });
       }
     } catch (_) {
       if (mounted) setState(() => _loading = false);
+    } finally {
+      _isFetching = false;
     }
   }
 

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/utils/server_time_service.dart';
 import '../../../../core/services/form_draft_service.dart';
 import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
@@ -980,9 +981,9 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
   @override
   Widget build(BuildContext context) {
     final lang = ref.watch(desktopLanguageProvider);
-    final now = DateTime.now();
-    final upcomingMeetings = _conferenceMeetings.where((m) => !m.scheduledAt.isBefore(now) || m.status == 'active').toList();
-    final pastMeetings = _conferenceMeetings.where((m) => m.scheduledAt.isBefore(now) && m.status != 'active').toList();
+    final now = ServerTimeService.instance.nowIst();
+    final upcomingMeetings = _conferenceMeetings.where((m) => !IstDateTime.toIst(m.scheduledAt).isBefore(now) || m.status == 'active').toList();
+    final pastMeetings = _conferenceMeetings.where((m) => IstDateTime.toIst(m.scheduledAt).isBefore(now) && m.status != 'active').toList();
     final displayMeetings = _activeTab == 'upcoming' ? upcomingMeetings : pastMeetings;
     final visibleMeetings = displayMeetings.take(_displayedLimit).toList();
 

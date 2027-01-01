@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/constants/app_config.dart';
 import '../../core/localization/app_translations.dart';
 import '../../core/services/delta_sync_cache.dart';
+import '../../core/services/realtime_sync_service.dart';
 import '../../core/services/supabase_service.dart';
 import '../models/user_model.dart';
 
@@ -287,6 +288,7 @@ class AuthRepository {
     _mockSession = null;
     _activePortalRole = null;
     AppTranslations.setAmdarMode(false);
+    RealtimeSyncService.instance.stop();
     SupabaseService.instance.resetSession();
     await DeltaSyncCache.clearAll();
     try {

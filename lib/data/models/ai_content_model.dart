@@ -333,7 +333,7 @@ class AiContentHistoryItem {
   }
 
   String get relativeTime {
-    final diff = DateTime.now().difference(createdAt);
+    final diff = ServerTimeService.instance.nowIst().difference(IstDateTime.toIst(createdAt));
     if (diff.inMinutes < 1) return 'आत्ताच';
     if (diff.inMinutes < 60) return '${diff.inMinutes} मिनिटांपूर्वी';
     if (diff.inHours < 24) return '${diff.inHours} तासांपूर्वी';
@@ -342,7 +342,7 @@ class AiContentHistoryItem {
   }
 
   String relativeTimeFor(String lang) {
-    final diff = DateTime.now().difference(createdAt);
+    final diff = ServerTimeService.instance.nowIst().difference(IstDateTime.toIst(createdAt));
     if (diff.inMinutes < 1) {
       return AppTranslations.pick(lang, en: 'Just now', mr: 'आत्ताच', hi: 'अभी');
     }

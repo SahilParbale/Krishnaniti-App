@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../../core/services/realtime_sync_service.dart';
+import '../../../core/services/supabase_service.dart';
 import '../../../core/services/ward_setup_service.dart';
 import '../../../data/models/complaint_model.dart';
 import '../../../data/repositories/complaints_repository.dart';
@@ -35,7 +35,7 @@ class ComplaintsScreen extends ConsumerStatefulWidget {
 }
 
 class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
-    with AutomaticKeepAliveClientMixin {
+    with AutomaticKeepAliveClientMixin, WidgetsBindingObserver {
   @override
   bool get wantKeepAlive => true;
 
@@ -56,6 +56,7 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   bool _isLoading = false;
+  bool _isFetching = false;
 
   int _displayedLimit = 20;
 
@@ -66,12 +67,55 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
   List<ComplaintModel> _personalRequests = [];
 
   StreamSubscription<String>? _realtimeSub;
+  Timer? _activePollTimer;
+  ProviderSubscription<TenantState>? _tenantSub;
+  ProviderSubscription<String>? _screenSub;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _fetchComplaints();
     _subscribeRealtime();
+
+    _tenantSub = ref.listenManual<TenantState>(tenantProvider, (prev, next) {
+      final prevId = prev?.tenant?.id;
+      final nextId = next.tenant?.id;
+      final becameReady = (prev?.featureAccessReady != true) && next.featureAccessReady;
+      if (nextId != null && nextId.isNotEmpty && (prevId != nextId || becameReady)) {
+        _fetchComplaints(showLoading: _areaComplaints.isEmpty && _personalRequests.isEmpty);
+      }
+    });
+
+    _screenSub = ref.listenManual<String>(activeScreenProvider, (prev, next) {
+      if (next == 'complaints') {
+        _fetchComplaints(showLoading: false);
+        _startActivePollTimer();
+      } else {
+        _activePollTimer?.cancel();
+        _activePollTimer = null;
+      }
+    });
+
+    if (ref.read(activeScreenProvider) == 'complaints') {
+      _startActivePollTimer();
+    }
+  }
+
+  void _startActivePollTimer() {
+    _activePollTimer?.cancel();
+    _activePollTimer = Timer.periodic(const Duration(seconds: 12), (_) {
+      if (mounted && ref.read(activeScreenProvider) == 'complaints') {
+        _fetchComplaints(showLoading: false);
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _fetchComplaints(showLoading: false);
+    }
   }
 
   void _subscribeRealtime() {
@@ -86,14 +130,24 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _activePollTimer?.cancel();
+    _tenantSub?.close();
+    _screenSub?.close();
     _realtimeSub?.cancel();
     _searchController.dispose();
     super.dispose();
   }
 
   Future<void> _fetchComplaints({bool showLoading = true}) async {
-    if (showLoading) setState(() => _isLoading = true);
+    if (_isFetching) return;
+    _isFetching = true;
+    if (showLoading && mounted) setState(() => _isLoading = true);
     try {
+      final activeTenantId = ref.read(tenantProvider).tenant?.id;
+      if (activeTenantId != null && activeTenantId.isNotEmpty) {
+        SupabaseService.instance.setActiveTenant(activeTenantId);
+      }
       final repo = ref.read(complaintsRepoProvider);
       final results = await repo.getComplaints(limit: 200);
       final personalResults = await repo.getPersonalRequests(limit: 200);
@@ -107,6 +161,8 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
       }
     } catch (_) {
       if (mounted) setState(() => _isLoading = false);
+    } finally {
+      _isFetching = false;
     }
   }
 
@@ -811,11 +867,6 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
         _fetchComplaints(showLoading: false);
       }
     });
-    ref.listen<String>(activeScreenProvider, (prev, next) {
-      if (next == 'complaints' && prev != 'complaints' && mounted) {
-        _fetchComplaints(showLoading: false);
-      }
-    });
     final lang = ref.watch(appLanguageProvider);
     final filtered = _filteredComplaints;
 
@@ -876,7 +927,18 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen>
               ),
             ],
           ),
-          actions: const [],
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded, color: Colors.white, size: 22),
+              tooltip: AppTranslations.pick(
+                lang,
+                en: 'Refresh Complaints',
+                mr: 'तक्रारी रिफ्रेश करा',
+                hi: 'शिकायतें रीफ़्रेश करें',
+              ),
+              onPressed: () => _fetchComplaints(),
+            ),
+          ],
         ),
         body: Column(
           children: [

@@ -385,7 +385,8 @@ class EventModel {
 
   bool get isCompleted =>
       status.toLowerCase() == 'completed' ||
-      eventDate.isBefore(DateTime.now().subtract(const Duration(days: 1)));
+      IstDateTime.toIst(eventDate)
+          .isBefore(ServerTimeService.instance.nowIst().subtract(const Duration(days: 1)));
 
   bool get isUpcoming => !isCompleted && status.toLowerCase() != 'cancelled';
 

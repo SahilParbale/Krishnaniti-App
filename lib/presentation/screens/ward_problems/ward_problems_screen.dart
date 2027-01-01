@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,8 +7,10 @@ import '../../../data/repositories/complaints_repository.dart';
 import '../../navigation/app_drawer.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/realtime_sync_service.dart';
+import '../../../core/services/supabase_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/navigation_provider.dart';
 import '../../providers/tenant_provider.dart';
 import '../complaints/complaint_detail_screen.dart';
 import '../complaints/new_complaint_bottom_sheet.dart';
@@ -29,7 +32,7 @@ class WardProblemsScreen extends ConsumerStatefulWidget {
 }
 
 class _WardProblemsScreenState extends ConsumerState<WardProblemsScreen>
-    with RealtimeSyncMixin {
+    with RealtimeSyncMixin, WidgetsBindingObserver {
   @override
   List<String> get realtimeTables => const ['complaints', 'area_problems'];
 
@@ -47,6 +50,10 @@ class _WardProblemsScreenState extends ConsumerState<WardProblemsScreen>
   final TextEditingController _dateSearchCtrl = TextEditingController();
 
   bool _loading = true;
+  bool _isFetching = false;
+  Timer? _activePollTimer;
+  ProviderSubscription<TenantState>? _tenantSub;
+  ProviderSubscription<String>? _screenSub;
   List<ComplaintModel> _complaints = [];
   int _displayedLimit = 20;
 
@@ -56,11 +63,55 @@ class _WardProblemsScreenState extends ConsumerState<WardProblemsScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _fetchComplaints();
+
+    _tenantSub = ref.listenManual<TenantState>(tenantProvider, (prev, next) {
+      final prevId = prev?.tenant?.id;
+      final nextId = next.tenant?.id;
+      final becameReady = (prev?.featureAccessReady != true) && next.featureAccessReady;
+      if (nextId != null && nextId.isNotEmpty && (prevId != nextId || becameReady)) {
+        _fetchComplaints(showLoading: _complaints.isEmpty);
+      }
+    });
+
+    _screenSub = ref.listenManual<String>(activeScreenProvider, (prev, next) {
+      if (next == 'ward_problems') {
+        _fetchComplaints(showLoading: false);
+        _startActivePollTimer();
+      } else {
+        _activePollTimer?.cancel();
+        _activePollTimer = null;
+      }
+    });
+
+    if (ref.read(activeScreenProvider) == 'ward_problems') {
+      _startActivePollTimer();
+    }
+  }
+
+  void _startActivePollTimer() {
+    _activePollTimer?.cancel();
+    _activePollTimer = Timer.periodic(const Duration(seconds: 12), (_) {
+      if (mounted && ref.read(activeScreenProvider) == 'ward_problems') {
+        _fetchComplaints(showLoading: false);
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _fetchComplaints(showLoading: false);
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _activePollTimer?.cancel();
+    _tenantSub?.close();
+    _screenSub?.close();
     _searchCtrl.dispose();
     _areaSearchCtrl.dispose();
     _dateSearchCtrl.dispose();
@@ -68,8 +119,14 @@ class _WardProblemsScreenState extends ConsumerState<WardProblemsScreen>
   }
 
   Future<void> _fetchComplaints({bool showLoading = true}) async {
-    if (showLoading) setState(() => _loading = true);
+    if (_isFetching) return;
+    _isFetching = true;
+    if (showLoading && mounted) setState(() => _loading = true);
     try {
+      final activeTenantId = ref.read(tenantProvider).tenant?.id;
+      if (activeTenantId != null && activeTenantId.isNotEmpty) {
+        SupabaseService.instance.setActiveTenant(activeTenantId);
+      }
       final repo = ref.read(complaintsRepoProvider);
       final list = await repo.getWardProblems();
 
@@ -77,11 +134,12 @@ class _WardProblemsScreenState extends ConsumerState<WardProblemsScreen>
         setState(() {
           _complaints = list;
           _loading = false;
-          _displayedLimit = 20;
         });
       }
     } catch (_) {
       if (mounted) setState(() => _loading = false);
+    } finally {
+      _isFetching = false;
     }
   }
 

@@ -4,6 +4,7 @@ import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/services/form_draft_service.dart';
+import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../data/models/karyakarta_work_model.dart';
@@ -24,7 +25,13 @@ class DesktopKaryakartaWorkView extends ConsumerStatefulWidget {
   ConsumerState<DesktopKaryakartaWorkView> createState() => _DesktopKaryakartaWorkViewState();
 }
 
-class _DesktopKaryakartaWorkViewState extends ConsumerState<DesktopKaryakartaWorkView> {
+class _DesktopKaryakartaWorkViewState extends ConsumerState<DesktopKaryakartaWorkView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['staff', 'tasks', 'complaints'];
+
+  @override
+  void onRealtimeSync() => _fetchWorkloads();
   bool _loading = true;
   List<KaryakartaStaffWorkload> _workloads = [];
   KaryakartaWorkloadSummary _summary = KaryakartaWorkloadSummary.empty();

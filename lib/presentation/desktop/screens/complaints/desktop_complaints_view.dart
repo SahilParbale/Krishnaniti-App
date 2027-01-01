@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:nagarsevak_mobile/core/services/realtime_sync_service.dart';
+import 'package:nagarsevak_mobile/core/services/supabase_service.dart';
 import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
 import '../../../../core/services/ward_setup_service.dart';
@@ -16,6 +17,8 @@ import 'package:nagarsevak_mobile/presentation/widgets/app_load_more_footer.dart
 import 'package:nagarsevak_mobile/core/localization/app_translations.dart';
 import 'package:nagarsevak_mobile/core/services/translation_service.dart';
 import 'package:nagarsevak_mobile/presentation/providers/language_provider.dart';
+import 'package:nagarsevak_mobile/presentation/providers/navigation_provider.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
 
 /// Desktop Complaints & Requests View matching ComplaintList.tsx 1:1:
 /// - Sticky Header with Title, Found badge, Help button, and + New Request button
@@ -31,7 +34,8 @@ class DesktopComplaintsView extends ConsumerStatefulWidget {
   ConsumerState<DesktopComplaintsView> createState() => _DesktopComplaintsViewState();
 }
 
-class _DesktopComplaintsViewState extends ConsumerState<DesktopComplaintsView> {
+class _DesktopComplaintsViewState extends ConsumerState<DesktopComplaintsView>
+    with WidgetsBindingObserver {
   String _activeTab = 'Complaints'; // 'Complaints' | 'Personal Help'
   String _filterStatus = 'All'; // 'All', 'Pending', 'Assigned', 'InProgress', 'Resolved'
   String _viewMode = 'grid'; // 'grid' | 'table'
@@ -42,8 +46,12 @@ class _DesktopComplaintsViewState extends ConsumerState<DesktopComplaintsView> {
   int _displayedLimit = 20;
 
   bool _loading = true;
+  bool _isFetching = false;
   List<ComplaintModel> _complaints = [];
   StreamSubscription<String>? _realtimeSub;
+  Timer? _activePollTimer;
+  ProviderSubscription<TenantState>? _tenantSub;
+  ProviderSubscription<String>? _screenSub;
 
   List<ComplaintModel> get _visibleComplaints =>
       _filteredComplaints.take(_displayedLimit).toList();
@@ -51,6 +59,7 @@ class _DesktopComplaintsViewState extends ConsumerState<DesktopComplaintsView> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadComplaints();
     _realtimeSub = RealtimeSyncService.instance.listen(
       const ['complaints', 'personal_requests', 'area_problems'],
@@ -58,21 +67,70 @@ class _DesktopComplaintsViewState extends ConsumerState<DesktopComplaintsView> {
         if (mounted) _loadComplaints(showLoading: false);
       },
     );
+
+    _tenantSub = ref.listenManual<TenantState>(tenantProvider, (prev, next) {
+      final prevId = prev?.tenant?.id;
+      final nextId = next.tenant?.id;
+      final becameReady = (prev?.featureAccessReady != true) && next.featureAccessReady;
+      if (nextId != null && nextId.isNotEmpty && (prevId != nextId || becameReady)) {
+        _loadComplaints(showLoading: _complaints.isEmpty);
+      }
+    });
+
+    _screenSub = ref.listenManual<String>(activeScreenProvider, (prev, next) {
+      if (next == 'complaints') {
+        _loadComplaints(showLoading: false);
+        _startActivePollTimer();
+      } else {
+        _activePollTimer?.cancel();
+        _activePollTimer = null;
+      }
+    });
+
+    if (ref.read(activeScreenProvider) == 'complaints') {
+      _startActivePollTimer();
+    }
+  }
+
+  void _startActivePollTimer() {
+    _activePollTimer?.cancel();
+    _activePollTimer = Timer.periodic(const Duration(seconds: 12), (_) {
+      if (mounted && ref.read(activeScreenProvider) == 'complaints') {
+        _loadComplaints(showLoading: false);
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _loadComplaints(showLoading: false);
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _activePollTimer?.cancel();
+    _tenantSub?.close();
+    _screenSub?.close();
     _realtimeSub?.cancel();
     super.dispose();
   }
 
   Future<void> _loadComplaints({bool showLoading = true}) async {
-    if (showLoading) setState(() => _loading = true);
+    if (_isFetching) return;
+    _isFetching = true;
+    if (showLoading && mounted) setState(() => _loading = true);
     try {
+      final activeTenantId = ref.read(tenantProvider).tenant?.id;
+      if (activeTenantId != null && activeTenantId.isNotEmpty) {
+        SupabaseService.instance.setActiveTenant(activeTenantId);
+      }
       final repo = ref.read(complaintsRepoProvider);
       final results = await Future.wait([
-        repo.getComplaints(limit: 100),
-        repo.getPersonalRequests(),
+        repo.getComplaints(limit: 200),
+        repo.getPersonalRequests(limit: 200),
       ]);
       final merged = <ComplaintModel>[...results[0], ...results[1]]
         ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
@@ -84,6 +142,8 @@ class _DesktopComplaintsViewState extends ConsumerState<DesktopComplaintsView> {
       }
     } catch (e) {
       if (mounted) setState(() => _loading = false);
+    } finally {
+      _isFetching = false;
     }
   }
 
@@ -111,13 +171,17 @@ class _DesktopComplaintsViewState extends ConsumerState<DesktopComplaintsView> {
 
   List<ComplaintModel> get _filteredComplaints {
     return _complaints.where((c) {
-      // Tab filter
+      // Tab filter matching Web ComplaintList.tsx & Mobile ComplaintsScreen
+      final catLower = c.category.trim().toLowerCase();
       if (_activeTab == 'Personal Help') {
-        if (c.category.toLowerCase() != 'personal help' && !c.id.startsWith('pr-')) {
+        if (catLower != 'personal help' && catLower != 'help' && !c.id.startsWith('pr-')) {
           return false;
         }
       } else {
-        if (c.category.toLowerCase() == 'personal help' || c.id.startsWith('pr-')) {
+        if (catLower == 'personal help' ||
+            catLower == 'help' ||
+            catLower == 'selfidentified' ||
+            c.id.startsWith('pr-')) {
           return false;
         }
       }
@@ -310,9 +374,25 @@ class _DesktopComplaintsViewState extends ConsumerState<DesktopComplaintsView> {
           ),
         ),
 
-        // Action Buttons: Download Report + New Request / New Complaint
+        // Action Buttons: Refresh + Download Report + New Request / New Complaint
         Row(
           children: [
+            IconButton(
+              onPressed: () => _loadComplaints(),
+              tooltip: AppTranslations.pick(
+                lang,
+                en: 'Refresh Complaints',
+                mr: 'तक्रारी रिफ्रेश करा',
+                hi: 'शिकायतें रीफ़्रेश करें',
+              ),
+              icon: const Icon(Icons.refresh_rounded, size: 20, color: Color(0xFF0284C7)),
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.white,
+                side: const BorderSide(color: Color(0xFFE2E8F0)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+            const SizedBox(width: 8),
             OutlinedButton.icon(
               onPressed: () {
                 ComplaintReportGenerator.generateAndPrintReport(
@@ -1004,6 +1084,7 @@ class _DesktopComplaintsViewState extends ConsumerState<DesktopComplaintsView> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       const Icon(Icons.calendar_today_rounded, size: 12, color: Color(0xFF94A3B8)),
                       const SizedBox(width: 4),
@@ -1013,23 +1094,28 @@ class _DesktopComplaintsViewState extends ConsumerState<DesktopComplaintsView> {
                       ),
                     ],
                   ),
-                  if (complaint.area != null || complaint.location != null)
-                    Row(
-                      children: [
-                        const Icon(Icons.location_on_outlined, size: 12, color: Color(0xFF94A3B8)),
-                        const SizedBox(width: 4),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 120),
-                          child: _buildLocalizedAreaText(
-                            complaint.area ?? complaint.location ?? '',
-                            lang,
-                            style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                  if (complaint.area != null || complaint.location != null) ...[
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          const Icon(Icons.location_on_outlined, size: 12, color: Color(0xFF94A3B8)),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: _buildLocalizedAreaText(
+                              complaint.area ?? complaint.location ?? '',
+                              lang,
+                              style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
+                  ],
                 ],
               ),
             ),

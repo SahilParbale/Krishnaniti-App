@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/delta_sync_cache.dart';
+import '../../core/utils/server_time_service.dart';
 import '../models/sms_campaign_model.dart';
 import '../models/voter_model.dart';
 import 'voters_repository.dart';
@@ -160,13 +161,14 @@ class SmsRepository {
     final validRecipients = recipients.where((v) => v.mobile != null && v.mobile!.isNotEmpty).toList();
     final count = validRecipients.length;
 
+    final nowIst = ServerTimeService.instance.nowIst();
     final newCampaign = SmsCampaignModel(
-      id: 'sms-${DateTime.now().millisecondsSinceEpoch % 10000}',
-      name: campaignName.isNotEmpty ? campaignName : 'SMS Campaign ${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}',
+      id: 'sms-${nowIst.millisecondsSinceEpoch % 10000}',
+      name: campaignName.isNotEmpty ? campaignName : 'SMS Campaign ${nowIst.hour}:${nowIst.minute.toString().padLeft(2, '0')}',
       message: message,
       status: 'COMPLETED',
       totalRecipients: count,
-      createdAt: DateTime.now(),
+      createdAt: nowIst,
       targetCriteria: targetCriteria ?? '$count निवडलेले मतदार',
       dltTemplateId: dltTemplateId ?? 'DLT-PMC-100240',
       stats: SmsCampaignStats(

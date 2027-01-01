@@ -3,6 +3,7 @@ import '../../common/desktop_responsive.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nagarsevak_mobile/core/localization/app_translations.dart';
+import 'package:nagarsevak_mobile/core/services/realtime_sync_service.dart';
 import 'package:nagarsevak_mobile/core/services/translation_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:nagarsevak_mobile/data/models/ward_map_point_model.dart';
@@ -22,7 +23,13 @@ class DesktopWardMapView extends ConsumerStatefulWidget {
   ConsumerState<DesktopWardMapView> createState() => _DesktopWardMapViewState();
 }
 
-class _DesktopWardMapViewState extends ConsumerState<DesktopWardMapView> {
+class _DesktopWardMapViewState extends ConsumerState<DesktopWardMapView>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['government_offices', 'complaints', 'area_problems'];
+
+  @override
+  void onRealtimeSync() => _loadPoints();
   final TransformationController _transformCtrl = TransformationController();
   String _activeCategory = 'All';
   bool _isSatelliteMode = false;

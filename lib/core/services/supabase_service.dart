@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:cross_file/cross_file.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../constants/app_config.dart';
+import '../../data/models/tenant_model.dart';
 import 'cloudflare_r2_storage_transport.dart';
 import 'media_compression_service.dart';
 import 'media_storage_service.dart';
@@ -16,14 +17,23 @@ class SupabaseService {
 
   String? _activeTenantId = AppConfig.defaultTenantId;
 
-  String? get activeTenantId => _activeTenantId;
+  String? get activeTenantId {
+    final direct = _activeTenantId?.trim();
+    if (direct != null && direct.isNotEmpty) return direct;
+    final snap = TenantModel.activeTenantSnapshot?.id.trim();
+    if (snap != null && snap.isNotEmpty) return snap;
+    return null;
+  }
 
   void setActiveTenant(String? tenantId) {
-    _activeTenantId = tenantId ?? AppConfig.defaultTenantId;
+    final normalized = tenantId?.trim();
+    _activeTenantId =
+        (normalized != null && normalized.isNotEmpty) ? normalized : AppConfig.defaultTenantId;
   }
 
   void resetSession() {
     _activeTenantId = null;
+    TenantModel.activeTenantSnapshot = null;
   }
 
   static SupabaseClient? _fallbackClient;

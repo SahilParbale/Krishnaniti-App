@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../data/models/tenant_model.dart';
 import '../../presentation/providers/tenant_provider.dart';
 import 'supabase_service.dart';
+import '../utils/server_time_service.dart';
 
 final wardSetupProvider = NotifierProvider<WardSetupNotifier, WardSetupConfig>(
   WardSetupNotifier.new,
@@ -360,8 +361,9 @@ class WardSetupService {
         final currentConfig = existing?['config'] is Map
             ? Map<String, dynamic>.from(existing!['config'] as Map)
             : Map<String, dynamic>.from(TenantModel.activeTenantSnapshot?.config ?? const {});
+        final serverNow = await ServerTimeService.instance.getServerNowUtcIso();
         currentConfig['ward_setup'] = config.toJson();
-        currentConfig['updated_at'] = DateTime.now().toIso8601String();
+        currentConfig['updated_at'] = serverNow;
         await effectiveClient.from('tenants').update({'config': currentConfig}).eq('id', tenantId);
         return currentConfig;
       } catch (_) {

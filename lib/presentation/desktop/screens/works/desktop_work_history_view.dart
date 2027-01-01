@@ -1,5 +1,6 @@
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/utils/server_time_service.dart';
 import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
@@ -100,7 +101,7 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
 
   String _canonicalDateKey(String raw) {
     if (raw.isEmpty) return '';
-    final dt = DateTime.tryParse(raw);
+    final dt = IstDateTime.tryParseToIst(raw);
     if (dt != null) {
       return AppTranslations.formatDate(dt, 'en', pattern: 'yyyy-MM-dd');
     }
@@ -109,7 +110,7 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
 
   String _formatDate(String raw, String lang) {
     if (raw.isEmpty) return '';
-    final dt = DateTime.tryParse(raw);
+    final dt = IstDateTime.tryParseToIst(raw);
     if (dt != null) {
       return AppTranslations.formatDate(dt, lang, pattern: 'MMM d, yyyy');
     }

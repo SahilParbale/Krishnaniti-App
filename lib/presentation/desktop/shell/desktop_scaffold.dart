@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nagarsevak_mobile/core/services/realtime_sync_service.dart';
 import 'package:nagarsevak_mobile/presentation/providers/auth_provider.dart';
 import 'package:nagarsevak_mobile/presentation/providers/custom_navigation_provider.dart';
 import 'package:nagarsevak_mobile/presentation/providers/navigation_provider.dart';
@@ -245,6 +246,7 @@ class _DesktopScaffoldState extends ConsumerState<DesktopScaffold> {
     final rawActiveKey = ref.watch(activeScreenProvider);
     final normalizedRaw = rawActiveKey == 'tasks' ? 'diary' : rawActiveKey;
     final activeKey = userHasModulePermission(user, normalizedRaw) ? rawActiveKey : 'dashboard';
+    RealtimeSyncService.instance.setActiveScreen(activeKey);
     if (activeKey != rawActiveKey) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) ref.read(activeScreenProvider.notifier).setScreen('dashboard');

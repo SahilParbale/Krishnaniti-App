@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../core/services/ward_setup_service.dart';
 import '../../../data/repositories/analysis_strategy_repository.dart';
@@ -100,7 +101,19 @@ class AnalysisStrategyScreen extends ConsumerStatefulWidget {
 }
 
 class _AnalysisStrategyScreenState extends ConsumerState<AnalysisStrategyScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const [
+        'complaints',
+        'personal_requests',
+        'voters',
+        'staff',
+        'ward_provisions',
+        'election_results',
+      ];
+
+  @override
+  void onRealtimeSync() => _loadAvailableAreas();
   late TabController _tabController;
 
   final TextEditingController _searchController = TextEditingController();

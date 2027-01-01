@@ -8,11 +8,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/constants/app_config.dart';
 import '../../core/services/cloudflare_r2_storage_transport.dart';
 import '../../core/services/media_storage_service.dart';
+import '../../core/services/realtime_sync_service.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/utils/server_time_service.dart';
 import '../models/complaint_model.dart';
 import '../models/paginated_result.dart';
 import '../models/staff_model.dart';
+import '../models/tenant_model.dart';
 
 class ComplaintsRefreshNotifier extends Notifier<int> {
   @override
@@ -44,8 +46,10 @@ class ComplaintsRepository {
 
   String? get _tenantId {
     final raw = _tenantIdOverride ?? SupabaseService.instance.activeTenantId;
-    if (raw == null || raw.trim().isEmpty) return null;
-    return raw.trim();
+    if (raw != null && raw.trim().isNotEmpty) return raw.trim();
+    final snap = TenantModel.activeTenantSnapshot?.id;
+    if (snap != null && snap.trim().isNotEmpty) return snap.trim();
+    return null;
   }
 
   String get _resolvedTenantId {
@@ -481,6 +485,7 @@ class ComplaintsRepository {
     }
 
     await query;
+    RealtimeSyncService.instance.notifyLocalMutation([table]);
   }
 
   Future<void> addProgressLog({
@@ -548,6 +553,7 @@ class ComplaintsRepository {
 
     if (_tenantId != null) updateQuery = updateQuery.eq('tenant_id', _tenantId!);
     await updateQuery;
+    RealtimeSyncService.instance.notifyLocalMutation([table]);
   }
 
   Future<void> editProgressLog({
@@ -627,6 +633,7 @@ class ComplaintsRepository {
 
     if (_tenantId != null) updateQuery = updateQuery.eq('tenant_id', _tenantId!);
     await updateQuery;
+    RealtimeSyncService.instance.notifyLocalMutation([table]);
   }
 
   Future<void> deleteProgressLog({
@@ -670,6 +677,7 @@ class ComplaintsRepository {
 
     if (_tenantId != null) updateQuery = updateQuery.eq('tenant_id', _tenantId!);
     await updateQuery;
+    RealtimeSyncService.instance.notifyLocalMutation([table]);
   }
 
   Future<void> updateComplaint({
@@ -697,6 +705,7 @@ class ComplaintsRepository {
     var updateQuery = _client.from(table).update(updateData).eq('id', actualId);
     if (_tenantId != null) updateQuery = updateQuery.eq('tenant_id', _tenantId!);
     await updateQuery;
+    RealtimeSyncService.instance.notifyLocalMutation([table]);
   }
 
   static String canonicalMediaKey(String url) {
@@ -827,6 +836,7 @@ class ComplaintsRepository {
     var deleteQuery = _client.from(table).delete().eq('id', actualId);
     if (_tenantId != null) deleteQuery = deleteQuery.eq('tenant_id', _tenantId!);
     await deleteQuery;
+    RealtimeSyncService.instance.notifyLocalMutation([table]);
   }
 
   /// Cross-platform compressed attachment upload (routes to Cloudflare R2 when enabled).
@@ -988,6 +998,7 @@ class ComplaintsRepository {
       attachments: attachments,
     );
     final res = await _client.from('complaints').insert(payload).select().single();
+    RealtimeSyncService.instance.notifyLocalMutation(const ['complaints']);
     return ComplaintModel.fromJson(res);
   }
 
@@ -1016,6 +1027,7 @@ class ComplaintsRepository {
       final res = await _client.from('personal_requests').insert(payload).select().single();
       final map = Map<String, dynamic>.from(res);
       map['id'] = 'pr-${map['id']}';
+      RealtimeSyncService.instance.notifyLocalMutation(const ['personal_requests']);
       return ComplaintModel.fromJson(map);
     } catch (_) {
       // Fallback insert into complaints using strictly valid `complaints` columns
@@ -1032,6 +1044,7 @@ class ComplaintsRepository {
         attachments: attachments,
       );
       final res = await _client.from('complaints').insert(fallbackPayload).select().single();
+      RealtimeSyncService.instance.notifyLocalMutation(const ['complaints']);
       return ComplaintModel.fromJson(res);
     }
   }
@@ -1050,6 +1063,7 @@ class ComplaintsRepository {
 
     if (_tenantId != null) updateQuery = updateQuery.eq('tenant_id', _tenantId!);
     await updateQuery;
+    RealtimeSyncService.instance.notifyLocalMutation([table]);
   }
 
   Future<List<ComplaintModel>> getWardProblems() async {
@@ -1128,6 +1142,7 @@ class ComplaintsRepository {
       photos: photos,
     );
     final res = await _client.from('complaints').insert(payload).select().single();
+    RealtimeSyncService.instance.notifyLocalMutation(const ['complaints', 'area_problems']);
     return ComplaintModel.fromJson(res);
   }
 }

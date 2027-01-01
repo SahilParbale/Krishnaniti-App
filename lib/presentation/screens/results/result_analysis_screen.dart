@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/election_result_model.dart';
 import '../../../data/repositories/election_results_repository.dart';
@@ -19,7 +20,13 @@ class ResultAnalysisScreen extends ConsumerStatefulWidget {
   ConsumerState<ResultAnalysisScreen> createState() => _ResultAnalysisScreenState();
 }
 
-class _ResultAnalysisScreenState extends ConsumerState<ResultAnalysisScreen> {
+class _ResultAnalysisScreenState extends ConsumerState<ResultAnalysisScreen>
+    with RealtimeSyncMixin {
+  @override
+  List<String> get realtimeTables => const ['election_results'];
+
+  @override
+  void onRealtimeSync() => _loadWardsAndResults();
   final TextEditingController _searchCtrl = TextEditingController();
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 

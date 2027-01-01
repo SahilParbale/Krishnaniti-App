@@ -11,6 +11,7 @@ import '../providers/navigation_provider.dart';
 import '../providers/custom_navigation_provider.dart';
 import '../providers/language_provider.dart';
 import '../../core/localization/app_translations.dart';
+import '../../core/services/realtime_sync_service.dart';
 
 // All 39 Screens
 import '../screens/dashboard/dashboard_screen.dart';
@@ -346,6 +347,7 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
     final user = ref.watch(currentUserProvider);
     final rawActiveScreen = ref.watch(activeScreenProvider);
     final activeScreen = userHasModulePermission(user, rawActiveScreen) ? rawActiveScreen : 'dashboard';
+    RealtimeSyncService.instance.setActiveScreen(activeScreen);
     if (activeScreen != rawActiveScreen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {

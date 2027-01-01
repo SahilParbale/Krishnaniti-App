@@ -5,31 +5,44 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/constants/app_config.dart';
 import '../../core/services/supabase_service.dart';
+import '../../core/services/realtime_sync_service.dart';
 import '../../core/utils/server_time_service.dart';
 import '../../core/services/delta_sync_cache.dart';
 import '../models/letter_model.dart';
 import '../models/letter_type_model.dart';
 import '../models/paginated_result.dart';
+import '../models/tenant_model.dart';
 
 final lettersRepoProvider = Provider<LettersRepository>((ref) => LettersRepository());
 
 class LettersRepository {
   final SupabaseClient _client = SupabaseService.instance.client;
 
-  String? get _tenantId => SupabaseService.instance.activeTenantId;
+  String? get _tenantId {
+    final direct = SupabaseService.instance.activeTenantId;
+    if (direct != null && direct.trim().isNotEmpty) return direct.trim();
+    final snap = TenantModel.activeTenantSnapshot?.id;
+    if (snap != null && snap.trim().isNotEmpty) return snap.trim();
+    return null;
+  }
+
   String get _resolvedTenantId =>
       (_tenantId != null && _tenantId!.trim().isNotEmpty)
           ? _tenantId!.trim()
           : AppConfig.defaultTenantId;
 
-  Future<List<LetterModel>> getLetters({required bool isIncoming, int limit = 50}) async {
+  Future<List<LetterModel>> getLetters({
+    required bool isIncoming,
+    int limit = 200,
+  }) async {
     final tableName = isIncoming ? 'incoming_letters' : 'letter_requests';
+    final effectiveTenant = _tenantId;
     final cacheKey = '${tableName}_$_resolvedTenantId';
     try {
       var query = _client.from(tableName).select('*');
 
-      if (_tenantId != null && _tenantId!.isNotEmpty) {
-        query = query.eq('tenant_id', _tenantId!);
+      if (effectiveTenant != null && effectiveTenant.isNotEmpty) {
+        query = query.eq('tenant_id', effectiveTenant);
       }
 
       // Note: `incoming_letters` and `letter_requests` only track `created_at` (no `updated_at` column).
@@ -143,6 +156,7 @@ class LettersRepository {
     }
 
     await query;
+    RealtimeSyncService.instance.notifyLocalMutation(const ['letter_requests']);
   }
 
   Future<void> deleteLetter(String id, {required bool isIncoming}) async {
@@ -154,6 +168,7 @@ class LettersRepository {
     }
 
     await query;
+    RealtimeSyncService.instance.notifyLocalMutation([tableName]);
   }
 
   @visibleForTesting
@@ -229,6 +244,7 @@ class LettersRepository {
     );
 
     final res = await _client.from('letter_requests').insert(payload).select().single();
+    RealtimeSyncService.instance.notifyLocalMutation(const ['letter_requests']);
     return LetterModel.fromJson(res, isIncoming: false);
   }
 
@@ -288,6 +304,7 @@ class LettersRepository {
     );
 
     final res = await _client.from('incoming_letters').insert(payload).select().single();
+    RealtimeSyncService.instance.notifyLocalMutation(const ['incoming_letters']);
     return LetterModel.fromJson(res, isIncoming: true);
   }
 
