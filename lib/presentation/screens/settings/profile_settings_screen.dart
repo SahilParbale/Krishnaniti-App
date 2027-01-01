@@ -24,6 +24,7 @@ import '../../providers/language_provider.dart';
 import '../../providers/tenant_provider.dart';
 import '../../widgets/app_storage_image.dart';
 import '../../widgets/app_required_fields_dialog.dart';
+import '../../widgets/app_update_card.dart';
 import '../../widgets/draft_status_banner.dart';
 import '../../widgets/tenant_branding_images_card.dart';
 import '../../desktop/screens/settings/desktop_ward_setup_section.dart';
@@ -1907,6 +1908,11 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
 
           const SizedBox(height: 18),
 
+          // 6b. App Updates (Optional non-blocking GitHub Release updater)
+          const AppUpdateCard(compact: true),
+
+          const SizedBox(height: 18),
+
           // 7. Account Session & Security Card (Sign Out Option)
           _buildSessionSecurityCard(lang, user, isStacked),
 
@@ -3016,6 +3022,11 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
 
           // Storage & Cache for staff
           _buildStorageAndCacheCard(lang, isStacked),
+
+          const SizedBox(height: 20),
+
+          // App Updates for staff
+          const AppUpdateCard(compact: true),
 
           const SizedBox(height: 20),
 

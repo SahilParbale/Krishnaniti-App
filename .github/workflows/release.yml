@@ -136,10 +136,14 @@ jobs:
         run: |
           flutter build apk --release \
             --build-name=${{ needs.prepare.outputs.build_name }} \
-            --build-number=${{ needs.prepare.outputs.build_number }}
+            --build-number=${{ needs.prepare.outputs.build_number }} \
+            --dart-define=APP_VERSION=${{ needs.prepare.outputs.build_name }} \
+            --dart-define=APP_BUILD_NUMBER=${{ needs.prepare.outputs.build_number }}
           flutter build appbundle --release \
             --build-name=${{ needs.prepare.outputs.build_name }} \
-            --build-number=${{ needs.prepare.outputs.build_number }}
+            --build-number=${{ needs.prepare.outputs.build_number }} \
+            --dart-define=APP_VERSION=${{ needs.prepare.outputs.build_name }} \
+            --dart-define=APP_BUILD_NUMBER=${{ needs.prepare.outputs.build_number }}
 
       - name: Rename release artifacts
         run: |
@@ -187,7 +191,9 @@ jobs:
         run: |
           flutter build ios --release --no-codesign \
             --build-name=${{ needs.prepare.outputs.build_name }} \
-            --build-number=${{ needs.prepare.outputs.build_number }}
+            --build-number=${{ needs.prepare.outputs.build_number }} \
+            --dart-define=APP_VERSION=${{ needs.prepare.outputs.build_name }} \
+            --dart-define=APP_BUILD_NUMBER=${{ needs.prepare.outputs.build_number }}
           mkdir -p Payload dist
           cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
           zip -r "dist/krishnaniti-mobile-v${{ needs.prepare.outputs.build_name }}-unsigned.ipa" Payload
@@ -226,7 +232,9 @@ jobs:
         run: |
           flutter build windows --release `
             --build-name=${{ needs.prepare.outputs.build_name }} `
-            --build-number=${{ needs.prepare.outputs.build_number }}
+            --build-number=${{ needs.prepare.outputs.build_number }} `
+            --dart-define=APP_VERSION=${{ needs.prepare.outputs.build_name }} `
+            --dart-define=APP_BUILD_NUMBER=${{ needs.prepare.outputs.build_number }}
 
       - name: Package Windows Desktop Installer (.exe) & ZIP
         shell: pwsh
@@ -286,7 +294,9 @@ jobs:
         run: |
           flutter build macos --release \
             --build-name=${{ needs.prepare.outputs.build_name }} \
-            --build-number=${{ needs.prepare.outputs.build_number }}
+            --build-number=${{ needs.prepare.outputs.build_number }} \
+            --dart-define=APP_VERSION=${{ needs.prepare.outputs.build_name }} \
+            --dart-define=APP_BUILD_NUMBER=${{ needs.prepare.outputs.build_number }}
 
       - name: Package macOS Desktop DMG
         run: |
@@ -323,7 +333,9 @@ jobs:
         run: |
           flutter build web --release \
             --build-name=${{ needs.prepare.outputs.build_name }} \
-            --build-number=${{ needs.prepare.outputs.build_number }}
+            --build-number=${{ needs.prepare.outputs.build_number }} \
+            --dart-define=APP_VERSION=${{ needs.prepare.outputs.build_name }} \
+            --dart-define=APP_BUILD_NUMBER=${{ needs.prepare.outputs.build_number }}
           mkdir -p dist
           tar -czf "dist/krishnaniti-desktop-web-v${{ needs.prepare.outputs.build_name }}.tar.gz" -C build/web .
 

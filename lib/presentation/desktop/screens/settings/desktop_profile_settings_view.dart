@@ -15,6 +15,7 @@ import '../../../providers/navigation_provider.dart';
 import '../../../providers/tenant_provider.dart';
 import '../../../widgets/app_storage_image.dart';
 import '../../../widgets/app_required_fields_dialog.dart';
+import '../../../widgets/app_update_card.dart';
 import '../../../widgets/draft_status_banner.dart';
 import '../../../widgets/tenant_branding_images_card.dart';
 import '../../common/desktop_modal_dialog.dart';
@@ -809,8 +810,12 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
               ),
               const SizedBox(height: 20),
               _buildStorageAndCacheCard(lang),
+              const SizedBox(height: 20),
+              const AppUpdateCard(),
             ] else if (_activeTab == 'storage') ...[
               _buildStorageAndCacheCard(lang),
+              const SizedBox(height: 20),
+              const AppUpdateCard(),
             ] else if (_activeTab == 'bot') ...[
               const DesktopBotDashboardView(),
             ] else if (_activeTab == 'sms') ...[

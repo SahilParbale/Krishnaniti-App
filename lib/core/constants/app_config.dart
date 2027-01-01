@@ -2,7 +2,17 @@ class AppConfig {
   AppConfig._();
 
   static const String appName = 'Nagarsevak Management';
-  static const String appVersion = '1.0.0';
+  static const String appVersion = String.fromEnvironment(
+    'APP_VERSION',
+    defaultValue: '1.0.5',
+  );
+  static const String appBuildNumber = String.fromEnvironment(
+    'APP_BUILD_NUMBER',
+    defaultValue: '5',
+  );
+  static const String githubReleaseRepo = 'SahilParbale/Krishnaniti-App';
+  static const String githubReleasesPageUrl =
+      'https://github.com/SahilParbale/Krishnaniti-App/releases';
 
   // Supabase Configuration
   static const String supabaseUrl = 'https://qdvciisgxvupvrjygedr.supabase.co';
