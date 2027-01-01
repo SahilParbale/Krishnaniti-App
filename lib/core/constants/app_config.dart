@@ -1,7 +1,7 @@
 class AppConfig {
   AppConfig._();
 
-  static const String appName = 'Nagarsevak Management';
+  static const String appName = 'Krishnaniti';
   static const String appVersion = String.fromEnvironment(
     'APP_VERSION',
     defaultValue: '1.0.5',
