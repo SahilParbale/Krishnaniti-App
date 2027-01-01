@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../constants/app_config.dart';
+import 'supabase_service.dart';
 
 enum AppUpdateStatus {
   idle,
@@ -14,13 +15,15 @@ enum AppUpdateStatus {
 }
 
 class AppUpdateAsset {
+  final int? assetId;
   final String name;
   final String downloadUrl;
   final int sizeBytes;
 
   const AppUpdateAsset({
+    this.assetId,
     required this.name,
-    required this.downloadUrl,
+    this.downloadUrl = '',
     required this.sizeBytes,
   });
 
@@ -77,14 +80,16 @@ class AppUpdateInstallResult {
   });
 }
 
-/// Optional, non-blocking cross-platform updater backed by GitHub Releases.
+/// Optional, non-blocking cross-platform updater backed by a private GitHub
+/// Releases proxy (`check-app-update` Supabase Edge Function).
 ///
-/// Design guarantees:
+/// Security & compatibility guarantees:
+/// - Source repository stays 100% private; no GitHub token is ever bundled
+///   in Mobile, Desktop, or Web builds.
+/// - Only authenticated Supabase users can check or request short-lived
+///   signed CDN download URLs.
 /// - Never forces an update or blocks older app versions from running.
 /// - Never clears local auth/draft/session data when updating.
-/// - Fails softly when offline, rate-limited, or if the repo is inaccessible.
-/// - Supports Windows (`.exe` / `.zip`), macOS (`.dmg`), Android (`.apk`),
-///   iOS (release page), and Web (release page / refresh).
 class AppUpdateService {
   AppUpdateService._();
 
@@ -92,8 +97,8 @@ class AppUpdateService {
 
   static String get currentVersion => AppConfig.appVersion;
   static String get releasesPageUrl => AppConfig.githubReleasesPageUrl;
-  static String get _latestApiUrl =>
-      'https://api.github.com/repos/${AppConfig.githubReleaseRepo}/releases/latest';
+  static String get _edgeFunctionUrl =>
+      '${AppConfig.supabaseUrl.replaceAll(RegExp(r'/+$'), '')}/functions/v1/check-app-update';
 
   /// Compares two semantic version strings (e.g. `1.0.4` vs `v1.0.5+5`).
   /// Returns negative if `a < b`, `0` if equal, positive if `a > b`.
@@ -104,7 +109,6 @@ class AppUpdateService {
       final diff = parsedA.parts[i].compareTo(parsedB.parts[i]);
       if (diff != 0) return diff;
     }
-    // Stable release ranks higher than prerelease of same numeric version.
     if (parsedA.prerelease.isEmpty && parsedB.prerelease.isNotEmpty) return 1;
     if (parsedA.prerelease.isNotEmpty && parsedB.prerelease.isEmpty) return -1;
     return parsedA.prerelease.compareTo(parsedB.prerelease);
@@ -115,7 +119,6 @@ class AppUpdateService {
     if (clean.startsWith('v') || clean.startsWith('V')) {
       clean = clean.substring(1);
     }
-    // Strip build metadata (+123)
     final plusIdx = clean.indexOf('+');
     if (plusIdx != -1) {
       clean = clean.substring(0, plusIdx);
@@ -161,7 +164,10 @@ class AppUpdateService {
       case 'ios':
         return findByMatcher((n) => n.endsWith('.ipa'));
       case 'linux':
-        return findByMatcher((n) => n.endsWith('.appimage') || n.endsWith('.deb') || (n.contains('linux') && n.endsWith('.tar.gz')));
+        return findByMatcher((n) =>
+            n.endsWith('.appimage') ||
+            n.endsWith('.deb') ||
+            (n.contains('linux') && n.endsWith('.tar.gz')));
       default:
         return null;
     }
@@ -196,29 +202,59 @@ class AppUpdateService {
     }
   }
 
-  /// Queries GitHub Releases API for the latest published release.
-  /// Always fails softly with [AppUpdateStatus.error] instead of throwing.
+  String? _resolveAccessToken(String? override) {
+    final direct = override?.trim();
+    if (direct != null && direct.isNotEmpty) return direct;
+    try {
+      return SupabaseService.instance.client.auth.currentSession?.accessToken;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Map<String, String> _edgeHeaders(String accessToken) => {
+        'Authorization': 'Bearer $accessToken',
+        'apikey': AppConfig.supabaseAnonKey,
+        'Content-Type': 'application/json',
+      };
+
+  /// Queries the authenticated `check-app-update` Supabase Edge Function for
+  /// the latest private GitHub Release. Fails softly without throwing.
   Future<AppUpdateInfo> checkForUpdate({
     http.Client? client,
     String? currentVersionOverride,
     String? platformOverride,
+    String? accessTokenOverride,
   }) async {
     final activeVersion = (currentVersionOverride ?? currentVersion).trim();
+    final accessToken = _resolveAccessToken(accessTokenOverride);
+
+    if (accessToken == null || accessToken.isEmpty) {
+      return AppUpdateInfo(
+        currentVersion: activeVersion,
+        latestVersion: activeVersion,
+        releaseTag: '',
+        releaseName: '',
+        releaseNotes: '',
+        releasePageUrl: releasesPageUrl,
+        status: AppUpdateStatus.error,
+        errorMessage: 'Please sign in first to check for updates.',
+      );
+    }
+
     final effectiveClient = client ?? http.Client();
     final shouldCloseClient = client == null;
 
     try {
       final response = await effectiveClient
-          .get(
-            Uri.parse(_latestApiUrl),
-            headers: const {
-              'Accept': 'application/vnd.github+json',
-              'X-GitHub-Api-Version': '2022-11-28',
-            },
+          .post(
+            Uri.parse(_edgeFunctionUrl),
+            headers: _edgeHeaders(accessToken),
+            body: jsonEncode({'action': 'latest'}),
           )
-          .timeout(const Duration(seconds: 12));
+          .timeout(const Duration(seconds: 15));
 
-      if (response.statusCode == 404) {
+      if (response.statusCode == 401) {
         return AppUpdateInfo(
           currentVersion: activeVersion,
           latestVersion: activeVersion,
@@ -227,12 +263,19 @@ class AppUpdateService {
           releaseNotes: '',
           releasePageUrl: releasesPageUrl,
           status: AppUpdateStatus.error,
-          errorMessage:
-              'No public release found yet. Check GitHub Releases directly.',
+          errorMessage: 'Session expired. Please sign in again to check updates.',
         );
       }
 
-      if (response.statusCode == 403) {
+      if (response.statusCode == 404 || response.statusCode == 503) {
+        String serverMsg =
+            'Update service is not configured yet. Older versions keep working normally.';
+        try {
+          final errJson = jsonDecode(response.body);
+          if (errJson is Map && errJson['error'] != null) {
+            serverMsg = errJson['error'].toString();
+          }
+        } catch (_) {}
         return AppUpdateInfo(
           currentVersion: activeVersion,
           latestVersion: activeVersion,
@@ -241,8 +284,7 @@ class AppUpdateService {
           releaseNotes: '',
           releasePageUrl: releasesPageUrl,
           status: AppUpdateStatus.error,
-          errorMessage:
-              'GitHub rate limit reached. Please try again in a few minutes.',
+          errorMessage: serverMsg,
         );
       }
 
@@ -255,7 +297,8 @@ class AppUpdateService {
           releaseNotes: '',
           releasePageUrl: releasesPageUrl,
           status: AppUpdateStatus.error,
-          errorMessage: 'Unable to reach update server (HTTP ${response.statusCode}).',
+          errorMessage:
+              'Unable to reach update service (HTTP ${response.statusCode}).',
         );
       }
 
@@ -269,7 +312,7 @@ class AppUpdateService {
           releaseNotes: '',
           releasePageUrl: releasesPageUrl,
           status: AppUpdateStatus.error,
-          errorMessage: 'Unexpected response format from update server.',
+          errorMessage: 'Unexpected response format from update service.',
         );
       }
 
@@ -289,13 +332,21 @@ class AppUpdateService {
         for (final item in rawAssets) {
           if (item is! Map) continue;
           final name = item['name']?.toString().trim() ?? '';
+          final id = item['id'] is int
+              ? item['id'] as int
+              : int.tryParse(item['id']?.toString() ?? '');
           final url = item['browser_download_url']?.toString().trim() ?? '';
           final size = item['size'] is int
               ? item['size'] as int
               : int.tryParse(item['size']?.toString() ?? '') ?? 0;
-          if (name.isNotEmpty && url.isNotEmpty) {
+          if (name.isNotEmpty && ((id != null && id > 0) || url.isNotEmpty)) {
             parsedAssets.add(
-              AppUpdateAsset(name: name, downloadUrl: url, sizeBytes: size),
+              AppUpdateAsset(
+                assetId: id,
+                name: name,
+                downloadUrl: url,
+                sizeBytes: size,
+              ),
             );
           }
         }
@@ -338,34 +389,97 @@ class AppUpdateService {
     }
   }
 
+  /// Requests a short-lived signed CDN download URL for a private release asset.
+  Future<String?> resolveSignedDownloadUrl(
+    AppUpdateAsset asset, {
+    http.Client? client,
+    String? accessTokenOverride,
+  }) async {
+    if (asset.assetId == null || asset.assetId! <= 0) {
+      return asset.downloadUrl.isNotEmpty ? asset.downloadUrl : null;
+    }
+
+    final accessToken = _resolveAccessToken(accessTokenOverride);
+    if (accessToken == null || accessToken.isEmpty) return null;
+
+    final effectiveClient = client ?? http.Client();
+    final shouldCloseClient = client == null;
+    try {
+      final res = await effectiveClient
+          .post(
+            Uri.parse(_edgeFunctionUrl),
+            headers: _edgeHeaders(accessToken),
+            body: jsonEncode({
+              'action': 'download_url',
+              'asset_id': asset.assetId,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+
+      if (res.statusCode < 200 || res.statusCode >= 300) return null;
+      final decoded = jsonDecode(res.body);
+      if (decoded is Map && decoded['download_url'] != null) {
+        final url = decoded['download_url'].toString().trim();
+        return url.isNotEmpty ? url : null;
+      }
+      return null;
+    } catch (_) {
+      return null;
+    } finally {
+      if (shouldCloseClient) effectiveClient.close();
+    }
+  }
+
   /// Downloads and launches the platform update safely without deleting user data.
-  /// On Android/iOS/Web (or when no direct binary asset exists), opens the
-  /// download/release URL cleanly in the external browser.
+  /// On Android/iOS/Web, opens the signed download URL in the system browser.
   Future<AppUpdateInstallResult> downloadAndInstall(
     AppUpdateInfo info, {
     void Function(double progress)? onProgress,
     http.Client? client,
+    String? accessTokenOverride,
   }) async {
     final asset = info.platformAsset;
+    if (asset == null) {
+      final opened = await openUrlExternally(info.releasePageUrl);
+      return AppUpdateInstallResult(
+        success: opened,
+        openedExternalBrowser: opened,
+        message: opened
+            ? (kIsWeb
+                ? 'Opened latest release notes. Refresh the browser to load the newest web build.'
+                : 'Opened releases page in browser.')
+            : 'No installer found for this platform.',
+      );
+    }
 
-    // Web, iOS, or missing binary -> open GitHub Releases externally
-    if (kIsWeb || asset == null || (!Platform.isWindows && !Platform.isMacOS)) {
-      final targetUrl = (asset?.downloadUrl.isNotEmpty ?? false)
-          ? asset!.downloadUrl
-          : info.releasePageUrl;
-      final opened = await openUrlExternally(targetUrl);
+    final signedUrl = await resolveSignedDownloadUrl(
+      asset,
+      client: client,
+      accessTokenOverride: accessTokenOverride,
+    );
+
+    if (signedUrl == null || signedUrl.isEmpty) {
+      return const AppUpdateInstallResult(
+        success: false,
+        message:
+            'Could not generate a secure download link. Ensure you are signed in and try again.',
+      );
+    }
+
+    // Android, iOS, or Web -> open short-lived signed CDN URL externally
+    if (kIsWeb || (!Platform.isWindows && !Platform.isMacOS)) {
+      final opened = await openUrlExternally(signedUrl);
       if (opened) {
-        return AppUpdateInstallResult(
+        return const AppUpdateInstallResult(
           success: true,
           openedExternalBrowser: true,
-          message: kIsWeb
-              ? 'Opened latest release notes. Refresh the browser to load the newest web build.'
-              : 'Opened download in browser. Install it to update without losing your data.',
+          message:
+              'Secure download started in browser. Install it to update without losing your data.',
         );
       }
       return const AppUpdateInstallResult(
         success: false,
-        message: 'Could not open download link. Please visit GitHub Releases manually.',
+        message: 'Could not open download link. Please try again.',
       );
     }
 
@@ -374,7 +488,8 @@ class AppUpdateService {
     final shouldCloseClient = client == null;
     try {
       final tempRoot = await getTemporaryDirectory();
-      final updateDir = Directory('${tempRoot.path}${Platform.pathSeparator}krishnaniti_updates');
+      final updateDir =
+          Directory('${tempRoot.path}${Platform.pathSeparator}krishnaniti_updates');
       if (!await updateDir.exists()) {
         await updateDir.create(recursive: true);
       }
@@ -382,13 +497,14 @@ class AppUpdateService {
       final safeName = asset.name.replaceAll(RegExp(r'[<>:"/\\|?*]'), '_');
       final file = File('${updateDir.path}${Platform.pathSeparator}$safeName');
 
-      final request = http.Request('GET', Uri.parse(asset.downloadUrl));
-      final streamed = await effectiveClient.send(request).timeout(const Duration(minutes: 5));
+      final request = http.Request('GET', Uri.parse(signedUrl));
+      final streamed =
+          await effectiveClient.send(request).timeout(const Duration(minutes: 5));
 
       if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
         return AppUpdateInstallResult(
           success: false,
-          message: 'Download failed (HTTP ${streamed.statusCode}). Try opening GitHub Releases.',
+          message: 'Download failed (HTTP ${streamed.statusCode}). Please try again.',
         );
       }
 
@@ -413,7 +529,7 @@ class AppUpdateService {
           (asset.sizeBytes > 0 && downloadedLength != asset.sizeBytes)) {
         return const AppUpdateInstallResult(
           success: false,
-          message: 'Downloaded file was incomplete. Please try again or use GitHub Releases.',
+          message: 'Downloaded file was incomplete. Please try again.',
         );
       }
 
@@ -452,7 +568,8 @@ class AppUpdateService {
           success: true,
           launchedInstaller: true,
           localFilePath: file.path,
-          message: 'DMG opened! Drag Krishnaniti into Applications to complete the update.',
+          message:
+              'DMG opened! Drag Krishnaniti into Applications to complete the update.',
         );
       }
 
@@ -464,7 +581,7 @@ class AppUpdateService {
     } catch (_) {
       return const AppUpdateInstallResult(
         success: false,
-        message: 'Download failed. Please try again or open GitHub Releases.',
+        message: 'Download failed. Please try again.',
       );
     } finally {
       if (shouldCloseClient) effectiveClient.close();
@@ -481,4 +598,3 @@ class AppUpdateService {
     }
   }
 }
-
