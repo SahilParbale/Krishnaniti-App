@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="krishnaniti_updates" path="krishnaniti_updates/" />
+    <files-path name="krishnaniti_files_updates" path="krishnaniti_updates/" />
+    <external-cache-path name="krishnaniti_ext_updates" path="krishnaniti_updates/" />
+</paths>

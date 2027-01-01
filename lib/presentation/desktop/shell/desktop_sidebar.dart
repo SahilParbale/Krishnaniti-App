@@ -453,29 +453,23 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
                               height: 38,
                               borderRadius: BorderRadius.circular(12),
                               fit: BoxFit.cover,
-                              fallback: Center(
-                                child: Text(
-                                  headerTitle.isNotEmpty
-                                      ? headerTitle[0].toUpperCase()
-                                      : 'N',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w900,
-                                  ),
+                              fallback: ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: Image.asset(
+                                  'assets/images/app_logo.png',
+                                  width: 38,
+                                  height: 38,
+                                  fit: BoxFit.cover,
                                 ),
                               ),
                             )
-                          : Center(
-                              child: Text(
-                                headerTitle.isNotEmpty
-                                    ? headerTitle[0].toUpperCase()
-                                    : 'N',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w900,
-                                ),
+                          : ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Image.asset(
+                                'assets/images/app_logo.png',
+                                width: 38,
+                                height: 38,
+                                fit: BoxFit.cover,
                               ),
                             ),
                     ),
@@ -531,22 +525,13 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
             InkWell(
               onTap: widget.onToggleCollapse,
               borderRadius: BorderRadius.circular(10),
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  gradient: AppColors.brandGradient,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Center(
-                  child: Text(
-                    headerTitle.isNotEmpty ? headerTitle[0].toUpperCase() : 'N',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.asset(
+                  'assets/images/app_logo.png',
+                  width: 40,
+                  height: 40,
+                  fit: BoxFit.cover,
                 ),
               ),
             ),

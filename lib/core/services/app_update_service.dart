@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -67,41 +69,86 @@ class AppUpdateInfo {
 class AppUpdateInstallResult {
   final bool success;
   final bool launchedInstaller;
-  final bool openedExternalBrowser;
+  final bool needsInstallPermission;
   final String? localFilePath;
   final String message;
 
   const AppUpdateInstallResult({
     required this.success,
     this.launchedInstaller = false,
-    this.openedExternalBrowser = false,
+    this.needsInstallPermission = false,
     this.localFilePath,
     required this.message,
   });
 }
 
-/// Optional, non-blocking cross-platform updater backed by a private GitHub
-/// Releases proxy (`check-app-update` Supabase Edge Function).
+/// Optional, non-blocking in-place app updater for Mobile & Desktop.
 ///
-/// Security & compatibility guarantees:
-/// - Source repository stays 100% private; no GitHub token is ever bundled
-///   in Mobile, Desktop, or Web builds.
-/// - Only authenticated Supabase users can check or request short-lived
-///   signed CDN download URLs.
-/// - Never forces an update or blocks older app versions from running.
-/// - Never clears local auth/draft/session data when updating.
+/// Design guarantees:
+/// - Keeps source code and releases private behind the signed-in server proxy.
+/// - Presents clean, non-technical office-ready release highlights (no repo URLs
+///   or developer metadata).
+/// - On Android: downloads the update inside the app and triggers the native
+///   in-place installer on the existing app (preserving login & records).
+/// - On Windows: runs the installer silently in place with `/CLOSEAPPLICATIONS`
+///   and automatically relaunches Krishnaniti when done.
+/// - On macOS: downloads and opens the `.dmg` to replace the app cleanly.
+/// - Never forces an update or breaks older versions.
 class AppUpdateService {
   AppUpdateService._();
 
   static final AppUpdateService instance = AppUpdateService._();
 
+  static const MethodChannel _androidUpdaterChannel =
+      MethodChannel('in.krishnaniti.app/updater');
+
   static String get currentVersion => AppConfig.appVersion;
-  static String get releasesPageUrl => AppConfig.githubReleasesPageUrl;
   static String get _edgeFunctionUrl =>
       '${AppConfig.supabaseUrl.replaceAll(RegExp(r'/+$'), '')}/functions/v1/check-app-update';
 
+  /// Strips URLs, markdown links, GitHub autolinks, and commit references so
+  /// only clean, human-readable "What's New" lines are shown inside the office app.
+  static String sanitizeReleaseNotes(String raw) {
+    if (raw.trim().isEmpty) return '';
+    final cleanedLines = <String>[];
+    for (var line in raw.split('\n')) {
+      line = line.trim();
+      if (line.isEmpty) continue;
+      final lower = line.toLowerCase();
+      if (lower.contains('full changelog') ||
+          lower.contains('what\'s changed') ||
+          lower.startsWith('http://') ||
+          lower.startsWith('https://')) {
+        continue;
+      }
+      // Strip markdown links [text](url) -> text
+      line = line.replaceAllMapped(
+        RegExp(r'\[([^\]]+)\]\([^)]+\)'),
+        (m) => m.group(1) ?? '',
+      );
+      // Strip "by @user in <url>" suffixes and raw URLs
+      line = line.replaceAll(
+        RegExp(r'\s+by\s+@\S+\s+in\s+\S+', caseSensitive: false),
+        '',
+      );
+      line = line.replaceAll(RegExp(r'https?://\S+'), '');
+      // Strip leading markdown heading markers
+      line = line.replaceFirst(RegExp(r'^#{1,6}\s*'), '');
+      // Clean bullet prefix
+      if (line.startsWith('* ') || line.startsWith('- ')) {
+        line = '• ${line.substring(2).trim()}';
+      }
+      line = line.replaceAll('**', '').trim();
+      if (line.isNotEmpty &&
+          line != '•' &&
+          !line.toLowerCase().contains('github.com')) {
+        cleanedLines.add(line);
+      }
+    }
+    return cleanedLines.join('\n');
+  }
+
   /// Compares two semantic version strings (e.g. `1.0.4` vs `v1.0.5+5`).
-  /// Returns negative if `a < b`, `0` if equal, positive if `a > b`.
   static int compareSemver(String a, String b) {
     final parsedA = _parseVersion(a);
     final parsedB = _parseVersion(b);
@@ -186,19 +233,19 @@ class AppUpdateService {
   static String get currentPlatformLabel {
     switch (_currentPlatformKey()) {
       case 'windows':
-        return 'Windows (.exe)';
+        return 'Windows Desktop';
       case 'macos':
-        return 'macOS (.dmg)';
+        return 'macOS Desktop';
       case 'android':
-        return 'Android (.apk)';
+        return 'Android App';
       case 'ios':
-        return 'iOS (.ipa)';
+        return 'iOS App';
       case 'web':
-        return 'Web';
+        return 'Web Portal';
       case 'linux':
-        return 'Linux';
+        return 'Linux Desktop';
       default:
-        return 'App';
+        return 'Krishnaniti';
     }
   }
 
@@ -218,8 +265,7 @@ class AppUpdateService {
         'Content-Type': 'application/json',
       };
 
-  /// Queries the authenticated `check-app-update` Supabase Edge Function for
-  /// the latest private GitHub Release. Fails softly without throwing.
+  /// Queries the authenticated server update service. Fails softly without throwing.
   Future<AppUpdateInfo> checkForUpdate({
     http.Client? client,
     String? currentVersionOverride,
@@ -236,9 +282,9 @@ class AppUpdateService {
         releaseTag: '',
         releaseName: '',
         releaseNotes: '',
-        releasePageUrl: releasesPageUrl,
+        releasePageUrl: '',
         status: AppUpdateStatus.error,
-        errorMessage: 'Please sign in first to check for updates.',
+        errorMessage: 'Please sign in to check for updates.',
       );
     }
 
@@ -261,30 +307,9 @@ class AppUpdateService {
           releaseTag: '',
           releaseName: '',
           releaseNotes: '',
-          releasePageUrl: releasesPageUrl,
+          releasePageUrl: '',
           status: AppUpdateStatus.error,
-          errorMessage: 'Session expired. Please sign in again to check updates.',
-        );
-      }
-
-      if (response.statusCode == 404 || response.statusCode == 503) {
-        String serverMsg =
-            'Update service is not configured yet. Older versions keep working normally.';
-        try {
-          final errJson = jsonDecode(response.body);
-          if (errJson is Map && errJson['error'] != null) {
-            serverMsg = errJson['error'].toString();
-          }
-        } catch (_) {}
-        return AppUpdateInfo(
-          currentVersion: activeVersion,
-          latestVersion: activeVersion,
-          releaseTag: '',
-          releaseName: '',
-          releaseNotes: '',
-          releasePageUrl: releasesPageUrl,
-          status: AppUpdateStatus.error,
-          errorMessage: serverMsg,
+          errorMessage: 'Please sign in again to check for updates.',
         );
       }
 
@@ -295,10 +320,10 @@ class AppUpdateService {
           releaseTag: '',
           releaseName: '',
           releaseNotes: '',
-          releasePageUrl: releasesPageUrl,
+          releasePageUrl: '',
           status: AppUpdateStatus.error,
           errorMessage:
-              'Unable to reach update service (HTTP ${response.statusCode}).',
+              'Updates could not be checked right now. Your office app continues working normally.',
         );
       }
 
@@ -310,18 +335,18 @@ class AppUpdateService {
           releaseTag: '',
           releaseName: '',
           releaseNotes: '',
-          releasePageUrl: releasesPageUrl,
+          releasePageUrl: '',
           status: AppUpdateStatus.error,
-          errorMessage: 'Unexpected response format from update service.',
+          errorMessage:
+              'Updates could not be checked right now. Please try again shortly.',
         );
       }
 
       final tagName = (decoded['tag_name']?.toString() ?? '').trim();
       final cleanLatest = tagName.replaceFirst(RegExp(r'^[vV]'), '');
       final releaseName = (decoded['name']?.toString() ?? tagName).trim();
-      final releaseNotes = (decoded['body']?.toString() ?? '').trim();
-      final htmlUrl =
-          (decoded['html_url']?.toString() ?? releasesPageUrl).trim();
+      final cleanNotes =
+          sanitizeReleaseNotes(decoded['body']?.toString() ?? '');
       final publishedAt = DateTime.tryParse(
         decoded['published_at']?.toString() ?? '',
       );
@@ -365,8 +390,8 @@ class AppUpdateService {
         latestVersion: cleanLatest.isNotEmpty ? cleanLatest : activeVersion,
         releaseTag: tagName,
         releaseName: releaseName,
-        releaseNotes: releaseNotes,
-        releasePageUrl: htmlUrl.isNotEmpty ? htmlUrl : releasesPageUrl,
+        releaseNotes: cleanNotes,
+        releasePageUrl: '',
         publishedAt: publishedAt,
         platformAsset: platformAsset,
         status: isNewer
@@ -380,16 +405,17 @@ class AppUpdateService {
         releaseTag: '',
         releaseName: '',
         releaseNotes: '',
-        releasePageUrl: releasesPageUrl,
+        releasePageUrl: '',
         status: AppUpdateStatus.error,
-        errorMessage: 'Unable to check for updates. Check your internet connection.',
+        errorMessage:
+            'No connection to update service. Please check your internet and try again.',
       );
     } finally {
       if (shouldCloseClient) effectiveClient.close();
     }
   }
 
-  /// Requests a short-lived signed CDN download URL for a private release asset.
+  /// Requests a short-lived signed download URL for an update package.
   Future<String?> resolveSignedDownloadUrl(
     AppUpdateAsset asset, {
     http.Client? client,
@@ -430,8 +456,8 @@ class AppUpdateService {
     }
   }
 
-  /// Downloads and launches the platform update safely without deleting user data.
-  /// On Android/iOS/Web, opens the signed download URL in the system browser.
+  /// Downloads and performs an in-place update inside the app for Android,
+  /// Windows, and macOS while preserving all user data and login state.
   Future<AppUpdateInstallResult> downloadAndInstall(
     AppUpdateInfo info, {
     void Function(double progress)? onProgress,
@@ -440,15 +466,16 @@ class AppUpdateService {
   }) async {
     final asset = info.platformAsset;
     if (asset == null) {
-      final opened = await openUrlExternally(info.releasePageUrl);
-      return AppUpdateInstallResult(
-        success: opened,
-        openedExternalBrowser: opened,
-        message: opened
-            ? (kIsWeb
-                ? 'Opened latest release notes. Refresh the browser to load the newest web build.'
-                : 'Opened releases page in browser.')
-            : 'No installer found for this platform.',
+      return const AppUpdateInstallResult(
+        success: false,
+        message: 'No update package is ready for this device yet.',
+      );
+    }
+
+    if (kIsWeb) {
+      return const AppUpdateInstallResult(
+        success: true,
+        message: 'Please refresh the browser window to load the latest version.',
       );
     }
 
@@ -462,28 +489,21 @@ class AppUpdateService {
       return const AppUpdateInstallResult(
         success: false,
         message:
-            'Could not generate a secure download link. Ensure you are signed in and try again.',
+            'Could not start the update right now. Please sign in and try again.',
       );
     }
 
-    // Android, iOS, or Web -> open short-lived signed CDN URL externally
-    if (kIsWeb || (!Platform.isWindows && !Platform.isMacOS)) {
+    if (Platform.isIOS) {
       final opened = await openUrlExternally(signedUrl);
-      if (opened) {
-        return const AppUpdateInstallResult(
-          success: true,
-          openedExternalBrowser: true,
-          message:
-              'Secure download started in browser. Install it to update without losing your data.',
-        );
-      }
-      return const AppUpdateInstallResult(
-        success: false,
-        message: 'Could not open download link. Please try again.',
+      return AppUpdateInstallResult(
+        success: opened,
+        message: opened
+            ? 'Update started. Install it to keep your existing records and login.'
+            : 'Could not start the update on this device.',
       );
     }
 
-    // Desktop (Windows .exe/.zip or macOS .dmg): stream download with progress & launch
+    // Android, Windows, macOS: download inside the app with live progress
     final effectiveClient = client ?? http.Client();
     final shouldCloseClient = client == null;
     try {
@@ -494,6 +514,15 @@ class AppUpdateService {
         await updateDir.create(recursive: true);
       }
 
+      // Clean out older cached update files to avoid wasting device storage
+      try {
+        await for (final entity in updateDir.list()) {
+          if (entity is File) {
+            await entity.delete();
+          }
+        }
+      } catch (_) {}
+
       final safeName = asset.name.replaceAll(RegExp(r'[<>:"/\\|?*]'), '_');
       final file = File('${updateDir.path}${Platform.pathSeparator}$safeName');
 
@@ -502,9 +531,9 @@ class AppUpdateService {
           await effectiveClient.send(request).timeout(const Duration(minutes: 5));
 
       if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
-        return AppUpdateInstallResult(
+        return const AppUpdateInstallResult(
           success: false,
-          message: 'Download failed (HTTP ${streamed.statusCode}). Please try again.',
+          message: 'Update download failed. Please check your connection and try again.',
         );
       }
 
@@ -529,24 +558,62 @@ class AppUpdateService {
           (asset.sizeBytes > 0 && downloadedLength != asset.sizeBytes)) {
         return const AppUpdateInstallResult(
           success: false,
-          message: 'Downloaded file was incomplete. Please try again.',
+          message: 'The update package was incomplete. Please try again.',
         );
       }
 
       if (onProgress != null) onProgress(1.0);
 
+      // Android: native in-place APK update on the existing installed app
+      if (Platform.isAndroid) {
+        final canInstall = await _androidUpdaterChannel
+                .invokeMethod<bool>('canInstallPackages') ??
+            false;
+        if (!canInstall) {
+          await _androidUpdaterChannel
+              .invokeMethod<bool>('openInstallPermissionSettings');
+          return AppUpdateInstallResult(
+            success: false,
+            needsInstallPermission: true,
+            localFilePath: file.path,
+            message:
+                'Update ready. Enable "Allow from this source" once for Krishnaniti, then return and tap Update Now to install.',
+          );
+        }
+
+        await _androidUpdaterChannel.invokeMethod<bool>(
+          'installApk',
+          {'filePath': file.path},
+        );
+        return AppUpdateInstallResult(
+          success: true,
+          launchedInstaller: true,
+          localFilePath: file.path,
+          message:
+              'Tap "Update" to upgrade your existing Krishnaniti app in place. All your records and login stay safe.',
+        );
+      }
+
+      // Windows: silent in-place update + automatic relaunch
       if (Platform.isWindows) {
         if (safeName.toLowerCase().endsWith('.exe')) {
           await Process.start(
             file.path,
-            const ['/NORESTART'],
+            const [
+              '/SILENT',
+              '/CLOSEAPPLICATIONS',
+              '/FORCECLOSEAPPLICATIONS',
+              '/NORESTART',
+            ],
             mode: ProcessStartMode.detached,
           );
+          Timer(const Duration(milliseconds: 500), () => exit(0));
           return AppUpdateInstallResult(
             success: true,
             launchedInstaller: true,
             localFilePath: file.path,
-            message: 'Installer started! Follow the setup window to finish updating.',
+            message:
+                'Updating Krishnaniti… the app will close and reopen automatically.',
           );
         }
         await Process.start(
@@ -558,10 +625,11 @@ class AppUpdateService {
           success: true,
           launchedInstaller: true,
           localFilePath: file.path,
-          message: 'Update ZIP downloaded and revealed in Explorer.',
+          message: 'Update package ready in Explorer.',
         );
       }
 
+      // macOS: open DMG to replace existing Krishnaniti.app cleanly
       if (Platform.isMacOS) {
         await Process.start('open', [file.path], mode: ProcessStartMode.detached);
         return AppUpdateInstallResult(
@@ -569,19 +637,19 @@ class AppUpdateService {
           launchedInstaller: true,
           localFilePath: file.path,
           message:
-              'DMG opened! Drag Krishnaniti into Applications to complete the update.',
+              'Update ready. Drag Krishnaniti to Applications and choose Replace to keep all your data.',
         );
       }
 
       return AppUpdateInstallResult(
         success: true,
         localFilePath: file.path,
-        message: 'Update downloaded.',
+        message: 'Update ready.',
       );
     } catch (_) {
       return const AppUpdateInstallResult(
         success: false,
-        message: 'Download failed. Please try again.',
+        message: 'Update could not be completed. Please try again.',
       );
     } finally {
       if (shouldCloseClient) effectiveClient.close();

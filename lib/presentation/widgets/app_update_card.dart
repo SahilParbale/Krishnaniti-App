@@ -4,10 +4,11 @@ import '../../core/localization/app_translations.dart';
 import '../../core/services/app_update_service.dart';
 import '../providers/language_provider.dart';
 
-/// Reusable cross-platform App Update card for Mobile and Desktop Settings.
+/// Clean, executive-ready App Update card for Mobile & Desktop Settings.
 ///
-/// Always optional and non-blocking: older app versions continue working
-/// normally even if a user skips an update or checks while offline.
+/// Intentionally hides developer links, URLs, and technical details so office
+/// leaders and staff only see version status, plain release highlights, and
+/// one-tap in-place updating.
 class AppUpdateCard extends ConsumerStatefulWidget {
   final bool compact;
   final AppUpdateService? service;
@@ -50,26 +51,26 @@ class _AppUpdateCardState extends ConsumerState<AppUpdateCard> {
         _statusIsError = false;
         _statusMessage = AppTranslations.pick(
           lang,
-          en: 'You are on the latest version (v${info.currentVersion}).',
-          mr: 'तुम्ही नवीनतम आवृत्तीवर (v${info.currentVersion}) आहात.',
-          hi: 'आप नवीनतम संस्करण (v${info.currentVersion}) पर हैं।',
+          en: 'Your Krishnaniti office portal is up to date (v${info.currentVersion}).',
+          mr: 'तुमचे कृष्णनीती कार्यालयीन ॲप अद्ययावत आहे (v${info.currentVersion}).',
+          hi: 'आपका कृष्णनीति कार्यालय ऐप अप टू डेट है (v${info.currentVersion})।',
         );
       } else if (info.status == AppUpdateStatus.updateAvailable) {
         _statusIsError = false;
         _statusMessage = AppTranslations.pick(
           lang,
-          en: 'New version v${info.latestVersion} is ready to install.',
-          mr: 'नवीन आवृत्ती v${info.latestVersion} स्थापित करण्यासाठी तयार आहे.',
-          hi: 'नया संस्करण v${info.latestVersion} इंस्टॉल करने के लिए तैयार है।',
+          en: 'New version v${info.latestVersion} is ready. Your existing records and login will stay safe.',
+          mr: 'नवीन आवृत्ती v${info.latestVersion} तयार आहे. तुमची सर्व माहिती व लॉगिन सुरक्षित राहतील.',
+          hi: 'नया संस्करण v${info.latestVersion} तैयार है। आपका डेटा और लॉगिन सुरक्षित रहेंगे।',
         );
       } else if (info.status == AppUpdateStatus.error) {
         _statusIsError = true;
         _statusMessage = info.errorMessage ??
             AppTranslations.pick(
               lang,
-              en: 'Unable to check for updates right now. Older versions continue working normally.',
-              mr: 'सध्या अद्यतने तपासता आली नाहीत. जुनी आवृत्ती नेहमीप्रमाणे कार्यरत राहील.',
-              hi: 'अभी अपडेट की जांच नहीं हो सकी। पुराना संस्करण सामान्य रूप से काम करता रहेगा।',
+              en: 'Unable to check right now. Your current version keeps working normally.',
+              mr: 'सध्या अद्यतन तपासता आले नाही. सध्याची आवृत्ती नेहमीप्रमाणे कार्यरत राहील.',
+              hi: 'अभी जांच नहीं हो सकी। वर्तमान संस्करण सामान्य रूप से काम करता रहेगा।',
             );
       }
     });
@@ -84,9 +85,9 @@ class _AppUpdateCardState extends ConsumerState<AppUpdateCard> {
       _downloadProgress = 0.0;
       _statusMessage = AppTranslations.pick(
         lang,
-        en: 'Preparing update v${info.latestVersion}...',
-        mr: 'अद्यतन v${info.latestVersion} तयार होत आहे...',
-        hi: 'अपडेट v${info.latestVersion} तैयार हो रहा है...',
+        en: 'Preparing your update to v${info.latestVersion}...',
+        mr: 'आवृत्ती v${info.latestVersion} चे अद्यतन तयार होत आहे...',
+        hi: 'संस्करण v${info.latestVersion} का अपडेट तैयार हो रहा है...',
       );
       _statusIsError = false;
     });
@@ -101,7 +102,7 @@ class _AppUpdateCardState extends ConsumerState<AppUpdateCard> {
     if (!mounted) return;
     setState(() {
       _isDownloading = false;
-      _statusIsError = !result.success;
+      _statusIsError = !result.success && !result.needsInstallPermission;
       _statusMessage = result.message;
     });
   }
@@ -126,9 +127,9 @@ class _AppUpdateCardState extends ConsumerState<AppUpdateCard> {
     final String badgeText = hasUpdate
         ? AppTranslations.pick(
             lang,
-            en: 'v${_info!.latestVersion} Available',
-            mr: 'v${_info!.latestVersion} उपलब्ध',
-            hi: 'v${_info!.latestVersion} उपलब्ध',
+            en: 'Update Ready',
+            mr: 'अद्यतन उपलब्ध',
+            hi: 'अपडेट उपलब्ध',
           )
         : isUpToDate
             ? AppTranslations.pick(
@@ -188,7 +189,7 @@ class _AppUpdateCardState extends ConsumerState<AppUpdateCard> {
                       AppTranslations.pick(
                         lang,
                         en: 'App Updates',
-                        mr: 'ॲप अद्यतने (Updates)',
+                        mr: 'ॲप अद्यतने',
                         hi: 'ऐप अपडेट',
                       ),
                       style: TextStyle(
@@ -231,9 +232,9 @@ class _AppUpdateCardState extends ConsumerState<AppUpdateCard> {
           Text(
             AppTranslations.pick(
               lang,
-              en: 'Install the latest release anytime. Updating is optional—older versions continue working safely without data loss.',
-              mr: 'कधीही नवीनतम आवृत्ती स्थापित करा. अद्यतन ऐच्छिक आहे—जुनी आवृत्ती कोणत्याही डेटा नुकसानाशिवाय सुरू राहते.',
-              hi: 'कभी भी नवीनतम संस्करण इंस्टॉल करें। अपडेट वैकल्पिक है—पुराना संस्करण बिना किसी डेटा हानि के चलता रहता है।',
+              en: 'Keep your office portal updated with the latest improvements. Updates install directly on this app and keep all records safe.',
+              mr: 'तुमचे कार्यालयीन ॲप नवीन सुधारणांसह अद्ययावत ठेवा. अद्यतन थेट या ॲपवर स्थापित होते आणि तुमची सर्व माहिती सुरक्षित राहते.',
+              hi: 'अपने कार्यालय ऐप को नवीनतम सुधारों के साथ अपडेट रखें। अपडेट सीधे इसी ऐप पर इंस्टॉल होता है और आपका सारा डेटा सुरक्षित रहता है।',
             ),
             style: const TextStyle(
               fontSize: 12.5,
@@ -243,6 +244,20 @@ class _AppUpdateCardState extends ConsumerState<AppUpdateCard> {
           ),
           if (_info != null && hasUpdate && _info!.releaseNotes.isNotEmpty) ...[
             const SizedBox(height: 12),
+            Text(
+              AppTranslations.pick(
+                lang,
+                en: "What's New in v${_info!.latestVersion}",
+                mr: 'आवृत्ती v${_info!.latestVersion} मधील नवीन बदल',
+                hi: 'संस्करण v${_info!.latestVersion} में नया क्या है',
+              ),
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF0F172A),
+              ),
+            ),
+            const SizedBox(height: 6),
             Container(
               width: double.infinity,
               constraints: const BoxConstraints(maxHeight: 110),
@@ -258,7 +273,7 @@ class _AppUpdateCardState extends ConsumerState<AppUpdateCard> {
                   style: const TextStyle(
                     fontSize: 12,
                     color: Color(0xFF334155),
-                    height: 1.4,
+                    height: 1.45,
                   ),
                 ),
               ),
@@ -277,7 +292,12 @@ class _AppUpdateCardState extends ConsumerState<AppUpdateCard> {
             ),
             const SizedBox(height: 4),
             Text(
-              '${(_downloadProgress * 100).toStringAsFixed(0)}%',
+              AppTranslations.pick(
+                lang,
+                en: 'Downloading update… ${(_downloadProgress * 100).toStringAsFixed(0)}%',
+                mr: 'अद्यतन डाउनलोड होत आहे… ${(_downloadProgress * 100).toStringAsFixed(0)}%',
+                hi: 'अपडेट डाउनलोड हो रहा है… ${(_downloadProgress * 100).toStringAsFixed(0)}%',
+              ),
               style: const TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
@@ -369,21 +389,18 @@ class _AppUpdateCardState extends ConsumerState<AppUpdateCard> {
                             color: Colors.white,
                           ),
                         )
-                      : const Icon(Icons.download_rounded, size: 18),
+                      : const Icon(Icons.system_update_alt_rounded, size: 18),
                   label: Text(
                     _isDownloading
                         ? AppTranslations.pick(
                             lang,
-                            en: 'Downloading...',
-                            mr: 'डाउनलोड होत आहे...',
-                            hi: 'डाउनलोड हो रहा है...',
+                            en: 'Updating...',
+                            mr: 'अद्यतन होत आहे...',
+                            hi: 'अपडेट हो रहा है...',
                           )
                         : AppTranslations.pick(
                             lang,
-                            en: _info?.platformAsset != null &&
-                                    _info!.platformAsset!.formattedSize.isNotEmpty
-                                ? 'Update Now (${_info!.platformAsset!.formattedSize})'
-                                : 'Update Now',
+                            en: 'Update Now',
                             mr: 'आता अद्यतन करा',
                             hi: 'अभी अपडेट करें',
                           ),
@@ -443,35 +460,6 @@ class _AppUpdateCardState extends ConsumerState<AppUpdateCard> {
                   ),
                 ),
               ),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF334155),
-                  side: const BorderSide(color: Color(0xFFCBD5E1)),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: widget.compact ? 14 : 16,
-                    vertical: widget.compact ? 11 : 13,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                onPressed: () => _service.openUrlExternally(
-                  _info?.releasePageUrl ?? AppUpdateService.releasesPageUrl,
-                ),
-                icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                label: Text(
-                  AppTranslations.pick(
-                    lang,
-                    en: 'Releases',
-                    mr: 'रिलीझ पृष्ठ',
-                    hi: 'रिलीज़ पेज',
-                  ),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                  ),
-                ),
-              ),
             ],
           ),
         ],
@@ -479,4 +467,3 @@ class _AppUpdateCardState extends ConsumerState<AppUpdateCard> {
     );
   }
 }
-
