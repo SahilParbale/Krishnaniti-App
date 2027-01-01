@@ -1,5 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -747,6 +749,40 @@ class _VotersScreenState extends ConsumerState<VotersScreen>
     final serialCtrl = TextEditingController();
     bool isSaving = false;
 
+    final initialBoothText = boothCtrl.text;
+    final draft = FormDraftBinding(
+      draftKey: 'voter_add_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'epic': epicNoCtrl,
+        'mobile': mobileCtrl,
+        'nameEn': nameEnCtrl,
+        'nameMr': nameMrCtrl,
+        'age': ageCtrl,
+        'caste': casteCtrl,
+        'addrEn': addressEnCtrl,
+        'addrMr': addressMrCtrl,
+        'house': houseCtrl,
+        'ward': wardCtrl,
+        'ac': acCtrl,
+        'booth': boothCtrl,
+        'serial': serialCtrl,
+      },
+      extraValues: () => {'gender': gender},
+      restoreExtra: (extra) {
+        if (extra['gender'] is String && extra['gender'].toString().isNotEmpty) {
+          gender = extra['gender'].toString();
+        }
+      },
+      hasExtraChanges: () => gender != 'M',
+      resetExtra: () {
+        gender = 'M';
+        boothCtrl.text = initialBoothText;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     InputDecoration inputDec({String? hintText, Widget? prefixIcon, String? prefixText}) {
       return InputDecoration(
         hintText: hintText,
@@ -778,6 +814,9 @@ class _VotersScreenState extends ConsumerState<VotersScreen>
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
+          draft.onChanged = () {
+            if (modalAlive && context.mounted) setModalState(() {});
+          };
           return Container(
             constraints: BoxConstraints(
               maxHeight: MediaQuery.of(context).size.height * 0.90,
@@ -815,6 +854,11 @@ class _VotersScreenState extends ConsumerState<VotersScreen>
                   child: ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
+                      DraftStatusBanner(
+                        visible: draft.hasDraft,
+                        lang: lang,
+                        onClear: () => draft.clearDraft(),
+                      ),
                       // Section 1: Basic Information
                       Container(
                         padding: const EdgeInsets.all(12),
@@ -987,7 +1031,10 @@ class _VotersScreenState extends ConsumerState<VotersScreen>
                                           DropdownMenuItem(value: 'O', child: Text(AppTranslations.getGender('O', lang))),
                                         ],
                                         onChanged: (val) {
-                                          if (val != null) setModalState(() => gender = val);
+                                          if (val != null) {
+                                            setModalState(() => gender = val);
+                                            draft.notifyChanged();
+                                          }
                                         },
                                       ),
                                     ],
@@ -1277,6 +1324,7 @@ class _VotersScreenState extends ConsumerState<VotersScreen>
                                             );
 
                                         if (ctx.mounted) Navigator.pop(ctx);
+                                        await draft.markSubmitted();
                                         if (!mounted) return;
                                         await _loadVoters(showLoading: false);
 
@@ -1318,7 +1366,10 @@ class _VotersScreenState extends ConsumerState<VotersScreen>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   @override

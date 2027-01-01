@@ -1,3 +1,5 @@
+import '../../core/utils/server_time_service.dart';
+
 /// Represents a Cooperative Housing Society in the ward / constituency
 class HousingSocietyModel {
   final String id;
@@ -116,7 +118,7 @@ class HousingSocietyModel {
       address: json['address']?.toString() ?? '',
       notes: json['notes']?.toString() ?? '',
       status: json['status']?.toString() ?? 'Active',
-      createdAt: json['created_at'] != null ? DateTime.tryParse(json['created_at'].toString()) : null,
+      createdAt: IstDateTime.tryParseToIst(json['created_at']),
     );
   }
 

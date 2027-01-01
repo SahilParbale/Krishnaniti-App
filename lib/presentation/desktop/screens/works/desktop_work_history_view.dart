@@ -7,6 +7,9 @@ import '../../common/desktop_modal_dialog.dart';
 import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import '../../../../core/services/ward_setup_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -173,6 +176,32 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
     bool isGeneratingAI = false;
     bool isSaving = false;
 
+    final draft = FormDraftBinding(
+      draftKey: 'work_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': titleController,
+        'desc': descController,
+        'loc': locationController,
+        'area': areaController,
+        'ben': peopleController,
+        'amt': amountController,
+      },
+      extraValues: () => {
+        'completionDate': completionDate?.toIso8601String(),
+      },
+      restoreExtra: (extra) {
+        final raw = extra['completionDate']?.toString();
+        if (raw != null && raw.isNotEmpty) {
+          completionDate = DateTime.tryParse(raw);
+        }
+      },
+      hasExtraChanges: () => completionDate != null,
+      resetExtra: () => completionDate = null,
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
@@ -180,6 +209,9 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
         valueListenable: appLanguageValueNotifier,
         builder: (ctx, lang, _) => StatefulBuilder(
           builder: (ctx, setModalState) {
+            draft.onChanged = () {
+              if (modalAlive && ctx.mounted) setModalState(() {});
+            };
             return DesktopModalDialog(
               title: AppTranslations.t('work_history.modal_title', lang: lang),
               subtitle: AppTranslations.pick(
@@ -238,6 +270,7 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
 
                             final repo = ref.read(workHistoryRepoProvider);
                             await repo.addWork(newWork);
+                            await draft.markSubmitted();
                             if (ctx.mounted) Navigator.pop(ctx);
                             if (mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
@@ -267,6 +300,11 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  DraftStatusBanner(
+                    visible: draft.hasDraft,
+                    lang: lang,
+                    onClear: () => draft.clearDraft(),
+                  ),
                   // 1. Project Title *
                   Text(
                     '${AppTranslations.t('work_history.project_title', lang: lang)} *',
@@ -418,6 +456,7 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
                                 );
                                 if (picked != null) {
                                   setModalState(() => completionDate = picked);
+                                  draft.notifyChanged();
                                 }
                               },
                               borderRadius: BorderRadius.circular(10),
@@ -446,7 +485,10 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
                                     ),
                                     if (completionDate != null)
                                       GestureDetector(
-                                        onTap: () => setModalState(() => completionDate = null),
+                                        onTap: () {
+                                          setModalState(() => completionDate = null);
+                                          draft.notifyChanged();
+                                        },
                                         child: const Icon(Icons.close_rounded, size: 16, color: Color(0xFF94A3B8)),
                                       ),
                                   ],
@@ -499,7 +541,10 @@ class _DesktopWorkHistoryViewState extends ConsumerState<DesktopWorkHistoryView>
           },
         ),
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   String _localizeSource(String source, String lang) {

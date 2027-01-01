@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
@@ -186,13 +189,71 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView>
     String? selectedStaffId = existingTask?.assignedStaffId;
     bool isSaving = false;
 
+    final initialPriority = priority;
+    final initialDateIso = dueDate?.toIso8601String();
+    final initialHour = dueTime?.hour;
+    final initialMinute = dueTime?.minute;
+    final initialStaffId = selectedStaffId;
+    final draft = FormDraftBinding(
+      draftKey: existingTask == null ? 'diary_task_form' : 'diary_task_edit_${existingTask.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': titleCtrl,
+        'desc': descCtrl,
+        'address': addressCtrl,
+        'office': officeCtrl,
+        'meetPerson': meetPersonCtrl,
+      },
+      extraValues: () => {
+        'priority': priority,
+        'dueDate': dueDate?.toIso8601String(),
+        'hour': dueTime?.hour,
+        'minute': dueTime?.minute,
+        'staffId': selectedStaffId,
+      },
+      restoreExtra: (extra) {
+        if (extra['priority'] is String && extra['priority'].toString().isNotEmpty) {
+          priority = extra['priority'].toString();
+        }
+        final d = extra['dueDate']?.toString();
+        if (d != null && d.isNotEmpty) dueDate = DateTime.tryParse(d);
+        final h = extra['hour'];
+        final m = extra['minute'];
+        if (h is num && m is num) {
+          dueTime = TimeOfDay(hour: h.toInt().clamp(0, 23), minute: m.toInt().clamp(0, 59));
+        }
+        final sid = extra['staffId']?.toString();
+        if (sid != null && sid.isNotEmpty) selectedStaffId = sid;
+      },
+      hasExtraChanges: () =>
+          priority != initialPriority ||
+          dueDate?.toIso8601String() != initialDateIso ||
+          dueTime?.hour != initialHour ||
+          dueTime?.minute != initialMinute ||
+          selectedStaffId != initialStaffId,
+      resetExtra: () {
+        priority = initialPriority;
+        dueDate = initialDateIso != null ? DateTime.tryParse(initialDateIso) : null;
+        dueTime = (initialHour != null && initialMinute != null)
+            ? TimeOfDay(hour: initialHour, minute: initialMinute)
+            : null;
+        selectedStaffId = initialStaffId;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
       builder: (ctx) => ValueListenableBuilder<String>(
         valueListenable: appLanguageValueNotifier,
         builder: (ctx, dlgLang, _) => StatefulBuilder(
-          builder: (ctx, setDlgState) => DesktopModalDialog(
+          builder: (ctx, setDlgState) {
+            draft.onChanged = () {
+              if (modalAlive && ctx.mounted) setDlgState(() {});
+            };
+            return DesktopModalDialog(
             title: existingTask != null
                 ? AppTranslations.t('tasks.edit_task', lang: dlgLang)
                 : AppTranslations.t('tasks.create_new_task', lang: dlgLang),
@@ -264,6 +325,7 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView>
                     } else {
                       await repo.addTask(model);
                     }
+                    await draft.markSubmitted();
                     if (ctx.mounted) Navigator.pop(ctx);
                     _loadTasks();
                   } catch (e) {
@@ -285,6 +347,11 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                DraftStatusBanner(
+                  visible: draft.hasDraft,
+                  lang: dlgLang,
+                  onClear: () => draft.clearDraft(),
+                ),
                 // 1. Task Title *
                 Text(
                   '${AppTranslations.t('tasks.task_title', lang: dlgLang)} *',
@@ -325,7 +392,10 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView>
                               );
                             }).toList(),
                             onChanged: (v) {
-                              if (v != null) setDlgState(() => priority = v);
+                              if (v != null) {
+                                setDlgState(() => priority = v);
+                                draft.notifyChanged();
+                              }
                             },
                           ),
                         ],
@@ -351,6 +421,7 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView>
                               );
                               if (picked != null) {
                                 setDlgState(() => dueDate = picked);
+                                draft.notifyChanged();
                               }
                             },
                             borderRadius: BorderRadius.circular(10),
@@ -378,7 +449,10 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView>
                                   ),
                                   if (dueDate != null)
                                     GestureDetector(
-                                      onTap: () => setDlgState(() => dueDate = null),
+                                      onTap: () {
+                                        setDlgState(() => dueDate = null);
+                                        draft.notifyChanged();
+                                      },
                                       child: const Icon(Icons.close_rounded, size: 16, color: Color(0xFF94A3B8)),
                                     ),
                                 ],
@@ -412,6 +486,7 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView>
                               );
                               if (picked != null) {
                                 setDlgState(() => dueTime = picked);
+                                draft.notifyChanged();
                               }
                             },
                             borderRadius: BorderRadius.circular(10),
@@ -439,7 +514,10 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView>
                                   ),
                                   if (dueTime != null)
                                     GestureDetector(
-                                      onTap: () => setDlgState(() => dueTime = null),
+                                      onTap: () {
+                                        setDlgState(() => dueTime = null);
+                                        draft.notifyChanged();
+                                      },
                                       child: const Icon(Icons.close_rounded, size: 16, color: Color(0xFF94A3B8)),
                                     ),
                                 ],
@@ -537,7 +615,10 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView>
                       );
                     }),
                   ],
-                  onChanged: (v) => setDlgState(() => selectedStaffId = (v == null || v.isEmpty) ? null : v),
+                  onChanged: (v) {
+                    setDlgState(() => selectedStaffId = (v == null || v.isEmpty) ? null : v);
+                    draft.notifyChanged();
+                  },
                 ),
                 const SizedBox(height: 14),
 
@@ -561,10 +642,14 @@ class _DesktopTasksViewState extends ConsumerState<DesktopTasksView>
                 ),
               ],
             ),
-          ),
+          );
+          },
         ),
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   Future<void> _confirmDeleteTask(DiaryTaskModel task, String lang) async {

@@ -45,7 +45,6 @@ class WorkHistoryRepository {
         'people_benefited': work.peopleBenefited?.toString() ?? '',
       },
       'tenant_id': tenantId.trim(),
-      'created_at': DateTime.now().toIso8601String(),
     };
   }
 
@@ -191,7 +190,6 @@ class WorkHistoryRepository {
         'rating': feedback.rating,
         'comment': feedback.comment,
         'citizen_name': feedback.citizenName,
-        'created_at': DateTime.now().toIso8601String(),
       });
     } catch (_) {
       // Non-blocking fallback if work_feedback table is not in schema cache

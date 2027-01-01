@@ -7,6 +7,9 @@ import '../../common/desktop_modal_dialog.dart';
 import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../data/models/opposition_model.dart';
 import '../../../../data/repositories/opposition_repository.dart';
@@ -140,11 +143,58 @@ class _DesktopOppositionViewState extends ConsumerState<DesktopOppositionView>
     bool isSaving = false;
     String? formError;
 
+    final initialIsCandidate = isCandidate;
+    final initialCandidacyStatus = candidacyStatus;
+    final initialCandidateId = selectedCandidateId;
+    final draft = FormDraftBinding(
+      draftKey: item == null ? 'opposition_form' : 'opposition_edit_${item.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'name': nameController,
+        'phone': mobileController,
+        'party': partyController,
+        'role': roleController,
+        'area': areaController,
+        'strongholds': strongholdsController,
+        'notes': notesController,
+        'const': constituencyController,
+        'opp': opposingCandidateController,
+      },
+      extraValues: () => {
+        'isCandidate': isCandidate,
+        'candidacyStatus': candidacyStatus,
+        'candidateId': selectedCandidateId,
+      },
+      restoreExtra: (extra) {
+        if (extra['isCandidate'] is bool) isCandidate = extra['isCandidate'] as bool;
+        if (extra['candidacyStatus'] is String && extra['candidacyStatus'].toString().isNotEmpty) {
+          candidacyStatus = extra['candidacyStatus'].toString();
+        }
+        if (extra['candidateId'] is String) {
+          selectedCandidateId = extra['candidateId'].toString();
+        }
+      },
+      hasExtraChanges: () =>
+          isCandidate != initialIsCandidate ||
+          candidacyStatus != initialCandidacyStatus ||
+          selectedCandidateId != initialCandidateId,
+      resetExtra: () {
+        isCandidate = initialIsCandidate;
+        candidacyStatus = initialCandidacyStatus;
+        selectedCandidateId = initialCandidateId;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
+          draft.onChanged = () {
+            if (modalAlive && ctx.mounted) setModalState(() {});
+          };
           return ValueListenableBuilder<String>(
             valueListenable: appLanguageValueNotifier,
             builder: (ctx, lang, _) {
@@ -254,6 +304,7 @@ class _DesktopOppositionViewState extends ConsumerState<DesktopOppositionView>
                         } else {
                           await repo.updateMember(newMember);
                         }
+                        await draft.markSubmitted();
                         if (ctx.mounted) Navigator.pop(ctx);
                         if (!mounted) return;
                         _fetchMembers();
@@ -290,6 +341,11 @@ class _DesktopOppositionViewState extends ConsumerState<DesktopOppositionView>
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    DraftStatusBanner(
+                      visible: draft.hasDraft,
+                      lang: lang,
+                      onClear: () => draft.clearDraft(),
+                    ),
                     if (formError != null) ...[
                       Container(
                         margin: const EdgeInsets.only(bottom: 14),
@@ -330,7 +386,10 @@ class _DesktopOppositionViewState extends ConsumerState<DesktopOppositionView>
                         children: [
                           Expanded(
                             child: InkWell(
-                              onTap: () => setModalState(() => isCandidate = false),
+                              onTap: () {
+                                setModalState(() => isCandidate = false);
+                                draft.notifyChanged();
+                              },
                               borderRadius: BorderRadius.circular(8),
                               child: Container(
                                 padding: const EdgeInsets.symmetric(vertical: 9),
@@ -356,7 +415,10 @@ class _DesktopOppositionViewState extends ConsumerState<DesktopOppositionView>
                           const SizedBox(width: 6),
                           Expanded(
                             child: InkWell(
-                              onTap: () => setModalState(() => isCandidate = true),
+                              onTap: () {
+                                setModalState(() => isCandidate = true);
+                                draft.notifyChanged();
+                              },
                               borderRadius: BorderRadius.circular(8),
                               child: Container(
                                 padding: const EdgeInsets.symmetric(vertical: 9),
@@ -593,7 +655,10 @@ class _DesktopOppositionViewState extends ConsumerState<DesktopOppositionView>
                                 DropdownMenuItem(value: 'Lost', child: Text(AppTranslations.pick(lang, en: 'Lost', mr: 'पराजित', hi: 'पराजित'))),
                               ],
                               onChanged: (val) {
-                                if (val != null) setModalState(() => candidacyStatus = val);
+                                if (val != null) {
+                                  setModalState(() => candidacyStatus = val);
+                                  draft.notifyChanged();
+                                }
                               },
                             ),
                           ],
@@ -636,7 +701,10 @@ class _DesktopOppositionViewState extends ConsumerState<DesktopOppositionView>
                           }),
                         ],
                         onChanged: (val) {
-                          if (val != null) setModalState(() => selectedCandidateId = val);
+                          if (val != null) {
+                            setModalState(() => selectedCandidateId = val);
+                            draft.notifyChanged();
+                          }
                         },
                       ),
                       const SizedBox(height: 16),
@@ -696,7 +764,10 @@ class _DesktopOppositionViewState extends ConsumerState<DesktopOppositionView>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   void _showDeleteConfirm(OppositionMemberModel item) {

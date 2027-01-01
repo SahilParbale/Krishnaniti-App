@@ -1,5 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter/services.dart';
 import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
@@ -246,6 +249,44 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
     bool isSaving = false;
     String? formError;
 
+    final initialType = type;
+    final initialStatus = status;
+    final draft = FormDraftBinding(
+      draftKey: item == null ? 'ngo_org_form' : 'ngo_org_edit_${item.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'nameEn': nameEnController,
+        'nameMr': nameMrController,
+        'presName': presNameController,
+        'presMobile': presMobileController,
+        'area': areaController,
+        'members': membersCountController,
+        'est': establishedController,
+        'support': supportController,
+        'desc': descriptionController,
+        'evtTitleEn': evtTitleEnController,
+        'evtTitleMr': evtTitleMrController,
+        'evtYear': evtYearController,
+        'evtDesc': evtDescController,
+      },
+      extraValues: () => {'type': type, 'status': status},
+      restoreExtra: (extra) {
+        if (extra['type'] is String && extra['type'].toString().isNotEmpty) {
+          type = extra['type'].toString();
+        }
+        if (extra['status'] is String && extra['status'].toString().isNotEmpty) {
+          status = extra['status'].toString();
+        }
+      },
+      hasExtraChanges: () => type != initialType || status != initialStatus,
+      resetExtra: () {
+        type = initialType;
+        status = initialStatus;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
@@ -253,6 +294,9 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
         valueListenable: appLanguageValueNotifier,
         builder: (ctx, lang, _) => StatefulBuilder(
           builder: (ctx, setModalState) {
+            draft.onChanged = () {
+              if (modalAlive && ctx.mounted) setModalState(() {});
+            };
             return DesktopModalDialog(
               title: item == null
                   ? AppTranslations.pick(
@@ -358,6 +402,7 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
                       } else {
                         await repo.updateOrganization(newOrg);
                       }
+                      await draft.markSubmitted();
                       if (ctx.mounted) Navigator.pop(ctx);
                       if (!mounted) return;
                       _fetchOrganizations();
@@ -394,6 +439,11 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  DraftStatusBanner(
+                    visible: draft.hasDraft,
+                    lang: lang,
+                    onClear: () => draft.clearDraft(),
+                  ),
                   if (formError != null) ...[
                     Container(
                       margin: const EdgeInsets.only(bottom: 14),
@@ -506,7 +556,10 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
                                 type,
                               }.map((t) => DropdownMenuItem(value: t, child: Text(_orgTypeLabel(t, lang)))).toList(),
                               onChanged: (val) {
-                                if (val != null) setModalState(() => type = val);
+                                if (val != null) {
+                                  setModalState(() => type = val);
+                                  draft.notifyChanged();
+                                }
                               },
                             ),
                           ],
@@ -712,7 +765,10 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
                       ),
                       const SizedBox(width: 16),
                       InkWell(
-                        onTap: () => setModalState(() => status = 'Active'),
+                        onTap: () {
+                          setModalState(() => status = 'Active');
+                          draft.notifyChanged();
+                        },
                         child: Row(
                           children: [
                             Radio<String>(
@@ -720,7 +776,10 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
                               groupValue: status,
                               activeColor: const Color(0xFF0284C7),
                               onChanged: (val) {
-                                if (val != null) setModalState(() => status = val);
+                                if (val != null) {
+                                  setModalState(() => status = val);
+                                  draft.notifyChanged();
+                                }
                               },
                             ),
                             Text(
@@ -732,7 +791,10 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
                       ),
                       const SizedBox(width: 16),
                       InkWell(
-                        onTap: () => setModalState(() => status = 'Inactive'),
+                        onTap: () {
+                          setModalState(() => status = 'Inactive');
+                          draft.notifyChanged();
+                        },
                         child: Row(
                           children: [
                             Radio<String>(
@@ -740,7 +802,10 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
                               groupValue: status,
                               activeColor: const Color(0xFF0284C7),
                               onChanged: (val) {
-                                if (val != null) setModalState(() => status = val);
+                                if (val != null) {
+                                  setModalState(() => status = val);
+                                  draft.notifyChanged();
+                                }
                               },
                             ),
                             Text(
@@ -953,7 +1018,10 @@ class _DesktopNgoMandalsViewState extends ConsumerState<DesktopNgoMandalsView>
           },
         ),
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   void _showDeleteConfirm(SocialOrganizationModel item) {

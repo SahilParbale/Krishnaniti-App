@@ -1,3 +1,5 @@
+import '../../core/utils/server_time_service.dart';
+
 /// Election result model matching Nagarsevak-Managment schema and database
 class ElectionResultModel {
   final String id;
@@ -90,9 +92,7 @@ class ElectionResultModel {
       candidateVotes: candidateMap,
       winner: json['winner']?.toString() ?? '',
       margin: (json['margin'] ?? 0) as int,
-      createdAt: json['created_at'] != null
-          ? DateTime.tryParse(json['created_at'].toString())
-          : (json['createdAt'] != null ? DateTime.tryParse(json['createdAt'].toString()) : null),
+      createdAt: IstDateTime.tryParseToIst(json['created_at'] ?? json['createdAt']),
     );
   }
 

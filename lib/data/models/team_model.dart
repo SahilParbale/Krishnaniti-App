@@ -1,3 +1,5 @@
+import '../../core/utils/server_time_service.dart';
+
 class TeamMemberModel {
   final String id;
   final String name;
@@ -197,10 +199,7 @@ class TeamMemberModel {
       parsedPerms = (json['permissions'] as List).map((e) => e.toString()).toList();
     }
 
-    DateTime? joined;
-    if (json['created_at'] != null) {
-      joined = DateTime.tryParse(json['created_at'].toString());
-    }
+    DateTime? joined = IstDateTime.tryParseToIst(json['created_at']);
 
     return TeamMemberModel(
       id: json['id']?.toString() ?? '',
@@ -342,9 +341,12 @@ class TeamTaskModel {
       description: json['description']?.toString(),
       priority: json['priority']?.toString() ?? 'Medium',
       status: json['status']?.toString() ?? 'Pending',
-      dueDate: json['due_date'] != null ? DateTime.tryParse(json['due_date'].toString()) : null,
+      dueDate: IstDateTime.tryParseToIst(json['due_date']),
       location: json['location']?.toString() ?? json['address']?.toString(),
-      createdAt: json['created_at'] != null ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now() : DateTime.now(),
+      createdAt: IstDateTime.parseToIst(
+        json['created_at'],
+        fallback: ServerTimeService.instance.nowIst(),
+      ),
     );
   }
 

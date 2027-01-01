@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -537,6 +540,28 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
     final docCtrl = TextEditingController();
     String selectedCat = 'Housing';
 
+    final draft = FormDraftBinding(
+      draftKey: 'scheme_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'name': nameCtrl,
+        'desc': descCtrl,
+        'elig': eligCtrl,
+        'ben': benCtrl,
+        'doc': docCtrl,
+      },
+      extraValues: () => {'category': selectedCat},
+      restoreExtra: (extra) {
+        if (extra['category'] is String && extra['category'].toString().isNotEmpty) {
+          selectedCat = extra['category'].toString();
+        }
+      },
+      hasExtraChanges: () => selectedCat != 'Housing',
+      resetExtra: () => selectedCat = 'Housing',
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     final setupCats = ref.read(wardSetupProvider).schemeCategories;
     final categories = <String>{
       'All',
@@ -581,6 +606,9 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
       builder: (sheetCtx) {
         return StatefulBuilder(
           builder: (stCtx, setModalState) {
+            draft.onChanged = () {
+              if (modalAlive && stCtx.mounted) setModalState(() {});
+            };
             return Container(
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.of(context).size.height * 0.88,
@@ -622,6 +650,11 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                         MediaQuery.of(sheetCtx).viewInsets.bottom + 24,
                       ),
                       children: [
+                        DraftStatusBanner(
+                          visible: draft.hasDraft,
+                          lang: lang,
+                          onClear: () => draft.clearDraft(),
+                        ),
                         // Scheme Name & Category side-by-side
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -651,7 +684,10 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                                     value: selectedCat,
                                     items: categories.map((c) => DropdownMenuItem(value: c, child: Text(_categoryLabel(c, lang)))).toList(),
                                     onChanged: (val) {
-                                      if (val != null) setModalState(() => selectedCat = val);
+                                      if (val != null) {
+                                        setModalState(() => selectedCat = val);
+                                        draft.notifyChanged();
+                                      }
                                     },
                                   ),
                                 ],
@@ -757,6 +793,7 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                                 ],
                               );
                               if (!ok) return;
+                              await draft.markSubmitted();
                               final newScheme = SchemeModel(
                                 id: 0,
                                 name: nameCtrl.text.trim(),
@@ -809,7 +846,10 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
           },
         );
       },
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   // -------------------------------------------------------------
@@ -821,6 +861,27 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
     final benefitCtrl = TextEditingController(text: app.benefit ?? '');
     final notesCtrl = TextEditingController(text: app.notes ?? '');
     final reasonCtrl = TextEditingController(text: app.rejectionReason ?? '');
+
+    final initialStatus = currentStatus;
+    final appDraft = FormDraftBinding(
+      draftKey: 'scheme_app_status_${app.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'benefit': benefitCtrl,
+        'notes': notesCtrl,
+        'reason': reasonCtrl,
+      },
+      extraValues: () => {'status': currentStatus},
+      restoreExtra: (extra) {
+        if (extra['status'] is String && extra['status'].toString().isNotEmpty) {
+          currentStatus = extra['status'].toString();
+        }
+      },
+      hasExtraChanges: () => currentStatus != initialStatus,
+      resetExtra: () => currentStatus = initialStatus,
+    );
+    appDraft.attachAndRestore();
+    var appAlive = true;
 
     InputDecoration inputDec({String? hint, String? prefixText}) {
       return InputDecoration(
@@ -853,6 +914,9 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
       builder: (sheetCtx) {
         return StatefulBuilder(
           builder: (stCtx, setModalState) {
+            appDraft.onChanged = () {
+              if (appAlive && stCtx.mounted) setModalState(() {});
+            };
             final subtitleName = DynamicTranslationService.getCachedTranslation(
                   app.applicantName,
                   lang,
@@ -895,6 +959,11 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                         MediaQuery.of(sheetCtx).viewInsets.bottom + 24,
                       ),
                       children: [
+                        DraftStatusBanner(
+                          visible: appDraft.hasDraft,
+                          lang: lang,
+                          onClear: () => appDraft.clearDraft(),
+                        ),
                         fieldLabel(AppTranslations.pick(lang, en: 'Status', mr: 'स्थिती', hi: 'स्थिति'), isRequired: true),
                         Row(
                           children: ['Pending', 'Approved', 'Rejected'].map((st) {
@@ -909,7 +978,10 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                             Color text = isSel ? Colors.white : const Color(0xFF475569);
                             return Expanded(
                               child: GestureDetector(
-                                onTap: () => setModalState(() => currentStatus = st),
+                                onTap: () {
+                                  setModalState(() => currentStatus = st);
+                                  appDraft.notifyChanged();
+                                },
                                 child: Container(
                                   margin: const EdgeInsets.symmetric(horizontal: 4),
                                   padding: const EdgeInsets.symmetric(vertical: 10),
@@ -973,6 +1045,7 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
                             onPressed: () async {
+                              await appDraft.markSubmitted();
                               Navigator.pop(sheetCtx);
                               await ref.read(schemesRepoProvider).updateApplicationStatus(
                                     app.id,
@@ -1014,7 +1087,10 @@ class _GovernmentSchemesScreenState extends ConsumerState<GovernmentSchemesScree
           },
         );
       },
-    );
+    ).whenComplete(() {
+      appAlive = false;
+      appDraft.dispose();
+    });
   }
 
   void _deleteApplication(int id) {

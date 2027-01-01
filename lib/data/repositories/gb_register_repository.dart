@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/constants/app_config.dart';
 import '../../core/services/supabase_service.dart';
+import '../../core/utils/server_time_service.dart';
 import '../../core/services/delta_sync_cache.dart';
 import '../models/gb_register_entry_model.dart';
 
@@ -38,7 +39,6 @@ class GbRegisterRepository {
       'response': entry.response?.trim() ?? '',
       'tags': entry.tags,
       'tenant_id': tenantId.trim(),
-      'created_at': DateTime.now().toIso8601String(),
     };
   }
 
@@ -87,6 +87,7 @@ class GbRegisterRepository {
 
   Future<GbRegisterEntryModel> updateEntry(GbRegisterEntryModel updatedEntry) async {
     final cleanDate = updatedEntry.meetingDate.trim();
+    final serverNow = await ServerTimeService.instance.getServerNowUtcIso();
     final payload = {
       'meeting_date': cleanDate.isNotEmpty ? cleanDate : null,
       'meeting_type': updatedEntry.meetingType,
@@ -98,7 +99,7 @@ class GbRegisterRepository {
       'beneficiaries': updatedEntry.beneficiaries?.trim() ?? '',
       'response': updatedEntry.response?.trim() ?? '',
       'tags': updatedEntry.tags,
-      'updated_at': DateTime.now().toIso8601String(),
+      'updated_at': serverNow,
     };
 
     var query = _client.from('gb_diary').update(payload).eq('id', updatedEntry.id);

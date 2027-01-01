@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../core/utils/server_time_service.dart';
 
 class ComplaintAttachment {
   final String url;
@@ -117,15 +118,22 @@ class ComplaintProgressUpdate {
       }
     }
 
+    DateTime parseTs(dynamic raw) {
+      return IstDateTime.parseToIst(
+        raw,
+        fallback: ServerTimeService.instance.nowIst(),
+      );
+    }
+
     DateTime parsedDate;
     if (json['timestamp'] != null) {
-      parsedDate = DateTime.tryParse(json['timestamp'].toString()) ?? DateTime.now();
+      parsedDate = parseTs(json['timestamp']);
     } else if (json['updated_at'] != null) {
-      parsedDate = DateTime.tryParse(json['updated_at'].toString()) ?? DateTime.now();
+      parsedDate = parseTs(json['updated_at']);
     } else if (json['resolved_at'] != null) {
-      parsedDate = DateTime.tryParse(json['resolved_at'].toString()) ?? DateTime.now();
+      parsedDate = parseTs(json['resolved_at']);
     } else {
-      parsedDate = DateTime.now();
+      parsedDate = ServerTimeService.instance.nowIst();
     }
 
     return ComplaintProgressUpdate(
@@ -142,7 +150,7 @@ class ComplaintProgressUpdate {
   Map<String, dynamic> toJson() => {
     'note': note,
     'status': status,
-    'timestamp': timestamp.toIso8601String(),
+    'timestamp': IstDateTime.toUtcIso(timestamp),
     if (updatedBy != null) 'updated_by': updatedBy,
     'images': images.map((i) => i.toJson()).toList(),
   };
@@ -522,12 +530,11 @@ class ComplaintModel {
       progressUpdates: updatesList,
       workInProgress: wip,
       resolutionDetails: resDetails,
-      createdAt: json['created_at'] != null
-          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
-          : DateTime.now(),
-      updatedAt: json['updated_at'] != null
-          ? DateTime.tryParse(json['updated_at'].toString())
-          : null,
+      createdAt: IstDateTime.parseToIst(
+        json['created_at'],
+        fallback: ServerTimeService.instance.nowIst(),
+      ),
+      updatedAt: IstDateTime.tryParseToIst(json['updated_at']),
       tenantId: json['tenant_id']?.toString(),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'app_translations_data.dart';
+import '../utils/server_time_service.dart';
 
 /// Comprehensive 3-language translation dictionary matching Nagarsevak-Managment
 /// Supports: 'en' (English), 'mr' (Marathi), 'hi' (Hindi)
@@ -959,12 +960,13 @@ class AppTranslations {
     String lang, {
     String pattern = 'dd MMM yyyy',
   }) {
-    final day = date.day.toString().padLeft(2, '0');
-    final dNoPad = date.day.toString();
-    final monthNum = date.month.toString().padLeft(2, '0');
-    final mIdx = (date.month - 1).clamp(0, 11);
-    final wIdx = (date.weekday - 1).clamp(0, 6);
-    final year = date.year.toString();
+    final local = IstDateTime.toIst(date);
+    final day = local.day.toString().padLeft(2, '0');
+    final dNoPad = local.day.toString();
+    final monthNum = local.month.toString().padLeft(2, '0');
+    final mIdx = (local.month - 1).clamp(0, 11);
+    final wIdx = (local.weekday - 1).clamp(0, 6);
+    final year = local.year.toString();
 
     final mShort = lang == 'mr'
         ? _monthsMrShort[mIdx]
@@ -1013,14 +1015,15 @@ class AppTranslations {
   }
 
   static String formatTime(DateTime date, String lang) {
-    final hour12 = (date.hour % 12 == 0) ? 12 : (date.hour % 12);
+    final local = IstDateTime.toIst(date);
+    final hour12 = (local.hour % 12 == 0) ? 12 : (local.hour % 12);
     final hStr = hour12.toString().padLeft(2, '0');
-    final minStr = date.minute.toString().padLeft(2, '0');
-    final isAm = date.hour < 12;
+    final minStr = local.minute.toString().padLeft(2, '0');
+    final isAm = local.hour < 12;
     final period = lang == 'mr'
-        ? (isAm ? 'सकाळी' : (date.hour < 17 ? 'दुपारी' : 'सायं.'))
+        ? (isAm ? 'सकाळी' : (local.hour < 17 ? 'दुपारी' : 'सायं.'))
         : (lang == 'hi'
-            ? (isAm ? 'सुबह' : (date.hour < 17 ? 'दोपहर' : 'शाम'))
+            ? (isAm ? 'सुबह' : (local.hour < 17 ? 'दोपहर' : 'शाम'))
             : (isAm ? 'AM' : 'PM'));
     return formatDigits('$hStr:$minStr $period', lang);
   }

@@ -1,5 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
@@ -135,6 +138,46 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen>
     bool isSaving = false;
     String? formError;
 
+    final initialFormType = formType;
+    final initialStatus = status;
+    final initialVoterId = linkedVoterId;
+    final draft = FormDraftBinding(
+      draftKey: appToEdit == null ? 'voter_application_form' : 'voter_application_edit_${appToEdit.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'name': nameCtrl,
+        'mobile': mobileCtrl,
+        'notes': notesCtrl,
+      },
+      extraValues: () => {
+        'formType': formType,
+        'status': status,
+        'linkedVoterId': linkedVoterId,
+      },
+      restoreExtra: (extra) {
+        if (extra['formType'] is String && extra['formType'].toString().isNotEmpty) {
+          formType = extra['formType'].toString();
+        }
+        if (extra['status'] is String && extra['status'].toString().isNotEmpty) {
+          status = extra['status'].toString();
+        }
+        if (extra['linkedVoterId'] is String) {
+          linkedVoterId = extra['linkedVoterId'].toString();
+        }
+      },
+      hasExtraChanges: () =>
+          formType != initialFormType ||
+          status != initialStatus ||
+          linkedVoterId != initialVoterId,
+      resetExtra: () {
+        formType = initialFormType;
+        status = initialStatus;
+        linkedVoterId = initialVoterId;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     Widget fieldLabel(String text, {bool isRequired = false}) {
       return AppFieldLabel(label: text, isRequired: isRequired);
     }
@@ -169,6 +212,9 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen>
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
+          draft.onChanged = () {
+            if (modalAlive && context.mounted) setModalState(() {});
+          };
           return Container(
             constraints: BoxConstraints(
               maxHeight: MediaQuery.of(context).size.height * 0.90,
@@ -223,6 +269,11 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen>
                       MediaQuery.of(context).viewInsets.bottom + 24,
                     ),
                     children: [
+                      DraftStatusBanner(
+                        visible: draft.hasDraft,
+                        lang: lang,
+                        onClear: () => draft.clearDraft(),
+                      ),
                       // Link Voter Search Card (When not in search mode, no voter linked, and not editing)
                       if (!isSearchMode && appToEdit == null && linkedVoterId == null) ...[
                         Container(
@@ -403,6 +454,7 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen>
                                             voterSuggestions = [];
                                             voterSearchCtrl.clear();
                                           });
+                                          draft.notifyChanged();
                                           ScaffoldMessenger.of(this.context).showSnackBar(
                                             SnackBar(
                                               content: Text(
@@ -449,7 +501,10 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen>
                                 ),
                               ),
                               InkWell(
-                                onTap: () => setModalState(() => linkedVoterId = null),
+                                onTap: () {
+                                  setModalState(() => linkedVoterId = null);
+                                  draft.notifyChanged();
+                                },
                                 child: Text(
                                   AppTranslations.pick(lang, en: 'Remove', mr: 'काढून टाका', hi: 'हटाएं'),
                                   style: const TextStyle(fontSize: 11, color: Color(0xFF475569), decoration: TextDecoration.underline),
@@ -568,7 +623,10 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen>
                                         ),
                                   ],
                                   onChanged: (val) {
-                                    if (val != null) setModalState(() => formType = val);
+                                    if (val != null) {
+                                      setModalState(() => formType = val);
+                                      draft.notifyChanged();
+                                    }
                                   },
                                 ),
                               ],
@@ -615,7 +673,10 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen>
                                     ),
                                   ],
                                   onChanged: (val) {
-                                    if (val != null) setModalState(() => status = val);
+                                    if (val != null) {
+                                      setModalState(() => status = val);
+                                      draft.notifyChanged();
+                                    }
                                   },
                                 ),
                               ],
@@ -740,6 +801,7 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen>
                                           await repo.updateApplication(appModel);
                                         }
 
+                                        await draft.markSubmitted();
                                         if (ctx.mounted) {
                                           Navigator.pop(ctx);
                                         }
@@ -808,7 +870,10 @@ class _VoterFormsScreenState extends ConsumerState<VoterFormsScreen>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   Future<void> _confirmDeleteApplication(VoterApplicationModel app, String lang) async {

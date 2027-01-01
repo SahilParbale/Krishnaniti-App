@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/localization/app_translations.dart';
+import '../../core/utils/server_time_service.dart';
 
 /// Supported content types in the AI Content Studio
 enum AiContentType {
@@ -443,7 +444,10 @@ class AiContentHistoryItem {
       tone: tone,
       language: lang,
       generatedContent: json['generated_content'] ?? '',
-      createdAt: DateTime.tryParse(json['created_at']?.toString() ?? '') ?? DateTime.now(),
+      createdAt: IstDateTime.parseToIst(
+        json['created_at'],
+        fallback: ServerTimeService.instance.nowIst(),
+      ),
       isFavorite: json['is_favorite'] == true,
       wardNumber: json['ward_number']?.toString() ?? '',
     );

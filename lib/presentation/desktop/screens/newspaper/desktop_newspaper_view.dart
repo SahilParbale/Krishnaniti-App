@@ -4,17 +4,20 @@ import 'package:image_picker/image_picker.dart';
 import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/form_draft_service.dart';
 import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../data/models/newspaper_clipping_model.dart';
 import '../../../../data/repositories/newspaper_clippings_repository.dart';
 import '../../../providers/language_provider.dart';
+import '../../../providers/tenant_provider.dart';
 import '../../../screens/newspaper/newspaper_report_generator.dart';
 import '../../../widgets/app_date_picker.dart';
 import '../../../widgets/app_image_picker.dart';
 import '../../../widgets/app_load_more_footer.dart';
 import '../../../widgets/app_required_fields_dialog.dart';
+import '../../../widgets/draft_status_banner.dart';
 import '../../../widgets/newspaper_clipping_image.dart';
 import '../../common/desktop_modal_dialog.dart';
 
@@ -124,6 +127,43 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView>
         : DateTime.now().toIso8601String().split('T')[0];
     bool isSaving = false;
 
+    final initialSentiment = selectedSentiment;
+    final initialDateStr = dateStr;
+    final draft = FormDraftBinding(
+      draftKey: item == null
+          ? 'newspaper_clipping_form'
+          : 'newspaper_clipping_edit_${item.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': titleController,
+        'desc': descController,
+        'imageUrl': imageController,
+      },
+      extraValues: () => {
+        'sentiment': selectedSentiment,
+        'date': dateStr,
+      },
+      restoreExtra: (data) {
+        if (data['sentiment'] is String && (data['sentiment'] as String).isNotEmpty) {
+          selectedSentiment = data['sentiment'] as String;
+        }
+        if (data['date'] is String && (data['date'] as String).isNotEmpty) {
+          dateStr = data['date'] as String;
+        }
+      },
+      hasExtraChanges: () =>
+          selectedSentiment != initialSentiment ||
+          dateStr != initialDateStr ||
+          pickedImage != null,
+      resetExtra: () {
+        selectedSentiment = initialSentiment;
+        dateStr = initialDateStr;
+        pickedImage = null;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
@@ -131,6 +171,9 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView>
         valueListenable: appLanguageValueNotifier,
         builder: (ctx, lang, _) => StatefulBuilder(
           builder: (ctx, setModalState) {
+            draft.onChanged = () {
+              if (modalAlive && ctx.mounted) setModalState(() {});
+            };
             final parsedDate = DateTime.tryParse(
                   AppTranslations.normalizeAsciiDigits(dateStr.trim()),
                 ) ??
@@ -246,6 +289,7 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView>
                             } else {
                               await repo.updateClipping(newClip);
                             }
+                            await draft.markSubmitted();
                             if (ctx.mounted) Navigator.pop(ctx);
                             await _fetchClippings();
                             if (mounted) {
@@ -290,6 +334,12 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  DraftStatusBanner(
+                    visible: draft.hasDraft,
+                    lang: lang,
+                    onClear: () => draft.clearDraft(),
+                  ),
+                  if (draft.hasDraft) const SizedBox(height: 12),
                   // 1. Sentiment & Date (matching Web NewspaperClipping.tsx grid-cols-2)
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -312,7 +362,10 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView>
                               children: [
                                 Expanded(
                                   child: InkWell(
-                                    onTap: () => setModalState(() => selectedSentiment = 'positive'),
+                                    onTap: () {
+                                      setModalState(() => selectedSentiment = 'positive');
+                                      draft.notifyChanged();
+                                    },
                                     borderRadius: BorderRadius.circular(8),
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(vertical: 11),
@@ -335,7 +388,10 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView>
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: InkWell(
-                                    onTap: () => setModalState(() => selectedSentiment = 'negative'),
+                                    onTap: () {
+                                      setModalState(() => selectedSentiment = 'negative');
+                                      draft.notifyChanged();
+                                    },
                                     borderRadius: BorderRadius.circular(8),
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(vertical: 11),
@@ -387,6 +443,7 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView>
                                   setModalState(() {
                                     dateStr = picked.toIso8601String().split('T')[0];
                                   });
+                                  draft.notifyChanged();
                                 }
                               },
                               borderRadius: BorderRadius.circular(8),
@@ -540,7 +597,10 @@ class _DesktopNewspaperViewState extends ConsumerState<DesktopNewspaperView>
           },
         ),
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   void _showDeleteConfirm(NewspaperClippingModel item) {

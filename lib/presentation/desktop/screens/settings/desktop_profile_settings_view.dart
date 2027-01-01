@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_config.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/form_draft_service.dart';
 import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/supabase_service.dart';
+import '../../../../core/utils/server_time_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../core/services/cache_service.dart';
 import '../../../providers/auth_provider.dart';
@@ -13,6 +15,7 @@ import '../../../providers/navigation_provider.dart';
 import '../../../providers/tenant_provider.dart';
 import '../../../widgets/app_storage_image.dart';
 import '../../../widgets/app_required_fields_dialog.dart';
+import '../../../widgets/draft_status_banner.dart';
 import '../../../widgets/tenant_branding_images_card.dart';
 import '../../common/desktop_modal_dialog.dart';
 import 'desktop_bot_dashboard_view.dart';
@@ -72,6 +75,8 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
   bool _isSubmittingTicket = false;
   bool _isLoadingTickets = false;
   List<Map<String, dynamic>> _tickets = [];
+  late final FormDraftBinding _ticketDraft;
+  FormDraftBinding? _profileDraft;
 
   String get _effectiveTenantId =>
       ref.read(tenantProvider).tenant?.id ??
@@ -86,6 +91,28 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
     } else {
       _activeTab = ref.read(desktopSettingsTabProvider);
     }
+    _ticketDraft = FormDraftBinding(
+      draftKey: 'support_ticket_form',
+      tenantId: _effectiveTenantId,
+      controllers: {
+        'title': _ticketTitleCtrl,
+        'desc': _ticketDescCtrl,
+      },
+      extraValues: () => {'priority': _ticketPriority},
+      restoreExtra: (data) {
+        if (data['priority'] is String && (data['priority'] as String).isNotEmpty) {
+          _ticketPriority = data['priority'] as String;
+        }
+      },
+      hasExtraChanges: () => _ticketPriority != 'Medium',
+      resetExtra: () {
+        _ticketPriority = 'Medium';
+      },
+      onChanged: () {
+        if (mounted) setState(() {});
+      },
+    );
+    _ticketDraft.attachAndRestore();
     _loadCacheSize();
     Future.microtask(_loadAllTenantData);
   }
@@ -132,6 +159,7 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
           syncCtrl(_phoneCtrl, cfg['phone_number']?.toString() ?? '');
           syncCtrl(_emailCtrl, cfg['email_address']?.toString() ?? '');
           syncCtrl(_apiKeyCtrl, cfg['sms_api_key']?.toString() ?? '');
+          _initOrRefreshProfileDraft(tenantId);
         }
         final nextProfileImg = cfg['profile_image_url']?.toString() ?? '';
         final nextPartyLogo = cfg['party_logo_url']?.toString() ?? '';
@@ -151,6 +179,29 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
     } finally {
       if (!silent && mounted) setState(() => _isLoadingProfile = false);
     }
+  }
+
+  void _initOrRefreshProfileDraft(String tenantId) {
+    _profileDraft?.dispose();
+    _profileDraft = FormDraftBinding(
+      draftKey: 'profile_settings_form',
+      tenantId: tenantId,
+      controllers: {
+        'nameEn': _nameEnCtrl,
+        'nameMr': _nameMrCtrl,
+        'wardName': _wardNameCtrl,
+        'wardNo': _wardNoCtrl,
+        'party': _partyCtrl,
+        'address': _addressCtrl,
+        'hours': _hoursCtrl,
+        'phone': _phoneCtrl,
+        'email': _emailCtrl,
+      },
+      onChanged: () {
+        if (mounted) setState(() {});
+      },
+    );
+    _profileDraft!.attachAndRestore();
   }
 
   Future<void> _loadSecurityLogs() async {
@@ -319,6 +370,8 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
 
   @override
   void dispose() {
+    _ticketDraft.dispose();
+    _profileDraft?.dispose();
     _nameEnCtrl.dispose();
     _nameMrCtrl.dispose();
     _wardNameCtrl.dispose();
@@ -358,7 +411,7 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
         'party_logo_url': _partyLogoUrl.trim(),
         'sms_connected': _isSmsConnected,
         'sms_api_key': _apiKeyCtrl.text.trim(),
-        'updated_at': DateTime.now().toIso8601String(),
+        'updated_at': await ServerTimeService.instance.getServerNowUtcIso(),
       };
 
       await client
@@ -374,6 +427,8 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
             config: mergedConfig,
           );
       await ref.read(tenantProvider.notifier).refreshTenant();
+      await _profileDraft?.markSubmitted();
+      if (mounted) _initOrRefreshProfileDraft(tenantId);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -452,6 +507,8 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
 
       _ticketTitleCtrl.clear();
       _ticketDescCtrl.clear();
+      _ticketPriority = 'Medium';
+      await _ticketDraft.markSubmitted();
       await _loadSupportTickets();
 
       if (mounted) {
@@ -957,9 +1014,9 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
                         final device = '${log['os'] ?? log['device_type'] ?? 'Device'} (${log['browser'] ?? 'App'})';
                         final email = log['email']?.toString() ?? '';
                         final createdRaw = log['created_at']?.toString();
-                        final dt = createdRaw != null ? DateTime.tryParse(createdRaw) : null;
+                        final dt = IstDateTime.tryParseToIst(createdRaw);
                         final timeLabel = dt != null
-                            ? AppTranslations.formatDateTime(dt.toLocal(), lang)
+                            ? AppTranslations.formatDateTime(dt, lang)
                             : (log['status']?.toString() ?? 'Logged');
                         return Column(
                           children: [
@@ -1004,6 +1061,12 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
                             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.slate800),
                           ),
                           const SizedBox(height: 16),
+                          DraftStatusBanner(
+                            visible: _ticketDraft.hasDraft,
+                            lang: lang,
+                            onClear: () => _ticketDraft.clearDraft(),
+                          ),
+                          if (_ticketDraft.hasDraft) const SizedBox(height: 12),
                           _buildFormField(
                             AppTranslations.pick(
                               lang,
@@ -1031,7 +1094,10 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
                               DropdownMenuItem(value: 'High', child: Text(AppTranslations.getPriority('High', lang))),
                             ],
                             onChanged: (v) {
-                              if (v != null) setState(() => _ticketPriority = v);
+                              if (v != null) {
+                                setState(() => _ticketPriority = v);
+                                _ticketDraft.notifyChanged();
+                              }
                             },
                           ),
                           const SizedBox(height: 14),
@@ -1168,12 +1234,9 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
                                     ),
                                     const SizedBox(height: 2),
                                     Builder(builder: (_) {
-                                      final rawDate = t['created_at'] ?? t['date'];
-                                      final dt = rawDate is DateTime
-                                          ? rawDate
-                                          : (rawDate != null ? DateTime.tryParse(rawDate.toString()) : null);
+                                      final dt = IstDateTime.tryParseToIst(t['created_at'] ?? t['date']);
                                       return Text(
-                                        dt != null ? AppTranslations.formatDate(dt.toLocal(), lang) : '',
+                                        dt != null ? AppTranslations.formatDate(dt, lang) : '',
                                         style: const TextStyle(fontSize: 11, color: AppColors.slate400),
                                       );
                                     }),
@@ -1618,6 +1681,16 @@ class _DesktopProfileSettingsViewState extends ConsumerState<DesktopProfileSetti
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.slate900),
           ),
           const SizedBox(height: 14),
+          DraftStatusBanner(
+            visible: _profileDraft?.hasDraft == true,
+            lang: lang,
+            onClear: () async {
+              final d = _profileDraft;
+              if (d == null) return;
+              await d.clearDraft();
+            },
+          ),
+          if (_profileDraft?.hasDraft == true) const SizedBox(height: 12),
           Row(
             children: [
               Expanded(

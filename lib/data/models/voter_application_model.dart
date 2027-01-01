@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/utils/server_time_service.dart';
 
 /// Represents a constituent's voter form application (Form 6, Form 7, Form 8, Search)
 class VoterApplicationModel {
@@ -132,9 +133,10 @@ class VoterApplicationModel {
       formType: json['form_type']?.toString() ?? 'Form 6',
       status: json['status']?.toString() ?? 'Submitted',
       notes: json['notes']?.toString(),
-      createdAt: json['created_at'] != null
-          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
-          : DateTime.now(),
+      createdAt: IstDateTime.parseToIst(
+        json['created_at'],
+        fallback: ServerTimeService.instance.nowIst(),
+      ),
     );
   }
 

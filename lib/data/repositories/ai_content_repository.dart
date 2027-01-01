@@ -55,7 +55,6 @@ class AiContentRepository {
       'generated_content': generatedContent,
       'messages': const <dynamic>[],
       'tenant_id': tenantId.trim(),
-      'created_at': DateTime.now().toIso8601String(),
     };
   }
 

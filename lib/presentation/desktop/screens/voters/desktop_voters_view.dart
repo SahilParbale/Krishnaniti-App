@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nagarsevak_mobile/core/localization/app_translations.dart';
 import 'package:nagarsevak_mobile/core/services/realtime_sync_service.dart';
@@ -137,6 +140,36 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView>
     String? epicError;
     bool isSaving = false;
 
+    final draft = FormDraftBinding(
+      draftKey: 'voter_add_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'epic': epicController,
+        'mobile': mobileController,
+        'nameEn': nameEnController,
+        'nameMr': nameMrController,
+        'age': ageController,
+        'caste': casteController,
+        'addrEn': addressEnController,
+        'addrMr': addressMrController,
+        'house': houseNoController,
+        'ward': wardNoController,
+        'ac': acNoController,
+        'booth': partNoController,
+        'serial': serialNoController,
+      },
+      extraValues: () => {'gender': gender},
+      restoreExtra: (extra) {
+        if (extra['gender'] is String && extra['gender'].toString().isNotEmpty) {
+          gender = extra['gender'].toString();
+        }
+      },
+      hasExtraChanges: () => gender != 'M',
+      resetExtra: () => gender = 'M',
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
@@ -145,6 +178,9 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView>
           final lang = dialogRef.watch(desktopLanguageProvider);
           return StatefulBuilder(
             builder: (ctx, setModalState) {
+              draft.onChanged = () {
+                if (modalAlive && ctx.mounted) setModalState(() {});
+              };
               return DesktopModalDialog(
                 title: AppTranslations.pick(lang, en: 'Add Voter', mr: 'मतदार जोडा', hi: 'मतदाता जोड़ें'),
                 subtitle: AppTranslations.pick(
@@ -222,6 +258,7 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView>
                                 serialNo: serialNoController.text.trim(),
                               );
 
+                              await draft.markSubmitted();
                               if (ctx.mounted) Navigator.pop(ctx);
                               await _fetchVoters();
                               if (mounted) {
@@ -259,6 +296,11 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView>
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    DraftStatusBanner(
+                      visible: draft.hasDraft,
+                      lang: lang,
+                      onClear: () => draft.clearDraft(),
+                    ),
                     // Section 1: Basic Information matching Web AddVoter.tsx
                     Text(
                       AppTranslations.pick(lang, en: 'Basic Information', mr: 'प्राथमिक माहिती', hi: 'बुनियादी जानकारी'),
@@ -411,7 +453,10 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView>
                                   DropdownMenuItem(value: 'O', child: Text(AppTranslations.getGender('O', lang))),
                                 ],
                                 onChanged: (val) {
-                                  if (val != null) setModalState(() => gender = val);
+                                  if (val != null) {
+                                    setModalState(() => gender = val);
+                                    draft.notifyChanged();
+                                  }
                                 },
                               ),
                             ],
@@ -580,7 +625,10 @@ class _DesktopVotersViewState extends ConsumerState<DesktopVotersView>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   @override

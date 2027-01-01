@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/constants/app_config.dart';
 import '../../core/services/supabase_service.dart';
+import '../../core/utils/server_time_service.dart';
 import '../../core/services/delta_sync_cache.dart';
 import '../models/letter_model.dart';
 import '../models/letter_type_model.dart';
@@ -194,7 +195,6 @@ class LettersRepository {
       },
       'status': 'Pending',
       'tenant_id': tenantId,
-      'created_at': DateTime.now().toIso8601String(),
     };
   }
 
@@ -258,9 +258,8 @@ class LettersRepository {
       if (area != null && area.trim().isNotEmpty) 'area': area.trim(),
       'scanned_file_url': fileUrl,
       'file_type': fileType,
-      'received_date': receivedDate.toIso8601String(),
+      'received_date': IstDateTime.toUtcIso(receivedDate),
       'tenant_id': tenantId,
-      'created_at': DateTime.now().toIso8601String(),
     };
   }
 
@@ -368,7 +367,6 @@ class LettersRepository {
       if (templateContent != null) 'template_content': templateContent,
       'is_active': true,
       if (_tenantId != null) 'tenant_id': _tenantId,
-      'created_at': DateTime.now().toIso8601String(),
     };
 
     try {

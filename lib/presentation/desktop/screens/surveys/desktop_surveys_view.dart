@@ -1,8 +1,10 @@
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/form_draft_service.dart';
 import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
+import '../../../providers/tenant_provider.dart';
 import '../../common/desktop_modal_dialog.dart';
 import '../../common/desktop_overview_card.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +15,7 @@ import '../../../screens/surveys/survey_report_generator.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
 import '../../../widgets/app_required_fields_dialog.dart';
+import '../../../widgets/draft_status_banner.dart';
 
 class DesktopSurveysView extends ConsumerStatefulWidget {
   const DesktopSurveysView({super.key});
@@ -92,32 +95,181 @@ class _DesktopSurveysViewState extends ConsumerState<DesktopSurveysView>
     final status = item?.status ?? 'Active';
     bool isSaving = false;
 
-    final List<_DesktopSurveyQuestionDraft> draftQuestions = item != null && item.questions.isNotEmpty
-        ? item.questions
-            .map(
-              (q) => _DesktopSurveyQuestionDraft(
-                id: q.id,
-                textController: TextEditingController(text: q.text),
-                type: q.type,
-                optionControllers: q.options
-                    .map((o) => TextEditingController(text: o))
-                    .toList(),
-              ),
-            )
-            .toList()
-        : [
-            _DesktopSurveyQuestionDraft(
-              id: 'q_${DateTime.now().millisecondsSinceEpoch}',
-              textController: TextEditingController(),
-              type: SurveyQuestionType.mcq,
-              optionControllers: [
-                TextEditingController(text: 'Option 1'),
-                TextEditingController(text: 'Option 2'),
-                TextEditingController(text: 'Option 3'),
-                TextEditingController(text: 'Option 4'),
-              ],
-            ),
-          ];
+    final List<_DesktopSurveyQuestionDraft> draftQuestions = [];
+
+    late FormDraftBinding draft;
+
+    void attachDraftListeners(_DesktopSurveyQuestionDraft qDraft) {
+      qDraft.textController.addListener(() => draft.notifyChanged());
+      for (final optCtrl in qDraft.optionControllers) {
+        optCtrl.addListener(() => draft.notifyChanged());
+      }
+    }
+
+    void resetQuestionsToInitial() {
+      for (final q in draftQuestions) {
+        q.textController.dispose();
+        for (final o in q.optionControllers) {
+          o.dispose();
+        }
+      }
+      draftQuestions.clear();
+      if (item != null && item.questions.isNotEmpty) {
+        for (final q in item.questions) {
+          final qDraft = _DesktopSurveyQuestionDraft(
+            id: q.id,
+            textController: TextEditingController(text: q.text),
+            type: q.type,
+            optionControllers: q.options
+                .map((o) => TextEditingController(text: o))
+                .toList(),
+          );
+          attachDraftListeners(qDraft);
+          draftQuestions.add(qDraft);
+        }
+      } else {
+        final qDraft = _DesktopSurveyQuestionDraft(
+          id: 'q_${DateTime.now().millisecondsSinceEpoch}',
+          textController: TextEditingController(),
+          type: SurveyQuestionType.mcq,
+          optionControllers: [
+            TextEditingController(text: 'Option 1'),
+            TextEditingController(text: 'Option 2'),
+            TextEditingController(text: 'Option 3'),
+            TextEditingController(text: 'Option 4'),
+          ],
+        );
+        attachDraftListeners(qDraft);
+        draftQuestions.add(qDraft);
+      }
+    }
+
+    String serializeDraftQuestions() {
+      return draftQuestions
+          .map((q) => '${q.type.name}::${q.textController.text}::${q.optionControllers.map((o) => o.text).join('|')}')
+          .join(';;');
+    }
+
+    draft = FormDraftBinding(
+      draftKey: item == null ? 'survey_form' : 'survey_edit_${item.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': titleController,
+        'desc': descController,
+        'area': areaController,
+      },
+      extraValues: () => {
+        'questions': draftQuestions
+            .map((q) => {
+                  'id': q.id,
+                  'text': q.textController.text,
+                  'type': q.type.name,
+                  'options': q.optionControllers.map((c) => c.text).toList(),
+                })
+            .toList(),
+      },
+      restoreExtra: (data) {
+        final rawQuestions = data['questions'];
+        if (rawQuestions is List && rawQuestions.isNotEmpty) {
+          for (final q in draftQuestions) {
+            q.textController.dispose();
+            for (final o in q.optionControllers) {
+              o.dispose();
+            }
+          }
+          draftQuestions.clear();
+          for (int i = 0; i < rawQuestions.length; i++) {
+            final qItem = rawQuestions[i];
+            if (qItem is Map) {
+              final typeName = qItem['type']?.toString() ?? 'mcq';
+              final type = SurveyQuestionType.values.firstWhere(
+                (t) => t.name == typeName,
+                orElse: () => SurveyQuestionType.mcq,
+              );
+              final opts = (qItem['options'] is List)
+                  ? (qItem['options'] as List)
+                      .map((e) => TextEditingController(text: e.toString()))
+                      .toList()
+                  : <TextEditingController>[];
+              final qDraft = _DesktopSurveyQuestionDraft(
+                id: qItem['id']?.toString() ?? 'q_${i + 1}',
+                textController: TextEditingController(text: qItem['text']?.toString() ?? ''),
+                type: type,
+                optionControllers: opts,
+              );
+              attachDraftListeners(qDraft);
+              draftQuestions.add(qDraft);
+            }
+          }
+        }
+      },
+      hasExtraChanges: () => false,
+      resetExtra: resetQuestionsToInitial,
+    );
+    resetQuestionsToInitial();
+    final initialSerializedQuestions = serializeDraftQuestions();
+    final draftWithCompare = FormDraftBinding(
+      draftKey: item == null ? 'survey_form' : 'survey_edit_${item.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': titleController,
+        'desc': descController,
+        'area': areaController,
+      },
+      extraValues: () => {
+        'questions': draftQuestions
+            .map((q) => {
+                  'id': q.id,
+                  'text': q.textController.text,
+                  'type': q.type.name,
+                  'options': q.optionControllers.map((c) => c.text).toList(),
+                })
+            .toList(),
+      },
+      restoreExtra: (data) {
+        final rawQuestions = data['questions'];
+        if (rawQuestions is List && rawQuestions.isNotEmpty) {
+          for (final q in draftQuestions) {
+            q.textController.dispose();
+            for (final o in q.optionControllers) {
+              o.dispose();
+            }
+          }
+          draftQuestions.clear();
+          for (int i = 0; i < rawQuestions.length; i++) {
+            final qItem = rawQuestions[i];
+            if (qItem is Map) {
+              final typeName = qItem['type']?.toString() ?? 'mcq';
+              final type = SurveyQuestionType.values.firstWhere(
+                (t) => t.name == typeName,
+                orElse: () => SurveyQuestionType.mcq,
+              );
+              final opts = (qItem['options'] is List)
+                  ? (qItem['options'] as List)
+                      .map((e) => TextEditingController(text: e.toString()))
+                      .toList()
+                  : <TextEditingController>[];
+              final qDraft = _DesktopSurveyQuestionDraft(
+                id: qItem['id']?.toString() ?? 'q_${i + 1}',
+                textController: TextEditingController(text: qItem['text']?.toString() ?? ''),
+                type: type,
+                optionControllers: opts,
+              );
+              for (final optCtrl in qDraft.optionControllers) {
+                optCtrl.addListener(() => draft.notifyChanged());
+              }
+              qDraft.textController.addListener(() => draft.notifyChanged());
+              draftQuestions.add(qDraft);
+            }
+          }
+        }
+      },
+      hasExtraChanges: () => serializeDraftQuestions() != initialSerializedQuestions,
+      resetExtra: resetQuestionsToInitial,
+    );
+    draft = draftWithCompare;
+    draft.attachAndRestore();
+    var modalAlive = true;
 
     showDialog(
       context: context,
@@ -126,6 +278,9 @@ class _DesktopSurveysViewState extends ConsumerState<DesktopSurveysView>
         valueListenable: appLanguageValueNotifier,
         builder: (ctx, lang, _) => StatefulBuilder(
           builder: (ctx, setModalState) {
+            draft.onChanged = () {
+              if (modalAlive && ctx.mounted) setModalState(() {});
+            };
             return DesktopModalDialog(
               title: item == null
                   ? AppTranslations.pick(
@@ -243,6 +398,7 @@ class _DesktopSurveysViewState extends ConsumerState<DesktopSurveysView>
                             } else {
                               await repo.updateSurvey(newSurvey);
                             }
+                            await draft.markSubmitted();
                             if (ctx.mounted) Navigator.pop(ctx);
                             await _fetchSurveys();
                             if (mounted) {
@@ -287,6 +443,12 @@ class _DesktopSurveysViewState extends ConsumerState<DesktopSurveysView>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  DraftStatusBanner(
+                    visible: draft.hasDraft,
+                    lang: lang,
+                    onClear: () => draft.clearDraft(),
+                  ),
+                  if (draft.hasDraft) const SizedBox(height: 12),
                   // 1. Survey Title *
                   Text(
                     AppTranslations.pick(
@@ -392,20 +554,21 @@ class _DesktopSurveysViewState extends ConsumerState<DesktopSurveysView>
                       TextButton.icon(
                         onPressed: () {
                           setModalState(() {
-                            draftQuestions.add(
-                              _DesktopSurveyQuestionDraft(
-                                id: 'q_${DateTime.now().millisecondsSinceEpoch}_${draftQuestions.length + 1}',
-                                textController: TextEditingController(),
-                                type: SurveyQuestionType.mcq,
-                                optionControllers: [
-                                  TextEditingController(text: 'Option 1'),
-                                  TextEditingController(text: 'Option 2'),
-                                  TextEditingController(text: 'Option 3'),
-                                  TextEditingController(text: 'Option 4'),
-                                ],
-                              ),
+                            final qDraft = _DesktopSurveyQuestionDraft(
+                              id: 'q_${DateTime.now().millisecondsSinceEpoch}_${draftQuestions.length + 1}',
+                              textController: TextEditingController(),
+                              type: SurveyQuestionType.mcq,
+                              optionControllers: [
+                                TextEditingController(text: 'Option 1'),
+                                TextEditingController(text: 'Option 2'),
+                                TextEditingController(text: 'Option 3'),
+                                TextEditingController(text: 'Option 4'),
+                              ],
                             );
+                            attachDraftListeners(qDraft);
+                            draftQuestions.add(qDraft);
                           });
+                          draft.notifyChanged();
                         },
                         icon: const Icon(Icons.add_circle_outline, size: 16, color: Color(0xFF0284C7)),
                         label: Text(
@@ -480,14 +643,19 @@ class _DesktopSurveysViewState extends ConsumerState<DesktopSurveysView>
                                       setModalState(() {
                                         qDraft.type = val;
                                         if (val == SurveyQuestionType.mcq && qDraft.optionControllers.isEmpty) {
-                                          qDraft.optionControllers.addAll([
+                                          final defaults = [
                                             TextEditingController(text: 'Option 1'),
                                             TextEditingController(text: 'Option 2'),
                                             TextEditingController(text: 'Option 3'),
                                             TextEditingController(text: 'Option 4'),
-                                          ]);
+                                          ];
+                                          for (final optCtrl in defaults) {
+                                            optCtrl.addListener(() => draft.notifyChanged());
+                                          }
+                                          qDraft.optionControllers.addAll(defaults);
                                         }
                                       });
+                                      draft.notifyChanged();
                                     }
                                   },
                                 ),
@@ -498,6 +666,7 @@ class _DesktopSurveysViewState extends ConsumerState<DesktopSurveysView>
                                 onPressed: () {
                                   if (draftQuestions.length <= 1) return;
                                   setModalState(() => draftQuestions.removeAt(idx));
+                                  draft.notifyChanged();
                                 },
                               ),
                             ],
@@ -537,6 +706,7 @@ class _DesktopSurveysViewState extends ConsumerState<DesktopSurveysView>
                                               icon: const Icon(Icons.close, size: 15, color: Color(0xFF94A3B8)),
                                               onPressed: () {
                                                 setModalState(() => qDraft.optionControllers.removeAt(optIdx));
+                                                draft.notifyChanged();
                                               },
                                             ),
                                         ],
@@ -546,10 +716,13 @@ class _DesktopSurveysViewState extends ConsumerState<DesktopSurveysView>
                                   TextButton.icon(
                                     onPressed: () {
                                       setModalState(() {
-                                        qDraft.optionControllers.add(
-                                          TextEditingController(text: 'Option ${qDraft.optionControllers.length + 1}'),
+                                        final newOpt = TextEditingController(
+                                          text: 'Option ${qDraft.optionControllers.length + 1}',
                                         );
+                                        newOpt.addListener(() => draft.notifyChanged());
+                                        qDraft.optionControllers.add(newOpt);
                                       });
+                                      draft.notifyChanged();
                                     },
                                     icon: const Icon(Icons.add, size: 14),
                                     label: Text(AppTranslations.pick(lang, en: 'Add Option', mr: 'पर्याय जोडा', hi: 'विकल्प जोड़ें'), style: const TextStyle(fontSize: 12)),
@@ -568,7 +741,10 @@ class _DesktopSurveysViewState extends ConsumerState<DesktopSurveysView>
           },
         ),
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   void _showDeleteConfirm(SurveyModel item) {

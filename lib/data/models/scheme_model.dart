@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/utils/server_time_service.dart';
 
 class SchemeModel {
   final int id;
@@ -113,7 +114,7 @@ class SchemeModel {
       benefits: json['benefits']?.toString() ?? '',
       documents: json['documents']?.toString() ?? '',
       category: json['category']?.toString() ?? 'All',
-      createdAt: json['created_at'] != null ? DateTime.tryParse(json['created_at'].toString()) : null,
+      createdAt: IstDateTime.tryParseToIst(json['created_at']),
       tenantId: json['tenant_id']?.toString(),
     );
   }
@@ -222,9 +223,10 @@ class SchemeApplicationModel {
       notes: json['notes']?.toString(),
       benefit: json['benefit']?.toString(),
       rejectionReason: json['rejection_reason']?.toString(),
-      createdAt: json['created_at'] != null
-          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
-          : DateTime.now(),
+      createdAt: IstDateTime.parseToIst(
+        json['created_at'],
+        fallback: ServerTimeService.instance.nowIst(),
+      ),
       tenantId: json['tenant_id']?.toString(),
     );
   }

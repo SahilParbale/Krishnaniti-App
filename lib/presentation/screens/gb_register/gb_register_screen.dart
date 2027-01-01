@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -140,6 +142,49 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen>
     bool isGeneratingAi = false;
     bool isSaving = false;
 
+    final initialDateIso = selectedDate.toIso8601String();
+    final initialType = meetingType;
+    final initialStatus = status;
+    final draft = FormDraftBinding(
+      draftKey: 'gb_register_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'subject': subjectCtrl,
+        'desc': descCtrl,
+        'dept': deptCtrl,
+        'area': areaCtrl,
+        'dateCtrl': dateCtrl,
+        'ben': benCtrl,
+        'resp': respCtrl,
+      },
+      extraValues: () => {
+        'selectedDate': selectedDate.toIso8601String(),
+        'meetingType': meetingType,
+        'status': status,
+      },
+      restoreExtra: (extra) {
+        final d = DateTime.tryParse(extra['selectedDate']?.toString() ?? '');
+        if (d != null) selectedDate = d;
+        if (extra['meetingType'] is String && extra['meetingType'].toString().isNotEmpty) {
+          meetingType = extra['meetingType'].toString();
+        }
+        if (extra['status'] is String && extra['status'].toString().isNotEmpty) {
+          status = extra['status'].toString();
+        }
+      },
+      hasExtraChanges: () =>
+          selectedDate.toIso8601String() != initialDateIso ||
+          meetingType != initialType ||
+          status != initialStatus,
+      resetExtra: () {
+        selectedDate = DateTime.tryParse(initialDateIso) ?? DateTime.now();
+        meetingType = initialType;
+        status = initialStatus;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -147,6 +192,9 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen>
       builder: (sheetCtx) {
         return StatefulBuilder(
           builder: (stCtx, setModalState) {
+            draft.onChanged = () {
+              if (modalAlive && stCtx.mounted) setModalState(() {});
+            };
             void autoDraftDescription() {
               if (subjectCtrl.text.trim().isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -215,6 +263,7 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen>
                   selectedDate = picked;
                   dateCtrl.text = AppTranslations.formatDate(picked, lang, pattern: 'dd MMM yyyy');
                 });
+                draft.notifyChanged();
               }
             }
 
@@ -285,6 +334,11 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          DraftStatusBanner(
+                            visible: draft.hasDraft,
+                            lang: lang,
+                            onClear: () => draft.clearDraft(),
+                          ),
                           // 1. Meeting Date & Meeting Type (Side-by-Side)
                           Row(
                             children: [
@@ -349,7 +403,10 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen>
                                               ))
                                           .toList(),
                                       onChanged: (val) {
-                                        if (val != null) setModalState(() => meetingType = val);
+                                        if (val != null) {
+                                          setModalState(() => meetingType = val);
+                                          draft.notifyChanged();
+                                        }
                                       },
                                     ),
                                   ],
@@ -570,7 +627,10 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen>
                                               ))
                                           .toList(),
                                       onChanged: (val) {
-                                        if (val != null) setModalState(() => status = val);
+                                        if (val != null) {
+                                          setModalState(() => status = val);
+                                          draft.notifyChanged();
+                                        }
                                       },
                                     ),
                                   ],
@@ -646,6 +706,7 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen>
 
                                         final repo = ref.read(gbRegisterRepoProvider);
                                         await repo.addEntry(newEntry);
+                                        await draft.markSubmitted();
                                         if (sheetCtx.mounted) Navigator.pop(sheetCtx);
                                         await _loadData(showLoading: false);
                                         if (mounted) {
@@ -695,7 +756,10 @@ class _GbRegisterScreenState extends ConsumerState<GbRegisterScreen>
           },
         );
       },
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   void _showDeleteConfirmation(GbRegisterEntryModel item) {

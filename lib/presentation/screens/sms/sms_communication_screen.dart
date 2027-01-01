@@ -2,15 +2,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/form_draft_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/sms_campaign_model.dart';
 import '../../../data/models/voter_model.dart';
 import '../../../data/repositories/sms_repository.dart';
 import '../../navigation/app_drawer.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_pdf_button.dart';
+import '../../widgets/draft_status_banner.dart';
 import 'sms_history_report_generator.dart';
 
 class SmsCommunicationScreen extends ConsumerStatefulWidget {
@@ -46,6 +49,7 @@ class _SmsCommunicationScreenState extends ConsumerState<SmsCommunicationScreen>
   // Compose state
   bool _isSending = false;
   SmsTemplateModel? _selectedTemplate;
+  late final FormDraftBinding _draft;
 
   @override
   void initState() {
@@ -57,12 +61,23 @@ class _SmsCommunicationScreenState extends ConsumerState<SmsCommunicationScreen>
       }
     });
 
+    _draft = FormDraftBinding(
+      draftKey: 'sms_compose_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {'message': _messageController},
+      onChanged: () {
+        if (mounted) setState(() {});
+      },
+    );
+    _draft.attachAndRestore();
+
     _loadVoters();
     _loadHistory();
   }
 
   @override
   void dispose() {
+    _draft.dispose();
     _tabController.dispose();
     _nameController.dispose();
     _addressController.dispose();
@@ -163,6 +178,7 @@ class _SmsCommunicationScreenState extends ConsumerState<SmsCommunicationScreen>
       _selectedTemplate = template;
       _messageController.text = template.text;
     });
+    _draft.notifyChanged();
   }
 
   Future<void> _showConfirmationDialog() async {
@@ -375,6 +391,7 @@ class _SmsCommunicationScreenState extends ConsumerState<SmsCommunicationScreen>
           _selectedTemplate = null;
           _campaignHistory.insert(0, campaign);
         });
+        await _draft.markSubmitted();
 
         final countStr = AppTranslations.formatDigits(campaign.totalRecipients, lang);
         messenger.showSnackBar(
@@ -700,6 +717,15 @@ class _SmsCommunicationScreenState extends ConsumerState<SmsCommunicationScreen>
                     ],
                   ),
                   const SizedBox(height: 6),
+                  DraftStatusBanner(
+                    visible: _draft.hasDraft,
+                    lang: lang,
+                    onClear: () {
+                      setState(() => _selectedTemplate = null);
+                      _draft.clearDraft();
+                    },
+                  ),
+                  if (_draft.hasDraft) const SizedBox(height: 8),
                   TextField(
                     controller: _messageController,
                     maxLines: 4,

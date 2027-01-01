@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import '../../../../core/services/ward_setup_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -109,6 +112,28 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView>
     String selectedYear = (_year == '2024-2025' || _year == '2023-2024' || _year == '2022-2023') ? _year : '2024-2025';
     bool isSaving = false;
 
+    final initialYear = selectedYear;
+    final draft = FormDraftBinding(
+      draftKey: 'ward_budget_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'cat': catController,
+        'alloc': totalController,
+        'util': utilizedController,
+        'area': areaController,
+      },
+      extraValues: () => {'fy': selectedYear},
+      restoreExtra: (extra) {
+        if (extra['fy'] is String && extra['fy'].toString().isNotEmpty) {
+          selectedYear = extra['fy'].toString();
+        }
+      },
+      hasExtraChanges: () => selectedYear != initialYear,
+      resetExtra: () => selectedYear = initialYear,
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
@@ -117,6 +142,9 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView>
           final lang = modalRef.watch(desktopLanguageProvider);
           return StatefulBuilder(
             builder: (ctx, setModalState) {
+              draft.onChanged = () {
+                if (modalAlive && ctx.mounted) setModalState(() {});
+              };
               return DesktopModalDialog(
                 title: AppTranslations.t('budget.new_allocation_title', lang: lang),
                 subtitle: AppTranslations.pick(
@@ -176,6 +204,7 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView>
 
                               final repo = ref.read(wardBudgetRepoProvider);
                               await repo.addBudget(newBudget);
+                              await draft.markSubmitted();
                               if (ctx.mounted) Navigator.pop(ctx);
                               if (mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
@@ -212,6 +241,11 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView>
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    DraftStatusBanner(
+                      visible: draft.hasDraft,
+                      lang: lang,
+                      onClear: () => draft.clearDraft(),
+                    ),
                     // 1. Financial Year (matching BudgetDashboard.tsx lines 408-419)
                     Text(
                       AppTranslations.t('budget.financial_year', lang: lang),
@@ -229,7 +263,10 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView>
                         DropdownMenuItem(value: '2022-2023', child: Text('2022-2023')),
                       ],
                       onChanged: (val) {
-                        if (val != null) setModalState(() => selectedYear = val);
+                        if (val != null) {
+                          setModalState(() => selectedYear = val);
+                          draft.notifyChanged();
+                        }
                       },
                     ),
                     const SizedBox(height: 14),
@@ -326,12 +363,23 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   void _showUpdateUtilizationModal(WardBudgetModel item) {
     final controller = TextEditingController(text: item.utilizedAmount.toInt().toString());
     bool isSaving = false;
+
+    final utilDraft = FormDraftBinding(
+      draftKey: 'ward_budget_util_${item.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {'util': controller},
+    );
+    utilDraft.attachAndRestore();
+    var utilAlive = true;
 
     showDialog(
       context: context,
@@ -341,6 +389,9 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView>
           final lang = modalRef.watch(desktopLanguageProvider);
           return StatefulBuilder(
             builder: (ctx, setModalState) {
+              utilDraft.onChanged = () {
+                if (utilAlive && ctx.mounted) setModalState(() {});
+              };
               return DesktopModalDialog(
                 title: AppTranslations.t('budget.update_utilization_title', lang: lang),
                 subtitle: item.category,
@@ -374,6 +425,7 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView>
                             try {
                               final repo = ref.read(wardBudgetRepoProvider);
                               await repo.updateUtilization(item.id, val);
+                              await utilDraft.markSubmitted();
                               if (ctx.mounted) Navigator.pop(ctx);
                               if (mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
@@ -410,6 +462,11 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView>
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    DraftStatusBanner(
+                      visible: utilDraft.hasDraft,
+                      lang: lang,
+                      onClear: () => utilDraft.clearDraft(),
+                    ),
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
@@ -465,7 +522,10 @@ class _DesktopWardBudgetViewState extends ConsumerState<DesktopWardBudgetView>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      utilAlive = false;
+      utilDraft.dispose();
+    });
   }
 
   void _showDeleteConfirm(WardBudgetModel item) {

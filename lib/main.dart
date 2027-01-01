@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/localization/app_translations.dart';
+import 'core/services/form_draft_service.dart';
 import 'core/services/supabase_service.dart';
 import 'core/theme/app_theme.dart';
 import 'presentation/providers/auth_provider.dart';
@@ -12,8 +13,9 @@ import 'presentation/navigation/adaptive_scaffold.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize Supabase Backend
+  // Initialize Supabase Backend & preload saved form drafts for instant restore
   await SupabaseService.initialize();
+  await FormDraftService.warmUp();
 
   runApp(
     const ProviderScope(

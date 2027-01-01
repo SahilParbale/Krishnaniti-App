@@ -3,8 +3,10 @@ import '../../common/desktop_responsive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/form_draft_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
+import '../../../providers/tenant_provider.dart';
 import '../../../../data/models/voter_model.dart';
 import '../../../../data/models/whatsapp_broadcast_model.dart';
 import '../../../../data/repositories/sms_repository.dart';
@@ -13,6 +15,7 @@ import '../../../screens/voice/communication_history_report_generator.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
 import '../../../widgets/app_required_fields_dialog.dart';
+import '../../../widgets/draft_status_banner.dart';
 
 class DesktopAiVoiceView extends ConsumerStatefulWidget {
   const DesktopAiVoiceView({super.key});
@@ -36,15 +39,36 @@ class _DesktopAiVoiceViewState extends ConsumerState<DesktopAiVoiceView> {
   int _displayedLimit = 20;
   List<VoterModel> get _visibleVoters =>
       _voters.take(_displayedLimit).toList();
+  late final FormDraftBinding _draft;
 
   @override
   void initState() {
     super.initState();
+    _draft = FormDraftBinding(
+      draftKey: 'ai_voice_compose_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {'message': _callMessageController},
+      extraValues: () => {'callLanguage': _callLanguage},
+      restoreExtra: (data) {
+        if (data['callLanguage'] is String && (data['callLanguage'] as String).isNotEmpty) {
+          _callLanguage = data['callLanguage'] as String;
+        }
+      },
+      hasExtraChanges: () => _callLanguage != 'mr-IN',
+      resetExtra: () {
+        _callLanguage = 'mr-IN';
+      },
+      onChanged: () {
+        if (mounted) setState(() {});
+      },
+    );
+    _draft.attachAndRestore();
     _loadVoters();
   }
 
   @override
   void dispose() {
+    _draft.dispose();
     _nameController.dispose();
     _addressController.dispose();
     _callMessageController.dispose();
@@ -132,6 +156,7 @@ class _DesktopAiVoiceViewState extends ConsumerState<DesktopAiVoiceView> {
       );
       _callMessageController.clear();
       _selectedVoterIds.clear();
+      await _draft.markSubmitted();
     }
   }
 
@@ -543,10 +568,19 @@ class _DesktopAiVoiceViewState extends ConsumerState<DesktopAiVoiceView> {
                               ),
                             ],
                             onChanged: (v) {
-                              if (v != null) setState(() => _callLanguage = v);
+                              if (v != null) {
+                                setState(() => _callLanguage = v);
+                                _draft.notifyChanged();
+                              }
                             },
                           ),
                           const SizedBox(height: 16),
+                          DraftStatusBanner(
+                            visible: _draft.hasDraft,
+                            lang: lang,
+                            onClear: () => _draft.clearDraft(),
+                          ),
+                          if (_draft.hasDraft) const SizedBox(height: 10),
                           Text(
                             AppTranslations.pick(lang, en: 'Speech Script:', mr: 'व्हॉइस संदेश (स्क्रिप्ट):', hi: 'वॉइस संदेश (स्क्रिप्ट):'),
                             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.slate600),

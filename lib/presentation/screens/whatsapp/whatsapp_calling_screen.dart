@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/supabase_service.dart';
+import '../../../core/utils/server_time_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/voter_model.dart';
 import '../../../data/models/whatsapp_broadcast_model.dart';
@@ -151,7 +152,7 @@ class _WhatsAppCallingScreenState extends ConsumerState<WhatsAppCallingScreen>
         id: 'wacall-${DateTime.now().millisecondsSinceEpoch}',
         title: 'WhatsApp Call - $voterName',
         message: 'WhatsApp Call initiated to $voterName (+$phone)',
-        sentAt: DateTime.now(),
+        sentAt: ServerTimeService.instance.nowIst(),
         channel: 'wa_call',
         recipients: 1,
         sentCount: 1,
@@ -169,7 +170,6 @@ class _WhatsAppCallingScreenState extends ConsumerState<WhatsAppCallingScreen>
           'recipients': 1,
           'sent_count': 1,
           'failed_count': 0,
-          'sent_at': DateTime.now().toIso8601String(),
         });
       } catch (_) {}
 

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/services/supabase_service.dart';
+import '../../core/utils/server_time_service.dart';
 import '../../core/services/delta_sync_cache.dart';
 import '../models/work_tracker_model.dart';
 
@@ -124,7 +125,6 @@ class FileTrackerRepository {
     String? initialLocation,
     String? updatedBy,
   }) async {
-    final now = DateTime.now().toIso8601String();
     final payload = {
       'title': title,
       'subject': subject,
@@ -133,8 +133,6 @@ class FileTrackerRepository {
       'outward_number': outwardNumber,
       'current_status': currentStatus,
       'description': description,
-      'created_at': now,
-      'updated_at': now,
       if (_tenantId != null) 'tenant_id': _tenantId,
     };
 
@@ -173,8 +171,9 @@ class FileTrackerRepository {
     String? description,
   }) async {
     try {
+      final serverNow = await ServerTimeService.instance.getServerNowUtcIso();
       final updates = <String, dynamic>{
-        'updated_at': DateTime.now().toIso8601String(),
+        'updated_at': serverNow,
       };
       if (title != null) updates['title'] = title;
       if (subject != null) updates['subject'] = subject;
@@ -206,7 +205,6 @@ class FileTrackerRepository {
     String? updatedBy,
     String? newTrackerStatus,
   }) async {
-    final now = DateTime.now().toIso8601String();
     final payload = {
       'work_tracker_id': workTrackerId,
       'stage_name': stageName,
@@ -214,14 +212,14 @@ class FileTrackerRepository {
       'status_description': statusDescription,
       if (updatedBy != null) 'updated_by': updatedBy,
       if (_tenantId != null) 'tenant_id': _tenantId,
-      'created_at': now,
     };
 
     try {
       final res = await _client.from('work_tracker_history').insert(payload).select().single();
 
       // Update work_trackers updated_at & current_status
-      final trackerUpdates = <String, dynamic>{'updated_at': now};
+      final serverNow = await ServerTimeService.instance.getServerNowUtcIso();
+      final trackerUpdates = <String, dynamic>{'updated_at': serverNow};
       if (newTrackerStatus != null && newTrackerStatus.isNotEmpty) {
         trackerUpdates['current_status'] = newTrackerStatus;
       }

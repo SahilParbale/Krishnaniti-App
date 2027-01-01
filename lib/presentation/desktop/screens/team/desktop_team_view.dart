@@ -8,6 +8,8 @@ import '../../common/desktop_modal_dialog.dart';
 import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../data/models/team_model.dart';
 import '../../../../data/repositories/team_repository.dart';
@@ -156,6 +158,48 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
             initialTenantState,
           );
 
+    final initialCategory = category;
+    final initialPaksh = paksh;
+    final initialCanAssign = canAssignWork;
+    final draft = FormDraftBinding(
+      draftKey: item == null ? 'team_member_form' : 'team_member_edit_${item.id}',
+      tenantId: initialTenantState.tenant?.id,
+      controllers: {
+        'name': nameController,
+        'mobile': mobileController,
+        'role': roleController,
+        'area': areaController,
+        'society': societyController,
+        'partyWing': partyWingController,
+        'pad': padController,
+        'email': emailController,
+        'keywords': keywordsController,
+      },
+      extraValues: () => {
+        'category': category,
+        'paksh': paksh,
+        'canAssignWork': canAssignWork,
+      },
+      restoreExtra: (extra) {
+        if (extra['category'] is String && extra['category'].toString().isNotEmpty) {
+          category = extra['category'].toString();
+        }
+        if (extra['paksh'] is String) paksh = extra['paksh'].toString();
+        if (extra['canAssignWork'] is bool) canAssignWork = extra['canAssignWork'] as bool;
+      },
+      hasExtraChanges: () =>
+          category != initialCategory ||
+          paksh != initialPaksh ||
+          canAssignWork != initialCanAssign,
+      resetExtra: () {
+        category = initialCategory;
+        paksh = initialPaksh;
+        canAssignWork = initialCanAssign;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
@@ -166,6 +210,9 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
           final availablePermissions = getAvailableStaffPermissions(lang, tenantState);
           return StatefulBuilder(
             builder: (ctx, setModalState) {
+              draft.onChanged = () {
+                if (modalAlive && ctx.mounted) setModalState(() {});
+              };
               final availableIdSet = availablePermissions.map((e) => e.id).toSet();
               final normalizedSelected = selectedPermissions.where(availableIdSet.contains).toList();
               final allPermsSelected = availablePermissions.isNotEmpty &&
@@ -302,6 +349,7 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                                 updated.permissions ?? validPermissions,
                               );
                         }
+                        await draft.markSubmitted();
                         if (ctx.mounted) Navigator.pop(ctx);
                         if (!mounted) return;
                         _fetchTeam();
@@ -328,6 +376,11 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    DraftStatusBanner(
+                      visible: draft.hasDraft,
+                      lang: lang,
+                      onClear: () => draft.clearDraft(),
+                    ),
                     if (formError != null) ...[
                       Container(
                         margin: const EdgeInsets.only(bottom: 14),
@@ -396,7 +449,10 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                                   ),
                                 ],
                                 onChanged: (val) {
-                                  if (val != null) setModalState(() => category = val);
+                                  if (val != null) {
+                                    setModalState(() => category = val);
+                                    draft.notifyChanged();
+                                  }
                                 },
                               ),
                             ],
@@ -443,7 +499,10 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                                       )),
                                 ],
                                 onChanged: (val) {
-                                  if (val != null) setModalState(() => paksh = val);
+                                  if (val != null) {
+                                    setModalState(() => paksh = val);
+                                    draft.notifyChanged();
+                                  }
                                 },
                               ),
                             ],
@@ -956,6 +1015,7 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                                     selectedPermissions.add(permId);
                                   }
                                 });
+                                draft.notifyChanged();
                               },
                               borderRadius: BorderRadius.circular(8),
                               child: Container(
@@ -1007,14 +1067,20 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                         border: Border.all(color: const Color(0xFFCBD5E1)),
                       ),
                       child: InkWell(
-                        onTap: () => setModalState(() => canAssignWork = !canAssignWork),
+                        onTap: () {
+                          setModalState(() => canAssignWork = !canAssignWork);
+                          draft.notifyChanged();
+                        },
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Checkbox(
                               value: canAssignWork,
                               activeColor: const Color(0xFF0284C7),
-                              onChanged: (val) => setModalState(() => canAssignWork = val ?? false),
+                              onChanged: (val) {
+                                setModalState(() => canAssignWork = val ?? false);
+                                draft.notifyChanged();
+                              },
                             ),
                             const SizedBox(width: 4),
                             Expanded(
@@ -1049,7 +1115,10 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   void _showDeleteConfirm(TeamMemberModel item) {
@@ -1847,6 +1916,36 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
     String permSearch = '';
     String? formError;
 
+    final initialPerms = List<String>.from(selectedPermissions);
+    final initialCanAssign = item.canAssignWork;
+    final draft = FormDraftBinding(
+      draftKey: 'team_access_${item.id}',
+      tenantId: item.tenantId ?? initialTenantState.tenant?.id,
+      controllers: const {},
+      extraValues: () => {
+        'permissions': List<String>.from(selectedPermissions),
+        'canAssignWork': canAssignWork,
+      },
+      restoreExtra: (data) {
+        if (data['permissions'] is List) {
+          selectedPermissions = (data['permissions'] as List).map((e) => e.toString()).toList();
+        }
+        if (data['canAssignWork'] is bool) {
+          canAssignWork = data['canAssignWork'] as bool;
+        }
+      },
+      hasExtraChanges: () =>
+          canAssignWork != initialCanAssign ||
+          selectedPermissions.length != initialPerms.length ||
+          !selectedPermissions.toSet().containsAll(initialPerms),
+      resetExtra: () {
+        selectedPermissions = List<String>.from(initialPerms);
+        canAssignWork = initialCanAssign;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
@@ -1857,6 +1956,9 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
           final availablePermissions = getAvailableStaffPermissions(lang, tenantState);
           return StatefulBuilder(
             builder: (ctx, setModalState) {
+              draft.onChanged = () {
+                if (modalAlive && ctx.mounted) setModalState(() {});
+              };
               final availableIdSet = availablePermissions.map((e) => e.id).toSet();
               final normalizedSelected = selectedPermissions.where(availableIdSet.contains).toList();
               final allSelected = availablePermissions.isNotEmpty &&
@@ -1916,6 +2018,7 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                               updated.id,
                               updated.permissions ?? validPermissions,
                             );
+                        await draft.markSubmitted();
                         if (ctx.mounted) Navigator.pop(ctx);
                         if (!mounted) return;
                         _fetchTeam();
@@ -1944,6 +2047,12 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    DraftStatusBanner(
+                      visible: draft.hasDraft,
+                      lang: lang,
+                      onClear: () => draft.clearDraft(),
+                    ),
+                    if (draft.hasDraft) const SizedBox(height: 10),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -1977,6 +2086,7 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                                     selectedPermissions = availablePermissions.map((p) => p.id).toList();
                                   }
                                 });
+                                draft.notifyChanged();
                               },
                               style: TextButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -2032,6 +2142,7 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                                     selectedPermissions.add(permId);
                                   }
                                 });
+                                draft.notifyChanged();
                               },
                               borderRadius: BorderRadius.circular(8),
                               child: Container(
@@ -2081,14 +2192,20 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
                         border: Border.all(color: const Color(0xFFCBD5E1)),
                       ),
                       child: InkWell(
-                        onTap: () => setModalState(() => canAssignWork = !canAssignWork),
+                        onTap: () {
+                          setModalState(() => canAssignWork = !canAssignWork);
+                          draft.notifyChanged();
+                        },
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Checkbox(
                               value: canAssignWork,
                               activeColor: const Color(0xFF0284C7),
-                              onChanged: (val) => setModalState(() => canAssignWork = val ?? false),
+                              onChanged: (val) {
+                                setModalState(() => canAssignWork = val ?? false);
+                                draft.notifyChanged();
+                              },
                             ),
                             const SizedBox(width: 4),
                             Expanded(
@@ -2135,7 +2252,10 @@ class _DesktopTeamViewState extends ConsumerState<DesktopTeamView>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   Widget _buildLoadingGrid() {

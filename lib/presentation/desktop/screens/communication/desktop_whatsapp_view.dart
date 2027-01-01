@@ -3,8 +3,10 @@ import '../../common/desktop_responsive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/form_draft_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../providers/language_provider.dart';
+import '../../../providers/tenant_provider.dart';
 import '../../common/desktop_modal_dialog.dart';
 import '../../../../data/models/voter_model.dart';
 import '../../../../data/models/whatsapp_broadcast_model.dart';
@@ -15,6 +17,7 @@ import '../../../screens/whatsapp/whatsapp_history_report_generator.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
 import '../../../widgets/app_required_fields_dialog.dart';
+import '../../../widgets/draft_status_banner.dart';
 
 class DesktopWhatsappView extends ConsumerStatefulWidget {
   const DesktopWhatsappView({super.key});
@@ -47,16 +50,27 @@ class _DesktopWhatsappViewState extends ConsumerState<DesktopWhatsappView> {
   int _historyLimit = 20;
   List<WhatsAppBroadcastModel> get _visibleHistory =>
       _broadcastHistory.take(_historyLimit).toList();
+  late final FormDraftBinding _draft;
 
   @override
   void initState() {
     super.initState();
+    _draft = FormDraftBinding(
+      draftKey: 'whatsapp_compose_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {'message': _messageController},
+      onChanged: () {
+        if (mounted) setState(() {});
+      },
+    );
+    _draft.attachAndRestore();
     _loadVoters();
     _loadHistory();
   }
 
   @override
   void dispose() {
+    _draft.dispose();
     _nameController.dispose();
     _addressController.dispose();
     _houseNoController.dispose();
@@ -202,6 +216,7 @@ class _DesktopWhatsappViewState extends ConsumerState<DesktopWhatsappView> {
                       );
                       _messageController.clear();
                       _selectedVoterIds.clear();
+                      await _draft.markSubmitted();
                       _loadHistory();
                     }
                   } catch (e) {
@@ -745,6 +760,12 @@ class _DesktopWhatsappViewState extends ConsumerState<DesktopWhatsappView> {
                             ],
                           ),
                           const SizedBox(height: 16),
+                          DraftStatusBanner(
+                            visible: _draft.hasDraft,
+                            lang: lang,
+                            onClear: () => _draft.clearDraft(),
+                          ),
+                          if (_draft.hasDraft) const SizedBox(height: 12),
                           TextField(
                             controller: _messageController,
                             maxLines: 10,

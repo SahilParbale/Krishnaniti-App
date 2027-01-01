@@ -3,9 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/form_draft_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/social_post_model.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
+import '../../widgets/draft_status_banner.dart';
 
 class SocialPostDetailScreen extends ConsumerStatefulWidget {
   final SocialPostModel post;
@@ -110,10 +113,27 @@ class _SocialPostDetailScreenState
     final sharesCtrl = TextEditingController(text: _currentPost.shares.toString());
     final reachCtrl = TextEditingController(text: _currentPost.reach.toString());
 
+    final draft = FormDraftBinding(
+      draftKey: 'social_post_metrics_${_currentPost.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'likes': likesCtrl,
+        'comments': commentsCtrl,
+        'shares': sharesCtrl,
+        'reach': reachCtrl,
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showDialog(
       context: context,
-      builder: (ctx) {
-        return AlertDialog(
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          draft.onChanged = () {
+            if (modalAlive && ctx.mounted) setModalState(() {});
+          };
+          return AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Row(
             children: [
@@ -136,6 +156,12 @@ class _SocialPostDetailScreenState
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                DraftStatusBanner(
+                  visible: draft.hasDraft,
+                  lang: lang,
+                  onClear: () => draft.clearDraft(),
+                ),
+                if (draft.hasDraft) const SizedBox(height: 10),
                 TextField(
                   controller: reachCtrl,
                   keyboardType: TextInputType.number,
@@ -207,6 +233,7 @@ class _SocialPostDetailScreenState
 
                 setState(() => _currentPost = updated);
                 widget.onPostUpdated?.call();
+                draft.markSubmitted();
                 Navigator.pop(ctx);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
@@ -225,8 +252,12 @@ class _SocialPostDetailScreenState
             ),
           ],
         );
-      },
-    );
+        },
+      ),
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   @override

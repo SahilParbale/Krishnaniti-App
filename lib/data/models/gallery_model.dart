@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../core/localization/app_translations.dart';
+import '../../core/utils/server_time_service.dart';
 
 /// Supported Gallery Categories matching Nagarsevak-Managment
 enum GalleryCategory {
@@ -240,12 +241,18 @@ class GalleryItemModel {
       imageUrl: json['image_url'] ?? json['imageUrl'] ?? '',
       description: json['description'] ?? '',
       descriptionMr: json['description_mr'] ?? json['description'] ?? '',
-      date: DateTime.tryParse(json['date']?.toString() ?? '') ?? DateTime.now(),
+      date: IstDateTime.parseToIst(
+        json['date'],
+        fallback: ServerTimeService.instance.nowIst(),
+      ),
       location: json['location']?.toString() ?? '',
       tags: (json['tags'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [],
       isFavorite: json['is_favorite'] == true || json['isFavorite'] == true,
       viewsCount: (json['views_count'] as num?)?.toInt() ?? (json['viewsCount'] as num?)?.toInt() ?? 0,
-      createdAt: DateTime.tryParse(json['created_at']?.toString() ?? '') ?? DateTime.now(),
+      createdAt: IstDateTime.parseToIst(
+        json['created_at'],
+        fallback: ServerTimeService.instance.nowIst(),
+      ),
     );
   }
 

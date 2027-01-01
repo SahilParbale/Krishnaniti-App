@@ -1,3 +1,5 @@
+import '../../core/utils/server_time_service.dart';
+
 class LetterTypeModel {
   final String id;
   final String name;
@@ -28,7 +30,7 @@ class LetterTypeModel {
       templateContent: json['template_content']?.toString(),
       isActive: json['is_active'] == true || json['is_active'] == null,
       tenantId: json['tenant_id']?.toString(),
-      createdAt: json['created_at'] != null ? DateTime.tryParse(json['created_at'].toString()) : null,
+      createdAt: IstDateTime.tryParseToIst(json['created_at']),
     );
   }
 

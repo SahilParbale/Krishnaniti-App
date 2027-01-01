@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -308,12 +311,67 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen>
     String selectedPriority = 'Medium';
     String? selectedStaffId;
 
+    final initialDateIso = selectedDate?.toIso8601String();
+    const initialPriority = 'Medium';
+    final draft = FormDraftBinding(
+      draftKey: 'diary_task_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': titleCtrl,
+        'desc': descCtrl,
+        'addr': addrCtrl,
+        'office': officeCtrl,
+        'person': personCtrl,
+      },
+      extraValues: () => {
+        'selectedDate': selectedDate?.toIso8601String(),
+        'hour': selectedTime?.hour,
+        'minute': selectedTime?.minute,
+        'priority': selectedPriority,
+        'staffId': selectedStaffId,
+      },
+      restoreExtra: (extra) {
+        final d = extra['selectedDate']?.toString();
+        if (d != null && d.isNotEmpty) {
+          selectedDate = DateTime.tryParse(d);
+        }
+        final h = extra['hour'];
+        final m = extra['minute'];
+        if (h is num && m is num) {
+          selectedTime = TimeOfDay(hour: h.toInt().clamp(0, 23), minute: m.toInt().clamp(0, 59));
+        }
+        if (extra['priority'] is String && extra['priority'].toString().isNotEmpty) {
+          selectedPriority = extra['priority'].toString();
+        }
+        final sid = extra['staffId']?.toString();
+        if (sid != null && sid.isNotEmpty) {
+          selectedStaffId = sid;
+        }
+      },
+      hasExtraChanges: () =>
+          selectedDate?.toIso8601String() != initialDateIso ||
+          selectedTime != null ||
+          selectedPriority != initialPriority ||
+          selectedStaffId != null,
+      resetExtra: () {
+        selectedDate = initialDateIso != null ? DateTime.tryParse(initialDateIso) : null;
+        selectedTime = null;
+        selectedPriority = initialPriority;
+        selectedStaffId = null;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
+          draft.onChanged = () {
+            if (modalAlive && ctx.mounted) setModalState(() {});
+          };
           return Container(
             constraints: BoxConstraints(
               maxHeight: MediaQuery.of(context).size.height * 0.90,
@@ -358,6 +416,11 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        DraftStatusBanner(
+                          visible: draft.hasDraft,
+                          lang: lang,
+                          onClear: () => draft.clearDraft(),
+                        ),
                         // Task Title
                         AppFieldLabel(
                           label: AppTranslations.pick(
@@ -404,6 +467,7 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen>
                                       );
                                       if (picked != null) {
                                         setModalState(() => selectedDate = picked);
+                                        draft.notifyChanged();
                                       }
                                     },
                                     child: Container(
@@ -436,7 +500,10 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen>
                                           ),
                                           if (selectedDate != null)
                                             GestureDetector(
-                                              onTap: () => setModalState(() => selectedDate = null),
+                                              onTap: () {
+                                                setModalState(() => selectedDate = null);
+                                                draft.notifyChanged();
+                                              },
                                               child: const Icon(Icons.close_rounded, size: 15, color: Color(0xFF64748B)),
                                             ),
                                         ],
@@ -462,6 +529,7 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen>
                                       );
                                       if (picked != null) {
                                         setModalState(() => selectedTime = picked);
+                                        draft.notifyChanged();
                                       }
                                     },
                                     child: Container(
@@ -497,7 +565,10 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen>
                                           ),
                                           if (selectedTime != null)
                                             GestureDetector(
-                                              onTap: () => setModalState(() => selectedTime = null),
+                                              onTap: () {
+                                                setModalState(() => selectedTime = null);
+                                                draft.notifyChanged();
+                                              },
                                               child: const Icon(Icons.close_rounded, size: 15, color: Color(0xFF64748B)),
                                             ),
                                         ],
@@ -527,7 +598,10 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen>
                             DropdownMenuItem(value: 'High', child: Text(AppTranslations.getPriority('High', lang))),
                           ],
                           onChanged: (val) {
-                            if (val != null) setModalState(() => selectedPriority = val);
+                            if (val != null) {
+                              setModalState(() => selectedPriority = val);
+                              draft.notifyChanged();
+                            }
                           },
                         ),
 
@@ -654,9 +728,12 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen>
                                     );
                                   }),
                                 ],
-                                onChanged: (val) => setModalState(
-                                  () => selectedStaffId = (val == null || val.isEmpty) ? null : val,
-                                ),
+                                onChanged: (val) {
+                                  setModalState(
+                                    () => selectedStaffId = (val == null || val.isEmpty) ? null : val,
+                                  );
+                                  draft.notifyChanged();
+                                },
                               ),
                             ),
                           ],
@@ -709,6 +786,7 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen>
                               );
                               if (!ok) return;
 
+                              await draft.markSubmitted();
                               Navigator.pop(ctx);
                               final String? timeStr = selectedTime == null
                                   ? null
@@ -801,7 +879,10 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   @override

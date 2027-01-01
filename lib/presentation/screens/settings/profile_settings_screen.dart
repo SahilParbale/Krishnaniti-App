@@ -9,7 +9,9 @@ import '../../../core/constants/app_config.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/cache_service.dart';
 import '../../../core/services/delta_sync_cache.dart';
+import '../../../core/services/form_draft_service.dart';
 import '../../../core/services/supabase_service.dart';
+import '../../../core/utils/server_time_service.dart';
 import '../../../core/services/tenant_branding_helper.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../core/theme/app_theme.dart';
@@ -21,6 +23,7 @@ import '../../providers/language_provider.dart';
 import '../../providers/tenant_provider.dart';
 import '../../widgets/app_storage_image.dart';
 import '../../widgets/app_required_fields_dialog.dart';
+import '../../widgets/draft_status_banner.dart';
 import '../../widgets/tenant_branding_images_card.dart';
 import '../../desktop/screens/settings/desktop_ward_setup_section.dart';
 import 'bar_customization_screen.dart';
@@ -94,6 +97,8 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
   // Storage & Cache
   String _cacheSizeStr = '...';
   bool _isClearingCache = false;
+  late final FormDraftBinding _supportDraft;
+  FormDraftBinding? _profileDraft;
 
   @override
   void initState() {
@@ -105,6 +110,31 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
         ? widget.initialTab!.clamp(0, tabCount - 1)
         : 0;
     _tabController = TabController(length: tabCount, vsync: this, initialIndex: initialIdx);
+    final tenantId = ref.read(tenantProvider).tenant?.id ??
+        SupabaseService.instance.activeTenantId ??
+        AppConfig.defaultTenantId;
+    _supportDraft = FormDraftBinding(
+      draftKey: 'support_ticket_form',
+      tenantId: tenantId,
+      controllers: {
+        'title': _supportTitleCtrl,
+        'desc': _supportDescCtrl,
+      },
+      extraValues: () => {'priority': _supportPriority},
+      restoreExtra: (data) {
+        if (data['priority'] is String && (data['priority'] as String).isNotEmpty) {
+          _supportPriority = data['priority'] as String;
+        }
+      },
+      hasExtraChanges: () => _supportPriority != 'Medium',
+      resetExtra: () {
+        _supportPriority = 'Medium';
+      },
+      onChanged: () {
+        if (mounted) setState(() {});
+      },
+    );
+    _supportDraft.attachAndRestore();
     _loadTenantSettings();
     if (!isStaff) {
       _loadSecurityLogs();
@@ -252,6 +282,8 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
 
   @override
   void dispose() {
+    _supportDraft.dispose();
+    _profileDraft?.dispose();
     _tabController.dispose();
     _nameEnglishCtrl.dispose();
     _nameMarathiCtrl.dispose();
@@ -300,11 +332,36 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
         _partyNameCtrl.text = cfg['party_name']?.toString() ?? '';
         _profileImageUrl = cfg['profile_image_url']?.toString() ?? '';
         _partyLogoUrl = cfg['party_logo_url']?.toString() ?? '';
+        _initOrRefreshProfileDraft(tenantId);
       }
     } catch (_) {
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  void _initOrRefreshProfileDraft(String tenantId) {
+    _profileDraft?.dispose();
+    _profileDraft = FormDraftBinding(
+      draftKey: 'profile_settings_form',
+      tenantId: tenantId,
+      controllers: {
+        'nameEn': _nameEnglishCtrl,
+        'nameMr': _nameMarathiCtrl,
+        'wardName': _wardNameCtrl,
+        'wardNo': _wardNumCtrl,
+        'address': _officeAddressCtrl,
+        'hours': _officeHoursCtrl,
+        'phone': _phoneCtrl,
+        'email': _emailCtrl,
+        'socialLink': _socialLinkCtrl,
+        'party': _partyNameCtrl,
+      },
+      onChanged: () {
+        if (mounted) setState(() {});
+      },
+    );
+    _profileDraft!.attachAndRestore();
   }
 
 
@@ -366,7 +423,7 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
         'party_name': _partyNameCtrl.text.trim(),
         'profile_image_url': _profileImageUrl,
         'party_logo_url': _partyLogoUrl,
-        'updated_at': DateTime.now().toIso8601String(),
+        'updated_at': await ServerTimeService.instance.getServerNowUtcIso(),
       };
 
       final updatePayload = <String, dynamic>{
@@ -381,7 +438,9 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
             config: mergedConfig,
           );
       await ref.read(tenantProvider.notifier).refreshTenant();
+      await _profileDraft?.markSubmitted();
       if (mounted) {
+        _initOrRefreshProfileDraft(tenantId);
         final lang = ref.read(appLanguageProvider);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -800,7 +859,7 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
 
       final user = ref.read(currentUserProvider);
 
-      final newTicket = {
+      final newTicketDbPayload = {
         'id': 'TKT-${DateTime.now().millisecondsSinceEpoch % 10000}',
         'title': title,
         'description': desc,
@@ -809,19 +868,28 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
         'tenant_id': tenantId,
         'user_id': user?.id ?? user?.email ?? '',
         'user_name': user?.name ?? _nameEnglishCtrl.text.trim(),
-        'created_at': DateTime.now().toIso8601String(),
       };
 
+      Map<String, dynamic> displayTicket = {
+        ...newTicketDbPayload,
+        'created_at': ServerTimeService.instance.nowUtcIso(),
+      };
       try {
-        await client.from('support_tickets').insert(newTicket);
+        final inserted = await client
+            .from('support_tickets')
+            .insert(newTicketDbPayload)
+            .select()
+            .single();
+        displayTicket = Map<String, dynamic>.from(inserted);
       } catch (_) {}
 
       setState(() {
-        _supportTickets.insert(0, newTicket);
+        _supportTickets.insert(0, displayTicket);
         _supportTitleCtrl.clear();
         _supportDescCtrl.clear();
         _supportPriority = 'Medium';
       });
+      await _supportDraft.markSubmitted();
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1340,6 +1408,12 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          DraftStatusBanner(
+            visible: _profileDraft?.hasDraft == true,
+            lang: lang,
+            onClear: () => _profileDraft?.clearDraft(),
+          ),
+          if (_profileDraft?.hasDraft == true) const SizedBox(height: 12),
           // 1. Executive Representative Hero Card
           _buildHeroIdentityCard(lang, isStacked),
 
@@ -3193,11 +3267,9 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
                       separatorBuilder: (_, _) => const SizedBox(height: 8),
                       itemBuilder: (context, idx) {
                         final log = filtered[idx];
-                        final parsedDate = log['created_at'] != null
-                            ? DateTime.tryParse(log['created_at'].toString())
-                            : null;
+                        final parsedDate = IstDateTime.tryParseToIst(log['created_at']);
                         final dateStr = parsedDate != null
-                            ? AppTranslations.formatDateTime(parsedDate.toLocal(), lang)
+                            ? AppTranslations.formatDateTime(parsedDate, lang)
                             : AppTranslations.pick(lang, en: 'Recent', mr: 'अलीकडील', hi: 'हाल ही का');
 
                         final osStr = (log['os'] ??
@@ -3374,6 +3446,13 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
                     ],
                   ),
                   const Divider(height: 22, color: Color(0xFFF1F5F9)),
+
+                  DraftStatusBanner(
+                    visible: _supportDraft.hasDraft,
+                    lang: lang,
+                    onClear: () => _supportDraft.clearDraft(),
+                  ),
+                  if (_supportDraft.hasDraft) const SizedBox(height: 12),
 
                   Text(
                     AppTranslations.pick(
@@ -3601,11 +3680,9 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
                       separatorBuilder: (_, _) => const SizedBox(height: 8),
                       itemBuilder: (ctx, i) {
                         final t = _supportTickets[i];
-                        final parsedDate = t['created_at'] != null
-                            ? DateTime.tryParse(t['created_at'].toString())
-                            : null;
+                        final parsedDate = IstDateTime.tryParseToIst(t['created_at']);
                         final dateStr = parsedDate != null
-                            ? AppTranslations.formatDate(parsedDate.toLocal(), lang)
+                            ? AppTranslations.formatDate(parsedDate, lang)
                             : AppTranslations.pick(lang, en: 'Recent', mr: 'अलीकडील', hi: 'हाल ही का');
 
                         final status = (t['status'] ?? 'Pending').toString();
@@ -3849,6 +3926,7 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
       onTap: () {
         HapticFeedback.selectionClick();
         setState(() => _supportPriority = priority);
+        _supportDraft.notifyChanged();
       },
       borderRadius: BorderRadius.circular(8),
       child: AnimatedContainer(

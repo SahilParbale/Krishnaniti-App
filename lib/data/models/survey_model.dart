@@ -1,3 +1,5 @@
+import '../../core/utils/server_time_service.dart';
+
 /// Question types matching Nagarsevak-Managment
 enum SurveyQuestionType {
   yesNo,
@@ -144,11 +146,10 @@ class SurveyModel {
       questions: qList,
       targetSampleSize: (json['target_sample_size'] ?? json['targetSampleSize'] ?? 100) as int,
       status: json['status']?.toString() ?? 'Active',
-      createdAt: json['created_at'] != null
-          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
-          : (json['createdAt'] != null
-              ? DateTime.tryParse(json['createdAt'].toString()) ?? DateTime.now()
-              : DateTime.now()),
+      createdAt: IstDateTime.parseToIst(
+        json['created_at'] ?? json['createdAt'],
+        fallback: ServerTimeService.instance.nowIst(),
+      ),
       tenantId: json['tenant_id']?.toString(),
     );
   }
@@ -208,11 +209,10 @@ class SurveyResponseModel {
       voterName: vName,
       voterMobile: vMobile,
       answers: ansMap,
-      submittedAt: json['created_at'] != null
-          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
-          : (json['submittedAt'] != null
-              ? DateTime.tryParse(json['submittedAt'].toString()) ?? DateTime.now()
-              : DateTime.now()),
+      submittedAt: IstDateTime.parseToIst(
+        json['created_at'] ?? json['submittedAt'],
+        fallback: ServerTimeService.instance.nowIst(),
+      ),
     );
   }
 

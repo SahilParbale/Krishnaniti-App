@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -131,6 +134,35 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
     bool isSaving = false;
     String? formError;
 
+    final initialStatus = status;
+    final draft = FormDraftBinding(
+      draftKey: societyToEdit == null ? 'housing_society_form' : 'housing_society_edit_${societyToEdit.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'nameEn': nameEnCtrl,
+        'nameMr': nameMrCtrl,
+        'area': areaCtrl,
+        'addr': addressCtrl,
+        'chairName': chairmanNameCtrl,
+        'chairPhone': chairmanPhoneCtrl,
+        'secName': secretaryNameCtrl,
+        'secPhone': secretaryPhoneCtrl,
+        'voters': votersCtrl,
+        'favVoters': favVotersCtrl,
+        'notes': notesCtrl,
+      },
+      extraValues: () => {'status': status},
+      restoreExtra: (extra) {
+        if (extra['status'] is String && extra['status'].toString().isNotEmpty) {
+          status = extra['status'].toString();
+        }
+      },
+      hasExtraChanges: () => status != initialStatus,
+      resetExtra: () => status = initialStatus,
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     InputDecoration inputDec({String? hint, String? prefixText}) {
       return InputDecoration(
         hintText: hint,
@@ -161,6 +193,9 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
+          draft.onChanged = () {
+            if (modalAlive && context.mounted) setModalState(() {});
+          };
           return Container(
             constraints: BoxConstraints(
               maxHeight: MediaQuery.of(context).size.height * 0.90,
@@ -213,6 +248,11 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
                       MediaQuery.of(context).viewInsets.bottom + 24,
                     ),
                     children: [
+                      DraftStatusBanner(
+                        visible: draft.hasDraft,
+                        lang: lang,
+                        onClear: () => draft.clearDraft(),
+                      ),
                       // Row 1: Society Name (English) & Society Name (Marathi)
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -554,7 +594,10 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
                       Row(
                         children: [
                           InkWell(
-                            onTap: () => setModalState(() => status = 'Active'),
+                            onTap: () {
+                              setModalState(() => status = 'Active');
+                              draft.notifyChanged();
+                            },
                             child: Row(
                               children: [
                                 Radio<String>(
@@ -562,7 +605,10 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
                                   groupValue: status,
                                   activeColor: const Color(0xFF0284C7),
                                   onChanged: (val) {
-                                    if (val != null) setModalState(() => status = val);
+                                    if (val != null) {
+                                      setModalState(() => status = val);
+                                      draft.notifyChanged();
+                                    }
                                   },
                                 ),
                                 Text(
@@ -579,7 +625,10 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
                           ),
                           const SizedBox(width: 24),
                           InkWell(
-                            onTap: () => setModalState(() => status = 'Inactive'),
+                            onTap: () {
+                              setModalState(() => status = 'Inactive');
+                              draft.notifyChanged();
+                            },
                             child: Row(
                               children: [
                                 Radio<String>(
@@ -587,7 +636,10 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
                                   groupValue: status,
                                   activeColor: const Color(0xFF0284C7),
                                   onChanged: (val) {
-                                    if (val != null) setModalState(() => status = val);
+                                    if (val != null) {
+                                      setModalState(() => status = val);
+                                      draft.notifyChanged();
+                                    }
                                   },
                                 ),
                                 Text(
@@ -729,6 +781,7 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
                                           await repo.updateSociety(model);
                                         }
 
+                                        await draft.markSubmitted();
                                         if (ctx.mounted) {
                                           Navigator.pop(ctx);
                                         }
@@ -809,7 +862,10 @@ class _HousingSocietiesScreenState extends ConsumerState<HousingSocietiesScreen>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   void _confirmDelete(HousingSocietyModel soc) {

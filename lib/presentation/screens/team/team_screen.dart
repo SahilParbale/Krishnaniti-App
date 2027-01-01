@@ -1,5 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -333,6 +335,48 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
           );
     String permSearch = '';
 
+    final initialCategory = category;
+    final initialPaksh = paksh;
+    final initialCanAssign = canAssignWork;
+    final draft = FormDraftBinding(
+      draftKey: memberToEdit == null ? 'team_member_form' : 'team_member_edit_${memberToEdit.id}',
+      tenantId: tenantState.tenant?.id,
+      controllers: {
+        'name': nameCtrl,
+        'mobile': mobileCtrl,
+        'email': emailCtrl,
+        'role': roleCtrl,
+        'area': areaCtrl,
+        'society': societyCtrl,
+        'partyWing': partyWingCtrl,
+        'pad': padCtrl,
+        'keywords': keywordsCtrl,
+      },
+      extraValues: () => {
+        'category': category,
+        'paksh': paksh,
+        'canAssignWork': canAssignWork,
+      },
+      restoreExtra: (extra) {
+        if (extra['category'] is String && extra['category'].toString().isNotEmpty) {
+          category = extra['category'].toString();
+        }
+        if (extra['paksh'] is String) paksh = extra['paksh'].toString();
+        if (extra['canAssignWork'] is bool) canAssignWork = extra['canAssignWork'] as bool;
+      },
+      hasExtraChanges: () =>
+          category != initialCategory ||
+          paksh != initialPaksh ||
+          canAssignWork != initialCanAssign,
+      resetExtra: () {
+        category = initialCategory;
+        paksh = initialPaksh;
+        canAssignWork = initialCanAssign;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     Widget fieldLabel(String text, {bool isRequired = false, String? optionalNote}) {
       return AppFieldLabel(label: text, isRequired: isRequired, optionalHint: optionalNote);
     }
@@ -369,6 +413,9 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
+          draft.onChanged = () {
+            if (modalAlive && context.mounted) setModalState(() {});
+          };
           return Container(
             constraints: BoxConstraints(
           maxHeight: MediaQuery.of(context).size.height * 0.90,
@@ -411,6 +458,11 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
                       MediaQuery.of(context).viewInsets.bottom + 24,
                     ),
                     children: [
+                      DraftStatusBanner(
+                        visible: draft.hasDraft,
+                        lang: lang,
+                        onClear: () => draft.clearDraft(),
+                      ),
                       // Row 1: Category & Political Party
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -439,7 +491,10 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
                                     ),
                                   ],
                                   onChanged: (val) {
-                                    if (val != null) setModalState(() => category = val);
+                                    if (val != null) {
+                                      setModalState(() => category = val);
+                                      draft.notifyChanged();
+                                    }
                                   },
                                 ),
                               ],
@@ -461,7 +516,10 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
                                         )),
                                   ],
                                   onChanged: (val) {
-                                    if (val != null) setModalState(() => paksh = val);
+                                    if (val != null) {
+                                      setModalState(() => paksh = val);
+                                      draft.notifyChanged();
+                                    }
                                   },
                                 ),
                               ],
@@ -852,7 +910,10 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
                             Checkbox(
                               value: canAssignWork,
                               activeColor: const Color(0xFF0284C7),
-                              onChanged: (val) => setModalState(() => canAssignWork = val ?? false),
+                              onChanged: (val) {
+                                setModalState(() => canAssignWork = val ?? false);
+                                draft.notifyChanged();
+                              },
                             ),
                             const SizedBox(width: 4),
                             Expanded(
@@ -1052,6 +1113,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
                                           );
                                         }
 
+                                        await draft.markSubmitted();
                                         if (ctx.mounted) Navigator.pop(ctx);
                                         if (!mounted) return;
                                         _loadTeam(showLoading: false);
@@ -1086,7 +1148,10 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   @override

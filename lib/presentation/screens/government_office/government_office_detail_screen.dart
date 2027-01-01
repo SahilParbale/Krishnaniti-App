@@ -3,12 +3,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/form_draft_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/government_office_model.dart';
 import '../../../data/repositories/government_office_repository.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_required_fields_dialog.dart';
+import '../../widgets/draft_status_banner.dart';
 
 class GovernmentOfficeDetailScreen extends ConsumerStatefulWidget {
   final GovernmentOfficeModel office;
@@ -189,6 +192,20 @@ class _GovernmentOfficeDetailScreenState extends ConsumerState<GovernmentOfficeD
     );
     final areaCtrl = TextEditingController(text: _currentOffice.area);
 
+    final draft = FormDraftBinding(
+      draftKey: 'gov_office_edit_${_currentOffice.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'name': nameCtrl,
+        'addr': addrCtrl,
+        'officer': officerCtrl,
+        'phone': phoneCtrl,
+        'area': areaCtrl,
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -197,6 +214,9 @@ class _GovernmentOfficeDetailScreenState extends ConsumerState<GovernmentOfficeD
       builder: (sheetCtx) {
         return StatefulBuilder(
           builder: (stCtx, setModalState) {
+            draft.onChanged = () {
+              if (modalAlive && stCtx.mounted) setModalState(() {});
+            };
             return Container(
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.of(context).size.height * 0.90,
@@ -236,6 +256,12 @@ class _GovernmentOfficeDetailScreenState extends ConsumerState<GovernmentOfficeD
                         bottom: MediaQuery.of(sheetCtx).viewInsets.bottom + 24,
                       ),
                       children: [
+                        DraftStatusBanner(
+                          visible: draft.hasDraft,
+                          lang: lang,
+                          onClear: () => draft.clearDraft(),
+                        ),
+                        if (draft.hasDraft) const SizedBox(height: 12),
                         // 1. Office Name (Full Width)
                         AppFieldLabel(
                           label: AppTranslations.pick(
@@ -430,6 +456,7 @@ class _GovernmentOfficeDetailScreenState extends ConsumerState<GovernmentOfficeD
 
                               final repo = ref.read(governmentOfficeRepoProvider);
                               await repo.updateOffice(updated);
+                              await draft.markSubmitted();
 
                               if (sheetCtx.mounted) Navigator.pop(sheetCtx);
                               if (mounted) {
@@ -471,7 +498,10 @@ class _GovernmentOfficeDetailScreenState extends ConsumerState<GovernmentOfficeD
           },
         );
       },
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   @override

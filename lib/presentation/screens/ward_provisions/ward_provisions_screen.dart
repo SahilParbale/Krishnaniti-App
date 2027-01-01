@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/models/ward_provision_model.dart';
@@ -301,6 +304,40 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen>
     String finYear = _year;
     bool isSaving = false;
 
+    final initialDateIso = selectedDate.toIso8601String();
+    final initialYear = finYear;
+    final draft = FormDraftBinding(
+      draftKey: 'provision_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': titleCtrl,
+        'desc': descCtrl,
+        'reqAmt': reqAmtCtrl,
+        'cat': catCtrl,
+        'area': areaCtrl,
+        'ref': refCtrl,
+      },
+      extraValues: () => {
+        'selectedDate': selectedDate.toIso8601String(),
+        'finYear': finYear,
+      },
+      restoreExtra: (extra) {
+        final d = DateTime.tryParse(extra['selectedDate']?.toString() ?? '');
+        if (d != null) selectedDate = d;
+        if (extra['finYear'] is String && extra['finYear'].toString().isNotEmpty) {
+          finYear = extra['finYear'].toString();
+        }
+      },
+      hasExtraChanges: () =>
+          selectedDate.toIso8601String() != initialDateIso || finYear != initialYear,
+      resetExtra: () {
+        selectedDate = DateTime.tryParse(initialDateIso) ?? DateTime.now();
+        finYear = initialYear;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -308,6 +345,9 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen>
       builder: (sheetCtx) {
         return StatefulBuilder(
           builder: (stCtx, setModalState) {
+            draft.onChanged = () {
+              if (modalAlive && stCtx.mounted) setModalState(() {});
+            };
             final dateStr =
                 '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';
             return Container(
@@ -348,6 +388,11 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen>
                         16 + MediaQuery.of(sheetCtx).viewInsets.bottom,
                       ),
                       children: [
+                        DraftStatusBanner(
+                          visible: draft.hasDraft,
+                          lang: lang,
+                          onClear: () => draft.clearDraft(),
+                        ),
                         // 1. Title *
                         _fieldLabel(
                           AppTranslations.t('ward_provision.form_title', lang: lang),
@@ -408,6 +453,7 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen>
                                       );
                                       if (picked != null) {
                                         setModalState(() => selectedDate = picked);
+                                        draft.notifyChanged();
                                       }
                                     },
                                     borderRadius: BorderRadius.circular(10),
@@ -506,7 +552,10 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen>
                                   DropdownMenuItem(value: '2023-2024', child: Text('2023-2024', style: TextStyle(fontSize: 13))),
                                 ],
                                 onChanged: (val) {
-                                  if (val != null) setModalState(() => finYear = val);
+                                  if (val != null) {
+                                    setModalState(() => finYear = val);
+                                    draft.notifyChanged();
+                                  }
                                 },
                               ),
                             ),
@@ -629,6 +678,7 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen>
 
                                       final repo = ref.read(wardProvisionsRepoProvider);
                                       await repo.addProvision(newProv);
+                                      await draft.markSubmitted();
                                       if (sheetCtx.mounted) Navigator.pop(sheetCtx);
                                       await _loadProvisions(showLoading: false);
                                       if (mounted) {
@@ -664,7 +714,10 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen>
           },
         );
       },
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   // Update Sanction Modal matching WardProvisions.tsx lines 460-540
@@ -679,6 +732,27 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen>
     );
     String status = item.status == 'Pending' ? 'Approved' : item.status;
 
+    final initialStatus = status;
+    final updateDraft = FormDraftBinding(
+      draftKey: 'provision_sanction_${item.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'sancAmt': sancAmtCtrl,
+        'area': areaCtrl,
+        'sancDate': sancDateCtrl,
+      },
+      extraValues: () => {'status': status},
+      restoreExtra: (extra) {
+        if (extra['status'] is String && extra['status'].toString().isNotEmpty) {
+          status = extra['status'].toString();
+        }
+      },
+      hasExtraChanges: () => status != initialStatus,
+      resetExtra: () => status = initialStatus,
+    );
+    updateDraft.attachAndRestore();
+    var updateAlive = true;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -686,6 +760,9 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen>
       builder: (sheetCtx) {
         return StatefulBuilder(
           builder: (stCtx, setModalState) {
+            updateDraft.onChanged = () {
+              if (updateAlive && stCtx.mounted) setModalState(() {});
+            };
             return Container(
               constraints: BoxConstraints(
           maxHeight: MediaQuery.of(context).size.height * 0.85,
@@ -719,6 +796,11 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen>
                     child: ListView(
                       padding: const EdgeInsets.all(16),
                       children: [
+                        DraftStatusBanner(
+                          visible: updateDraft.hasDraft,
+                          lang: lang,
+                          onClear: () => updateDraft.clearDraft(),
+                        ),
                         // Project overview card
                         Container(
                           padding: const EdgeInsets.all(12),
@@ -841,7 +923,10 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen>
                           children: ['Approved', 'Partially Approved', 'Pending', 'Rejected'].map((s) {
                             final isSel = status == s;
                             return InkWell(
-                              onTap: () => setModalState(() => status = s),
+                              onTap: () {
+                                setModalState(() => status = s);
+                                updateDraft.notifyChanged();
+                              },
                               borderRadius: BorderRadius.circular(8),
                               child: Container(
                                 decoration: BoxDecoration(
@@ -915,6 +1000,7 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen>
 
                               final repo = ref.read(wardProvisionsRepoProvider);
                               await repo.updateProvision(updated);
+                              await updateDraft.markSubmitted();
                               await _loadProvisions(showLoading: false);
 
                               if (sheetCtx.mounted) Navigator.pop(sheetCtx);
@@ -946,7 +1032,10 @@ class _WardProvisionsScreenState extends ConsumerState<WardProvisionsScreen>
           },
         );
       },
-    );
+    ).whenComplete(() {
+      updateAlive = false;
+      updateDraft.dispose();
+    });
   }
 
   // Delete target modal matching lines 542-570

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../core/utils/server_time_service.dart';
 
 class VisitorModel {
   static const List<String> invitationTypes = [
@@ -106,13 +107,10 @@ class VisitorModel {
 
   factory VisitorModel.fromJson(Map<String, dynamic> json) {
     DateTime parseDate(dynamic val) {
-      if (val == null) return DateTime.now();
-      if (val is DateTime) return val;
-      try {
-        return DateTime.parse(val.toString());
-      } catch (_) {
-        return DateTime.now();
-      }
+      return IstDateTime.parseToIst(
+        val,
+        fallback: ServerTimeService.instance.nowIst(),
+      );
     }
 
     // Handle metadata or message JSON (Map or JSON-encoded string)

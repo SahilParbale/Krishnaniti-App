@@ -179,7 +179,7 @@ class SmsRepository {
     );
 
     try {
-      final payload = newCampaign.toJson(tenantId: _tenantId);
+      final payload = newCampaign.toJson(tenantId: _tenantId)..remove('created_at');
       final res = await _client.from('sms_campaigns').insert(payload).select().single();
       return SmsCampaignModel.fromJson(res);
     } catch (_) {

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -265,6 +268,32 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen>
     bool isGeneratingAI = false;
     bool isSaving = false;
 
+    final draft = FormDraftBinding(
+      draftKey: 'work_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': titleCtrl,
+        'desc': descCtrl,
+        'loc': locCtrl,
+        'area': areaCtrl,
+        'ben': benCtrl,
+        'amt': amtCtrl,
+      },
+      extraValues: () => {
+        'completionDate': completionDate?.toIso8601String(),
+      },
+      restoreExtra: (extra) {
+        final raw = extra['completionDate']?.toString();
+        if (raw != null && raw.isNotEmpty) {
+          completionDate = DateTime.tryParse(raw);
+        }
+      },
+      hasExtraChanges: () => completionDate != null,
+      resetExtra: () => completionDate = null,
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     InputDecoration inputDec({String? hint, String? prefixText}) {
       return InputDecoration(
         hintText: hint,
@@ -292,6 +321,9 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen>
       builder: (sheetCtx) {
         return StatefulBuilder(
           builder: (stCtx, setModalState) {
+            draft.onChanged = () {
+              if (modalAlive && stCtx.mounted) setModalState(() {});
+            };
             return Container(
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.of(context).size.height * 0.90,
@@ -334,6 +366,11 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen>
                         12 + MediaQuery.of(sheetCtx).viewInsets.bottom,
                       ),
                       children: [
+                        DraftStatusBanner(
+                          visible: draft.hasDraft,
+                          lang: lang,
+                          onClear: () => draft.clearDraft(),
+                        ),
                         // Project Title *
                         AppFieldLabel(
                           label: AppTranslations.t('work_history.project_title', lang: lang),
@@ -475,6 +512,7 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen>
                                       );
                                       if (picked != null) {
                                         setModalState(() => completionDate = picked);
+                                        draft.notifyChanged();
                                       }
                                     },
                                     borderRadius: BorderRadius.circular(10),
@@ -503,7 +541,10 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen>
                                           ),
                                           if (completionDate != null)
                                             GestureDetector(
-                                              onTap: () => setModalState(() => completionDate = null),
+                                              onTap: () {
+                                                setModalState(() => completionDate = null);
+                                                draft.notifyChanged();
+                                              },
                                               child: const Icon(Icons.close_rounded, size: 15, color: Color(0xFF64748B)),
                                             ),
                                         ],
@@ -624,6 +665,7 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen>
 
                                           final repo = ref.read(workHistoryRepoProvider);
                                           await repo.addWork(newWork);
+                                          await draft.markSubmitted();
                                           if (sheetCtx.mounted) Navigator.pop(sheetCtx);
                                           await _fetchData(showLoading: false);
                                           if (mounted) {
@@ -661,7 +703,10 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen>
           },
         );
       },
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   @override

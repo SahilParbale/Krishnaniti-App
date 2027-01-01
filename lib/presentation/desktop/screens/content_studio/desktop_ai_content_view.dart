@@ -2,15 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/form_draft_service.dart';
 import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../data/models/ai_content_model.dart';
 import '../../../../data/repositories/ai_content_repository.dart';
 import '../../../providers/language_provider.dart';
+import '../../../providers/tenant_provider.dart';
 import '../../../screens/content_studio/ai_content_report_generator.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
 import '../../../widgets/app_required_fields_dialog.dart';
+import '../../../widgets/draft_status_banner.dart';
 
 class DesktopAiContentView extends ConsumerStatefulWidget {
   const DesktopAiContentView({super.key});
@@ -41,10 +44,48 @@ class _DesktopAiContentViewState extends ConsumerState<DesktopAiContentView>
   int _historyLimit = 10;
 
   List<AiContentHistoryItem> _history = [];
+  late final FormDraftBinding _draft;
 
   @override
   void initState() {
     super.initState();
+    _draft = FormDraftBinding(
+      draftKey: 'ai_content_studio_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {'topic': _topicController},
+      extraValues: () => {
+        'type': _contentType.id,
+        'tone': _tone.name,
+        'language': _language.name,
+      },
+      restoreExtra: (data) {
+        final tId = data['type']?.toString();
+        if (tId != null) {
+          _contentType = AiContentType.values.firstWhere((e) => e.id == tId, orElse: () => AiContentType.speech);
+        }
+        final toneName = data['tone']?.toString();
+        if (toneName != null) {
+          _tone = AiToneType.values.firstWhere((e) => e.name == toneName, orElse: () => AiToneType.enthusiastic);
+        }
+        final langName = data['language']?.toString();
+        if (langName != null) {
+          _language = AiLanguageType.values.firstWhere((e) => e.name == langName, orElse: () => AiLanguageType.marathi);
+        }
+      },
+      hasExtraChanges: () =>
+          _contentType != AiContentType.speech ||
+          _tone != AiToneType.enthusiastic ||
+          _language != AiLanguageType.marathi,
+      resetExtra: () {
+        _contentType = AiContentType.speech;
+        _tone = AiToneType.enthusiastic;
+        _language = AiLanguageType.marathi;
+      },
+      onChanged: () {
+        if (mounted) setState(() {});
+      },
+    );
+    _draft.attachAndRestore();
     _loadHistory();
   }
 
@@ -65,6 +106,7 @@ class _DesktopAiContentViewState extends ConsumerState<DesktopAiContentView>
 
   @override
   void dispose() {
+    _draft.dispose();
     _topicController.dispose();
     _historySearchController.dispose();
     super.dispose();
@@ -100,6 +142,7 @@ class _DesktopAiContentViewState extends ConsumerState<DesktopAiContentView>
       );
       final updatedHistory = await repo.getHistory();
       if (!mounted) return;
+      await _draft.markSubmitted();
       setState(() {
         _generatedContent = created.generatedContent;
         _history = updatedHistory.isNotEmpty
@@ -324,6 +367,13 @@ class _DesktopAiContentViewState extends ConsumerState<DesktopAiContentView>
           ),
           const SizedBox(height: 18),
 
+          DraftStatusBanner(
+            visible: _draft.hasDraft,
+            lang: lang,
+            onClear: () => _draft.clearDraft(),
+          ),
+          if (_draft.hasDraft) const SizedBox(height: 12),
+
           // Topic Textarea
           Text(
             AppTranslations.pick(lang, en: 'Topic / Event Prompt *', mr: 'विषय / इव्हेंट प्रॉम्ट *', hi: 'विषय / इवेंट प्रॉम्प्ट *'),
@@ -368,7 +418,10 @@ class _DesktopAiContentViewState extends ConsumerState<DesktopAiContentView>
                           .map((t) => DropdownMenuItem(value: t, child: Text(t.title(lang))))
                           .toList(),
                       onChanged: (val) {
-                        if (val != null) setState(() => _contentType = val);
+                        if (val != null) {
+                          setState(() => _contentType = val);
+                          _draft.notifyChanged();
+                        }
                       },
                     ),
                   ],
@@ -393,7 +446,10 @@ class _DesktopAiContentViewState extends ConsumerState<DesktopAiContentView>
                           .map((t) => DropdownMenuItem(value: t, child: Text(t.title(lang))))
                           .toList(),
                       onChanged: (val) {
-                        if (val != null) setState(() => _tone = val);
+                        if (val != null) {
+                          setState(() => _tone = val);
+                          _draft.notifyChanged();
+                        }
                       },
                     ),
                   ],
@@ -418,7 +474,10 @@ class _DesktopAiContentViewState extends ConsumerState<DesktopAiContentView>
                           .map((l) => DropdownMenuItem(value: l, child: Text(l.labelFor(lang))))
                           .toList(),
                       onChanged: (val) {
-                        if (val != null) setState(() => _language = val);
+                        if (val != null) {
+                          setState(() => _language = val);
+                          _draft.notifyChanged();
+                        }
                       },
                     ),
                   ],

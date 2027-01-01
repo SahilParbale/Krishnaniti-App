@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_translations.dart';
@@ -173,6 +176,58 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
     String targetAudience = 'All';
     bool isSaving = false;
 
+    final initialDateIso = selectedDate.toIso8601String();
+    final initialHour = selectedTime.hour;
+    final initialMinute = selectedTime.minute;
+    final initialType = selectedType;
+    final initialAudience = targetAudience;
+    final draft = FormDraftBinding(
+      draftKey: 'event_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': titleCtrl,
+        'desc': descCtrl,
+        'location': locCtrl,
+        'area': areaCtrl,
+      },
+      extraValues: () => {
+        'dateIso': selectedDate.toIso8601String(),
+        'hour': selectedTime.hour,
+        'minute': selectedTime.minute,
+        'type': selectedType,
+        'targetAudience': targetAudience,
+      },
+      restoreExtra: (extra) {
+        final d = DateTime.tryParse(extra['dateIso']?.toString() ?? '');
+        if (d != null) selectedDate = d;
+        final h = extra['hour'];
+        final m = extra['minute'];
+        if (h is num && m is num) {
+          selectedTime = TimeOfDay(hour: h.toInt().clamp(0, 23), minute: m.toInt().clamp(0, 59));
+        }
+        if (extra['type'] is String && extra['type'].toString().isNotEmpty) {
+          selectedType = extra['type'].toString();
+        }
+        if (extra['targetAudience'] is String && extra['targetAudience'].toString().isNotEmpty) {
+          targetAudience = extra['targetAudience'].toString();
+        }
+      },
+      hasExtraChanges: () =>
+          selectedDate.toIso8601String() != initialDateIso ||
+          selectedTime.hour != initialHour ||
+          selectedTime.minute != initialMinute ||
+          selectedType != initialType ||
+          targetAudience != initialAudience,
+      resetExtra: () {
+        selectedDate = DateTime.tryParse(initialDateIso) ?? DateTime.now();
+        selectedTime = TimeOfDay(hour: initialHour, minute: initialMinute);
+        selectedType = initialType;
+        targetAudience = initialAudience;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     InputDecoration inputDec({String? hint, String? prefixText}) {
       return InputDecoration(
         hintText: hint,
@@ -203,6 +258,9 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
+          draft.onChanged = () {
+            if (modalAlive && ctx.mounted) setModalState(() {});
+          };
           return Container(
             height: MediaQuery.of(ctx).size.height * 0.9,
             decoration: const BoxDecoration(
@@ -246,6 +304,11 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
                       MediaQuery.of(ctx).viewInsets.bottom + 24,
                     ),
                     children: [
+                      DraftStatusBanner(
+                        visible: draft.hasDraft,
+                        lang: lang,
+                        onClear: () => draft.clearDraft(),
+                      ),
                       // Title
                       fieldLabel(
                         AppTranslations.pick(
@@ -358,6 +421,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
                                     );
                                     if (picked != null) {
                                       setModalState(() => selectedDate = picked);
+                                      draft.notifyChanged();
                                     }
                                   },
                                   child: Container(
@@ -412,6 +476,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
                                     );
                                     if (picked != null) {
                                       setModalState(() => selectedTime = picked);
+                                      draft.notifyChanged();
                                     }
                                   },
                                   child: Container(
@@ -552,7 +617,10 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
                                     );
                                   }).toList(),
                                   onChanged: (val) {
-                                    if (val != null) setModalState(() => selectedType = val);
+                                    if (val != null) {
+                                      setModalState(() => selectedType = val);
+                                      draft.notifyChanged();
+                                    }
                                   },
                                 ),
                               ],
@@ -660,7 +728,10 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
                                     ),
                                   ],
                                   onChanged: (val) {
-                                    if (val != null) setModalState(() => targetAudience = val);
+                                    if (val != null) {
+                                      setModalState(() => targetAudience = val);
+                                      draft.notifyChanged();
+                                    }
                                   },
                                 ),
                               ],
@@ -726,6 +797,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
 
                                     final repo = ref.read(eventsRepoProvider);
                                     await repo.createEvent(newEvent);
+                                    await draft.markSubmitted();
                                     if (ctx.mounted) {
                                       Navigator.pop(ctx);
                                     }
@@ -798,7 +870,10 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   @override

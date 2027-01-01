@@ -5,10 +5,12 @@ import 'package:image_picker/image_picker.dart';
 import '../../../data/models/gallery_model.dart';
 import '../../../data/repositories/gallery_repository.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/form_draft_service.dart';
 import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../core/services/ward_setup_service.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import '../../desktop/common/desktop_responsive.dart';
 import '../../navigation/app_drawer.dart';
 import '../../widgets/app_modal_sheet.dart';
@@ -18,6 +20,7 @@ import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_date_picker.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
+import '../../widgets/draft_status_banner.dart';
 import '../../widgets/newspaper_clipping_image.dart';
 import 'gallery_detail_screen.dart';
 import 'gallery_report_generator.dart';
@@ -191,6 +194,39 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
     XFile? pickedImage;
     bool isSaving = false;
 
+    final initialDateStr = selectedDate.toIso8601String().split('T')[0];
+    final draft = FormDraftBinding(
+      draftKey: 'gallery_photo_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': titleCtrl,
+        'desc': descCtrl,
+        'imageUrl': urlCtrl,
+      },
+      extraValues: () => {
+        'category': selectedCat,
+        'date': selectedDate.toIso8601String().split('T')[0],
+      },
+      restoreExtra: (data) {
+        if (data['category'] is String && (data['category'] as String).isNotEmpty) {
+          selectedCat = data['category'] as String;
+        }
+        final d = DateTime.tryParse(data['date']?.toString() ?? '');
+        if (d != null) selectedDate = d;
+      },
+      hasExtraChanges: () =>
+          selectedCat != GalleryCategory.event.id ||
+          selectedDate.toIso8601String().split('T')[0] != initialDateStr ||
+          pickedImage != null,
+      resetExtra: () {
+        selectedCat = GalleryCategory.event.id;
+        selectedDate = DateTime.tryParse(initialDateStr) ?? DateTime.now();
+        pickedImage = null;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     InputDecoration inputDec({String? hintText, Widget? prefixIcon, Widget? suffixIcon}) {
       return InputDecoration(
         hintText: hintText,
@@ -221,6 +257,9 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
+          draft.onChanged = () {
+            if (modalAlive && ctx.mounted) setModalState(() {});
+          };
           return Container(
             height: MediaQuery.of(ctx).size.height * 0.90,
             decoration: const BoxDecoration(
@@ -264,6 +303,12 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
                       MediaQuery.of(ctx).viewInsets.bottom + 24,
                     ),
                     children: [
+                      DraftStatusBanner(
+                        visible: draft.hasDraft,
+                        lang: lang,
+                        onClear: () => draft.clearDraft(),
+                      ),
+                      if (draft.hasDraft) const SizedBox(height: 12),
                       // Title & Category side-by-side
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -346,7 +391,10 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
                                     );
                                   }).toList(),
                                   onChanged: (val) {
-                                    if (val != null) setModalState(() => selectedCat = val);
+                                    if (val != null) {
+                                      setModalState(() => selectedCat = val);
+                                      draft.notifyChanged();
+                                    }
                                   },
                                 ),
                               ],
@@ -426,6 +474,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
                           );
                           if (picked != null) {
                             setModalState(() => selectedDate = picked);
+                            draft.notifyChanged();
                           }
                         },
                         child: Container(
@@ -560,6 +609,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
                                         );
 
                                         await repo.addGalleryItem(newItem);
+                                        await draft.markSubmitted();
                                         if (ctx.mounted) {
                                           Navigator.pop(ctx);
                                         }
@@ -629,7 +679,10 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
 

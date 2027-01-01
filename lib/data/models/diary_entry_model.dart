@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import '../../core/utils/server_time_service.dart';
 
 class DiaryEntryModel {
   final String id;
@@ -48,13 +49,10 @@ class DiaryEntryModel {
 
   factory DiaryEntryModel.fromJson(Map<String, dynamic> json) {
     DateTime parseDate(dynamic value) {
-      if (value == null) return DateTime.now();
-      if (value is DateTime) return value;
-      try {
-        return DateTime.parse(value.toString());
-      } catch (_) {
-        return DateTime.now();
-      }
+      return IstDateTime.parseToIst(
+        value,
+        fallback: ServerTimeService.instance.nowIst(),
+      );
     }
 
     List<String> parseTags(dynamic value) {

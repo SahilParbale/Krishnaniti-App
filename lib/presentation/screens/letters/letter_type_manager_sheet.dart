@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/translation_service.dart';
@@ -90,6 +93,19 @@ class _LetterTypeManagerSheetState extends ConsumerState<LetterTypeManagerSheet>
           ),
     );
 
+    final draft = FormDraftBinding(
+      draftKey: existingType == null ? 'letter_type_form' : 'letter_type_edit_${existingType.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'name': nameCtrl,
+        'nameMr': nameMrCtrl,
+        'desc': descCtrl,
+        'template': templateCtrl,
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     if (isDesktop) {
       // Desktop Dialog (Matching LetterTypeManager.tsx lines 242-360 verbatim)
       showDialog(
@@ -99,6 +115,9 @@ class _LetterTypeManagerSheetState extends ConsumerState<LetterTypeManagerSheet>
           bool isSubmitting = false;
           return StatefulBuilder(
             builder: (ctx, setDlgState) {
+              draft.onChanged = () {
+                if (modalAlive && ctx.mounted) setDlgState(() {});
+              };
               return Dialog(
                 backgroundColor: Colors.transparent,
                 elevation: 0,
@@ -169,6 +188,11 @@ class _LetterTypeManagerSheetState extends ConsumerState<LetterTypeManagerSheet>
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              DraftStatusBanner(
+                                visible: draft.hasDraft,
+                                lang: lang,
+                                onClear: () => draft.clearDraft(),
+                              ),
                               // 2-Column Row for Name (English) and Name (Marathi)
                               Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -445,6 +469,7 @@ class _LetterTypeManagerSheetState extends ConsumerState<LetterTypeManagerSheet>
                                         );
                                       }
 
+                                      await draft.markSubmitted();
                                       if (dialogCtx.mounted) {
                                         Navigator.pop(dialogCtx);
                                       }
@@ -482,7 +507,10 @@ class _LetterTypeManagerSheetState extends ConsumerState<LetterTypeManagerSheet>
             },
           );
         },
-      );
+      ).whenComplete(() {
+        modalAlive = false;
+        draft.dispose();
+      });
       return;
     }
 
@@ -493,6 +521,9 @@ class _LetterTypeManagerSheetState extends ConsumerState<LetterTypeManagerSheet>
         bool isSubmitting = false;
         return StatefulBuilder(
           builder: (dialogCtx, setDlgState) {
+            draft.onChanged = () {
+              if (modalAlive && dialogCtx.mounted) setDlgState(() {});
+            };
             return AlertDialog(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               title: Text(
@@ -516,6 +547,11 @@ class _LetterTypeManagerSheetState extends ConsumerState<LetterTypeManagerSheet>
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    DraftStatusBanner(
+                      visible: draft.hasDraft,
+                      lang: lang,
+                      onClear: () => draft.clearDraft(),
+                    ),
                     Text(
                       AppTranslations.pick(
                         lang,
@@ -651,6 +687,7 @@ class _LetterTypeManagerSheetState extends ConsumerState<LetterTypeManagerSheet>
                             );
                           }
 
+                          await draft.markSubmitted();
                           if (dialogCtx.mounted) {
                             Navigator.pop(dialogCtx);
                           }
@@ -671,7 +708,10 @@ class _LetterTypeManagerSheetState extends ConsumerState<LetterTypeManagerSheet>
           },
         );
       },
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   Widget _buildPlaceholderPill(String code, String desc) {

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/form_draft_service.dart';
 import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -11,10 +12,12 @@ import '../../../../data/models/conference_meeting_model.dart';
 import '../../../../data/models/voter_model.dart';
 import '../../../../data/repositories/conference_repository.dart';
 import '../../../providers/language_provider.dart';
+import '../../../providers/tenant_provider.dart';
 import '../../../screens/voice/conference_meeting_report_generator.dart';
 import '../../../widgets/app_date_picker.dart';
 import '../../../widgets/app_load_more_footer.dart';
 import '../../../widgets/app_required_fields_dialog.dart';
+import '../../../widgets/draft_status_banner.dart';
 import '../../common/desktop_modal_dialog.dart';
 import '../../common/desktop_responsive.dart';
 import '../../shell/desktop_sidebar.dart';
@@ -119,6 +122,42 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
     String? titleError;
     String? formError;
 
+    final initialDateStr = selectedDate.toIso8601String().split('T')[0];
+    final initialHour = selectedTime.hour;
+    final initialMinute = selectedTime.minute;
+    final draft = FormDraftBinding(
+      draftKey: 'conference_meeting_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': titleCtrl,
+        'notes': notesCtrl,
+      },
+      extraValues: () => {
+        'date': selectedDate.toIso8601String().split('T')[0],
+        'hour': selectedTime.hour,
+        'minute': selectedTime.minute,
+      },
+      restoreExtra: (data) {
+        final d = DateTime.tryParse(data['date']?.toString() ?? '');
+        if (d != null) selectedDate = d;
+        final h = data['hour'];
+        final m = data['minute'];
+        if (h is int && m is int) {
+          selectedTime = TimeOfDay(hour: h, minute: m);
+        }
+      },
+      hasExtraChanges: () =>
+          selectedDate.toIso8601String().split('T')[0] != initialDateStr ||
+          selectedTime.hour != initialHour ||
+          selectedTime.minute != initialMinute,
+      resetExtra: () {
+        selectedDate = DateTime.tryParse(initialDateStr) ?? DateTime.now().add(const Duration(hours: 2));
+        selectedTime = TimeOfDay(hour: initialHour, minute: initialMinute);
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
@@ -127,6 +166,9 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
           final lang = dialogRef.watch(desktopLanguageProvider);
           return StatefulBuilder(
             builder: (ctx, setDlgState) {
+              draft.onChanged = () {
+                if (modalAlive && ctx.mounted) setDlgState(() {});
+              };
               final previewDateTime = DateTime(
                 selectedDate.year,
                 selectedDate.month,
@@ -228,6 +270,7 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
                                 scheduledAt: previewDateTime,
                                 notes: notesCtrl.text.trim(),
                               );
+                              await draft.markSubmitted();
                               if (ctx.mounted) Navigator.pop(ctx);
                               if (!mounted) return;
                               setState(() => _conferenceMeetings.insert(0, created));
@@ -261,6 +304,12 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          DraftStatusBanner(
+                            visible: draft.hasDraft,
+                            lang: lang,
+                            onClear: () => draft.clearDraft(),
+                          ),
+                          if (draft.hasDraft) const SizedBox(height: 12),
                           Text(
                             AppTranslations.pick(
                               lang,
@@ -311,6 +360,7 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
                                         );
                                         if (picked != null) {
                                           setDlgState(() => selectedDate = picked);
+                                          draft.notifyChanged();
                                         }
                                       },
                                       child: Container(
@@ -356,6 +406,7 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
                                         );
                                         if (picked != null) {
                                           setDlgState(() => selectedTime = picked);
+                                          draft.notifyChanged();
                                         }
                                       },
                                       child: Container(
@@ -555,7 +606,10 @@ class _DesktopConferenceViewState extends ConsumerState<DesktopConferenceView>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   void _showInviteVoterModal(ConferenceMeetingModel meeting) {

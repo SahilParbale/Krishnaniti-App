@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/form_draft_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../core/services/ward_setup_service.dart';
 import '../../../data/models/voter_model.dart';
@@ -10,6 +11,7 @@ import '../../../data/repositories/letters_repository.dart';
 import '../../../data/repositories/voters_repository.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import '../../widgets/app_image_picker.dart';
 import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_required_fields_dialog.dart';
@@ -155,33 +157,239 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
   final _bearerMobileCtrl = TextEditingController(text: '+91 ');
 
   // Attachments (Incoming Letters)
-  final List<XFile> _pickedFiles = [];
+  List<XFile> _pickedFiles = const [];
 
   bool _isSubmitting = false;
+  bool _isRestoringDraft = false;
+  bool _submittedSuccessfully = false;
+  bool _lastHasAnyDraft = false;
+  final Map<String, String> _pendingDynamicValues = {};
+  final DraftDebouncer _draftDebouncer = DraftDebouncer();
+  String? _cachedTenantId;
+
+  String? get _activeTenantId =>
+      _cachedTenantId = ref.read(tenantProvider).tenant?.id;
+
+  String _draftKeyForTab(String tab) =>
+      tab == 'outgoing' ? 'letter_outgoing_form' : 'letter_incoming_form';
 
   bool get _hasAnyDraft {
     if (_activeTab == 'outgoing') {
       return _firstNameCtrl.text.isNotEmpty ||
+          _middleNameCtrl.text.isNotEmpty ||
           _lastNameCtrl.text.isNotEmpty ||
           (_mobileCtrl.text.isNotEmpty && _mobileCtrl.text != '+91 ') ||
+          _selectedGender.isNotEmpty ||
+          _selectedVoterId != null ||
           _subjectCtrl.text.isNotEmpty ||
           _addressCtrl.text.isNotEmpty ||
           _purposeCtrl.text.isNotEmpty ||
           _areaCtrl.text.isNotEmpty ||
-          _pickedFiles.isNotEmpty ||
           _dynamicControllers.values.any((c) => c.text.isNotEmpty);
     } else {
       return _incomingTitleCtrl.text.isNotEmpty ||
           _incomingDescCtrl.text.isNotEmpty ||
+          _incomingAreaCtrl.text.isNotEmpty ||
           _bearerFirstNameCtrl.text.isNotEmpty ||
+          _bearerMiddleNameCtrl.text.isNotEmpty ||
+          _bearerLastNameCtrl.text.isNotEmpty ||
           (_bearerMobileCtrl.text.isNotEmpty && _bearerMobileCtrl.text != '+91 ') ||
           _pickedFiles.isNotEmpty;
     }
   }
 
+  Map<String, dynamic> _serializeDraftForTab(String tab) {
+    if (tab == 'outgoing') {
+      final dyn = <String, String>{};
+      _pendingDynamicValues.forEach((k, v) {
+        if (v.isNotEmpty) dyn[k] = v;
+      });
+      _dynamicControllers.forEach((k, ctrl) {
+        if (ctrl.text.isNotEmpty) dyn[k] = ctrl.text;
+      });
+      return {
+        'selectedVoterId': _selectedVoterId,
+        'linkedVoterDisplay': _linkedVoterDisplay,
+        'firstName': _firstNameCtrl.text,
+        'middleName': _middleNameCtrl.text,
+        'lastName': _lastNameCtrl.text,
+        'mobile': _mobileCtrl.text,
+        'gender': _selectedGender,
+        'letterType': _selectedLetterType,
+        'area': _areaCtrl.text,
+        'subject': _subjectCtrl.text,
+        'address': _addressCtrl.text,
+        'purpose': _purposeCtrl.text,
+        'dynamicFields': dyn,
+      };
+    }
+    return {
+      'title': _incomingTitleCtrl.text,
+      'description': _incomingDescCtrl.text,
+      'area': _incomingAreaCtrl.text,
+      'bearerFirstName': _bearerFirstNameCtrl.text,
+      'bearerMiddleName': _bearerMiddleNameCtrl.text,
+      'bearerLastName': _bearerLastNameCtrl.text,
+      'bearerMobile': _bearerMobileCtrl.text,
+      'mediaFiles': FormDraftService.serializeXFiles(_pickedFiles),
+    };
+  }
+
+  bool _draftMapHasContent(String tab, Map<String, dynamic> map) {
+    if (tab == 'outgoing') {
+      final mob = map['mobile']?.toString() ?? '';
+      final dyn = map['dynamicFields'];
+      final hasDyn = dyn is Map && dyn.values.any((v) => v.toString().isNotEmpty);
+      return (map['selectedVoterId']?.toString().isNotEmpty ?? false) ||
+          (map['firstName']?.toString().isNotEmpty ?? false) ||
+          (map['middleName']?.toString().isNotEmpty ?? false) ||
+          (map['lastName']?.toString().isNotEmpty ?? false) ||
+          (mob.isNotEmpty && mob != '+91 ') ||
+          (map['gender']?.toString().isNotEmpty ?? false) ||
+          (map['area']?.toString().isNotEmpty ?? false) ||
+          (map['subject']?.toString().isNotEmpty ?? false) ||
+          (map['address']?.toString().isNotEmpty ?? false) ||
+          (map['purpose']?.toString().isNotEmpty ?? false) ||
+          hasDyn;
+    }
+    final mob = map['bearerMobile']?.toString() ?? '';
+    final media = map['mediaFiles'];
+    final hasMedia = media is List && media.isNotEmpty;
+    return hasMedia ||
+        (map['title']?.toString().isNotEmpty ?? false) ||
+        (map['description']?.toString().isNotEmpty ?? false) ||
+        (map['area']?.toString().isNotEmpty ?? false) ||
+        (map['bearerFirstName']?.toString().isNotEmpty ?? false) ||
+        (map['bearerMiddleName']?.toString().isNotEmpty ?? false) ||
+        (map['bearerLastName']?.toString().isNotEmpty ?? false) ||
+        (mob.isNotEmpty && mob != '+91 ');
+  }
+
+  void _onDraftTextChanged() {
+    if (_isRestoringDraft || !mounted) return;
+    final nowHasDraft = _hasAnyDraft;
+    if (nowHasDraft != _lastHasAnyDraft) {
+      setState(() => _lastHasAnyDraft = nowHasDraft);
+    }
+    _scheduleSaveDraft();
+  }
+
+  void _scheduleSaveDraft() {
+    if (_isRestoringDraft || _submittedSuccessfully) return;
+    final tab = _activeTab;
+    final tenantId = _activeTenantId;
+    final payload = _serializeDraftForTab(tab);
+    final hasContent = _draftMapHasContent(tab, payload);
+    _draftDebouncer.schedule(() {
+      FormDraftService.saveDraft(
+        _draftKeyForTab(tab),
+        payload,
+        tenantId: tenantId,
+        hasContent: hasContent,
+      );
+    });
+  }
+
+  Future<void> _saveDraftNow(String tab, {String? tenantId}) async {
+    _draftDebouncer.cancel();
+    if (_submittedSuccessfully) return;
+    final payload = _serializeDraftForTab(tab);
+    final hasContent = _draftMapHasContent(tab, payload);
+    await FormDraftService.saveDraft(
+      _draftKeyForTab(tab),
+      payload,
+      tenantId: tenantId ?? _activeTenantId,
+      hasContent: hasContent,
+    );
+  }
+
+  Future<void> _restoreDraftForTab(String tab) async {
+    final saved = await FormDraftService.loadDraft(
+      _draftKeyForTab(tab),
+      tenantId: _activeTenantId,
+    );
+    if (!mounted || saved == null || _activeTab != tab) return;
+
+    _isRestoringDraft = true;
+    try {
+      if (tab == 'outgoing') {
+        final savedType = saved['letterType']?.toString() ?? '';
+        final nextType =
+            savedType.isNotEmpty ? savedType : _selectedLetterType;
+        final dynRaw = saved['dynamicFields'];
+        _pendingDynamicValues.clear();
+        if (dynRaw is Map) {
+          dynRaw.forEach((k, v) {
+            _pendingDynamicValues[k.toString()] = v?.toString() ?? '';
+          });
+        }
+        setState(() {
+          if (widget.prefillVoterId == null) {
+            final vId = saved['selectedVoterId']?.toString();
+            final vDisp = saved['linkedVoterDisplay']?.toString();
+            _selectedVoterId = (vId != null && vId.isNotEmpty) ? vId : null;
+            _linkedVoterDisplay =
+                (vDisp != null && vDisp.isNotEmpty) ? vDisp : null;
+            _firstNameCtrl.text = saved['firstName']?.toString() ?? '';
+            _middleNameCtrl.text = saved['middleName']?.toString() ?? '';
+            _lastNameCtrl.text = saved['lastName']?.toString() ?? '';
+            final mob = saved['mobile']?.toString() ?? '+91 ';
+            _mobileCtrl.text = mob.isNotEmpty ? mob : '+91 ';
+          }
+          _selectedGender = saved['gender']?.toString() ?? '';
+          _selectedLetterType = nextType;
+          _areaCtrl.text = saved['area']?.toString() ?? '';
+          _subjectCtrl.text = saved['subject']?.toString() ?? '';
+          _addressCtrl.text = saved['address']?.toString() ?? '';
+          _purposeCtrl.text = saved['purpose']?.toString() ?? '';
+        });
+        _syncDynamicFields(nextType);
+        _dynamicControllers.forEach((k, ctrl) {
+          if (_pendingDynamicValues.containsKey(k)) {
+            ctrl.text = _pendingDynamicValues[k] ?? '';
+          }
+        });
+      } else {
+        setState(() {
+          _incomingTitleCtrl.text = saved['title']?.toString() ?? '';
+          _incomingDescCtrl.text = saved['description']?.toString() ?? '';
+          _incomingAreaCtrl.text = saved['area']?.toString() ?? '';
+          _bearerFirstNameCtrl.text = saved['bearerFirstName']?.toString() ?? '';
+          _bearerMiddleNameCtrl.text =
+              saved['bearerMiddleName']?.toString() ?? '';
+          _bearerLastNameCtrl.text = saved['bearerLastName']?.toString() ?? '';
+          final mob = saved['bearerMobile']?.toString() ?? '+91 ';
+          _bearerMobileCtrl.text = mob.isNotEmpty ? mob : '+91 ';
+          _pickedFiles = FormDraftService.restoreXFiles(saved['mediaFiles']);
+        });
+      }
+      if (mounted) {
+        setState(() => _lastHasAnyDraft = _hasAnyDraft);
+      }
+    } finally {
+      _isRestoringDraft = false;
+    }
+  }
+
+  Future<void> _switchTab(String nextTab) async {
+    if (_activeTab == nextTab) return;
+    await _saveDraftNow(_activeTab);
+    if (!mounted) return;
+    _isRestoringDraft = true;
+    setState(() {
+      _activeTab = nextTab;
+      _pickedFiles = const [];
+      _lastHasAnyDraft = _hasAnyDraft;
+    });
+    _isRestoringDraft = false;
+    HapticFeedback.selectionClick();
+    await _restoreDraftForTab(nextTab);
+  }
+
   @override
   void initState() {
     super.initState();
+    _cachedTenantId = ref.read(tenantProvider).tenant?.id;
     _activeTab = widget.initialTab == 'incoming' ? 'incoming' : 'outgoing';
     _syncDynamicFields(_selectedLetterType);
 
@@ -193,11 +401,45 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
       }
     }
 
+    for (final ctrl in [
+      _firstNameCtrl,
+      _middleNameCtrl,
+      _lastNameCtrl,
+      _mobileCtrl,
+      _areaCtrl,
+      _subjectCtrl,
+      _addressCtrl,
+      _purposeCtrl,
+      _incomingTitleCtrl,
+      _incomingDescCtrl,
+      _incomingAreaCtrl,
+      _bearerFirstNameCtrl,
+      _bearerMiddleNameCtrl,
+      _bearerLastNameCtrl,
+      _bearerMobileCtrl,
+    ]) {
+      ctrl.addListener(_onDraftTextChanged);
+    }
+
     _loadLetterTypes();
+    Future.microtask(() => _restoreDraftForTab(_activeTab));
   }
 
   @override
   void dispose() {
+    if (!_submittedSuccessfully && !_isRestoringDraft) {
+      final tab = _activeTab;
+      final tenantId = _cachedTenantId;
+      final payload = _serializeDraftForTab(tab);
+      final hasContent = _draftMapHasContent(tab, payload);
+      FormDraftService.saveDraft(
+        _draftKeyForTab(tab),
+        payload,
+        tenantId: tenantId,
+        hasContent: hasContent,
+      );
+    }
+    _draftDebouncer.dispose();
     _firstNameCtrl.dispose();
     _middleNameCtrl.dispose();
     _lastNameCtrl.dispose();
@@ -378,6 +620,7 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
       }
     });
     HapticFeedback.lightImpact();
+    _scheduleSaveDraft();
   }
 
   void _clearLinkedVoter() {
@@ -399,33 +642,44 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
         _incomingAreaCtrl.clear();
       }
     });
+    _scheduleSaveDraft();
   }
 
   void _handleClearAllDrafts() {
     final lang = ref.read(appLanguageProvider);
+    _draftDebouncer.cancel();
+    _isRestoringDraft = true;
     setState(() {
       _selectedVoterId = null;
       _linkedVoterDisplay = null;
-      _firstNameCtrl.clear();
-      _middleNameCtrl.clear();
-      _lastNameCtrl.clear();
-      _mobileCtrl.text = '+91 ';
-      _areaCtrl.clear();
-      _subjectCtrl.clear();
-      _addressCtrl.clear();
-      _purposeCtrl.clear();
-      for (final c in _dynamicControllers.values) {
-        c.clear();
+      if (_activeTab == 'outgoing') {
+        _firstNameCtrl.clear();
+        _middleNameCtrl.clear();
+        _lastNameCtrl.clear();
+        _mobileCtrl.text = '+91 ';
+        _selectedGender = '';
+        _areaCtrl.clear();
+        _subjectCtrl.clear();
+        _addressCtrl.clear();
+        _purposeCtrl.clear();
+        _pendingDynamicValues.clear();
+        for (final c in _dynamicControllers.values) {
+          c.clear();
+        }
+      } else {
+        _incomingTitleCtrl.clear();
+        _incomingDescCtrl.clear();
+        _incomingAreaCtrl.clear();
+        _bearerFirstNameCtrl.clear();
+        _bearerMiddleNameCtrl.clear();
+        _bearerLastNameCtrl.clear();
+        _bearerMobileCtrl.text = '+91 ';
+        _pickedFiles = const [];
       }
-      _incomingTitleCtrl.clear();
-      _incomingDescCtrl.clear();
-      _incomingAreaCtrl.clear();
-      _bearerFirstNameCtrl.clear();
-      _bearerMiddleNameCtrl.clear();
-      _bearerLastNameCtrl.clear();
-      _bearerMobileCtrl.text = '+91 ';
-      _pickedFiles.clear();
+      _lastHasAnyDraft = false;
     });
+    _isRestoringDraft = false;
+    FormDraftService.clearDraft(_draftKeyForTab(_activeTab), tenantId: _activeTenantId);
     HapticFeedback.mediumImpact();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -517,6 +771,11 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
           additionalDetails: additionalDetails,
         );
 
+        _submittedSuccessfully = true;
+        await FormDraftService.clearDraft(
+          _draftKeyForTab('outgoing'),
+          tenantId: _activeTenantId,
+        );
         if (mounted) {
           _showToast(
             AppTranslations.pick(
@@ -610,6 +869,11 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
           bearerMobile: bearerMobile.isNotEmpty ? bearerMobile : null,
         );
 
+        _submittedSuccessfully = true;
+        await FormDraftService.clearDraft(
+          _draftKeyForTab('incoming'),
+          tenantId: _activeTenantId,
+        );
         if (mounted) {
           _showToast(
             AppTranslations.pick(
@@ -675,7 +939,14 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
       _activeDynamicFieldKeys = List.from(resolvedDynamic);
       for (final key in _activeDynamicFieldKeys) {
         if (!_dynamicControllers.containsKey(key)) {
-          _dynamicControllers[key] = TextEditingController();
+          final ctrl = TextEditingController(
+            text: _pendingDynamicValues[key] ?? '',
+          );
+          ctrl.addListener(_onDraftTextChanged);
+          _dynamicControllers[key] = ctrl;
+        } else if (_pendingDynamicValues.containsKey(key) &&
+            _dynamicControllers[key]!.text.isEmpty) {
+          _dynamicControllers[key]!.text = _pendingDynamicValues[key]!;
         }
       }
     });
@@ -877,10 +1148,7 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
               label: AppTranslations.pick(lang, en: 'Outgoing Letters', mr: 'जावक पत्र (Outgoing)', hi: 'जावक पत्र (Outgoing)'),
               icon: Icons.send_rounded,
               isActive: _activeTab == 'outgoing',
-              onTap: () {
-                setState(() => _activeTab = 'outgoing');
-                HapticFeedback.selectionClick();
-              },
+              onTap: () => _switchTab('outgoing'),
             ),
           ),
           const SizedBox(width: 4),
@@ -889,10 +1157,7 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
               label: AppTranslations.pick(lang, en: 'Incoming Letters', mr: 'आवक पत्र (Incoming)', hi: 'आवक पत्र (Incoming)'),
               icon: Icons.move_to_inbox_rounded,
               isActive: _activeTab == 'incoming',
-              onTap: () {
-                setState(() => _activeTab = 'incoming');
-                HapticFeedback.selectionClick();
-              },
+              onTap: () => _switchTab('incoming'),
             ),
           ),
         ],
@@ -1046,7 +1311,10 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
                         }),
                       ],
                       onChanged: (val) {
-                        if (val != null) setState(() => _selectedGender = val);
+                        if (val != null) {
+                          setState(() => _selectedGender = val);
+                          _scheduleSaveDraft();
+                        }
                       },
                     ),
                   ),
@@ -1061,6 +1329,7 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
                         if (val != null) {
                           setState(() => _selectedLetterType = val);
                           _syncDynamicFields(val);
+                          _scheduleSaveDraft();
                         }
                       },
                     ),
@@ -1161,9 +1430,10 @@ class _NewLetterBottomSheetState extends ConsumerState<NewLetterBottomSheet> {
                 initialFiles: _pickedFiles,
                 onFilesChanged: (files) {
                   setState(() {
-                    _pickedFiles.clear();
-                    _pickedFiles.addAll(files);
+                    _pickedFiles = List.of(files);
+                    _lastHasAnyDraft = _hasAnyDraft;
                   });
+                  _scheduleSaveDraft();
                 },
               ),
             ],

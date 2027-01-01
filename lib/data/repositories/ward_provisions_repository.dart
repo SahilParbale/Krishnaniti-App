@@ -39,7 +39,6 @@ class WardProvisionsRepository {
       'area': provision.area.trim(),
       'letter_reference': provision.letterReference.trim(),
       'tenant_id': tenantId.trim(),
-      'created_at': DateTime.now().toIso8601String(),
     };
   }
 

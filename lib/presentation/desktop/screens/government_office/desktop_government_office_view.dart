@@ -1,9 +1,11 @@
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/form_draft_service.dart';
 import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../core/services/ward_setup_service.dart';
 import '../../../providers/language_provider.dart';
+import '../../../providers/tenant_provider.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../common/desktop_modal_dialog.dart';
 import '../../common/desktop_overview_card.dart';
@@ -18,6 +20,7 @@ import '../../../../data/repositories/team_repository.dart';
 import '../../../screens/government_office/gov_office_report_generator.dart';
 import '../../../widgets/app_load_more_footer.dart';
 import '../../../widgets/app_required_fields_dialog.dart';
+import '../../../widgets/draft_status_banner.dart';
 
 class DesktopGovernmentOfficeView extends ConsumerStatefulWidget {
   const DesktopGovernmentOfficeView({super.key});
@@ -163,7 +166,32 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
     final areaController = TextEditingController();
     final depts = ref.read(wardSetupProvider).officeDepartments;
     String selectedDepartment = depts.isNotEmpty ? depts.first : 'Municipal PMC';
+    final initialDepartment = selectedDepartment;
     bool isSaving = false;
+
+    final draft = FormDraftBinding(
+      draftKey: 'gov_office_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'name': nameController,
+        'address': addressController,
+        'officer': officerController,
+        'contact': contactController,
+        'area': areaController,
+      },
+      extraValues: () => {'department': selectedDepartment},
+      restoreExtra: (data) {
+        if (data['department'] is String && (data['department'] as String).isNotEmpty) {
+          selectedDepartment = data['department'] as String;
+        }
+      },
+      hasExtraChanges: () => selectedDepartment != initialDepartment,
+      resetExtra: () {
+        selectedDepartment = initialDepartment;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
 
     showDialog(
       context: context,
@@ -172,6 +200,9 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
         valueListenable: appLanguageValueNotifier,
         builder: (ctx, lang, _) => StatefulBuilder(
           builder: (ctx, setModalState) {
+            draft.onChanged = () {
+              if (modalAlive && ctx.mounted) setModalState(() {});
+            };
             return DesktopModalDialog(
               title: AppTranslations.pick(
                 lang,
@@ -249,6 +280,7 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
 
                             final repo = ref.read(governmentOfficeRepoProvider);
                             await repo.addOffice(newOffice);
+                            await draft.markSubmitted();
                             if (ctx.mounted) Navigator.pop(ctx);
                             await _fetchOffices();
                             if (mounted) {
@@ -286,6 +318,12 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  DraftStatusBanner(
+                    visible: draft.hasDraft,
+                    lang: lang,
+                    onClear: () => draft.clearDraft(),
+                  ),
+                  if (draft.hasDraft) const SizedBox(height: 12),
                   // Office Name
                   Text(
                     AppTranslations.pick(lang, en: 'Office Name *', mr: 'कार्यालयाचे नाव *', hi: 'कार्यालय का नाम *'),
@@ -444,7 +482,10 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
                       return DropdownMenuItem(value: dept, child: Text(known ?? dept));
                     }).toList(),
                     onChanged: (val) {
-                      if (val != null) setModalState(() => selectedDepartment = val);
+                      if (val != null) {
+                        setModalState(() => selectedDepartment = val);
+                        draft.notifyChanged();
+                      }
                     },
                   ),
                   const SizedBox(height: 16),
@@ -478,7 +519,10 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
           },
         ),
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   void _showDeleteConfirm(GovernmentOfficeModel item) {
@@ -692,6 +736,20 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
     );
     bool isSaving = false;
 
+    final draft = FormDraftBinding(
+      draftKey: editingMember != null ? 'gov_staff_edit_${editingMember.id}' : 'gov_staff_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'name': nameController,
+        'mobile': mobileController,
+        'role': roleController,
+        'area': areaController,
+        'keywords': keywordsController,
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
@@ -699,6 +757,9 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
         valueListenable: appLanguageValueNotifier,
         builder: (ctx, lang, _) => StatefulBuilder(
           builder: (ctx, setModalState) {
+            draft.onChanged = () {
+              if (modalAlive && ctx.mounted) setModalState(() {});
+            };
             return DesktopModalDialog(
               title: editingMember != null
                   ? AppTranslations.pick(
@@ -794,6 +855,7 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
                                 keywords: keywordsList,
                               );
                             }
+                            await draft.markSubmitted();
                             if (ctx.mounted) Navigator.pop(ctx);
                             await _fetchOffices();
                             if (mounted) {
@@ -838,6 +900,12 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  DraftStatusBanner(
+                    visible: draft.hasDraft,
+                    lang: lang,
+                    onClear: () => draft.clearDraft(),
+                  ),
+                  if (draft.hasDraft) const SizedBox(height: 12),
                   Text(
                     AppTranslations.pick(lang, en: 'Name *', mr: 'नाव *', hi: 'नाम *'),
                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
@@ -984,7 +1052,10 @@ class _DesktopGovernmentOfficeViewState extends ConsumerState<DesktopGovernmentO
           },
         ),
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   Widget _buildEmployeeGrid(List<TeamMemberModel> items, String lang) {

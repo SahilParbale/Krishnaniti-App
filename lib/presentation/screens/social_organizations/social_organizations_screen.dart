@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -265,6 +268,44 @@ class _SocialOrganizationsScreenState
     bool isSaving = false;
     String? formError;
 
+    final initialType = type;
+    final initialStatus = status;
+    final draft = FormDraftBinding(
+      draftKey: orgToEdit == null ? 'ngo_org_form' : 'ngo_org_edit_${orgToEdit.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'nameEn': nameEnCtrl,
+        'nameMr': nameMrCtrl,
+        'area': areaCtrl,
+        'presName': presNameCtrl,
+        'presPhone': presPhoneCtrl,
+        'members': membersCtrl,
+        'est': estCtrl,
+        'support': supportCtrl,
+        'desc': descCtrl,
+        'evtTitleEn': evtTitleEnCtrl,
+        'evtTitleMr': evtTitleMrCtrl,
+        'evtYear': evtYearCtrl,
+        'evtDesc': evtDescCtrl,
+      },
+      extraValues: () => {'type': type, 'status': status},
+      restoreExtra: (extra) {
+        if (extra['type'] is String && extra['type'].toString().isNotEmpty) {
+          type = extra['type'].toString();
+        }
+        if (extra['status'] is String && extra['status'].toString().isNotEmpty) {
+          status = extra['status'].toString();
+        }
+      },
+      hasExtraChanges: () => type != initialType || status != initialStatus,
+      resetExtra: () {
+        type = initialType;
+        status = initialStatus;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     InputDecoration inputDec({String? hint, String? prefixText}) {
       return InputDecoration(
         hintText: hint,
@@ -294,7 +335,11 @@ class _SocialOrganizationsScreenState
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Container(
+        builder: (ctx, setModalState) {
+          draft.onChanged = () {
+            if (modalAlive && ctx.mounted) setModalState(() {});
+          };
+          return Container(
           height: MediaQuery.of(ctx).size.height * 0.90,
           decoration: const BoxDecoration(
             color: Colors.white,
@@ -344,6 +389,11 @@ class _SocialOrganizationsScreenState
                     MediaQuery.of(ctx).viewInsets.bottom + 24,
                   ),
                   children: [
+                    DraftStatusBanner(
+                      visible: draft.hasDraft,
+                      lang: lang,
+                      onClear: () => draft.clearDraft(),
+                    ),
                     // Row 1: Name English & Name Marathi
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -493,7 +543,10 @@ class _SocialOrganizationsScreenState
                                   ),
                                 ],
                                 onChanged: (val) {
-                                  if (val != null) setModalState(() => type = val);
+                                  if (val != null) {
+                                    setModalState(() => type = val);
+                                    draft.notifyChanged();
+                                  }
                                 },
                               ),
                             ],
@@ -701,7 +754,10 @@ class _SocialOrganizationsScreenState
                     Row(
                       children: [
                         InkWell(
-                          onTap: () => setModalState(() => status = 'Active'),
+                          onTap: () {
+                            setModalState(() => status = 'Active');
+                            draft.notifyChanged();
+                          },
                           child: Row(
                             children: [
                               Radio<String>(
@@ -709,7 +765,10 @@ class _SocialOrganizationsScreenState
                                 groupValue: status,
                                 activeColor: const Color(0xFF0284C7),
                                 onChanged: (val) {
-                                  if (val != null) setModalState(() => status = val);
+                                  if (val != null) {
+                                    setModalState(() => status = val);
+                                    draft.notifyChanged();
+                                  }
                                 },
                               ),
                               Text(
@@ -721,7 +780,10 @@ class _SocialOrganizationsScreenState
                         ),
                         const SizedBox(width: 24),
                         InkWell(
-                          onTap: () => setModalState(() => status = 'Inactive'),
+                          onTap: () {
+                            setModalState(() => status = 'Inactive');
+                            draft.notifyChanged();
+                          },
                           child: Row(
                             children: [
                               Radio<String>(
@@ -729,7 +791,10 @@ class _SocialOrganizationsScreenState
                                 groupValue: status,
                                 activeColor: const Color(0xFF0284C7),
                                 onChanged: (val) {
-                                  if (val != null) setModalState(() => status = val);
+                                  if (val != null) {
+                                    setModalState(() => status = val);
+                                    draft.notifyChanged();
+                                  }
                                 },
                               ),
                               Text(
@@ -1089,6 +1154,7 @@ class _SocialOrganizationsScreenState
                                         await repo.updateOrganization(newOrg);
                                       }
 
+                                      await draft.markSubmitted();
                                       if (ctx.mounted) Navigator.pop(ctx);
                                       if (!mounted) return;
                                       _loadOrganizations(showLoading: false);
@@ -1145,9 +1211,13 @@ class _SocialOrganizationsScreenState
               ),
             ],
           ),
-        ),
+        );
+        },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   // ===========================================================================

@@ -1,9 +1,11 @@
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/form_draft_service.dart';
 import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../core/services/ward_setup_service.dart';
 import '../../../providers/language_provider.dart';
+import '../../../providers/tenant_provider.dart';
 import '../../common/desktop_modal_dialog.dart';
 import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
@@ -18,6 +20,7 @@ import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_image_picker.dart';
 import '../../../widgets/app_load_more_footer.dart';
 import '../../../widgets/app_required_fields_dialog.dart';
+import '../../../widgets/draft_status_banner.dart';
 import '../../../widgets/newspaper_clipping_image.dart';
 
 class DesktopGalleryView extends ConsumerStatefulWidget {
@@ -114,6 +117,41 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView>
         : DateTime.now().toIso8601String().split('T')[0];
     bool isSaving = false;
 
+    final initialCat = selectedCat;
+    final initialDateStr = dateStr;
+    final draft = FormDraftBinding(
+      draftKey: item == null ? 'gallery_photo_form' : 'gallery_photo_edit_${item.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': titleController,
+        'desc': descController,
+        'imageUrl': imageController,
+      },
+      extraValues: () => {
+        'category': selectedCat,
+        'date': dateStr,
+      },
+      restoreExtra: (data) {
+        if (data['category'] is String && (data['category'] as String).isNotEmpty) {
+          selectedCat = data['category'] as String;
+        }
+        if (data['date'] is String && (data['date'] as String).isNotEmpty) {
+          dateStr = data['date'] as String;
+        }
+      },
+      hasExtraChanges: () =>
+          selectedCat != initialCat ||
+          dateStr != initialDateStr ||
+          pickedImage != null,
+      resetExtra: () {
+        selectedCat = initialCat;
+        dateStr = initialDateStr;
+        pickedImage = null;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
@@ -121,6 +159,9 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView>
         valueListenable: appLanguageValueNotifier,
         builder: (ctx, lang, _) => StatefulBuilder(
           builder: (ctx, setModalState) {
+            draft.onChanged = () {
+              if (modalAlive && ctx.mounted) setModalState(() {});
+            };
             final parsedDate = DateTime.tryParse(dateStr) ?? DateTime.now();
             return DesktopModalDialog(
               title: item == null
@@ -212,6 +253,7 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView>
                             } else {
                               await repo.updateGalleryItem(newPhoto);
                             }
+                            await draft.markSubmitted();
                             if (ctx.mounted) Navigator.pop(ctx);
                             await _fetchGallery();
                             if (mounted) {
@@ -256,6 +298,12 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  DraftStatusBanner(
+                    visible: draft.hasDraft,
+                    lang: lang,
+                    onClear: () => draft.clearDraft(),
+                  ),
+                  if (draft.hasDraft) const SizedBox(height: 12),
                   // 1. Category & Date
                   Row(
                     children: [
@@ -291,7 +339,10 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView>
                                 return DropdownMenuItem(value: c, child: Text(label));
                               }).toList(),
                               onChanged: (val) {
-                                if (val != null) setModalState(() => selectedCat = val);
+                                if (val != null) {
+                                  setModalState(() => selectedCat = val);
+                                  draft.notifyChanged();
+                                }
                               },
                             ),
                           ],
@@ -317,6 +368,7 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView>
                                 );
                                 if (picked != null) {
                                   setModalState(() => dateStr = DateFormat('yyyy-MM-dd').format(picked));
+                                  draft.notifyChanged();
                                 }
                               },
                               child: Container(
@@ -449,7 +501,10 @@ class _DesktopGalleryViewState extends ConsumerState<DesktopGalleryView>
           },
         ),
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   void _showDeleteConfirm(GalleryItemModel item) {

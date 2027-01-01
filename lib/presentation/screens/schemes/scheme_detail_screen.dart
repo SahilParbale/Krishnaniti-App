@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_translations.dart';
@@ -98,6 +101,29 @@ class _SchemeDetailScreenState extends ConsumerState<SchemeDetailScreen> {
     final docCtrl = TextEditingController(text: _scheme.documents);
     String selectedCat = _scheme.category;
 
+    final initialCat = selectedCat;
+    final draft = FormDraftBinding(
+      draftKey: 'scheme_edit_${_scheme.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'name': nameCtrl,
+        'desc': descCtrl,
+        'elig': eligCtrl,
+        'ben': benCtrl,
+        'doc': docCtrl,
+      },
+      extraValues: () => {'category': selectedCat},
+      restoreExtra: (extra) {
+        if (extra['category'] is String && extra['category'].toString().isNotEmpty) {
+          selectedCat = extra['category'].toString();
+        }
+      },
+      hasExtraChanges: () => selectedCat != initialCat,
+      resetExtra: () => selectedCat = initialCat,
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     final categories = ['All', 'Women', 'Student', 'Senior Citizen', 'Farmer', 'Health', 'Youth', 'Housing'];
 
     showModalBottomSheet(
@@ -107,6 +133,9 @@ class _SchemeDetailScreenState extends ConsumerState<SchemeDetailScreen> {
       builder: (sheetCtx) {
         return StatefulBuilder(
           builder: (stCtx, setModalState) {
+            draft.onChanged = () {
+              if (modalAlive && stCtx.mounted) setModalState(() {});
+            };
             return Container(
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.of(context).size.height * 0.88,
@@ -145,6 +174,11 @@ class _SchemeDetailScreenState extends ConsumerState<SchemeDetailScreen> {
                         bottom: MediaQuery.of(sheetCtx).viewInsets.bottom + 24,
                       ),
                       children: [
+                        DraftStatusBanner(
+                          visible: draft.hasDraft,
+                          lang: lang,
+                          onClear: () => draft.clearDraft(),
+                        ),
                         // Scheme Name & Category side-by-side
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -177,7 +211,10 @@ class _SchemeDetailScreenState extends ConsumerState<SchemeDetailScreen> {
                                     value: categories.contains(selectedCat) ? selectedCat : 'All',
                                     items: categories.map((c) => DropdownMenuItem(value: c, child: Text(_categoryLabel(c, lang)))).toList(),
                                     onChanged: (val) {
-                                      if (val != null) setModalState(() => selectedCat = val);
+                                      if (val != null) {
+                                        setModalState(() => selectedCat = val);
+                                        draft.notifyChanged();
+                                      }
                                     },
                                   ),
                                 ],
@@ -297,6 +334,7 @@ class _SchemeDetailScreenState extends ConsumerState<SchemeDetailScreen> {
                                       ],
                                     );
                                     if (!ok) return;
+                                    await draft.markSubmitted();
                                     final updated = _scheme.copyWith(
                                       name: nameCtrl.text.trim(),
                                       category: selectedCat,
@@ -338,7 +376,10 @@ class _SchemeDetailScreenState extends ConsumerState<SchemeDetailScreen> {
           },
         );
       },
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   void _confirmDelete() {
@@ -803,9 +844,39 @@ class _SchemeApplicationSheetState extends ConsumerState<SchemeApplicationSheet>
   bool _isSearching = false;
   List<VoterModel> _searchResults = [];
   int _searchSeq = 0;
+  FormDraftBinding? _appDraft;
+
+  @override
+  void initState() {
+    super.initState();
+    _appDraft = FormDraftBinding(
+      draftKey: 'scheme_apply_${widget.scheme.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'name': _nameCtrl,
+        'mobile': _mobileCtrl,
+        'address': _addressCtrl,
+        'notes': _notesCtrl,
+        'benefit': _benefitCtrl,
+        'rejectionReason': _rejectionReasonCtrl,
+      },
+      extraValues: () => {'voterId': _selectedVoterId},
+      restoreExtra: (extra) {
+        final v = extra['voterId'];
+        if (v is int) _selectedVoterId = v;
+      },
+      hasExtraChanges: () => _selectedVoterId != null,
+      resetExtra: () => _selectedVoterId = null,
+      onChanged: () {
+        if (mounted) setState(() {});
+      },
+    );
+    _appDraft!.attachAndRestore();
+  }
 
   @override
   void dispose() {
+    _appDraft?.dispose();
     _nameCtrl.dispose();
     _mobileCtrl.dispose();
     _addressCtrl.dispose();
@@ -885,6 +956,11 @@ class _SchemeApplicationSheetState extends ConsumerState<SchemeApplicationSheet>
                 bottom: MediaQuery.of(context).viewInsets.bottom + 24,
               ),
               children: [
+                DraftStatusBanner(
+                  visible: _appDraft?.hasDraft ?? false,
+                  lang: lang,
+                  onClear: () => _appDraft?.clearDraft(),
+                ),
                 // Link a Voter? toggle / Search Mode (matching SchemeApplicationModal.tsx)
                 if (!_isSearchMode)
                   Container(
@@ -1243,6 +1319,7 @@ class _SchemeApplicationSheetState extends ConsumerState<SchemeApplicationSheet>
                               );
 
                               await ref.read(schemesRepoProvider).createApplication(app);
+                              await _appDraft?.markSubmitted();
                               if (!mounted) return;
                               nav.pop();
                               widget.onApplied();

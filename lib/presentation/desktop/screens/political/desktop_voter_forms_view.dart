@@ -7,6 +7,9 @@ import '../../../providers/language_provider.dart';
 import '../../common/desktop_modal_dialog.dart';
 import '../../common/desktop_responsive.dart';
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../data/models/voter_application_model.dart';
@@ -96,11 +99,54 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView>
     bool isSaving = false;
     String? formError;
 
+    final initialFormType = formType;
+    final initialStatus = status;
+    final initialVoterId = linkedVoterId;
+    final draft = FormDraftBinding(
+      draftKey: item == null ? 'voter_application_form' : 'voter_application_edit_${item.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'name': nameController,
+        'mobile': mobileController,
+        'notes': notesController,
+      },
+      extraValues: () => {
+        'formType': formType,
+        'status': status,
+        'linkedVoterId': linkedVoterId,
+      },
+      restoreExtra: (extra) {
+        if (extra['formType'] is String && extra['formType'].toString().isNotEmpty) {
+          formType = extra['formType'].toString();
+        }
+        if (extra['status'] is String && extra['status'].toString().isNotEmpty) {
+          status = extra['status'].toString();
+        }
+        if (extra['linkedVoterId'] is String) {
+          linkedVoterId = extra['linkedVoterId'].toString();
+        }
+      },
+      hasExtraChanges: () =>
+          formType != initialFormType ||
+          status != initialStatus ||
+          linkedVoterId != initialVoterId,
+      resetExtra: () {
+        formType = initialFormType;
+        status = initialStatus;
+        linkedVoterId = initialVoterId;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
+          draft.onChanged = () {
+            if (modalAlive && ctx.mounted) setModalState(() {});
+          };
           return ValueListenableBuilder<String>(
             valueListenable: appLanguageValueNotifier,
             builder: (ctx, lang, _) {
@@ -188,6 +234,7 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView>
                         } else {
                           await repo.updateApplication(newApp);
                         }
+                        await draft.markSubmitted();
                         if (ctx.mounted) Navigator.pop(ctx);
                         if (!mounted) return;
                         _fetchApplications();
@@ -226,6 +273,11 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView>
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    DraftStatusBanner(
+                      visible: draft.hasDraft,
+                      lang: lang,
+                      onClear: () => draft.clearDraft(),
+                    ),
                     // Link Voter Toggle Card (matching Web VoterForms.tsx)
                     if (!isSearchMode && item == null && linkedVoterId == null) ...[
                       Container(
@@ -453,7 +505,10 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView>
                               ),
                             ),
                             TextButton(
-                              onPressed: () => setModalState(() => linkedVoterId = null),
+                              onPressed: () {
+                                setModalState(() => linkedVoterId = null);
+                                draft.notifyChanged();
+                              },
                               style: TextButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(horizontal: 8),
                                 minimumSize: Size.zero,
@@ -572,7 +627,10 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView>
                                   return DropdownMenuItem(value: f, child: Text(label));
                                 }).toList(),
                                 onChanged: (val) {
-                                  if (val != null) setModalState(() => formType = val);
+                                  if (val != null) {
+                                    setModalState(() => formType = val);
+                                    draft.notifyChanged();
+                                  }
                                 },
                               ),
                             ],
@@ -617,7 +675,10 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView>
                         ),
                       ],
                       onChanged: (val) {
-                        if (val != null) setModalState(() => status = val);
+                        if (val != null) {
+                          setModalState(() => status = val);
+                          draft.notifyChanged();
+                        }
                       },
                     ),
                     const SizedBox(height: 16),
@@ -684,7 +745,10 @@ class _DesktopVoterFormsViewState extends ConsumerState<DesktopVoterFormsView>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   void _showDeleteConfirm(VoterApplicationModel item) {

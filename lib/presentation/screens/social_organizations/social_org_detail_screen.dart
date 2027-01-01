@@ -3,14 +3,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/form_draft_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/social_organization_model.dart';
 import '../../../data/repositories/social_organization_repository.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_pagination_bar.dart';
+import '../../widgets/draft_status_banner.dart';
 
 class SocialOrgDetailScreen extends ConsumerStatefulWidget {
   final SocialOrganizationModel organization;
@@ -205,14 +208,36 @@ class _SocialOrgDetailScreenState extends ConsumerState<SocialOrgDetailScreen> {
   void _showAddEventModal() {
     final lang = ref.read(appLanguageProvider);
     final titleCtrl = TextEditingController();
-    final yearCtrl = TextEditingController(text: DateTime.now().year.toString());
+    final initialYear = DateTime.now().year.toString();
+    final yearCtrl = TextEditingController(text: initialYear);
     final descCtrl = TextEditingController();
+
+    late final FormDraftBinding draft;
+    draft = FormDraftBinding(
+      draftKey: 'ngo_event_${_org.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': titleCtrl,
+        'year': yearCtrl,
+        'desc': descCtrl,
+      },
+      resetExtra: () {
+        yearCtrl.text = initialYear;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          draft.onChanged = () {
+            if (modalAlive && ctx.mounted) setModalState(() {});
+          };
+          return Container(
         height: MediaQuery.of(ctx).size.height * 0.70,
         decoration: const BoxDecoration(
           color: Colors.white,
@@ -252,6 +277,12 @@ class _SocialOrgDetailScreenState extends ConsumerState<SocialOrgDetailScreen> {
                   bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
                 ),
                 children: [
+                  DraftStatusBanner(
+                    visible: draft.hasDraft,
+                    lang: lang,
+                    onClear: () => draft.clearDraft(),
+                  ),
+                  if (draft.hasDraft) const SizedBox(height: 12),
                   // Event Title & Year side-by-side
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -365,6 +396,7 @@ class _SocialOrgDetailScreenState extends ConsumerState<SocialOrgDetailScreen> {
                         final messenger = ScaffoldMessenger.of(context);
                         final repo = ref.read(socialOrgRepoProvider);
                         await repo.addEvent(_org.id, newEvent);
+                        await draft.markSubmitted();
 
                         if (ctx.mounted) {
                           Navigator.pop(ctx);
@@ -409,8 +441,13 @@ class _SocialOrgDetailScreenState extends ConsumerState<SocialOrgDetailScreen> {
             ),
           ],
         ),
+      );
+        },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   // ===========================================================================
@@ -430,12 +467,50 @@ class _SocialOrgDetailScreenState extends ConsumerState<SocialOrgDetailScreen> {
     final descCtrl = TextEditingController(text: _org.description);
     String status = _org.status;
 
+    final initialType = _org.type;
+    final initialStatus = _org.status;
+    final draft = FormDraftBinding(
+      draftKey: 'ngo_org_edit_${_org.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'nameMr': nameMrCtrl,
+        'nameEn': nameEnCtrl,
+        'presName': presNameCtrl,
+        'presPhone': presPhoneCtrl,
+        'members': membersCtrl,
+        'area': areaCtrl,
+        'est': estCtrl,
+        'support': supportCtrl,
+        'desc': descCtrl,
+      },
+      extraValues: () => {'type': type, 'status': status},
+      restoreExtra: (data) {
+        if (data['type'] is String && (data['type'] as String).isNotEmpty) {
+          type = data['type'] as String;
+        }
+        if (data['status'] is String && (data['status'] as String).isNotEmpty) {
+          status = data['status'] as String;
+        }
+      },
+      hasExtraChanges: () => type != initialType || status != initialStatus,
+      resetExtra: () {
+        type = initialType;
+        status = initialStatus;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Container(
+        builder: (ctx, setModalState) {
+          draft.onChanged = () {
+            if (modalAlive && ctx.mounted) setModalState(() {});
+          };
+          return Container(
           height: MediaQuery.of(ctx).size.height * 0.90,
           decoration: const BoxDecoration(
             color: Colors.white,
@@ -475,6 +550,12 @@ class _SocialOrgDetailScreenState extends ConsumerState<SocialOrgDetailScreen> {
                     bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
                   ),
                   children: [
+                    DraftStatusBanner(
+                      visible: draft.hasDraft,
+                      lang: lang,
+                      onClear: () => draft.clearDraft(),
+                    ),
+                    if (draft.hasDraft) const SizedBox(height: 12),
                     // Name Marathi & Name English side-by-side
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -577,7 +658,10 @@ class _SocialOrgDetailScreenState extends ConsumerState<SocialOrgDetailScreen> {
                                   ),
                                 ],
                                 onChanged: (val) {
-                                  if (val != null) setModalState(() => type = val);
+                                  if (val != null) {
+                                    setModalState(() => type = val);
+                                    draft.notifyChanged();
+                                  }
                                 },
                               ),
                             ],
@@ -602,7 +686,10 @@ class _SocialOrgDetailScreenState extends ConsumerState<SocialOrgDetailScreen> {
                                   ),
                                 ],
                                 onChanged: (val) {
-                                  if (val != null) setModalState(() => status = val);
+                                  if (val != null) {
+                                    setModalState(() => status = val);
+                                    draft.notifyChanged();
+                                  }
                                 },
                               ),
                             ],
@@ -845,6 +932,7 @@ class _SocialOrgDetailScreenState extends ConsumerState<SocialOrgDetailScreen> {
                           final messenger = ScaffoldMessenger.of(context);
                           final repo = ref.read(socialOrgRepoProvider);
                           await repo.updateOrganization(updated);
+                          await draft.markSubmitted();
 
                           if (ctx.mounted) {
                             Navigator.pop(ctx);
@@ -884,9 +972,13 @@ class _SocialOrgDetailScreenState extends ConsumerState<SocialOrgDetailScreen> {
               ),
             ],
           ),
-        ),
+        );
+        },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   @override

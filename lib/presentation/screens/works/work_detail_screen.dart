@@ -1,5 +1,8 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -140,6 +143,31 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
     final dateCtrl = TextEditingController(text: _currentWork.date);
     String status = _currentWork.status;
 
+    final initialStatus = status;
+    final draft = FormDraftBinding(
+      draftKey: 'work_edit_${_currentWork.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': titleCtrl,
+        'desc': descCtrl,
+        'loc': locCtrl,
+        'area': areaCtrl,
+        'ben': benCtrl,
+        'amt': amtCtrl,
+        'date': dateCtrl,
+      },
+      extraValues: () => {'status': status},
+      restoreExtra: (extra) {
+        if (extra['status'] is String && extra['status'].toString().isNotEmpty) {
+          status = extra['status'].toString();
+        }
+      },
+      hasExtraChanges: () => status != initialStatus,
+      resetExtra: () => status = initialStatus,
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     InputDecoration inputDec({String? hint, String? prefixText}) {
       return InputDecoration(
         hintText: hint,
@@ -167,6 +195,9 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
       builder: (sheetCtx) {
         return StatefulBuilder(
           builder: (stCtx, setModalState) {
+            draft.onChanged = () {
+              if (modalAlive && stCtx.mounted) setModalState(() {});
+            };
             return Container(
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.of(context).size.height * 0.90,
@@ -196,6 +227,11 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
                       shrinkWrap: true,
                       padding: EdgeInsets.fromLTRB(18, 14, 18, 16 + MediaQuery.of(sheetCtx).viewInsets.bottom),
                       children: [
+                        DraftStatusBanner(
+                          visible: draft.hasDraft,
+                          lang: lang,
+                          onClear: () => draft.clearDraft(),
+                        ),
                         // Project Title
                         AppFieldLabel(
                           label: AppTranslations.pick(lang, en: 'Project Title', mr: 'कामाचे नाव / प्रकल्प शीर्षक', hi: 'कार्य का नाम / परियोजना शीर्षक'),
@@ -272,7 +308,10 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
                                       DropdownMenuItem(value: 'Completed', child: Text(AppTranslations.getStatus('Completed', lang))),
                                     ],
                                     onChanged: (val) {
-                                      if (val != null) setModalState(() => status = val);
+                                      if (val != null) {
+                                        setModalState(() => status = val);
+                                        draft.notifyChanged();
+                                      }
                                     },
                                   ),
                                 ],
@@ -381,6 +420,7 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
 
                               final repo = ref.read(workHistoryRepoProvider);
                               await repo.updateWork(updated);
+                              await draft.markSubmitted();
                               if (sheetCtx.mounted) Navigator.pop(sheetCtx);
                               if (mounted) {
                                 setState(() => _currentWork = updated);
@@ -422,7 +462,10 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
           },
         );
       },
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   void _showAddFeedbackModal() {
@@ -430,6 +473,24 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
     final nameCtrl = TextEditingController();
     final commentCtrl = TextEditingController();
     int rating = 5;
+
+    final fbDraft = FormDraftBinding(
+      draftKey: 'work_feedback_${_currentWork.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'name': nameCtrl,
+        'comment': commentCtrl,
+      },
+      extraValues: () => {'rating': rating},
+      restoreExtra: (extra) {
+        final r = extra['rating'];
+        if (r is num) rating = r.toInt().clamp(1, 5);
+      },
+      hasExtraChanges: () => rating != 5,
+      resetExtra: () => rating = 5,
+    );
+    fbDraft.attachAndRestore();
+    var fbAlive = true;
 
     InputDecoration inputDec({String? hint, String? prefixText}) {
       return InputDecoration(
@@ -458,6 +519,9 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
       builder: (sheetCtx) {
         return StatefulBuilder(
           builder: (stCtx, setModalState) {
+            fbDraft.onChanged = () {
+              if (fbAlive && stCtx.mounted) setModalState(() {});
+            };
             return Container(
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.of(context).size.height * 0.85,
@@ -489,6 +553,11 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          DraftStatusBanner(
+                            visible: fbDraft.hasDraft,
+                            lang: lang,
+                            onClear: () => fbDraft.clearDraft(),
+                          ),
                           AppFieldLabel(label: AppTranslations.pick(lang, en: 'Citizen Name', mr: 'नागरिकाचे नाव', hi: 'नागरिक का नाम'), isRequired: true),
                           TextField(
                             controller: nameCtrl,
@@ -506,7 +575,10 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
                                   color: const Color(0xFF0EA5E9),
                                   size: 32,
                                 ),
-                                onPressed: () => setModalState(() => rating = starIndex),
+                                onPressed: () {
+                                  setModalState(() => rating = starIndex);
+                                  fbDraft.notifyChanged();
+                                },
                               );
                             }),
                           ),
@@ -565,6 +637,7 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
 
                                 final repo = ref.read(workHistoryRepoProvider);
                                 await repo.addFeedback(_currentWork.id, fb);
+                                await fbDraft.markSubmitted();
                                 await _refreshWorkDetails();
                                 if (sheetCtx.mounted) Navigator.pop(sheetCtx);
                                 if (mounted) {
@@ -600,7 +673,10 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
           },
         );
       },
-    );
+    ).whenComplete(() {
+      fbAlive = false;
+      fbDraft.dispose();
+    });
   }
 
   String _formatWorkDate(String raw, String lang) {

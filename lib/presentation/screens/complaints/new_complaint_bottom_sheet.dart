@@ -9,6 +9,7 @@ import '../../../data/repositories/complaints_repository.dart';
 import '../../../data/repositories/voters_repository.dart';
 import '../../providers/language_provider.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/form_draft_service.dart';
 import '../../../core/services/storage_cap_guard.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../core/services/ward_setup_service.dart';
@@ -116,6 +117,7 @@ class _NewComplaintBottomSheetState
   // Complaint Details Fields (matching ComplaintForm.tsx)
   final _titleController = TextEditingController();
   final _areaController = TextEditingController();
+  final _wardTextController = TextEditingController();
   final _peopleAffectedController = TextEditingController();
   final _descriptionController = TextEditingController();
 
@@ -129,24 +131,243 @@ class _NewComplaintBottomSheetState
   String _selectedPersonalType = 'Personal Help';
 
   // Attachments (Photos & Videos)
-  final List<XFile> _pickedFiles = [];
+  List<XFile> _pickedFiles = const [];
 
   bool _isSubmitting = false;
   bool _isAiAnalyzing = false;
+  bool _isRestoringDraft = false;
+  bool _submittedSuccessfully = false;
+  bool _lastHasAnyDraft = false;
+  final DraftDebouncer _draftDebouncer = DraftDebouncer();
   List<StaffModel> _staffList = [];
+  String? _cachedTenantId;
 
-  bool get _hasAnyDraft =>
-      _titleController.text.isNotEmpty ||
-      _descriptionController.text.isNotEmpty ||
-      _firstNameController.text.isNotEmpty ||
-      (_mobileController.text.isNotEmpty && _mobileController.text != '+91 ') ||
-      _areaController.text.isNotEmpty ||
-      _selectedSociety.isNotEmpty ||
-      _pickedFiles.isNotEmpty;
+  String? get _activeTenantId =>
+      _cachedTenantId = ref.read(tenantProvider).tenant?.id;
+
+  String _draftKeyForTab(String tab) =>
+      tab == 'Complaints' ? 'complaint_form' : 'personal_help_form';
+
+  bool get _hasAnyDraft {
+    if (_activeTab == 'Complaints') {
+      return _titleController.text.isNotEmpty ||
+          _descriptionController.text.isNotEmpty ||
+          _firstNameController.text.isNotEmpty ||
+          _middleNameController.text.isNotEmpty ||
+          _lastNameController.text.isNotEmpty ||
+          (_mobileController.text.isNotEmpty && _mobileController.text != '+91 ') ||
+          _areaController.text.isNotEmpty ||
+          _selectedWard.isNotEmpty ||
+          _selectedSociety.isNotEmpty ||
+          _peopleAffectedController.text.isNotEmpty ||
+          _selectedCategory != 'Other' ||
+          _selectedStaffId != null ||
+          _selectedVoterId != null ||
+          _pickedFiles.isNotEmpty;
+    }
+    return _descriptionController.text.isNotEmpty ||
+        _firstNameController.text.isNotEmpty ||
+        _middleNameController.text.isNotEmpty ||
+        _lastNameController.text.isNotEmpty ||
+        (_mobileController.text.isNotEmpty && _mobileController.text != '+91 ') ||
+        _selectedPersonalType != 'Personal Help' ||
+        _selectedVoterId != null ||
+        _pickedFiles.isNotEmpty;
+  }
+
+  Map<String, dynamic> _serializeDraftForTab(String tab) {
+    if (tab == 'Complaints') {
+      return {
+        'selectedVoterId': _selectedVoterId,
+        'linkedVoterDisplay': _linkedVoterDisplay,
+        'firstName': _firstNameController.text,
+        'middleName': _middleNameController.text,
+        'lastName': _lastNameController.text,
+        'mobile': _mobileController.text,
+        'title': _titleController.text,
+        'description': _descriptionController.text,
+        'category': _selectedCategory,
+        'ward': _selectedWard,
+        'area': _areaController.text,
+        'society': _selectedSociety,
+        'peopleAffected': _peopleAffectedController.text,
+        'staffId': _selectedStaffId,
+        'urgency': _detectedUrgency,
+        'mediaFiles': FormDraftService.serializeXFiles(_pickedFiles),
+      };
+    }
+    return {
+      'selectedVoterId': _selectedVoterId,
+      'linkedVoterDisplay': _linkedVoterDisplay,
+      'firstName': _firstNameController.text,
+      'middleName': _middleNameController.text,
+      'lastName': _lastNameController.text,
+      'mobile': _mobileController.text,
+      'personalType': _selectedPersonalType,
+      'description': _descriptionController.text,
+      'mediaFiles': FormDraftService.serializeXFiles(_pickedFiles),
+    };
+  }
+
+  bool _draftMapHasContent(String tab, Map<String, dynamic> map) {
+    final mobile = (map['mobile']?.toString() ?? '');
+    final media = map['mediaFiles'];
+    final hasMedia = media is List && media.isNotEmpty;
+    final hasBaseVoter = (map['selectedVoterId']?.toString().isNotEmpty ?? false) ||
+        (map['firstName']?.toString().isNotEmpty ?? false) ||
+        (map['middleName']?.toString().isNotEmpty ?? false) ||
+        (map['lastName']?.toString().isNotEmpty ?? false) ||
+        (mobile.isNotEmpty && mobile != '+91 ');
+    if (tab == 'Complaints') {
+      return hasBaseVoter ||
+          hasMedia ||
+          (map['title']?.toString().isNotEmpty ?? false) ||
+          (map['description']?.toString().isNotEmpty ?? false) ||
+          (map['ward']?.toString().isNotEmpty ?? false) ||
+          (map['area']?.toString().isNotEmpty ?? false) ||
+          (map['society']?.toString().isNotEmpty ?? false) ||
+          (map['peopleAffected']?.toString().isNotEmpty ?? false) ||
+          (map['staffId']?.toString().isNotEmpty ?? false) ||
+          ((map['category']?.toString() ?? 'Other') != 'Other');
+    }
+    return hasBaseVoter ||
+        hasMedia ||
+        (map['description']?.toString().isNotEmpty ?? false) ||
+        ((map['personalType']?.toString() ?? 'Personal Help') != 'Personal Help');
+  }
+
+  void _onDraftTextChanged() {
+    if (_isRestoringDraft || !mounted) return;
+    final nowHasDraft = _hasAnyDraft;
+    if (nowHasDraft != _lastHasAnyDraft) {
+      setState(() => _lastHasAnyDraft = nowHasDraft);
+    }
+    _scheduleSaveDraft();
+  }
+
+  void _scheduleSaveDraft() {
+    if (_isRestoringDraft || _submittedSuccessfully) return;
+    final tab = _activeTab;
+    final tenantId = _activeTenantId;
+    final payload = _serializeDraftForTab(tab);
+    final hasContent = _draftMapHasContent(tab, payload);
+    _draftDebouncer.schedule(() {
+      FormDraftService.saveDraft(
+        _draftKeyForTab(tab),
+        payload,
+        tenantId: tenantId,
+        hasContent: hasContent,
+      );
+    });
+  }
+
+  Future<void> _saveDraftNow(String tab, {String? tenantId}) async {
+    _draftDebouncer.cancel();
+    if (_submittedSuccessfully) return;
+    final payload = _serializeDraftForTab(tab);
+    final hasContent = _draftMapHasContent(tab, payload);
+    await FormDraftService.saveDraft(
+      _draftKeyForTab(tab),
+      payload,
+      tenantId: tenantId ?? _activeTenantId,
+      hasContent: hasContent,
+    );
+  }
+
+  Future<void> _restoreDraftForTab(String tab) async {
+    final saved = await FormDraftService.loadDraft(
+      _draftKeyForTab(tab),
+      tenantId: _activeTenantId,
+    );
+    if (!mounted || saved == null || _activeTab != tab) return;
+
+    _isRestoringDraft = true;
+    try {
+      setState(() {
+        if (widget.prefillVoterId == null) {
+          final vId = saved['selectedVoterId']?.toString();
+          final vDisp = saved['linkedVoterDisplay']?.toString();
+          _selectedVoterId = (vId != null && vId.isNotEmpty) ? vId : null;
+          _linkedVoterDisplay = (vDisp != null && vDisp.isNotEmpty) ? vDisp : null;
+          _firstNameController.text = saved['firstName']?.toString() ?? '';
+          _middleNameController.text = saved['middleName']?.toString() ?? '';
+          _lastNameController.text = saved['lastName']?.toString() ?? '';
+          final mob = saved['mobile']?.toString() ?? '+91 ';
+          _mobileController.text = mob.isNotEmpty ? mob : '+91 ';
+        }
+        _descriptionController.text = saved['description']?.toString() ?? '';
+        _pickedFiles = FormDraftService.restoreXFiles(saved['mediaFiles']);
+
+        if (tab == 'Complaints') {
+          _titleController.text = saved['title']?.toString() ?? '';
+          _selectedCategory = (saved['category']?.toString().isNotEmpty ?? false)
+              ? saved['category'].toString()
+              : 'Other';
+          _selectedWard = saved['ward']?.toString() ?? '';
+          _wardTextController.text = _selectedWard;
+          _areaController.text = saved['area']?.toString() ?? '';
+          _selectedSociety = saved['society']?.toString() ?? '';
+          _peopleAffectedController.text = saved['peopleAffected']?.toString() ?? '';
+          final staffId = saved['staffId']?.toString();
+          _selectedStaffId = (staffId != null && staffId.isNotEmpty) ? staffId : null;
+          _detectedUrgency = (saved['urgency']?.toString().isNotEmpty ?? false)
+              ? saved['urgency'].toString()
+              : 'Medium';
+        } else {
+          _selectedPersonalType =
+              (saved['personalType']?.toString().isNotEmpty ?? false)
+                  ? saved['personalType'].toString()
+                  : 'Personal Help';
+        }
+        _lastHasAnyDraft = _hasAnyDraft;
+      });
+    } finally {
+      _isRestoringDraft = false;
+    }
+  }
+
+  void _resetControllersForSwitch() {
+    if (widget.prefillVoterId == null) {
+      _selectedVoterId = null;
+      _linkedVoterDisplay = null;
+      _firstNameController.clear();
+      _middleNameController.clear();
+      _lastNameController.clear();
+      _mobileController.text = '+91 ';
+    }
+    _titleController.clear();
+    _areaController.clear();
+    _wardTextController.clear();
+    _peopleAffectedController.clear();
+    _descriptionController.clear();
+    _selectedCategory = 'Other';
+    _selectedWard = '';
+    _selectedSociety = '';
+    _detectedUrgency = 'Medium';
+    _selectedStaffId = null;
+    _selectedPersonalType = 'Personal Help';
+    _pickedFiles = const [];
+  }
+
+  Future<void> _switchTab(String nextTab) async {
+    if (_activeTab == nextTab) return;
+    await _saveDraftNow(_activeTab);
+    if (!mounted) return;
+    _isRestoringDraft = true;
+    setState(() {
+      _activeTab = nextTab;
+      _resetControllersForSwitch();
+      _lastHasAnyDraft = _hasAnyDraft;
+    });
+    _isRestoringDraft = false;
+    HapticFeedback.selectionClick();
+    await _restoreDraftForTab(nextTab);
+  }
 
   @override
   void initState() {
     super.initState();
+    _cachedTenantId = ref.read(tenantProvider).tenant?.id;
     _activeTab = widget.hidePersonalHelp
         ? 'Complaints'
         : (widget.initialTab == 'Personal Help' ? 'Personal Help' : 'Complaints');
@@ -161,18 +382,47 @@ class _NewComplaintBottomSheetState
       }
     }
 
+    for (final ctrl in [
+      _firstNameController,
+      _middleNameController,
+      _lastNameController,
+      _mobileController,
+      _titleController,
+      _areaController,
+      _wardTextController,
+      _peopleAffectedController,
+      _descriptionController,
+    ]) {
+      ctrl.addListener(_onDraftTextChanged);
+    }
+
     _loadStaff();
     _setupAiAnalysisListener();
+    Future.microtask(() => _restoreDraftForTab(_activeTab));
   }
 
   @override
   void dispose() {
+    if (!_submittedSuccessfully && !_isRestoringDraft) {
+      final tab = _activeTab;
+      final tenantId = _cachedTenantId;
+      final payload = _serializeDraftForTab(tab);
+      final hasContent = _draftMapHasContent(tab, payload);
+      FormDraftService.saveDraft(
+        _draftKeyForTab(tab),
+        payload,
+        tenantId: tenantId,
+        hasContent: hasContent,
+      );
+    }
+    _draftDebouncer.dispose();
     _firstNameController.dispose();
     _middleNameController.dispose();
     _lastNameController.dispose();
     _mobileController.dispose();
     _titleController.dispose();
     _areaController.dispose();
+    _wardTextController.dispose();
     _peopleAffectedController.dispose();
     _descriptionController.dispose();
     super.dispose();
@@ -247,6 +497,7 @@ class _NewComplaintBottomSheetState
       }
     });
     HapticFeedback.lightImpact();
+    _scheduleSaveDraft();
   }
 
   void _clearLinkedVoter() {
@@ -258,9 +509,12 @@ class _NewComplaintBottomSheetState
       _lastNameController.clear();
       _mobileController.text = '+91 ';
     });
+    _scheduleSaveDraft();
   }
 
   void _handleClearAllDrafts() {
+    _draftDebouncer.cancel();
+    _isRestoringDraft = true;
     setState(() {
       _selectedVoterId = null;
       _linkedVoterDisplay = null;
@@ -270,12 +524,20 @@ class _NewComplaintBottomSheetState
       _mobileController.text = '+91 ';
       _titleController.clear();
       _areaController.clear();
+      _wardTextController.clear();
       _peopleAffectedController.clear();
       _descriptionController.clear();
       _selectedCategory = 'Other';
+      _selectedWard = '';
       _selectedSociety = '';
-      _pickedFiles.clear();
+      _detectedUrgency = 'Medium';
+      _selectedStaffId = null;
+      _selectedPersonalType = 'Personal Help';
+      _pickedFiles = const [];
+      _lastHasAnyDraft = false;
     });
+    _isRestoringDraft = false;
+    FormDraftService.clearDraft(_draftKeyForTab(_activeTab), tenantId: _activeTenantId);
     HapticFeedback.mediumImpact();
     final lang = ref.read(appLanguageProvider);
     ScaffoldMessenger.of(context).showSnackBar(
@@ -433,6 +695,11 @@ class _NewComplaintBottomSheetState
           attachments: media.attachments,
         );
 
+        _submittedSuccessfully = true;
+        await FormDraftService.clearDraft(
+          _draftKeyForTab('Complaints'),
+          tenantId: _activeTenantId,
+        );
         if (mounted) {
           ref.read(complaintsRefreshProvider.notifier).bump();
           final baseMsg = lang == 'mr'
@@ -504,6 +771,11 @@ class _NewComplaintBottomSheetState
           attachments: media.attachments,
         );
 
+        _submittedSuccessfully = true;
+        await FormDraftService.clearDraft(
+          _draftKeyForTab('Personal Help'),
+          tenantId: _activeTenantId,
+        );
         if (mounted) {
           ref.read(complaintsRefreshProvider.notifier).bump();
           final baseMsg = lang == 'mr'
@@ -812,10 +1084,7 @@ class _NewComplaintBottomSheetState
               label: AppTranslations.t('complaints.tabs.area', lang: lang),
               icon: Icons.location_city_rounded,
               isActive: _activeTab == 'Complaints',
-              onTap: () {
-                setState(() => _activeTab = 'Complaints');
-                HapticFeedback.selectionClick();
-              },
+              onTap: () => _switchTab('Complaints'),
             ),
           ),
           const SizedBox(width: 4),
@@ -824,10 +1093,7 @@ class _NewComplaintBottomSheetState
               label: AppTranslations.t('complaints.tabs.personal', lang: lang),
               icon: Icons.person_search_rounded,
               isActive: _activeTab == 'Personal Help',
-              onTap: () {
-                setState(() => _activeTab = 'Personal Help');
-                HapticFeedback.selectionClick();
-              },
+              onTap: () => _switchTab('Personal Help'),
             ),
           ),
         ],
@@ -1024,7 +1290,10 @@ class _NewComplaintBottomSheetState
                             );
                           }).toList(),
                           onChanged: (val) {
-                            if (val != null) setState(() => _selectedCategory = val);
+                            if (val != null) {
+                              setState(() => _selectedCategory = val);
+                              _scheduleSaveDraft();
+                            }
                           },
                         ),
                       ),
@@ -1040,8 +1309,11 @@ class _NewComplaintBottomSheetState
                                   ),
                                   const SizedBox(height: 6),
                                   TextFormField(
-                                    initialValue: _selectedWard,
-                                    onChanged: (val) => _selectedWard = val,
+                                    controller: _wardTextController,
+                                    onChanged: (val) {
+                                      _selectedWard = val;
+                                      _scheduleSaveDraft();
+                                    },
                                     style: const TextStyle(fontSize: 14, color: Color(0xFF0F172A)),
                                     decoration: InputDecoration(
                                       hintText: AppTranslations.pick(lang, en: 'Enter Ward / Area', mr: 'वार्ड / परिसर प्रविष्ट करा', hi: 'वार्ड / क्षेत्र दर्ज करें'),
@@ -1078,8 +1350,10 @@ class _NewComplaintBottomSheetState
                                   if (val != null) {
                                     setState(() {
                                       _selectedWard = val;
+                                      _wardTextController.text = val;
                                       _selectedSociety = '';
                                     });
+                                    _scheduleSaveDraft();
                                   }
                                 },
                               ),
@@ -1163,6 +1437,7 @@ class _NewComplaintBottomSheetState
             ],
             onChanged: (val) {
               setState(() => _selectedStaffId = (val == null || val.isEmpty) ? null : val);
+              _scheduleSaveDraft();
             },
           ),
         ],
@@ -1191,7 +1466,10 @@ class _NewComplaintBottomSheetState
               );
             }).toList(),
             onChanged: (val) {
-              if (val != null) setState(() => _selectedPersonalType = val);
+              if (val != null) {
+                setState(() => _selectedPersonalType = val);
+                _scheduleSaveDraft();
+              }
             },
           ),
           const SizedBox(height: 14),
@@ -1227,9 +1505,10 @@ class _NewComplaintBottomSheetState
         initialFiles: _pickedFiles,
         onFilesChanged: (files) {
           setState(() {
-            _pickedFiles.clear();
-            _pickedFiles.addAll(files);
+            _pickedFiles = List.of(files);
+            _lastHasAnyDraft = _hasAnyDraft;
           });
+          _scheduleSaveDraft();
         },
       ),
     );
@@ -1295,6 +1574,7 @@ class _NewComplaintBottomSheetState
       }).toList(),
       onChanged: (val) {
         setState(() => _selectedSociety = val ?? '');
+        _scheduleSaveDraft();
       },
     );
   }

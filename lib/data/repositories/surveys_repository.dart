@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/constants/app_config.dart';
 import '../../core/services/supabase_service.dart';
+import '../../core/utils/server_time_service.dart';
 import '../../core/services/delta_sync_cache.dart';
 import '../models/survey_model.dart';
 
@@ -32,7 +33,7 @@ class SurveysRepository {
       'status': survey.status.trim().isNotEmpty ? survey.status.trim() : 'Active',
       if (includeTenantId && tenantId != null && tenantId.trim().isNotEmpty)
         'tenant_id': tenantId.trim(),
-      if (!includeTenantId) 'updated_at': DateTime.now().toIso8601String(),
+      if (!includeTenantId) 'updated_at': ServerTimeService.instance.nowUtcIso(),
     };
     return payload;
   }

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -162,6 +165,35 @@ class _WardBudgetDetailScreenState extends ConsumerState<WardBudgetDetailScreen>
     final years = ['2024-2025', '2023-2024', '2022-2023'];
     final statusOptions = ['Active', 'Closed'];
 
+    final initialFy = fy;
+    final initialStatus = status;
+    final draft = FormDraftBinding(
+      draftKey: 'ward_budget_edit_${_currentBudget.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'cat': catCtrl,
+        'area': areaCtrl,
+        'alloc': allocCtrl,
+        'util': utilCtrl,
+      },
+      extraValues: () => {'fy': fy, 'status': status},
+      restoreExtra: (extra) {
+        if (extra['fy'] is String && years.contains(extra['fy'])) {
+          fy = extra['fy'].toString();
+        }
+        if (extra['status'] is String && statusOptions.contains(extra['status'])) {
+          status = extra['status'].toString();
+        }
+      },
+      hasExtraChanges: () => fy != initialFy || status != initialStatus,
+      resetExtra: () {
+        fy = initialFy;
+        status = initialStatus;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -169,6 +201,9 @@ class _WardBudgetDetailScreenState extends ConsumerState<WardBudgetDetailScreen>
       builder: (sheetCtx) {
         return StatefulBuilder(
           builder: (stCtx, setModalState) {
+            draft.onChanged = () {
+              if (modalAlive && stCtx.mounted) setModalState(() {});
+            };
             return Container(
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.of(context).size.height * 0.88,
@@ -202,6 +237,11 @@ class _WardBudgetDetailScreenState extends ConsumerState<WardBudgetDetailScreen>
                         bottom: MediaQuery.of(sheetCtx).viewInsets.bottom + 24,
                       ),
                       children: [
+                        DraftStatusBanner(
+                          visible: draft.hasDraft,
+                          lang: lang,
+                          onClear: () => draft.clearDraft(),
+                        ),
                         // Side-by-side: Financial Year & Status
                         Row(
                           children: [
@@ -215,7 +255,10 @@ class _WardBudgetDetailScreenState extends ConsumerState<WardBudgetDetailScreen>
                                     value: fy,
                                     items: years.map((y) => DropdownMenuItem(value: y, child: Text(AppTranslations.formatDigits(y, lang)))).toList(),
                                     onChanged: (val) {
-                                      if (val != null) setModalState(() => fy = val);
+                                      if (val != null) {
+                                        setModalState(() => fy = val);
+                                        draft.notifyChanged();
+                                      }
                                     },
                                   ),
                                 ],
@@ -237,7 +280,10 @@ class _WardBudgetDetailScreenState extends ConsumerState<WardBudgetDetailScreen>
                                             ))
                                         .toList(),
                                     onChanged: (val) {
-                                      if (val != null) setModalState(() => status = val);
+                                      if (val != null) {
+                                        setModalState(() => status = val);
+                                        draft.notifyChanged();
+                                      }
                                     },
                                   ),
                                 ],
@@ -369,6 +415,7 @@ class _WardBudgetDetailScreenState extends ConsumerState<WardBudgetDetailScreen>
 
                               final repo = ref.read(wardBudgetRepoProvider);
                               await repo.updateBudget(updated);
+                              await draft.markSubmitted();
                               if (sheetCtx.mounted) Navigator.pop(sheetCtx);
                               if (mounted) {
                                 setState(() {
@@ -413,7 +460,10 @@ class _WardBudgetDetailScreenState extends ConsumerState<WardBudgetDetailScreen>
           },
         );
       },
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   @override

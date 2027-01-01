@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -176,12 +178,56 @@ class _VisitorDetailScreenState extends ConsumerState<VisitorDetailScreen> {
 
     String selectedPurpose = _visitor.purpose;
 
+    final initialPurpose = selectedPurpose;
+    final initialInvSelect = selectedInvitationType;
+    final draft = FormDraftBinding(
+      draftKey: 'visitor_edit_${_visitor.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'name': nameCtrl,
+        'mobile': mobileCtrl,
+        'area': areaCtrl,
+        'reference': refCtrl,
+        'remarks': remarksCtrl,
+        'amount': amountCtrl,
+        'eventDate': eventDateCtrl,
+        'eventTime': eventTimeCtrl,
+        'eventTitle': eventTitleCtrl,
+        'customInvType': customInvitationTypeCtrl,
+      },
+      extraValues: () => {
+        'purpose': selectedPurpose,
+        'invitationType': selectedInvitationType,
+      },
+      restoreExtra: (extra) {
+        if (extra['purpose'] is String && extra['purpose'].toString().isNotEmpty) {
+          selectedPurpose = extra['purpose'].toString();
+        }
+        if (extra['invitationType'] is String &&
+            extra['invitationType'].toString().isNotEmpty) {
+          selectedInvitationType = extra['invitationType'].toString();
+        }
+      },
+      hasExtraChanges: () =>
+          selectedPurpose != initialPurpose ||
+          selectedInvitationType != initialInvSelect,
+      resetExtra: () {
+        selectedPurpose = initialPurpose;
+        selectedInvitationType = initialInvSelect;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
+          draft.onChanged = () {
+            if (modalAlive && ctx.mounted) setModalState(() {});
+          };
           final isGreeting = selectedPurpose == 'Greeting' || selectedPurpose == 'Invitation';
           final isDonation = selectedPurpose == 'Donation' || selectedPurpose == 'Help';
 
@@ -226,6 +272,11 @@ class _VisitorDetailScreenState extends ConsumerState<VisitorDetailScreen> {
                       bottom: MediaQuery.of(context).viewInsets.bottom + 24,
                     ),
                     children: [
+                      DraftStatusBanner(
+                        visible: draft.hasDraft,
+                        lang: lang,
+                        onClear: () => draft.clearDraft(),
+                      ),
                       AppFieldLabel(
                         label: AppTranslations.pick(
                           lang,
@@ -304,7 +355,10 @@ class _VisitorDetailScreenState extends ConsumerState<VisitorDetailScreen> {
                                       ),
                                   ],
                                   onChanged: (val) {
-                                    if (val != null) setModalState(() => selectedPurpose = val);
+                                    if (val != null) {
+                                      setModalState(() => selectedPurpose = val);
+                                      draft.notifyChanged();
+                                    }
                                   },
                                 ),
                               ],
@@ -395,8 +449,10 @@ class _VisitorDetailScreenState extends ConsumerState<VisitorDetailScreen> {
                         InvitationFieldsSection(
                           lang: lang,
                           selectedInvitationType: selectedInvitationType,
-                          onInvitationTypeChanged: (val) =>
-                              setModalState(() => selectedInvitationType = val),
+                          onInvitationTypeChanged: (val) {
+                            setModalState(() => selectedInvitationType = val);
+                            draft.notifyChanged();
+                          },
                           customTypeController: customInvitationTypeCtrl,
                           eventTitleController: eventTitleCtrl,
                           eventDateController: eventDateCtrl,
@@ -464,6 +520,7 @@ class _VisitorDetailScreenState extends ConsumerState<VisitorDetailScreen> {
                               ],
                             );
                             if (!ok) return;
+                            await draft.markSubmitted();
                             Navigator.pop(ctx);
                             setState(() => _isUpdating = true);
                             try {
@@ -576,7 +633,10 @@ class _VisitorDetailScreenState extends ConsumerState<VisitorDetailScreen> {
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   @override

@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/constants/app_config.dart';
 import '../../core/localization/app_translations.dart';
 import '../../core/services/supabase_service.dart';
+import '../../core/utils/server_time_service.dart';
 import '../../core/services/delta_sync_cache.dart';
 import '../models/sadasya_model.dart';
 
@@ -75,7 +76,7 @@ class SadasyaRepository {
         'status': member.status.trim().isNotEmpty ? member.status.trim() : 'Active',
         if (tenantId != null && tenantId.trim().isNotEmpty) 'tenant_id': tenantId.trim(),
       } else ...{
-        'updated_at': DateTime.now().toIso8601String(),
+        'updated_at': ServerTimeService.instance.nowUtcIso(),
       },
     };
     return payload;

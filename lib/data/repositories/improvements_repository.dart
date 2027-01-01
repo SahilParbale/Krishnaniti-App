@@ -38,7 +38,6 @@ class ImprovementsRepository {
         if (improvement.estimatedBudget != null) 'estimated_budget': improvement.estimatedBudget,
       },
       'tenant_id': tenantId.trim(),
-      'created_at': DateTime.now().toIso8601String(),
     };
   }
 

@@ -1,3 +1,5 @@
+import '../../core/utils/server_time_service.dart';
+
 /// Sadasya (Party Member) model matching Nagarsevak-Managment schema and database
 class SadasyaModel {
   final String id;
@@ -189,11 +191,10 @@ class SadasyaModel {
       linkedVoterId: json['linked_voter_id']?.toString(),
       status: json['status']?.toString() ?? 'Active',
       role: json['role']?.toString() ?? json['designation']?.toString(),
-      registeredAt: json['created_at'] != null
-          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
-          : (json['registeredAt'] != null
-              ? DateTime.tryParse(json['registeredAt'].toString()) ?? DateTime.now()
-              : DateTime.now()),
+      registeredAt: IstDateTime.parseToIst(
+        json['created_at'] ?? json['registeredAt'],
+        fallback: ServerTimeService.instance.nowIst(),
+      ),
       tenantId: json['tenant_id']?.toString(),
     );
   }

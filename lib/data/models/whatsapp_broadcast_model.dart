@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import '../../core/utils/server_time_service.dart';
 
 class WhatsAppBroadcastModel {
   final String id;
@@ -45,9 +46,10 @@ class WhatsAppBroadcastModel {
       id: json['id']?.toString() ?? '',
       title: json['title']?.toString() ?? json['name']?.toString() ?? 'WhatsApp Broadcast',
       message: json['message']?.toString() ?? '',
-      sentAt: json['sent_at'] != null
-          ? DateTime.tryParse(json['sent_at'].toString()) ?? DateTime.now()
-          : DateTime.now(),
+      sentAt: IstDateTime.parseToIst(
+        json['sent_at'],
+        fallback: ServerTimeService.instance.nowIst(),
+      ),
       channel: json['channel']?.toString() ?? 'whatsapp',
       recipients: rec,
       sentCount: sent,
@@ -63,7 +65,7 @@ class WhatsAppBroadcastModel {
     'id': id,
     'title': title,
     'message': message,
-    'sent_at': sentAt.toIso8601String(),
+    'sent_at': IstDateTime.toUtcIso(sentAt),
     'channel': channel,
     'recipients': recipients,
     'sent_count': sentCount,

@@ -9,6 +9,9 @@ import '../../common/desktop_modal_dialog.dart';
 import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../data/models/sadasya_model.dart';
 import '../../../../data/models/voter_model.dart';
@@ -141,11 +144,41 @@ class _DesktopSadasyaViewState extends ConsumerState<DesktopSadasyaView>
     final confirmAreaCtrl = TextEditingController();
     Timer? debounce;
 
+    final initialGender = manualGender;
+    final draft = FormDraftBinding(
+      draftKey: item == null ? 'sadasya_form' : 'sadasya_edit_${item.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'first': firstNameController,
+        'middle': middleNameController,
+        'last': lastNameController,
+        'mobile': mobileController,
+        'age': ageController,
+        'ward': wardController,
+        'area': areaController,
+        'addr': addressController,
+      },
+      extraValues: () => {'gender': manualGender},
+      restoreExtra: (extra) {
+        if (extra['gender'] is String) manualGender = extra['gender'].toString();
+      },
+      hasExtraChanges: () => manualGender != initialGender,
+      resetExtra: () => manualGender = initialGender,
+    );
+    draft.attachAndRestore();
+    if (item == null && draft.hasDraft) {
+      activeTab = 'manual';
+    }
+    var modalAlive = true;
+
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
+          draft.onChanged = () {
+            if (modalAlive && ctx.mounted) setModalState(() {});
+          };
           Future<void> runVoterSearch() async {
             final q = AppTranslations.normalizeAsciiDigits(voterNameCtrl.text.trim());
             final ageStr = AppTranslations.normalizeAsciiDigits(voterAgeCtrl.text.trim());
@@ -372,6 +405,7 @@ class _DesktopSadasyaViewState extends ConsumerState<DesktopSadasyaView>
                                 } else {
                                   await repo.updateSadasya(newSadasya);
                                 }
+                                await draft.markSubmitted();
                                 debounce?.cancel();
                                 if (ctx.mounted) Navigator.pop(ctx);
                                 await _fetchSadasyas();
@@ -418,6 +452,11 @@ class _DesktopSadasyaViewState extends ConsumerState<DesktopSadasyaView>
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    DraftStatusBanner(
+                      visible: draft.hasDraft,
+                      lang: lang,
+                      onClear: () => draft.clearDraft(),
+                    ),
                     if (item == null) ...[
                       // Tabs matching Web SadasyaList.tsx (Search Voter | Manual Entry)
                       Container(
@@ -838,7 +877,10 @@ class _DesktopSadasyaViewState extends ConsumerState<DesktopSadasyaView>
                                     DropdownMenuItem(value: 'F', child: Text(AppTranslations.getGender('F', lang))),
                                     DropdownMenuItem(value: 'O', child: Text(AppTranslations.getGender('O', lang))),
                                   ],
-                                  onChanged: (val) => setModalState(() => manualGender = val ?? ''),
+                                  onChanged: (val) {
+                                    setModalState(() => manualGender = val ?? '');
+                                    draft.notifyChanged();
+                                  },
                                 ),
                               ],
                             ),
@@ -924,7 +966,10 @@ class _DesktopSadasyaViewState extends ConsumerState<DesktopSadasyaView>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   void _showDeleteConfirm(SadasyaModel item) {

@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../constants/app_config.dart';
+import '../utils/server_time_service.dart';
 
 /// Exception thrown when the temporary 50 GB storage safety cap is exceeded
 /// and all outgoing Supabase database/storage requests are blocked.
@@ -348,6 +349,10 @@ class StorageCapHttpClient extends http.BaseClient {
     _guard.assertAllowed(additionalBytes: uploadBytes);
 
     final response = await _inner.send(request);
+
+    ServerTimeService.instance.recordServerHttpDateHeader(
+      response.headers['date'],
+    );
 
     // If Supabase responds with quota/billing limit codes, trip the cap immediately
     if (response.statusCode == 402 || response.statusCode == 507) {

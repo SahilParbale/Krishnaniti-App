@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/models/improvement_model.dart';
@@ -251,6 +254,36 @@ class _PossibleImprovementsScreenState extends ConsumerState<PossibleImprovement
     bool isGeneratingAI = false;
     bool isSaving = false;
 
+    final draft = FormDraftBinding(
+      draftKey: 'improvement_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': titleCtrl,
+        'desc': descCtrl,
+        'loc': locCtrl,
+        'area': areaCtrl,
+        'ben': benCtrl,
+      },
+      extraValues: () => {
+        'completionDate': completionDate?.toIso8601String(),
+        'status': status,
+      },
+      restoreExtra: (extra) {
+        final d = extra['completionDate']?.toString();
+        if (d != null && d.isNotEmpty) completionDate = DateTime.tryParse(d);
+        if (extra['status'] is String && extra['status'].toString().isNotEmpty) {
+          status = extra['status'].toString();
+        }
+      },
+      hasExtraChanges: () => completionDate != null || status != 'Pending',
+      resetExtra: () {
+        completionDate = null;
+        status = 'Pending';
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     InputDecoration inputDec({String? hint, String? prefixText}) {
       return InputDecoration(
         hintText: hint,
@@ -278,6 +311,9 @@ class _PossibleImprovementsScreenState extends ConsumerState<PossibleImprovement
       builder: (sheetCtx) {
         return StatefulBuilder(
           builder: (stCtx, setModalState) {
+            draft.onChanged = () {
+              if (modalAlive && stCtx.mounted) setModalState(() {});
+            };
             return Container(
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.of(context).size.height * 0.90,
@@ -318,6 +354,11 @@ class _PossibleImprovementsScreenState extends ConsumerState<PossibleImprovement
                         MediaQuery.of(sheetCtx).viewInsets.bottom + 24,
                       ),
                       children: [
+                        DraftStatusBanner(
+                          visible: draft.hasDraft,
+                          lang: lang,
+                          onClear: () => draft.clearDraft(),
+                        ),
                         // 1. Title *
                         AppFieldLabel(
                           label: AppTranslations.t('improvements.form_title', lang: lang),
@@ -452,6 +493,7 @@ class _PossibleImprovementsScreenState extends ConsumerState<PossibleImprovement
                                       );
                                       if (picked != null) {
                                         setModalState(() => completionDate = picked);
+                                        draft.notifyChanged();
                                       }
                                     },
                                     borderRadius: BorderRadius.circular(10),
@@ -480,7 +522,10 @@ class _PossibleImprovementsScreenState extends ConsumerState<PossibleImprovement
                                           ),
                                           if (completionDate != null)
                                             GestureDetector(
-                                              onTap: () => setModalState(() => completionDate = null),
+                                              onTap: () {
+                                                setModalState(() => completionDate = null);
+                                                draft.notifyChanged();
+                                              },
                                               child: const Icon(Icons.close_rounded, size: 15, color: Color(0xFF64748B)),
                                             ),
                                         ],
@@ -523,7 +568,10 @@ class _PossibleImprovementsScreenState extends ConsumerState<PossibleImprovement
                             DropdownMenuItem(value: 'Complete', child: Text(AppTranslations.t('improvements.status_complete', lang: lang))),
                           ],
                           onChanged: (val) {
-                            if (val != null) setModalState(() => status = val);
+                            if (val != null) {
+                              setModalState(() => status = val);
+                              draft.notifyChanged();
+                            }
                           },
                         ),
                         const SizedBox(height: 22),
@@ -585,6 +633,7 @@ class _PossibleImprovementsScreenState extends ConsumerState<PossibleImprovement
 
                                       final repo = ref.read(improvementsRepoProvider);
                                       await repo.addImprovement(newImp);
+                                      await draft.markSubmitted();
                                       if (sheetCtx.mounted) Navigator.pop(sheetCtx);
                                       await _fetchData(showLoading: false);
                                       if (mounted) {
@@ -626,7 +675,10 @@ class _PossibleImprovementsScreenState extends ConsumerState<PossibleImprovement
           },
         );
       },
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   @override

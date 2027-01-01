@@ -3,14 +3,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/form_draft_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/newspaper_clipping_model.dart';
 import '../../../data/repositories/newspaper_clippings_repository.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_image_picker.dart';
 import '../../widgets/app_date_picker.dart';
+import '../../widgets/draft_status_banner.dart';
 import '../../widgets/newspaper_clipping_image.dart';
 
 class NewspaperClippingDetailScreen extends ConsumerStatefulWidget {
@@ -183,6 +186,40 @@ class _NewspaperClippingDetailScreenState
     XFile? pickedImage;
     bool isSaving = false;
 
+    final initialSentiment = sentiment;
+    final initialDateStr = selectedDate.toIso8601String().split('T')[0];
+    final draft = FormDraftBinding(
+      draftKey: 'newspaper_clipping_edit_${_clipping.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': titleCtrl,
+        'desc': descCtrl,
+        'imageUrl': urlCtrl,
+      },
+      extraValues: () => {
+        'sentiment': sentiment,
+        'date': selectedDate.toIso8601String().split('T')[0],
+      },
+      restoreExtra: (data) {
+        if (data['sentiment'] is String && (data['sentiment'] as String).isNotEmpty) {
+          sentiment = data['sentiment'] as String;
+        }
+        final d = DateTime.tryParse(data['date']?.toString() ?? '');
+        if (d != null) selectedDate = d;
+      },
+      hasExtraChanges: () =>
+          sentiment != initialSentiment ||
+          selectedDate.toIso8601String().split('T')[0] != initialDateStr ||
+          pickedImage != null,
+      resetExtra: () {
+        sentiment = initialSentiment;
+        selectedDate = DateTime.tryParse(initialDateStr) ?? DateTime.now();
+        pickedImage = null;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -190,6 +227,9 @@ class _NewspaperClippingDetailScreenState
       builder: (ctx) {
         return StatefulBuilder(
           builder: (modalCtx, setModalState) {
+            draft.onChanged = () {
+              if (modalAlive && modalCtx.mounted) setModalState(() {});
+            };
             final dateStorage =
                 '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';
             final dateDisplay =
@@ -237,6 +277,12 @@ class _NewspaperClippingDetailScreenState
                         bottom: MediaQuery.of(modalCtx).viewInsets.bottom + 24,
                       ),
                       children: [
+                        DraftStatusBanner(
+                          visible: draft.hasDraft,
+                          lang: lang,
+                          onClear: () => draft.clearDraft(),
+                        ),
+                        if (draft.hasDraft) const SizedBox(height: 12),
                         // 1 & 2: Type & Date side-by-side
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -258,8 +304,10 @@ class _NewspaperClippingDetailScreenState
                                     children: [
                                       Expanded(
                                         child: GestureDetector(
-                                          onTap: () => setModalState(
-                                              () => sentiment = 'positive'),
+                                          onTap: () {
+                                            setModalState(() => sentiment = 'positive');
+                                            draft.notifyChanged();
+                                          },
                                           child: Container(
                                             padding: const EdgeInsets.symmetric(
                                                 vertical: 10.5),
@@ -297,8 +345,10 @@ class _NewspaperClippingDetailScreenState
                                       const SizedBox(width: 6),
                                       Expanded(
                                         child: GestureDetector(
-                                          onTap: () => setModalState(
-                                              () => sentiment = 'negative'),
+                                          onTap: () {
+                                            setModalState(() => sentiment = 'negative');
+                                            draft.notifyChanged();
+                                          },
                                           child: Container(
                                             padding: const EdgeInsets.symmetric(
                                                 vertical: 10.5),
@@ -364,6 +414,7 @@ class _NewspaperClippingDetailScreenState
                                         setModalState(() {
                                           selectedDate = picked;
                                         });
+                                        draft.notifyChanged();
                                       }
                                     },
                                     child: Container(
@@ -574,6 +625,7 @@ class _NewspaperClippingDetailScreenState
                                         imageUrl: finalImageUrl,
                                       );
                                       final saved = await repo.updateClipping(updated);
+                                      await draft.markSubmitted();
                                       if (!mounted) return;
                                       setState(() => _clipping = saved);
                                       widget.onUpdated?.call();
@@ -634,7 +686,10 @@ class _NewspaperClippingDetailScreenState
           },
         );
       },
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   @override

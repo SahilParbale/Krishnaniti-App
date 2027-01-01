@@ -2,7 +2,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/form_draft_service.dart';
 import '../../../core/services/supabase_service.dart';
+import '../../../core/utils/server_time_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/voter_model.dart';
 import '../../../data/models/whatsapp_broadcast_model.dart';
@@ -14,6 +16,7 @@ import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
+import '../../widgets/draft_status_banner.dart';
 import 'communication_history_report_generator.dart';
 
 const _kAiPurple = Color(0xFF0284C7);
@@ -54,6 +57,8 @@ class _AiVoiceCallScreenState extends ConsumerState<AiVoiceCallScreen>
   bool _isLoadingHistory = false;
   List<WhatsAppBroadcastModel> _aiCallLogs = [];
   int _displayedHistoryLimit = 20;
+  late final FormDraftBinding _draft;
+  late final String _initialSpeechMessage;
 
   List<WhatsAppBroadcastModel> get _visibleHistory {
     return _aiCallLogs.take(_displayedHistoryLimit).toList();
@@ -82,6 +87,28 @@ class _AiVoiceCallScreenState extends ConsumerState<AiVoiceCallScreen>
       mr: 'नमस्कार, हा कॉल $wb $officeName मधून आहे. आपल्या भागातील पाणीपुरवठा आणि रस्ते देखभालीबाबत आपला अभिप्राय जाणून घेण्यासाठी आम्ही संपर्क साधत आहोत.',
       hi: 'नमस्ते, यह $wb $officeName से कॉल है। हम आपके क्षेत्र में जल आपूर्ति और सड़क रखरखाव पर आपकी प्रतिक्रिया जानने के लिए कॉल कर रहे हैं।',
     );
+    _initialSpeechMessage = _speechMessageController.text;
+
+    _draft = FormDraftBinding(
+      draftKey: 'ai_voice_compose_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {'message': _speechMessageController},
+      extraValues: () => {'callLanguage': _selectedLanguage},
+      restoreExtra: (data) {
+        if (data['callLanguage'] is String && (data['callLanguage'] as String).isNotEmpty) {
+          _selectedLanguage = data['callLanguage'] as String;
+        }
+      },
+      hasExtraChanges: () => _selectedLanguage != 'mr-IN',
+      resetExtra: () {
+        _selectedLanguage = 'mr-IN';
+        _speechMessageController.text = _initialSpeechMessage;
+      },
+      onChanged: () {
+        if (mounted) setState(() {});
+      },
+    );
+    _draft.attachAndRestore();
 
     _loadVoters();
     _loadHistory();
@@ -89,6 +116,7 @@ class _AiVoiceCallScreenState extends ConsumerState<AiVoiceCallScreen>
 
   @override
   void dispose() {
+    _draft.dispose();
     _tabController.dispose();
     _nameController.dispose();
     _addressController.dispose();
@@ -216,7 +244,7 @@ class _AiVoiceCallScreenState extends ConsumerState<AiVoiceCallScreen>
         id: 'ai-${DateTime.now().millisecondsSinceEpoch}',
         title: 'AI Voice Broadcast ($_selectedLanguage)',
         message: text,
-        sentAt: DateTime.now(),
+        sentAt: ServerTimeService.instance.nowIst(),
         channel: 'call',
         recipients: count,
         sentCount: count,
@@ -233,7 +261,6 @@ class _AiVoiceCallScreenState extends ConsumerState<AiVoiceCallScreen>
         'recipients': count,
         'sent_count': count,
         'failed_count': (count * 0.04).round(),
-        'sent_at': DateTime.now().toIso8601String(),
       });
 
       if (mounted) {
@@ -241,6 +268,7 @@ class _AiVoiceCallScreenState extends ConsumerState<AiVoiceCallScreen>
           _isCalling = false;
           _aiCallLogs.insert(0, newLog);
         });
+        await _draft.markSubmitted();
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -550,6 +578,12 @@ class _AiVoiceCallScreenState extends ConsumerState<AiVoiceCallScreen>
                     ],
                   ),
                   const SizedBox(height: 8),
+                  DraftStatusBanner(
+                    visible: _draft.hasDraft,
+                    lang: lang,
+                    onClear: () => _draft.clearDraft(),
+                  ),
+                  if (_draft.hasDraft) const SizedBox(height: 8),
                   TextField(
                     controller: _speechMessageController,
                     maxLines: 4,
@@ -821,7 +855,10 @@ class _AiVoiceCallScreenState extends ConsumerState<AiVoiceCallScreen>
     final isSelected = _selectedLanguage == code;
     return Expanded(
       child: InkWell(
-        onTap: () => setState(() => _selectedLanguage = code),
+        onTap: () {
+          setState(() => _selectedLanguage = code);
+          _draft.notifyChanged();
+        },
         borderRadius: BorderRadius.circular(8),
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8),

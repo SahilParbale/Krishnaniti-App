@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -167,6 +170,55 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView>
     if (timeStr.isEmpty) timeStr = '10:00';
     bool isSaving = false;
 
+    final initialType = selectedType;
+    final initialAudience = targetAudience;
+    final initialDateStr = dateStr;
+    final initialTimeStr = timeStr;
+    final draft = FormDraftBinding(
+      draftKey: item == null ? 'event_form' : 'event_edit_${item.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': titleController,
+        'desc': descController,
+        'location': locationController,
+        'area': areaController,
+      },
+      extraValues: () => {
+        'type': selectedType,
+        'targetAudience': targetAudience,
+        'dateStr': dateStr,
+        'timeStr': timeStr,
+      },
+      restoreExtra: (extra) {
+        if (extra['type'] is String && extra['type'].toString().isNotEmpty) {
+          selectedType = extra['type'].toString();
+        }
+        if (extra['targetAudience'] is String &&
+            validAudiences.contains(extra['targetAudience'])) {
+          targetAudience = extra['targetAudience'].toString();
+        }
+        if (extra['dateStr'] is String && extra['dateStr'].toString().isNotEmpty) {
+          dateStr = extra['dateStr'].toString();
+        }
+        if (extra['timeStr'] is String && extra['timeStr'].toString().isNotEmpty) {
+          timeStr = extra['timeStr'].toString();
+        }
+      },
+      hasExtraChanges: () =>
+          selectedType != initialType ||
+          targetAudience != initialAudience ||
+          dateStr != initialDateStr ||
+          timeStr != initialTimeStr,
+      resetExtra: () {
+        selectedType = initialType;
+        targetAudience = initialAudience;
+        dateStr = initialDateStr;
+        timeStr = initialTimeStr;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
@@ -174,6 +226,9 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView>
         valueListenable: appLanguageValueNotifier,
         builder: (ctx, lang, _) => StatefulBuilder(
           builder: (ctx, setModalState) {
+            draft.onChanged = () {
+              if (modalAlive && ctx.mounted) setModalState(() {});
+            };
             final parsedDate = DateTime.tryParse(dateStr) ?? DateTime.now();
             return DesktopModalDialog(
               title: item == null
@@ -276,6 +331,7 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView>
                             } else {
                               await repo.updateEvent(newEvt);
                             }
+                            await draft.markSubmitted();
                             if (ctx.mounted) Navigator.pop(ctx);
                             await _fetchEvents();
                             if (mounted) {
@@ -320,6 +376,11 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  DraftStatusBanner(
+                    visible: draft.hasDraft,
+                    lang: lang,
+                    onClear: () => draft.clearDraft(),
+                  ),
                   // 1. Title
                   Text(
                     AppTranslations.pick(
@@ -396,6 +457,7 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView>
                                 );
                                 if (picked != null) {
                                   setModalState(() => dateStr = DateFormat('yyyy-MM-dd').format(picked));
+                                  draft.notifyChanged();
                                 }
                               },
                               child: Container(
@@ -448,6 +510,7 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView>
                                   setModalState(() {
                                     timeStr = EventsRepository.formatTime24h(picked.hour, picked.minute);
                                   });
+                                  draft.notifyChanged();
                                 }
                               },
                               child: Container(
@@ -554,7 +617,10 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView>
                                 return DropdownMenuItem(value: t, child: Text(_localizeEventTypeLabel(t, lang)));
                               }).toList(),
                               onChanged: (val) {
-                                if (val != null) setModalState(() => selectedType = val);
+                                if (val != null) {
+                                  setModalState(() => selectedType = val);
+                                  draft.notifyChanged();
+                                }
                               },
                             ),
                           ],
@@ -587,7 +653,10 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView>
                                 return DropdownMenuItem(value: aud, child: Text(label));
                               }).toList(),
                               onChanged: (val) {
-                                if (val != null) setModalState(() => targetAudience = val);
+                                if (val != null) {
+                                  setModalState(() => targetAudience = val);
+                                  draft.notifyChanged();
+                                }
                               },
                             ),
                           ],
@@ -601,7 +670,10 @@ class _DesktopEventsViewState extends ConsumerState<DesktopEventsView>
           },
         ),
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   void _showDeleteConfirm(EventModel item) {

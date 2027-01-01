@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -93,12 +96,44 @@ class _HousingSocietyDetailScreenState extends ConsumerState<HousingSocietyDetai
     final notesCtrl = TextEditingController(text: _society.notes);
     String status = _society.status;
 
+    final initialStatus = status;
+    final draft = FormDraftBinding(
+      draftKey: 'housing_society_edit_${_society.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'nameMr': nameMrCtrl,
+        'nameEn': nameEnCtrl,
+        'chairName': chairmanNameCtrl,
+        'chairPhone': chairmanPhoneCtrl,
+        'secName': secretaryNameCtrl,
+        'secPhone': secretaryPhoneCtrl,
+        'voters': votersCtrl,
+        'favVoters': favVotersCtrl,
+        'area': areaCtrl,
+        'addr': addressCtrl,
+        'notes': notesCtrl,
+      },
+      extraValues: () => {'status': status},
+      restoreExtra: (extra) {
+        if (extra['status'] is String && extra['status'].toString().isNotEmpty) {
+          status = extra['status'].toString();
+        }
+      },
+      hasExtraChanges: () => status != initialStatus,
+      resetExtra: () => status = initialStatus,
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
+          draft.onChanged = () {
+            if (modalAlive && context.mounted) setModalState(() {});
+          };
           return Container(
             constraints: BoxConstraints(
               maxHeight: MediaQuery.of(context).size.height * 0.90,
@@ -142,6 +177,11 @@ class _HousingSocietyDetailScreenState extends ConsumerState<HousingSocietyDetai
                       bottom: MediaQuery.of(context).viewInsets.bottom + 24,
                     ),
                     children: [
+                      DraftStatusBanner(
+                        visible: draft.hasDraft,
+                        lang: lang,
+                        onClear: () => draft.clearDraft(),
+                      ),
                       // Side-by-side: Society Name (Marathi) & Society Name (English)
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -434,7 +474,10 @@ class _HousingSocietyDetailScreenState extends ConsumerState<HousingSocietyDetai
                                     ),
                                   ],
                                   onChanged: (val) {
-                                    if (val != null) setModalState(() => status = val);
+                                    if (val != null) {
+                                      setModalState(() => status = val);
+                                      draft.notifyChanged();
+                                    }
                                   },
                                 ),
                               ],
@@ -543,6 +586,7 @@ class _HousingSocietyDetailScreenState extends ConsumerState<HousingSocietyDetai
                             final messenger = ScaffoldMessenger.of(context);
                             final repo = ref.read(housingSocietyRepoProvider);
                             await repo.updateSociety(updated);
+                            await draft.markSubmitted();
 
                             if (ctx.mounted) {
                               Navigator.pop(ctx);
@@ -597,7 +641,10 @@ class _HousingSocietyDetailScreenState extends ConsumerState<HousingSocietyDetai
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   void _confirmDelete() {

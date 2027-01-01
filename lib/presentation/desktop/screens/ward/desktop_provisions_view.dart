@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/localization/app_translations.dart';
@@ -196,6 +199,41 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView>
     DateTime selectedDate = DateTime.now();
     bool isSaving = false;
 
+    final initialYear = selectedYear;
+    final initialDateIso = selectedDate.toIso8601String();
+    final draft = FormDraftBinding(
+      draftKey: 'provision_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': titleController,
+        'desc': descController,
+        'reqAmt': reqAmountController,
+        'cat': catController,
+        'area': areaController,
+        'ref': refController,
+      },
+      extraValues: () => {
+        'finYear': selectedYear,
+        'selectedDate': selectedDate.toIso8601String(),
+      },
+      restoreExtra: (extra) {
+        if (extra['finYear'] is String && extra['finYear'].toString().isNotEmpty) {
+          selectedYear = extra['finYear'].toString();
+        }
+        final d = DateTime.tryParse(extra['selectedDate']?.toString() ?? '');
+        if (d != null) selectedDate = d;
+      },
+      hasExtraChanges: () =>
+          selectedYear != initialYear ||
+          selectedDate.toIso8601String() != initialDateIso,
+      resetExtra: () {
+        selectedYear = initialYear;
+        selectedDate = DateTime.tryParse(initialDateIso) ?? DateTime.now();
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
@@ -204,6 +242,9 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView>
           final lang = modalRef.watch(desktopLanguageProvider);
           return StatefulBuilder(
             builder: (ctx, setModalState) {
+              draft.onChanged = () {
+                if (modalAlive && ctx.mounted) setModalState(() {});
+              };
               final dateStr =
                   '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';
               return DesktopModalDialog(
@@ -277,6 +318,7 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView>
 
                               final repo = ref.read(wardProvisionsRepoProvider);
                               await repo.addProvision(newProvision);
+                              await draft.markSubmitted();
                               if (ctx.mounted) Navigator.pop(ctx);
                               if (mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
@@ -306,6 +348,11 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView>
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    DraftStatusBanner(
+                      visible: draft.hasDraft,
+                      lang: lang,
+                      onClear: () => draft.clearDraft(),
+                    ),
                     // 1. Title *
                     Text(
                       '${AppTranslations.t('ward_provision.form_title', lang: lang)} *',
@@ -371,6 +418,7 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView>
                                   );
                                   if (picked != null) {
                                     setModalState(() => selectedDate = picked);
+                                    draft.notifyChanged();
                                   }
                                 },
                                 borderRadius: BorderRadius.circular(10),
@@ -476,7 +524,10 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView>
                                   DropdownMenuItem(value: '2023-2024', child: Text('2023-2024')),
                                 ],
                                 onChanged: (val) {
-                                  if (val != null) setModalState(() => selectedYear = val);
+                                  if (val != null) {
+                                    setModalState(() => selectedYear = val);
+                                    draft.notifyChanged();
+                                  }
                                 },
                               ),
                             ],
@@ -535,7 +586,10 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   void _showUpdateModal(WardProvisionModel item) {
@@ -549,6 +603,37 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView>
         : DateTime.now();
     bool isSaving = false;
 
+    final initialStatus = selectedStatus;
+    final initialSancDateIso = sancDate.toIso8601String();
+    final updateDraft = FormDraftBinding(
+      draftKey: 'provision_sanction_${item.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'sancAmt': sancAmountController,
+        'area': areaController,
+      },
+      extraValues: () => {
+        'status': selectedStatus,
+        'sancDate': sancDate.toIso8601String(),
+      },
+      restoreExtra: (extra) {
+        if (extra['status'] is String && extra['status'].toString().isNotEmpty) {
+          selectedStatus = extra['status'].toString();
+        }
+        final d = DateTime.tryParse(extra['sancDate']?.toString() ?? '');
+        if (d != null) sancDate = d;
+      },
+      hasExtraChanges: () =>
+          selectedStatus != initialStatus ||
+          sancDate.toIso8601String() != initialSancDateIso,
+      resetExtra: () {
+        selectedStatus = initialStatus;
+        sancDate = DateTime.tryParse(initialSancDateIso) ?? DateTime.now();
+      },
+    );
+    updateDraft.attachAndRestore();
+    var updateAlive = true;
+
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
@@ -557,6 +642,9 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView>
           final lang = modalRef.watch(desktopLanguageProvider);
           return StatefulBuilder(
             builder: (ctx, setModalState) {
+              updateDraft.onChanged = () {
+                if (updateAlive && ctx.mounted) setModalState(() {});
+              };
               final sancDateStr =
                   '${sancDate.year}-${sancDate.month.toString().padLeft(2, '0')}-${sancDate.day.toString().padLeft(2, '0')}';
               return DesktopModalDialog(
@@ -605,6 +693,7 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView>
 
                               final repo = ref.read(wardProvisionsRepoProvider);
                               await repo.updateProvision(updated);
+                              await updateDraft.markSubmitted();
                               if (ctx.mounted) Navigator.pop(ctx);
                               if (mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
@@ -634,6 +723,11 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView>
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    DraftStatusBanner(
+                      visible: updateDraft.hasDraft,
+                      lang: lang,
+                      onClear: () => updateDraft.clearDraft(),
+                    ),
                     // Project Info Banner
                     Container(
                       width: double.infinity,
@@ -709,6 +803,7 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView>
                         );
                         if (picked != null) {
                           setModalState(() => sancDate = picked);
+                          updateDraft.notifyChanged();
                         }
                       },
                       borderRadius: BorderRadius.circular(10),
@@ -751,7 +846,10 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView>
                         DropdownMenuItem(value: 'Rejected', child: Text(_localizedStatus('Rejected', lang))),
                       ],
                       onChanged: (val) {
-                        if (val != null) setModalState(() => selectedStatus = val);
+                        if (val != null) {
+                          setModalState(() => selectedStatus = val);
+                          updateDraft.notifyChanged();
+                        }
                       },
                     ),
                   ],
@@ -761,7 +859,10 @@ class _DesktopProvisionsViewState extends ConsumerState<DesktopProvisionsView>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      updateAlive = false;
+      updateDraft.dispose();
+    });
   }
 
   void _showDeleteConfirm(WardProvisionModel item) {

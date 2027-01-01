@@ -1,5 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
@@ -1152,6 +1155,30 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen>
         : '';
     bool isSaving = false;
 
+    final initialGender = gender;
+    final editDraft = FormDraftBinding(
+      draftKey: 'sadasya_edit_${member.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'first': firstNameCtrl,
+        'middle': middleNameCtrl,
+        'last': lastNameCtrl,
+        'mobile': mobileCtrl,
+        'age': ageCtrl,
+        'area': areaCtrl,
+        'addr': addressCtrl,
+        'ward': wardCtrl,
+      },
+      extraValues: () => {'gender': gender},
+      restoreExtra: (extra) {
+        if (extra['gender'] is String) gender = extra['gender'].toString();
+      },
+      hasExtraChanges: () => gender != initialGender,
+      resetExtra: () => gender = initialGender,
+    );
+    editDraft.attachAndRestore();
+    var editAlive = true;
+
     InputDecoration inputDec({String? hint, String? prefixText}) {
       return InputDecoration(
         hintText: hint,
@@ -1181,7 +1208,11 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen>
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => Container(
+        builder: (ctx, setDialogState) {
+          editDraft.onChanged = () {
+            if (editAlive && ctx.mounted) setDialogState(() {});
+          };
+          return Container(
           height: MediaQuery.of(ctx).size.height * 0.85,
           decoration: const BoxDecoration(
             color: Colors.white,
@@ -1220,6 +1251,11 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen>
                     MediaQuery.of(ctx).viewInsets.bottom + 24,
                   ),
                   children: [
+                    DraftStatusBanner(
+                      visible: editDraft.hasDraft,
+                      lang: lang,
+                      onClear: () => editDraft.clearDraft(),
+                    ),
                     // First / Middle / Last Name (matching Web SadasyaList.tsx)
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1331,7 +1367,10 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen>
                                   DropdownMenuItem(value: 'O', child: Text(AppTranslations.getGender('O', lang))),
                                 ],
                                 onChanged: (val) {
-                                  if (val != null) setDialogState(() => gender = val);
+                                  if (val != null) {
+                                    setDialogState(() => gender = val);
+                                    editDraft.notifyChanged();
+                                  }
                                 },
                               ),
                             ],
@@ -1473,6 +1512,7 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen>
                                   final messenger = ScaffoldMessenger.of(context);
                                   final repo = ref.read(sadasyaRepoProvider);
                                   await repo.updateSadasya(updated);
+                                  await editDraft.markSubmitted();
                                   if (ctx.mounted) Navigator.pop(ctx);
                                   await _loadMembers(showLoading: false);
 
@@ -1522,9 +1562,13 @@ class _SadasyaScreenState extends ConsumerState<SadasyaScreen>
               ),
             ],
           ),
-        ),
-      ),
-    );
+        );
+      },
+    ),
+    ).whenComplete(() {
+      editAlive = false;
+      editDraft.dispose();
+    });
   }
 
   void _confirmDeleteMember(SadasyaModel member) {
@@ -1637,15 +1681,44 @@ class _AddSadasyaModalState extends ConsumerState<_AddSadasyaModal> with SingleT
   final TextEditingController _manualAddressCtrl = TextEditingController();
   final TextEditingController _manualWardCtrl = TextEditingController();
   String _manualGender = '';
+  FormDraftBinding? _manualDraft;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _manualDraft = FormDraftBinding(
+      draftKey: 'sadasya_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'first': _manualFirstNameCtrl,
+        'middle': _manualMiddleNameCtrl,
+        'last': _manualLastNameCtrl,
+        'mobile': _manualMobileCtrl,
+        'age': _manualAgeCtrl,
+        'area': _manualAreaCtrl,
+        'addr': _manualAddressCtrl,
+        'ward': _manualWardCtrl,
+      },
+      extraValues: () => {'gender': _manualGender},
+      restoreExtra: (extra) {
+        if (extra['gender'] is String) _manualGender = extra['gender'].toString();
+      },
+      hasExtraChanges: () => _manualGender.isNotEmpty,
+      resetExtra: () => _manualGender = '',
+      onChanged: () {
+        if (mounted) setState(() {});
+      },
+    );
+    _manualDraft!.attachAndRestore();
+    if (_manualDraft!.hasDraft) {
+      _tabController.index = 1;
+    }
   }
 
   @override
   void dispose() {
+    _manualDraft?.dispose();
     _tabController.dispose();
     _voterSearchCtrl.dispose();
     _confirmMobileCtrl.dispose();
@@ -2033,6 +2106,11 @@ class _AddSadasyaModalState extends ConsumerState<_AddSadasyaModal> with SingleT
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          DraftStatusBanner(
+            visible: _manualDraft?.hasDraft ?? false,
+            lang: lang,
+            onClear: () => _manualDraft?.clearDraft(),
+          ),
           // First, Middle, Last Name (matching Web SadasyaList.tsx)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2147,7 +2225,10 @@ class _AddSadasyaModalState extends ConsumerState<_AddSadasyaModal> with SingleT
                         DropdownMenuItem(value: 'O', child: Text(AppTranslations.getGender('O', lang))),
                       ],
                       onChanged: (val) {
-                        if (val != null) setState(() => _manualGender = val);
+                        if (val != null) {
+                          setState(() => _manualGender = val);
+                          _manualDraft?.notifyChanged();
+                        }
                       },
                     ),
                   ],
@@ -2289,6 +2370,7 @@ class _AddSadasyaModalState extends ConsumerState<_AddSadasyaModal> with SingleT
 
       final repo = ref.read(sadasyaRepoProvider);
       await repo.addSadasya(newMember);
+      await _manualDraft?.markSubmitted();
 
       if (mounted) {
         final messenger = ScaffoldMessenger.of(context);
@@ -2397,6 +2479,7 @@ class _AddSadasyaModalState extends ConsumerState<_AddSadasyaModal> with SingleT
 
       final repo = ref.read(sadasyaRepoProvider);
       await repo.addSadasya(newMember);
+      await _manualDraft?.markSubmitted();
 
       if (mounted) {
         final messenger = ScaffoldMessenger.of(context);

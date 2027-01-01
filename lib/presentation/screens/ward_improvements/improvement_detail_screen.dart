@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -166,6 +168,31 @@ class _ImprovementDetailScreenState extends ConsumerState<ImprovementDetailScree
     final dateCtrl = TextEditingController(text: _currentImp.completionDate ?? '');
     String status = _currentImp.status;
 
+    final initialStatus = status;
+    final draft = FormDraftBinding(
+      draftKey: 'improvement_edit_${_currentImp.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': titleCtrl,
+        'desc': descCtrl,
+        'loc': locCtrl,
+        'area': areaCtrl,
+        'ben': benCtrl,
+        'budget': budgetCtrl,
+        'date': dateCtrl,
+      },
+      extraValues: () => {'status': status},
+      restoreExtra: (extra) {
+        if (extra['status'] is String && extra['status'].toString().isNotEmpty) {
+          status = extra['status'].toString();
+        }
+      },
+      hasExtraChanges: () => status != initialStatus,
+      resetExtra: () => status = initialStatus,
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -173,6 +200,9 @@ class _ImprovementDetailScreenState extends ConsumerState<ImprovementDetailScree
       builder: (sheetCtx) {
         return StatefulBuilder(
           builder: (stCtx, setModalState) {
+            draft.onChanged = () {
+              if (modalAlive && stCtx.mounted) setModalState(() {});
+            };
             return Container(
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.of(context).size.height * 0.88,
@@ -206,6 +236,11 @@ class _ImprovementDetailScreenState extends ConsumerState<ImprovementDetailScree
                         bottom: MediaQuery.of(sheetCtx).viewInsets.bottom + 24,
                       ),
                       children: [
+                        DraftStatusBanner(
+                          visible: draft.hasDraft,
+                          lang: lang,
+                          onClear: () => draft.clearDraft(),
+                        ),
                         // Title & Status side-by-side
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -241,7 +276,10 @@ class _ImprovementDetailScreenState extends ConsumerState<ImprovementDetailScree
                                         .map((s) => DropdownMenuItem(value: s, child: Text(AppTranslations.getStatus(s, lang))))
                                         .toList(),
                                     onChanged: (val) {
-                                      if (val != null) setModalState(() => status = val);
+                                      if (val != null) {
+                                        setModalState(() => status = val);
+                                        draft.notifyChanged();
+                                      }
                                     },
                                   ),
                                 ],
@@ -387,6 +425,7 @@ class _ImprovementDetailScreenState extends ConsumerState<ImprovementDetailScree
 
                               final repo = ref.read(improvementsRepoProvider);
                               await repo.updateImprovement(updated);
+                              await draft.markSubmitted();
                               if (sheetCtx.mounted) Navigator.pop(sheetCtx);
                               if (mounted) {
                                 setState(() => _currentImp = updated);
@@ -421,7 +460,10 @@ class _ImprovementDetailScreenState extends ConsumerState<ImprovementDetailScree
           },
         );
       },
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   String _formatDateStr(String raw, String lang) {

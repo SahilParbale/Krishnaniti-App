@@ -1,3 +1,5 @@
+import '../../core/utils/server_time_service.dart';
+
 class WorkTrackerMovementStage {
   final String id;
   final String workTrackerId;
@@ -27,9 +29,10 @@ class WorkTrackerMovementStage {
       location: json['location']?.toString() ?? '',
       statusDescription: json['status_description']?.toString() ?? '',
       updatedBy: json['updated_by']?.toString(),
-      createdAt: json['created_at'] != null
-          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
-          : DateTime.now(),
+      createdAt: IstDateTime.parseToIst(
+        json['created_at'],
+        fallback: ServerTimeService.instance.nowIst(),
+      ),
       tenantId: json['tenant_id']?.toString(),
     );
   }
@@ -87,12 +90,14 @@ class WorkTrackerModel {
       outwardNumber: json['outward_number']?.toString() ?? '',
       currentStatus: json['current_status']?.toString() ?? 'Pending',
       description: json['description']?.toString() ?? '',
-      createdAt: json['created_at'] != null
-          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
-          : DateTime.now(),
-      updatedAt: json['updated_at'] != null
-          ? DateTime.tryParse(json['updated_at'].toString()) ?? DateTime.now()
-          : DateTime.now(),
+      createdAt: IstDateTime.parseToIst(
+        json['created_at'],
+        fallback: ServerTimeService.instance.nowIst(),
+      ),
+      updatedAt: IstDateTime.parseToIst(
+        json['updated_at'],
+        fallback: ServerTimeService.instance.nowIst(),
+      ),
       tenantId: json['tenant_id']?.toString(),
       stages: stages,
     );

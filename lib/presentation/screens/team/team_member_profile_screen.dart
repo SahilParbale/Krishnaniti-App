@@ -1,5 +1,8 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -141,12 +144,45 @@ class _TeamMemberProfileScreenState extends ConsumerState<TeamMemberProfileScree
     String priority = 'Medium';
     DateTime dueDate = DateTime.now().add(const Duration(days: 2));
 
+    final initialDueIso = dueDate.toIso8601String();
+    final draft = FormDraftBinding(
+      draftKey: 'team_assign_task_${_member.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': titleCtrl,
+        'desc': descCtrl,
+        'loc': locCtrl,
+      },
+      extraValues: () => {
+        'priority': priority,
+        'dueDate': dueDate.toIso8601String(),
+      },
+      restoreExtra: (extra) {
+        if (extra['priority'] is String && extra['priority'].toString().isNotEmpty) {
+          priority = extra['priority'].toString();
+        }
+        final d = DateTime.tryParse(extra['dueDate']?.toString() ?? '');
+        if (d != null) dueDate = d;
+      },
+      hasExtraChanges: () =>
+          priority != 'Medium' || dueDate.toIso8601String() != initialDueIso,
+      resetExtra: () {
+        priority = 'Medium';
+        dueDate = DateTime.tryParse(initialDueIso) ?? DateTime.now().add(const Duration(days: 2));
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
+          draft.onChanged = () {
+            if (modalAlive && context.mounted) setModalState(() {});
+          };
           return Container(
             constraints: BoxConstraints(
               maxHeight: MediaQuery.of(context).size.height * 0.85,
@@ -184,6 +220,11 @@ class _TeamMemberProfileScreenState extends ConsumerState<TeamMemberProfileScree
                       bottom: MediaQuery.of(context).viewInsets.bottom + 24,
                     ),
                     children: [
+                      DraftStatusBanner(
+                        visible: draft.hasDraft,
+                        lang: lang,
+                        onClear: () => draft.clearDraft(),
+                      ),
                       // Task Title & Location side-by-side
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -278,7 +319,10 @@ class _TeamMemberProfileScreenState extends ConsumerState<TeamMemberProfileScree
                                     ),
                                   ],
                                   onChanged: (val) {
-                                    if (val != null) setModalState(() => priority = val);
+                                    if (val != null) {
+                                      setModalState(() => priority = val);
+                                      draft.notifyChanged();
+                                    }
                                   },
                                 ),
                               ],
@@ -305,7 +349,10 @@ class _TeamMemberProfileScreenState extends ConsumerState<TeamMemberProfileScree
                                       firstDate: DateTime.now(),
                                       lastDate: DateTime.now().add(const Duration(days: 90)),
                                     );
-                                    if (picked != null) setModalState(() => dueDate = picked);
+                                    if (picked != null) {
+                                      setModalState(() => dueDate = picked);
+                                      draft.notifyChanged();
+                                    }
                                   },
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
@@ -400,6 +447,7 @@ class _TeamMemberProfileScreenState extends ConsumerState<TeamMemberProfileScree
 
                             final repo = ref.read(teamRepoProvider);
                             await repo.assignTask(_member.id, newTask);
+                            await draft.markSubmitted();
                             if (ctx.mounted) {
                               Navigator.pop(ctx);
                             }
@@ -432,7 +480,10 @@ class _TeamMemberProfileScreenState extends ConsumerState<TeamMemberProfileScree
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   @override

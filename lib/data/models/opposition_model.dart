@@ -1,3 +1,5 @@
+import '../../core/utils/server_time_service.dart';
+
 /// Represents a public activity, protest, or campaign event logged for an opposition member
 class OppositionActivityModel {
   final String id;
@@ -210,7 +212,10 @@ class OppositionMemberModel {
       candidateId: json['candidate_id']?.toString() ?? json['candidateId']?.toString(),
       activities: parseActivities(json['activities']),
       negativeStories: parseNegativeStories(json['negative_stories'] ?? json['negativeStories']),
-      createdAt: json['created_at'] != null ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now() : DateTime.now(),
+      createdAt: IstDateTime.parseToIst(
+        json['created_at'],
+        fallback: ServerTimeService.instance.nowIst(),
+      ),
     );
   }
 

@@ -6,15 +6,18 @@ import '../../../data/models/ai_content_model.dart';
 import '../../../data/models/tenant_model.dart';
 import '../../../data/repositories/ai_content_repository.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/form_draft_service.dart';
 import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import '../../navigation/app_drawer.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_filter_pickers.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
+import '../../widgets/draft_status_banner.dart';
 import 'ai_content_detail_screen.dart';
 import 'ai_content_report_generator.dart';
 
@@ -55,6 +58,7 @@ class _AiContentStudioScreenState extends ConsumerState<AiContentStudioScreen>
   }
 
   late TabController _tabController;
+  late final FormDraftBinding _draft;
 
   @override
   void initState() {
@@ -63,11 +67,49 @@ class _AiContentStudioScreenState extends ConsumerState<AiContentStudioScreen>
     _tabController.addListener(() {
       if (mounted) setState(() {});
     });
+    _draft = FormDraftBinding(
+      draftKey: 'ai_content_studio_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {'topic': _topicCtrl},
+      extraValues: () => {
+        'type': _selectedType.id,
+        'tone': _selectedTone.name,
+        'language': _selectedLanguage.name,
+      },
+      restoreExtra: (data) {
+        final tId = data['type']?.toString();
+        if (tId != null) {
+          _selectedType = AiContentType.values.firstWhere((e) => e.id == tId, orElse: () => AiContentType.speech);
+        }
+        final toneName = data['tone']?.toString();
+        if (toneName != null) {
+          _selectedTone = AiToneType.values.firstWhere((e) => e.name == toneName, orElse: () => AiToneType.enthusiastic);
+        }
+        final langName = data['language']?.toString();
+        if (langName != null) {
+          _selectedLanguage = AiLanguageType.values.firstWhere((e) => e.name == langName, orElse: () => AiLanguageType.marathi);
+        }
+      },
+      hasExtraChanges: () =>
+          _selectedType != AiContentType.speech ||
+          _selectedTone != AiToneType.enthusiastic ||
+          _selectedLanguage != AiLanguageType.marathi,
+      resetExtra: () {
+        _selectedType = AiContentType.speech;
+        _selectedTone = AiToneType.enthusiastic;
+        _selectedLanguage = AiLanguageType.marathi;
+      },
+      onChanged: () {
+        if (mounted) setState(() {});
+      },
+    );
+    _draft.attachAndRestore();
     _loadData();
   }
 
   @override
   void dispose() {
+    _draft.dispose();
     _topicCtrl.dispose();
     _historySearchCtrl.dispose();
     _tabController.dispose();
@@ -97,6 +139,7 @@ class _AiContentStudioScreenState extends ConsumerState<AiContentStudioScreen>
       _selectedType = tmpl.defaultType;
       _selectedTone = tmpl.defaultTone;
     });
+    _draft.notifyChanged();
     final tmplTitle = lang == 'mr'
         ? tmpl.titleMr
         : (DynamicTranslationService.getCachedTranslation(tmpl.title, lang) ??
@@ -153,6 +196,7 @@ class _AiContentStudioScreenState extends ConsumerState<AiContentStudioScreen>
       final updatedHistory = await repo.getHistory();
 
       if (mounted) {
+        await _draft.markSubmitted();
         setState(() {
           _lastGeneratedItem = result;
           _allHistory = updatedHistory;
@@ -668,6 +712,13 @@ class _AiContentStudioScreenState extends ConsumerState<AiContentStudioScreen>
           ),
           const SizedBox(height: 14),
 
+          DraftStatusBanner(
+            visible: _draft.hasDraft,
+            lang: lang,
+            onClear: () => _draft.clearDraft(),
+          ),
+          if (_draft.hasDraft) const SizedBox(height: 10),
+
           // Topic / Context TextArea
           Text(
             AppTranslations.pick(
@@ -773,7 +824,10 @@ class _AiContentStudioScreenState extends ConsumerState<AiContentStudioScreen>
                         );
                       }).toList(),
                       onChanged: (val) {
-                        if (val != null) setState(() => _selectedType = val);
+                        if (val != null) {
+                          setState(() => _selectedType = val);
+                          _draft.notifyChanged();
+                        }
                       },
                     ),
                   ],
@@ -827,7 +881,10 @@ class _AiContentStudioScreenState extends ConsumerState<AiContentStudioScreen>
                         );
                       }).toList(),
                       onChanged: (val) {
-                        if (val != null) setState(() => _selectedTone = val);
+                        if (val != null) {
+                          setState(() => _selectedTone = val);
+                          _draft.notifyChanged();
+                        }
                       },
                     ),
                   ],
@@ -863,7 +920,10 @@ class _AiContentStudioScreenState extends ConsumerState<AiContentStudioScreen>
                     child: Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: InkWell(
-                        onTap: () => setState(() => _selectedLanguage = aiLang),
+                        onTap: () {
+                          setState(() => _selectedLanguage = aiLang);
+                          _draft.notifyChanged();
+                        },
                         borderRadius: BorderRadius.circular(8),
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 8),

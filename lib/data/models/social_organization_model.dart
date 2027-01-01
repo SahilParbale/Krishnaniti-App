@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../core/utils/server_time_service.dart';
 
 /// Event or festival conducted by the NGO or Mandal
 class SocialOrgEventModel {
@@ -135,9 +136,10 @@ class SocialOrganizationModel {
       eventsConducted: parseEvents(json['events_conducted']),
       description: json['description']?.toString() ?? '',
       status: json['status']?.toString() ?? 'Active',
-      createdAt: json['created_at'] != null
-          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
-          : DateTime.now(),
+      createdAt: IstDateTime.parseToIst(
+        json['created_at'],
+        fallback: ServerTimeService.instance.nowIst(),
+      ),
     );
   }
 

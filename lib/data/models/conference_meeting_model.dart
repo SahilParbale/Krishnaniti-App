@@ -1,3 +1,5 @@
+import '../../core/utils/server_time_service.dart';
+
 class ConferenceMeetingModel {
   final String id;
   final String? tenantId;
@@ -55,12 +57,14 @@ class ConferenceMeetingModel {
       tenantId: json['tenant_id']?.toString(),
       title: json['title']?.toString() ?? 'Ward Conference Meeting',
       meetLink: json['meet_link']?.toString() ?? '',
-      scheduledAt: json['scheduled_at'] != null
-          ? DateTime.tryParse(json['scheduled_at'].toString()) ?? DateTime.now()
-          : DateTime.now(),
-      createdAt: json['created_at'] != null
-          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
-          : DateTime.now(),
+      scheduledAt: IstDateTime.parseToIst(
+        json['scheduled_at'],
+        fallback: ServerTimeService.instance.nowIst(),
+      ),
+      createdAt: IstDateTime.parseToIst(
+        json['created_at'],
+        fallback: ServerTimeService.instance.nowIst(),
+      ),
       createdBy: json['created_by']?.toString(),
       status: json['status']?.toString() ?? 'scheduled',
       invitedCount: (json['invited_count'] as num?)?.toInt() ?? 0,

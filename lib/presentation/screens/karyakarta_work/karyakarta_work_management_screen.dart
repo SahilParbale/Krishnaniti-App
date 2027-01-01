@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/form_draft_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import '../../../data/models/karyakarta_work_model.dart';
 import '../../../data/repositories/karyakarta_work_repository.dart';
 import 'karyakarta_work_report_generator.dart';
@@ -16,6 +18,7 @@ import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_date_picker.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
+import '../../widgets/draft_status_banner.dart';
 
 class KaryakartaWorkManagementScreen extends ConsumerStatefulWidget {
   const KaryakartaWorkManagementScreen({super.key});
@@ -2155,15 +2158,58 @@ class _QuickTaskAssignmentSheetState extends ConsumerState<_QuickTaskAssignmentS
   DateTime? _dueDate;
   String _dueTime = '10:00';
   bool _isSaving = false;
+  late final FormDraftBinding _draft;
+  late final DateTime _initialDueDate;
 
   @override
   void initState() {
     super.initState();
-    _dueDate = DateTime.now().add(const Duration(days: 1));
+    _initialDueDate = DateTime.now().add(const Duration(days: 1));
+    _dueDate = _initialDueDate;
+    _draft = FormDraftBinding(
+      draftKey: 'karyakarta_assign_${widget.staff.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': _titleController,
+        'desc': _descController,
+        'address': _addressController,
+      },
+      extraValues: () => {
+        'priority': _priority,
+        if (_dueDate != null) 'dueDate': _dueDate!.toIso8601String(),
+        'dueTime': _dueTime,
+      },
+      restoreExtra: (data) {
+        if (data['priority'] is String && (data['priority'] as String).isNotEmpty) {
+          _priority = data['priority'] as String;
+        }
+        final d = DateTime.tryParse(data['dueDate']?.toString() ?? '');
+        if (d != null) _dueDate = d;
+        if (data['dueTime'] is String && (data['dueTime'] as String).isNotEmpty) {
+          _dueTime = data['dueTime'] as String;
+        }
+      },
+      hasExtraChanges: () =>
+          _priority != 'Medium' ||
+          _dueTime != '10:00' ||
+          (_dueDate?.year != _initialDueDate.year ||
+              _dueDate?.month != _initialDueDate.month ||
+              _dueDate?.day != _initialDueDate.day),
+      resetExtra: () {
+        _priority = 'Medium';
+        _dueDate = _initialDueDate;
+        _dueTime = '10:00';
+      },
+      onChanged: () {
+        if (mounted) setState(() {});
+      },
+    );
+    _draft.attachAndRestore();
   }
 
   @override
   void dispose() {
+    _draft.dispose();
     _titleController.dispose();
     _descController.dispose();
     _addressController.dispose();
@@ -2202,6 +2248,7 @@ class _QuickTaskAssignmentSheetState extends ConsumerState<_QuickTaskAssignmentS
         dueTime: _dueTime,
         address: _addressController.text.trim().isEmpty ? null : _addressController.text.trim(),
       );
+      await _draft.markSubmitted();
 
       final localizedStaffName = await DynamicTranslationService.translateOrRaw(
         rawName,
@@ -2318,6 +2365,12 @@ class _QuickTaskAssignmentSheetState extends ConsumerState<_QuickTaskAssignmentS
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      DraftStatusBanner(
+                        visible: _draft.hasDraft,
+                        lang: lang,
+                        onClear: () => _draft.clearDraft(),
+                      ),
+                      if (_draft.hasDraft) const SizedBox(height: 12),
                       // Task Title
                       AppFieldLabel(
                         label: AppTranslations.pick(lang, en: 'Task Title', mr: 'कामाचे शीर्षक', hi: 'कार्य शीर्षक'),
@@ -2362,7 +2415,10 @@ class _QuickTaskAssignmentSheetState extends ConsumerState<_QuickTaskAssignmentS
                                     DropdownMenuItem(value: 'Medium', child: Text(AppTranslations.getPriority('Medium', lang))),
                                     DropdownMenuItem(value: 'High', child: Text(AppTranslations.getPriority('High', lang))),
                                   ],
-                                  onChanged: (v) => setState(() => _priority = v ?? 'Medium'),
+                                  onChanged: (v) {
+                                    setState(() => _priority = v ?? 'Medium');
+                                    _draft.notifyChanged();
+                                  },
                                 ),
                               ],
                             ),
@@ -2385,7 +2441,10 @@ class _QuickTaskAssignmentSheetState extends ConsumerState<_QuickTaskAssignmentS
                                       firstDate: DateTime.now().subtract(const Duration(days: 30)),
                                       lastDate: DateTime.now().add(const Duration(days: 365)),
                                     );
-                                    if (picked != null) setState(() => _dueDate = picked);
+                                    if (picked != null) {
+                                      setState(() => _dueDate = picked);
+                                      _draft.notifyChanged();
+                                    }
                                   },
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),

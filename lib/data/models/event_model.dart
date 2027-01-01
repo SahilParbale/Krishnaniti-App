@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../core/localization/app_translations.dart';
+import '../../core/utils/server_time_service.dart';
 
 /// Supported Event Types
 enum EventType {
@@ -234,9 +235,10 @@ class EventRsvpModel {
     }
 
     DateTime parseDate(dynamic d) {
-      if (d == null) return DateTime.now();
-      if (d is DateTime) return d;
-      return DateTime.tryParse(d.toString()) ?? DateTime.now();
+      return IstDateTime.parseToIst(
+        d,
+        fallback: ServerTimeService.instance.nowIst(),
+      );
     }
 
     return EventRsvpModel(
@@ -317,9 +319,10 @@ class EventModel {
     }
 
     DateTime parseDate(dynamic d) {
-      if (d == null) return DateTime.now();
-      if (d is DateTime) return d;
-      return DateTime.tryParse(d.toString()) ?? DateTime.now();
+      return IstDateTime.parseToIst(
+        d,
+        fallback: ServerTimeService.instance.nowIst(),
+      );
     }
 
     List<EventRsvpModel> parseRsvps(dynamic list) {

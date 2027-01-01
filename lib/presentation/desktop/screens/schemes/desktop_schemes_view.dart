@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import '../../../../core/services/ward_setup_service.dart';
 import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
@@ -157,14 +160,40 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView>
     final docCtrl = TextEditingController();
     String category = 'All';
 
+    final draft = FormDraftBinding(
+      draftKey: 'scheme_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'name': nameCtrl,
+        'desc': descCtrl,
+        'elig': eligCtrl,
+        'ben': benCtrl,
+        'doc': docCtrl,
+      },
+      extraValues: () => {'category': category},
+      restoreExtra: (extra) {
+        if (extra['category'] is String && extra['category'].toString().isNotEmpty) {
+          category = extra['category'].toString();
+        }
+      },
+      hasExtraChanges: () => category != 'All',
+      resetExtra: () => category = 'All',
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
       builder: (ctx) => ValueListenableBuilder<String>(
         valueListenable: appLanguageValueNotifier,
         builder: (ctx, dlgLang, _) => StatefulBuilder(
-          builder: (ctx, setDlgState) => DesktopModalDialog(
-            title: AppTranslations.pick(
+          builder: (ctx, setDlgState) {
+            draft.onChanged = () {
+              if (modalAlive && ctx.mounted) setDlgState(() {});
+            };
+            return DesktopModalDialog(
+              title: AppTranslations.pick(
               dlgLang,
               en: 'Add Government Scheme',
               mr: 'शासकीय योजना जोडा',
@@ -207,6 +236,7 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView>
                   );
                   try {
                     await ref.read(schemesRepoProvider).createScheme(newScheme);
+                    await draft.markSubmitted();
                     if (ctx.mounted) Navigator.pop(ctx);
                     RealtimeSyncService.instance.notifyLocalMutation(const ['schemes']);
                     _loadSchemes(showLoading: false);
@@ -227,6 +257,11 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                DraftStatusBanner(
+                  visible: draft.hasDraft,
+                  lang: dlgLang,
+                  onClear: () => draft.clearDraft(),
+                ),
                 Text(
                   AppTranslations.pick(dlgLang, en: 'Scheme Name *', mr: 'योजनेचे नाव *', hi: 'योजना का नाम *'),
                   style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
@@ -259,7 +294,10 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView>
                     category,
                   }.map((c) => DropdownMenuItem(value: c, child: Text(_localizedCategory(c, dlgLang)))).toList(),
                   onChanged: (val) {
-                    if (val != null) setDlgState(() => category = val);
+                    if (val != null) {
+                      setDlgState(() => category = val);
+                      draft.notifyChanged();
+                    }
                   },
                 ),
                 const SizedBox(height: 14),
@@ -336,10 +374,14 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView>
                 ),
               ],
             ),
-          ),
+          );
+          },
         ),
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   @override
@@ -1497,10 +1539,47 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView>
     int searchSeq = 0;
     bool saving = false;
 
+    final initialSchemeId = selectedSchemeId;
+    final applyDraft = FormDraftBinding(
+      draftKey: 'scheme_apply_${initialScheme?.id ?? 'any'}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'name': nameCtrl,
+        'mobile': mobileCtrl,
+        'address': addressCtrl,
+        'notes': notesCtrl,
+        'benefit': benefitCtrl,
+        'rejectionReason': rejectionReasonCtrl,
+      },
+      extraValues: () => {
+        'schemeId': selectedSchemeId,
+        'voterId': selectedVoterId,
+      },
+      restoreExtra: (extra) {
+        final sid = extra['schemeId'];
+        if (sid is int && _schemes.any((s) => s.id == sid)) {
+          selectedSchemeId = sid;
+        }
+        final vid = extra['voterId'];
+        if (vid is int) selectedVoterId = vid;
+      },
+      hasExtraChanges: () =>
+          selectedSchemeId != initialSchemeId || selectedVoterId != null,
+      resetExtra: () {
+        selectedSchemeId = initialSchemeId;
+        selectedVoterId = null;
+      },
+    );
+    applyDraft.attachAndRestore();
+    var applyAlive = true;
+
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) {
+          applyDraft.onChanged = () {
+            if (applyAlive && ctx.mounted) setDlgState(() {});
+          };
           final dlgLang = ref.read(appLanguageProvider);
           final selectedSchemeObj = initialScheme ??
               _schemes.where((s) => s.id == selectedSchemeId).firstOrNull;
@@ -1598,6 +1677,7 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView>
                             createdAt: DateTime.now(),
                           );
                           await ref.read(schemesRepoProvider).createApplication(app);
+                          await applyDraft.markSubmitted();
                           if (ctx.mounted) Navigator.pop(ctx);
                           if (mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
@@ -1642,6 +1722,11 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                DraftStatusBanner(
+                  visible: applyDraft.hasDraft,
+                  lang: dlgLang,
+                  onClear: () => applyDraft.clearDraft(),
+                ),
                 // Link a Voter? Card / Search Mode (matching SchemeApplicationModal.tsx lines 137-206)
                 if (!isSearchMode)
                   Container(
@@ -1975,6 +2060,7 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView>
                               mobileCtrl.clear();
                               addressCtrl.clear();
                             });
+                            applyDraft.notifyChanged();
                           },
                           style: TextButton.styleFrom(
                             foregroundColor: const Color(0xFF0369A1),
@@ -1996,7 +2082,10 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      applyAlive = false;
+      applyDraft.dispose();
+    });
   }
 
   void _openUpdateApplicationStatusDialog(SchemeApplicationModel app) {
@@ -2005,10 +2094,34 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView>
     final reasonCtrl = TextEditingController(text: app.rejectionReason ?? '');
     final notesCtrl = TextEditingController(text: app.notes ?? '');
 
+    final initialStatus = selectedStatus;
+    final statusDraft = FormDraftBinding(
+      draftKey: 'scheme_app_status_${app.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'benefit': benefitCtrl,
+        'reason': reasonCtrl,
+        'notes': notesCtrl,
+      },
+      extraValues: () => {'status': selectedStatus},
+      restoreExtra: (extra) {
+        if (extra['status'] is String && extra['status'].toString().isNotEmpty) {
+          selectedStatus = extra['status'].toString();
+        }
+      },
+      hasExtraChanges: () => selectedStatus != initialStatus,
+      resetExtra: () => selectedStatus = initialStatus,
+    );
+    statusDraft.attachAndRestore();
+    var statusAlive = true;
+
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) {
+          statusDraft.onChanged = () {
+            if (statusAlive && ctx.mounted) setDlgState(() {});
+          };
           final dlgLang = ref.read(appLanguageProvider);
           return DesktopModalDialog(
             title: AppTranslations.pick(
@@ -2038,6 +2151,7 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView>
                             : null,
                         notes: notesCtrl.text.trim().isEmpty ? null : notesCtrl.text.trim(),
                       );
+                  await statusDraft.markSubmitted();
                   if (ctx.mounted) Navigator.pop(ctx);
                   _loadSchemes();
                 },
@@ -2047,6 +2161,11 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                DraftStatusBanner(
+                  visible: statusDraft.hasDraft,
+                  lang: dlgLang,
+                  onClear: () => statusDraft.clearDraft(),
+                ),
                 Text(
                   AppTranslations.pick(dlgLang, en: 'Status', mr: 'स्थिती', hi: 'स्थिति'),
                   style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
@@ -2061,7 +2180,10 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView>
                       .map((s) => DropdownMenuItem(value: s, child: Text(_localizedAppStatus(s, dlgLang))))
                       .toList(),
                   onChanged: (val) {
-                    if (val != null) setDlgState(() => selectedStatus = val);
+                    if (val != null) {
+                      setDlgState(() => selectedStatus = val);
+                      statusDraft.notifyChanged();
+                    }
                   },
                 ),
                 if (selectedStatus == 'Approved') ...[
@@ -2110,7 +2232,10 @@ class _DesktopSchemesViewState extends ConsumerState<DesktopSchemesView>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      statusAlive = false;
+      statusDraft.dispose();
+    });
   }
 
   void _confirmDeleteApplication(SchemeApplicationModel app) {

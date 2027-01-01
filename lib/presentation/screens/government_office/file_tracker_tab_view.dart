@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/form_draft_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/work_tracker_model.dart';
 import '../../../data/repositories/file_tracker_repository.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_shimmer_card.dart';
+import '../../widgets/draft_status_banner.dart';
 import 'gov_office_report_generator.dart';
 
 class FileTrackerTabView extends ConsumerStatefulWidget {
@@ -144,6 +147,34 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
     final initialStageCtrl = TextEditingController();
     final initialLocationCtrl = TextEditingController();
 
+    final initialStatus = status;
+    final draft = FormDraftBinding(
+      draftKey: existing == null ? 'file_tracker_form' : 'file_tracker_edit_${existing.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': titleCtrl,
+        'subject': subjectCtrl,
+        'dept': deptCtrl,
+        'inward': inwardCtrl,
+        'outward': outwardCtrl,
+        'desc': descCtrl,
+        'initialStage': initialStageCtrl,
+        'initialLocation': initialLocationCtrl,
+      },
+      extraValues: () => {'status': status},
+      restoreExtra: (data) {
+        if (data['status'] is String && (data['status'] as String).isNotEmpty) {
+          status = data['status'] as String;
+        }
+      },
+      hasExtraChanges: () => status != initialStatus,
+      resetExtra: () {
+        status = initialStatus;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -151,6 +182,9 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (bottomCtx, setModalState) {
+            draft.onChanged = () {
+              if (modalAlive && bottomCtx.mounted) setModalState(() {});
+            };
             return Container(
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.of(context).size.height * 0.9,
@@ -225,6 +259,12 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
                   Expanded(
                     child: ListView(
                       children: [
+                        DraftStatusBanner(
+                          visible: draft.hasDraft,
+                          lang: lang,
+                          onClear: () => draft.clearDraft(),
+                        ),
+                        if (draft.hasDraft) const SizedBox(height: 12),
                         _buildInputLabel(
                           AppTranslations.pick(
                             lang,
@@ -353,7 +393,10 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
                               )
                               .toList(),
                           onChanged: (val) {
-                            if (val != null) setModalState(() => status = val);
+                            if (val != null) {
+                              setModalState(() => status = val);
+                              draft.notifyChanged();
+                            }
                           },
                           decoration: _inputDecoration(
                             AppTranslations.pick(
@@ -490,6 +533,7 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
                             updatedBy: user?.name,
                           );
                         }
+                        await draft.markSubmitted();
 
                         if (mounted) {
                           Navigator.pop(bottomCtx);
@@ -518,7 +562,10 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
           },
         );
       },
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   void _showDetailModal(WorkTrackerModel file) async {
@@ -905,9 +952,36 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
     final descCtrl = TextEditingController();
     String newStatus = 'In Progress';
 
+    final draft = FormDraftBinding(
+      draftKey: 'file_tracker_stage_$trackerId',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'stage': stageCtrl,
+        'loc': locCtrl,
+        'desc': descCtrl,
+      },
+      extraValues: () => {'status': newStatus},
+      restoreExtra: (data) {
+        if (data['status'] is String && (data['status'] as String).isNotEmpty) {
+          newStatus = data['status'] as String;
+        }
+      },
+      hasExtraChanges: () => newStatus != 'In Progress',
+      resetExtra: () {
+        newStatus = 'In Progress';
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          draft.onChanged = () {
+            if (modalAlive && ctx.mounted) setModalState(() {});
+          };
+          return AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
           AppTranslations.pick(
@@ -923,6 +997,12 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              DraftStatusBanner(
+                visible: draft.hasDraft,
+                lang: lang,
+                onClear: () => draft.clearDraft(),
+              ),
+              if (draft.hasDraft) const SizedBox(height: 10),
               _buildInputLabel(
                 AppTranslations.pick(
                   lang,
@@ -1004,7 +1084,10 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
                     )
                     .toList(),
                 onChanged: (val) {
-                  if (val != null) newStatus = val;
+                  if (val != null) {
+                    setModalState(() => newStatus = val);
+                    draft.notifyChanged();
+                  }
                 },
                 decoration: _inputDecoration(
                   AppTranslations.pick(lang, en: 'Status', mr: 'स्थिती', hi: 'स्थिति'),
@@ -1046,6 +1129,7 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
                 updatedBy: user?.name,
                 newTrackerStatus: newStatus,
               );
+              await draft.markSubmitted();
 
               if (mounted) {
                 Navigator.pop(ctx);
@@ -1058,8 +1142,13 @@ class _FileTrackerTabViewState extends ConsumerState<FileTrackerTabView> {
             ),
           ),
         ],
+      );
+        },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   static Widget _buildInputLabel(String text) {

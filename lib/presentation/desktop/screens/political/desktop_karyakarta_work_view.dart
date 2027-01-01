@@ -3,15 +3,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/form_draft_service.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../data/models/karyakarta_work_model.dart';
 import '../../../../data/repositories/karyakarta_work_repository.dart';
 import '../../../providers/language_provider.dart';
+import '../../../providers/tenant_provider.dart';
 import '../../../screens/karyakarta_work/karyakarta_work_report_generator.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
 import '../../../widgets/app_required_fields_dialog.dart';
+import '../../../widgets/draft_status_banner.dart';
 import '../../common/desktop_modal_dialog.dart';
 
 class DesktopKaryakartaWorkView extends ConsumerStatefulWidget {
@@ -92,7 +95,32 @@ class _DesktopKaryakartaWorkViewState extends ConsumerState<DesktopKaryakartaWor
     final addressController = TextEditingController(
       text: AppTranslations.getAreaName(rawInitialArea, initialLang),
     );
+    final initialAddress = addressController.text;
     String priority = 'Medium';
+
+    late final FormDraftBinding draft;
+    draft = FormDraftBinding(
+      draftKey: 'karyakarta_assign_${staff.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': titleController,
+        'desc': descController,
+        'address': addressController,
+      },
+      extraValues: () => {'priority': priority},
+      restoreExtra: (data) {
+        if (data['priority'] is String && (data['priority'] as String).isNotEmpty) {
+          priority = data['priority'] as String;
+        }
+      },
+      hasExtraChanges: () => priority != 'Medium',
+      resetExtra: () {
+        priority = 'Medium';
+        addressController.text = initialAddress;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
 
     showDialog(
       context: context,
@@ -101,6 +129,9 @@ class _DesktopKaryakartaWorkViewState extends ConsumerState<DesktopKaryakartaWor
         valueListenable: appLanguageValueNotifier,
         builder: (ctx, lang, _) => StatefulBuilder(
           builder: (ctx, setModalState) {
+            draft.onChanged = () {
+              if (modalAlive && ctx.mounted) setModalState(() {});
+            };
             return AppTranslatedText(
               _staffNameFor(staff, lang),
               isName: true,
@@ -152,6 +183,7 @@ class _DesktopKaryakartaWorkViewState extends ConsumerState<DesktopKaryakartaWor
                           priority: priority,
                           address: addressController.text.trim(),
                         );
+                        await draft.markSubmitted();
                         if (ctx.mounted) Navigator.pop(ctx);
                         _fetchWorkloads();
                       },
@@ -161,6 +193,12 @@ class _DesktopKaryakartaWorkViewState extends ConsumerState<DesktopKaryakartaWor
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      DraftStatusBanner(
+                        visible: draft.hasDraft,
+                        lang: lang,
+                        onClear: () => draft.clearDraft(),
+                      ),
+                      if (draft.hasDraft) const SizedBox(height: 12),
                       Text(
                         AppTranslations.pick(
                           lang,
@@ -218,7 +256,10 @@ class _DesktopKaryakartaWorkViewState extends ConsumerState<DesktopKaryakartaWor
                                     DropdownMenuItem(value: 'Low', child: Text(AppTranslations.getPriority('Low', lang))),
                                   ],
                                   onChanged: (val) {
-                                    if (val != null) setModalState(() => priority = val);
+                                    if (val != null) {
+                                      setModalState(() => priority = val);
+                                      draft.notifyChanged();
+                                    }
                                   },
                                 ),
                               ],
@@ -294,7 +335,10 @@ class _DesktopKaryakartaWorkViewState extends ConsumerState<DesktopKaryakartaWor
           },
         ),
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   @override

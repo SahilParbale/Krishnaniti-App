@@ -9,6 +9,7 @@ import '../../core/constants/app_config.dart';
 import '../../core/services/cloudflare_r2_storage_transport.dart';
 import '../../core/services/media_storage_service.dart';
 import '../../core/services/supabase_service.dart';
+import '../../core/utils/server_time_service.dart';
 import '../models/complaint_model.dart';
 import '../models/paginated_result.dart';
 import '../models/staff_model.dart';
@@ -147,7 +148,6 @@ class ComplaintsRepository {
       if (imageUrl != null && imageUrl.isNotEmpty) 'image_url': imageUrl,
       if (attachments.isNotEmpty) 'attachments': attachments.map((a) => a.toJson()).toList(),
       'description_meta': meta,
-      'created_at': DateTime.now().toIso8601String(),
     };
   }
 
@@ -174,7 +174,6 @@ class ComplaintsRepository {
       'status': 'Pending',
       if (attachments.isNotEmpty) 'attachments': attachments.map((a) => a.toJson()).toList(),
       if (parsedVoterId != null) 'voter_id': parsedVoterId,
-      'created_at': DateTime.now().toIso8601String(),
     };
   }
 
@@ -467,11 +466,14 @@ class ComplaintsRepository {
   Future<void> assignStaff(String complaintId, String staffId) async {
     final table = _getTableForId(complaintId);
     final actualId = _getActualId(complaintId);
+    final serverNow = table != 'complaints'
+        ? await ServerTimeService.instance.getServerNowUtcIso()
+        : null;
 
     var query = _client.from(table).update({
       'assigned_to': staffId,
       'status': 'Assigned',
-      if (table != 'complaints') 'updated_at': DateTime.now().toUtc().toIso8601String(),
+      if (table != 'complaints') 'updated_at': serverNow,
     }).eq('id', actualId);
 
     if (_tenantId != null) {
@@ -507,7 +509,7 @@ class ComplaintsRepository {
       }
     }
 
-    final timestamp = DateTime.now().toIso8601String();
+    final timestamp = await ServerTimeService.instance.getServerNowUtcIso();
     final newRecord = {
       'note': note,
       'images': images.map((i) => i.toJson()).toList(),
@@ -597,20 +599,22 @@ class ComplaintsRepository {
     }
     meta['progress_updates'] = existingUpdates;
 
+    final serverNow = await ServerTimeService.instance.getServerNowUtcIso();
+
     // If updating latest log, sync work_in_progress or resolution_details
     if (logIndex == existingUpdates.length - 1) {
       if (status == 'InProgress') {
         meta['work_in_progress'] = {
           'note': note,
           'images': images.map((i) => i.toJson()).toList(),
-          'updated_at': original['timestamp'] ?? DateTime.now().toIso8601String(),
+          'updated_at': original['timestamp'] ?? serverNow,
           'updated_by': updatedBy,
         };
       } else if (status == 'Resolved') {
         meta['resolution_details'] = {
           'note': note,
           'images': images.map((i) => i.toJson()).toList(),
-          'resolved_at': original['timestamp'] ?? DateTime.now().toIso8601String(),
+          'resolved_at': original['timestamp'] ?? serverNow,
           'resolved_by': updatedBy,
         };
       }
@@ -618,7 +622,7 @@ class ComplaintsRepository {
 
     var updateQuery = _client.from(table).update({
       'description_meta': meta,
-      if (table != 'complaints') 'updated_at': DateTime.now().toUtc().toIso8601String(),
+      if (table != 'complaints') 'updated_at': serverNow,
     }).eq('id', actualId);
 
     if (_tenantId != null) updateQuery = updateQuery.eq('tenant_id', _tenantId!);
@@ -655,10 +659,13 @@ class ComplaintsRepository {
       existingUpdates.removeAt(logIndex);
     }
     meta['progress_updates'] = existingUpdates;
+    final serverNow = table != 'complaints'
+        ? await ServerTimeService.instance.getServerNowUtcIso()
+        : null;
 
     var updateQuery = _client.from(table).update({
       'description_meta': meta,
-      if (table != 'complaints') 'updated_at': DateTime.now().toUtc().toIso8601String(),
+      if (table != 'complaints') 'updated_at': serverNow,
     }).eq('id', actualId);
 
     if (_tenantId != null) updateQuery = updateQuery.eq('tenant_id', _tenantId!);
@@ -675,9 +682,10 @@ class ComplaintsRepository {
 
     Map<String, dynamic> updateData = {};
     if (table == 'personal_requests' || table == 'area_problems') {
+      final serverNow = await ServerTimeService.instance.getServerNowUtcIso();
       updateData = {
         'description': problem,
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
+        'updated_at': serverNow,
       };
     } else {
       updateData = {
@@ -786,7 +794,7 @@ class ComplaintsRepository {
 
     if (updateData.isNotEmpty) {
       if (table != 'complaints') {
-        updateData['updated_at'] = DateTime.now().toUtc().toIso8601String();
+        updateData['updated_at'] = await ServerTimeService.instance.getServerNowUtcIso();
       }
       var updateQuery = _client.from(table).update(updateData).eq('id', actualId);
       if (_tenantId != null) updateQuery = updateQuery.eq('tenant_id', _tenantId!);
@@ -1031,10 +1039,13 @@ class ComplaintsRepository {
   Future<void> updateStatus(String complaintId, String newStatus) async {
     final table = _getTableForId(complaintId);
     final actualId = _getActualId(complaintId);
+    final serverNow = table != 'complaints'
+        ? await ServerTimeService.instance.getServerNowUtcIso()
+        : null;
 
     var updateQuery = _client.from(table).update({
       'status': newStatus,
-      if (table != 'complaints') 'updated_at': DateTime.now().toUtc().toIso8601String(),
+      if (table != 'complaints') 'updated_at': serverNow,
     }).eq('id', actualId);
 
     if (_tenantId != null) updateQuery = updateQuery.eq('tenant_id', _tenantId!);

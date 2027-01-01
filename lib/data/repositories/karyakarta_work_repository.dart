@@ -194,7 +194,6 @@ class KaryakartaWorkRepository {
       'assigned_to': staffId,
       'assigned_staff_id': staffId,
       'tenant_id': _tenantId,
-      'created_at': DateTime.now().toIso8601String(),
     };
 
     await _client.from('tasks').insert(payload);

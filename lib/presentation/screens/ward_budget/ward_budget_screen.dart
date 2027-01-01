@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -112,6 +115,28 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
     String fy = _selectedYear != 'All' ? _selectedYear : '2024-2025';
     bool isSaving = false;
 
+    final initialFy = fy;
+    final draft = FormDraftBinding(
+      draftKey: 'ward_budget_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'cat': catCtrl,
+        'area': areaCtrl,
+        'alloc': allocCtrl,
+        'util': utilCtrl,
+      },
+      extraValues: () => {'fy': fy},
+      restoreExtra: (extra) {
+        if (extra['fy'] is String && extra['fy'].toString().isNotEmpty) {
+          fy = extra['fy'].toString();
+        }
+      },
+      hasExtraChanges: () => fy != initialFy,
+      resetExtra: () => fy = initialFy,
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     InputDecoration inputDec({String? hint, String? prefixText}) {
       return InputDecoration(
         hintText: hint,
@@ -139,6 +164,9 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
       builder: (sheetCtx) {
         return StatefulBuilder(
           builder: (stCtx, setModalState) {
+            draft.onChanged = () {
+              if (modalAlive && stCtx.mounted) setModalState(() {});
+            };
             return Container(
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.of(context).size.height * 0.88,
@@ -181,6 +209,11 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
                         MediaQuery.of(sheetCtx).viewInsets.bottom + 16,
                       ),
                       children: [
+                        DraftStatusBanner(
+                          visible: draft.hasDraft,
+                          lang: lang,
+                          onClear: () => draft.clearDraft(),
+                        ),
                         // Side-by-side: Financial Year & Category Head
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -198,7 +231,10 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
                                         .map((y) => DropdownMenuItem(value: y, child: Text(AppTranslations.formatDigits(y, lang))))
                                         .toList(),
                                     onChanged: (val) {
-                                      if (val != null) setModalState(() => fy = val);
+                                      if (val != null) {
+                                        setModalState(() => fy = val);
+                                        draft.notifyChanged();
+                                      }
                                     },
                                   ),
                                 ],
@@ -327,6 +363,7 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
 
                                       final repo = ref.read(wardBudgetRepoProvider);
                                       await repo.addBudget(newBudget);
+                                      await draft.markSubmitted();
                                       if (sheetCtx.mounted) Navigator.pop(sheetCtx);
                                       await _loadData(showLoading: false);
                                       if (mounted) {
@@ -383,12 +420,22 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
           },
         );
       },
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   void _showQuickUpdateModal(WardBudgetModel item) {
     final lang = ref.read(appLanguageProvider);
     final utilCtrl = TextEditingController(text: item.utilizedAmount.toInt().toString());
+    final utilDraft = FormDraftBinding(
+      draftKey: 'ward_budget_util_${item.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {'util': utilCtrl},
+    );
+    utilDraft.attachAndRestore();
+    var utilAlive = true;
     final numFormat = NumberFormat.currency(locale: 'en_IN', symbol: '₹ ', decimalDigits: 0);
     final subtitleCat = DynamicTranslationService.getCachedTranslation(item.category, lang) ??
         AppTranslations.formatDigits(item.category, lang);
@@ -421,6 +468,9 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
         bool isSaving = false;
         return StatefulBuilder(
           builder: (stCtx, setModalState) {
+            utilDraft.onChanged = () {
+              if (utilAlive && stCtx.mounted) setModalState(() {});
+            };
             return Container(
               decoration: const BoxDecoration(
                 color: Colors.white,
@@ -453,6 +503,11 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        DraftStatusBanner(
+                          visible: utilDraft.hasDraft,
+                          lang: lang,
+                          onClear: () => utilDraft.clearDraft(),
+                        ),
                         // Head info box
                         Container(
                           width: double.infinity,
@@ -532,6 +587,7 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
                                     try {
                                       final repo = ref.read(wardBudgetRepoProvider);
                                       await repo.updateUtilization(item.id, newUtil);
+                                      await utilDraft.markSubmitted();
                                       if (sheetCtx.mounted) Navigator.pop(sheetCtx);
                                       await _loadData(showLoading: false);
                                       if (mounted) {
@@ -572,7 +628,10 @@ class _WardBudgetScreenState extends ConsumerState<WardBudgetScreen>
           },
         );
       },
-    );
+    ).whenComplete(() {
+      utilAlive = false;
+      utilDraft.dispose();
+    });
   }
 
   void _showDeleteConfirmation(WardBudgetModel item) {

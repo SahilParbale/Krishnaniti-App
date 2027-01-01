@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/form_draft_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/whatsapp_broadcast_model.dart';
 import '../../../data/models/voter_model.dart';
@@ -15,6 +16,7 @@ import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
+import '../../widgets/draft_status_banner.dart';
 
 // WhatsApp brand colors
 const _kWaGreen = Color(0xFF0284C7);
@@ -66,6 +68,7 @@ class _WhatsAppCommunicationScreenState
   // Compose state
   bool _isSending = false;
   WhatsAppTemplateModel? _selectedTemplate;
+  late final FormDraftBinding _draft;
 
   @override
   void initState() {
@@ -78,12 +81,23 @@ class _WhatsAppCommunicationScreenState
       setState(() {});
     });
 
+    _draft = FormDraftBinding(
+      draftKey: 'whatsapp_compose_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {'message': _messageController},
+      onChanged: () {
+        if (mounted) setState(() {});
+      },
+    );
+    _draft.attachAndRestore();
+
     _loadVoters();
     _loadHistory();
   }
 
   @override
   void dispose() {
+    _draft.dispose();
     _tabController.dispose();
     _nameController.dispose();
     _addressController.dispose();
@@ -183,6 +197,7 @@ class _WhatsAppCommunicationScreenState
       _selectedTemplate = template;
       _messageController.text = template.text;
     });
+    _draft.notifyChanged();
   }
 
   Future<void> _openDirectWhatsApp(VoterModel voter) async {
@@ -422,6 +437,7 @@ class _WhatsAppCommunicationScreenState
           _selectedTemplate = null;
           _broadcastHistory.insert(0, broadcast);
         });
+        await _draft.markSubmitted();
 
         final recStr = AppTranslations.formatDigits(broadcast.recipients, lang);
         messenger.showSnackBar(
@@ -939,6 +955,16 @@ class _WhatsAppCommunicationScreenState
                     ],
                   ),
                   const SizedBox(height: 8),
+
+                  DraftStatusBanner(
+                    visible: _draft.hasDraft,
+                    lang: lang,
+                    onClear: () {
+                      setState(() => _selectedTemplate = null);
+                      _draft.clearDraft();
+                    },
+                  ),
+                  if (_draft.hasDraft) const SizedBox(height: 8),
 
                   // WhatsApp bubble-style compose area
                   Container(

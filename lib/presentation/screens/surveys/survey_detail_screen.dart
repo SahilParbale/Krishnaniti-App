@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/form_draft_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/survey_model.dart';
 import '../../../data/repositories/surveys_repository.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
+import '../../widgets/draft_status_banner.dart';
 
 class SurveyDetailScreen extends ConsumerStatefulWidget {
   final SurveyModel survey;
@@ -767,12 +770,37 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
     final lang = ref.read(appLanguageProvider);
     final Map<String, dynamic> localAnswers = {};
 
+    final draft = FormDraftBinding(
+      draftKey: 'survey_response_${widget.survey.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: const {},
+      extraValues: () => {'answers': Map<String, dynamic>.from(localAnswers)},
+      restoreExtra: (data) {
+        final raw = data['answers'];
+        if (raw is Map) {
+          localAnswers
+            ..clear()
+            ..addAll(Map<String, dynamic>.from(raw));
+        }
+      },
+      hasExtraChanges: () => localAnswers.isNotEmpty,
+      resetExtra: () {
+        localAnswers.clear();
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Container(
+        builder: (ctx, setModalState) {
+          draft.onChanged = () {
+            if (modalAlive && ctx.mounted) setModalState(() {});
+          };
+          return Container(
           constraints: BoxConstraints(
             maxHeight: MediaQuery.of(context).size.height * 0.85,
           ),
@@ -818,6 +846,12 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                     bottom: MediaQuery.of(context).viewInsets.bottom + 24,
                   ),
                   children: [
+                    DraftStatusBanner(
+                      visible: draft.hasDraft,
+                      lang: lang,
+                      onClear: () => draft.clearDraft(),
+                    ),
+                    if (draft.hasDraft) const SizedBox(height: 12),
                     ...widget.survey.questions.asMap().entries.map((entry) {
                       final i = entry.key;
                       final q = entry.value;
@@ -862,7 +896,10 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                                       fontWeight: FontWeight.bold,
                                     ),
                                     onSelected: (sel) {
-                                      if (sel) setModalState(() => localAnswers[q.id] = 'Yes');
+                                      if (sel) {
+                                        setModalState(() => localAnswers[q.id] = 'Yes');
+                                        draft.notifyChanged();
+                                      }
                                     },
                                   ),
                                   const SizedBox(width: 8),
@@ -875,7 +912,10 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                                       fontWeight: FontWeight.bold,
                                     ),
                                     onSelected: (sel) {
-                                      if (sel) setModalState(() => localAnswers[q.id] = 'No');
+                                      if (sel) {
+                                        setModalState(() => localAnswers[q.id] = 'No');
+                                        draft.notifyChanged();
+                                      }
                                     },
                                   ),
                                 ],
@@ -895,7 +935,10 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                                       fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
                                     ),
                                     onSelected: (sel) {
-                                      if (sel) setModalState(() => localAnswers[q.id] = opt);
+                                      if (sel) {
+                                        setModalState(() => localAnswers[q.id] = opt);
+                                        draft.notifyChanged();
+                                      }
                                     },
                                   );
                                 }).toList(),
@@ -912,6 +955,7 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                                     ),
                                     onPressed: () {
                                       setModalState(() => localAnswers[q.id] = stars);
+                                      draft.notifyChanged();
                                     },
                                   );
                                 }).toList(),
@@ -935,8 +979,9 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
                           );
 
                           final repo = ref.read(surveysRepoProvider);
-                          Navigator.pop(ctx);
                           await repo.submitResponse(newResponse);
+                          await draft.markSubmitted();
+                          if (ctx.mounted) Navigator.pop(ctx);
                           await _loadResponses();
 
                           if (mounted) {
@@ -978,9 +1023,13 @@ class _SurveyDetailScreenState extends ConsumerState<SurveyDetailScreen> {
               ),
             ],
           ),
-        ),
+        );
+        },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 }
 

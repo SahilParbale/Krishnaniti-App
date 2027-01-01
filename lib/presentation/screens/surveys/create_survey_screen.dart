@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/form_draft_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/survey_model.dart';
 import '../../../data/repositories/surveys_repository.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_dropdown.dart';
+import '../../widgets/draft_status_banner.dart';
 
 class CreateSurveyBottomSheet extends ConsumerStatefulWidget {
   final SurveyModel? surveyToEdit;
@@ -25,8 +28,50 @@ class _CreateSurveyBottomSheetState extends ConsumerState<CreateSurveyBottomShee
   final TextEditingController _descCtrl = TextEditingController();
   final TextEditingController _areaCtrl = TextEditingController();
   bool _isSaving = false;
+  late final FormDraftBinding _draft;
 
   final List<_TempQuestion> _questions = [];
+
+  void _initInitialQuestions() {
+    for (final q in _questions) {
+      q.textController.dispose();
+    }
+    _questions.clear();
+    if (widget.surveyToEdit != null) {
+      final s = widget.surveyToEdit!;
+      for (final q in s.questions) {
+        final ctrl = TextEditingController(text: q.text);
+        ctrl.addListener(_onQuestionTextChanged);
+        _questions.add(_TempQuestion(
+          id: q.id,
+          textController: ctrl,
+          type: q.type,
+          options: List<String>.from(q.options),
+        ));
+      }
+    } else {
+      final ctrl = TextEditingController();
+      ctrl.addListener(_onQuestionTextChanged);
+      _questions.add(_TempQuestion(
+        id: 'q1',
+        textController: ctrl,
+        type: SurveyQuestionType.yesNo,
+        options: [],
+      ));
+    }
+  }
+
+  void _onQuestionTextChanged() {
+    _draft.notifyChanged();
+  }
+
+  String _serializeQuestions(List<_TempQuestion> items) {
+    return items
+        .map((q) => '${q.id}::${q.type.name}::${q.textController.text}::${q.options.join('|')}')
+        .join(';;');
+  }
+
+  late final String _initialSerializedQuestions;
 
   @override
   void initState() {
@@ -36,27 +81,74 @@ class _CreateSurveyBottomSheetState extends ConsumerState<CreateSurveyBottomShee
       _titleCtrl.text = s.title;
       _descCtrl.text = s.description;
       _areaCtrl.text = s.area ?? '';
-
-      for (final q in s.questions) {
-        _questions.add(_TempQuestion(
-          id: q.id,
-          textController: TextEditingController(text: q.text),
-          type: q.type,
-          options: List<String>.from(q.options),
-        ));
-      }
-    } else {
-      _questions.add(_TempQuestion(
-        id: 'q1',
-        textController: TextEditingController(),
-        type: SurveyQuestionType.yesNo,
-        options: [],
-      ));
     }
+    _initInitialQuestions();
+    _initialSerializedQuestions = _serializeQuestions(_questions);
+
+    _draft = FormDraftBinding(
+      draftKey: widget.surveyToEdit == null
+          ? 'survey_form'
+          : 'survey_edit_${widget.surveyToEdit!.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': _titleCtrl,
+        'desc': _descCtrl,
+        'area': _areaCtrl,
+      },
+      extraValues: () => {
+        'questions': _questions
+            .map((q) => {
+                  'id': q.id,
+                  'text': q.textController.text,
+                  'type': q.type.name,
+                  'options': List<String>.from(q.options),
+                })
+            .toList(),
+      },
+      restoreExtra: (data) {
+        final rawQuestions = data['questions'];
+        if (rawQuestions is List && rawQuestions.isNotEmpty) {
+          for (final q in _questions) {
+            q.textController.dispose();
+          }
+          _questions.clear();
+          for (int i = 0; i < rawQuestions.length; i++) {
+            final item = rawQuestions[i];
+            if (item is Map) {
+              final typeName = item['type']?.toString() ?? 'yesNo';
+              final type = SurveyQuestionType.values.firstWhere(
+                (t) => t.name == typeName,
+                orElse: () => SurveyQuestionType.yesNo,
+              );
+              final ctrl = TextEditingController(text: item['text']?.toString() ?? '');
+              ctrl.addListener(_onQuestionTextChanged);
+              final opts = (item['options'] is List)
+                  ? (item['options'] as List).map((e) => e.toString()).toList()
+                  : <String>[];
+              _questions.add(_TempQuestion(
+                id: item['id']?.toString() ?? 'q${i + 1}',
+                textController: ctrl,
+                type: type,
+                options: opts,
+              ));
+            }
+          }
+        }
+      },
+      hasExtraChanges: () => _serializeQuestions(_questions) != _initialSerializedQuestions,
+      resetExtra: () {
+        _initInitialQuestions();
+      },
+      onChanged: () {
+        if (mounted) setState(() {});
+      },
+    );
+    _draft.attachAndRestore();
   }
 
   @override
   void dispose() {
+    _draft.dispose();
     _titleCtrl.dispose();
     _descCtrl.dispose();
     _areaCtrl.dispose();
@@ -69,13 +161,16 @@ class _CreateSurveyBottomSheetState extends ConsumerState<CreateSurveyBottomShee
   void _addNewQuestion() {
     setState(() {
       final nextId = 'q${_questions.length + 1}';
+      final ctrl = TextEditingController();
+      ctrl.addListener(_onQuestionTextChanged);
       _questions.add(_TempQuestion(
         id: nextId,
-        textController: TextEditingController(),
+        textController: ctrl,
         type: SurveyQuestionType.yesNo,
         options: [],
       ));
     });
+    _draft.notifyChanged();
   }
 
   void _removeQuestion(int index) {
@@ -99,6 +194,7 @@ class _CreateSurveyBottomSheetState extends ConsumerState<CreateSurveyBottomShee
       _questions[index].textController.dispose();
       _questions.removeAt(index);
     });
+    _draft.notifyChanged();
   }
 
   Future<void> _saveSurvey() async {
@@ -170,6 +266,7 @@ class _CreateSurveyBottomSheetState extends ConsumerState<CreateSurveyBottomShee
       } else {
         await repo.createSurvey(newSurvey);
       }
+      await _draft.markSubmitted();
 
       if (mounted) {
         Navigator.pop(context, true);
@@ -267,6 +364,12 @@ class _CreateSurveyBottomSheetState extends ConsumerState<CreateSurveyBottomShee
             child: ListView(
               padding: EdgeInsets.fromLTRB(18, 14, 18, MediaQuery.of(context).viewInsets.bottom + 24),
               children: [
+                DraftStatusBanner(
+                  visible: _draft.hasDraft,
+                  lang: lang,
+                  onClear: () => _draft.clearDraft(),
+                ),
+                if (_draft.hasDraft) const SizedBox(height: 12),
                 // Survey Details Section
                 _fieldLabel(
                   AppTranslations.pick(lang, en: 'Survey Title', mr: 'सर्व्हेक्षण शीर्षक', hi: 'सर्वेक्षण शीर्षक'),
@@ -489,6 +592,7 @@ class _CreateSurveyBottomSheetState extends ConsumerState<CreateSurveyBottomShee
                                             ];
                                           }
                                         });
+                                        _draft.notifyChanged();
                                       }
                                     },
                                   ),
@@ -518,6 +622,7 @@ class _CreateSurveyBottomSheetState extends ConsumerState<CreateSurveyBottomShee
                                 deleteIconColor: const Color(0xFFDC2626),
                                 onDeleted: () {
                                   setState(() => q.options.removeAt(optEntry.key));
+                                  _draft.notifyChanged();
                                 },
                               );
                             }).toList(),
@@ -613,6 +718,7 @@ class _CreateSurveyBottomSheetState extends ConsumerState<CreateSurveyBottomShee
               final t = optCtrl.text.trim();
               if (t.isNotEmpty) {
                 setState(() => q.options.add(t));
+                _draft.notifyChanged();
               }
               Navigator.pop(ctx);
             },

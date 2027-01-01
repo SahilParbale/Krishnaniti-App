@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import '../../../../core/services/ward_setup_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_translations.dart';
@@ -190,6 +193,36 @@ class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsVie
     bool isGeneratingAI = false;
     bool isSaving = false;
 
+    final draft = FormDraftBinding(
+      draftKey: 'improvement_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': titleController,
+        'desc': descController,
+        'loc': locationController,
+        'area': areaController,
+        'ben': peopleController,
+      },
+      extraValues: () => {
+        'completionDate': completionDate?.toIso8601String(),
+        'status': selectedStatus,
+      },
+      restoreExtra: (extra) {
+        final d = extra['completionDate']?.toString();
+        if (d != null && d.isNotEmpty) completionDate = DateTime.tryParse(d);
+        if (extra['status'] is String && extra['status'].toString().isNotEmpty) {
+          selectedStatus = extra['status'].toString();
+        }
+      },
+      hasExtraChanges: () => completionDate != null || selectedStatus != 'Pending',
+      resetExtra: () {
+        completionDate = null;
+        selectedStatus = 'Pending';
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
@@ -198,6 +231,9 @@ class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsVie
           final lang = modalRef.watch(desktopLanguageProvider);
           return StatefulBuilder(
             builder: (ctx, setModalState) {
+              draft.onChanged = () {
+                if (modalAlive && ctx.mounted) setModalState(() {});
+              };
               return DesktopModalDialog(
                 title: AppTranslations.t('improvements.modal_title', lang: lang),
                 subtitle: AppTranslations.pick(
@@ -261,6 +297,7 @@ class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsVie
 
                               final repo = ref.read(improvementsRepoProvider);
                               await repo.addImprovement(newImp);
+                              await draft.markSubmitted();
                               if (ctx.mounted) Navigator.pop(ctx);
                               if (mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
@@ -290,6 +327,11 @@ class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsVie
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    DraftStatusBanner(
+                      visible: draft.hasDraft,
+                      lang: lang,
+                      onClear: () => draft.clearDraft(),
+                    ),
                     // 1. Title *
                     Text(
                       '${AppTranslations.t('improvements.form_title', lang: lang)} *',
@@ -421,6 +463,7 @@ class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsVie
                                   );
                                   if (picked != null) {
                                     setModalState(() => completionDate = picked);
+                                    draft.notifyChanged();
                                   }
                                 },
                                 borderRadius: BorderRadius.circular(10),
@@ -449,7 +492,10 @@ class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsVie
                                       ),
                                       if (completionDate != null)
                                         GestureDetector(
-                                          onTap: () => setModalState(() => completionDate = null),
+                                          onTap: () {
+                                            setModalState(() => completionDate = null);
+                                            draft.notifyChanged();
+                                          },
                                           child: const Icon(Icons.close_rounded, size: 16, color: Color(0xFF94A3B8)),
                                         ),
                                     ],
@@ -501,7 +547,10 @@ class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsVie
                         DropdownMenuItem(value: 'Complete', child: Text(_localizedStatus('Complete', lang))),
                       ],
                       onChanged: (val) {
-                        if (val != null) setModalState(() => selectedStatus = val);
+                        if (val != null) {
+                          setModalState(() => selectedStatus = val);
+                          draft.notifyChanged();
+                        }
                       },
                     ),
                   ],
@@ -511,7 +560,10 @@ class _DesktopImprovementsViewState extends ConsumerState<DesktopImprovementsVie
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   @override

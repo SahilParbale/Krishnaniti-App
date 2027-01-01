@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/form_draft_service.dart';
 import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../core/services/ward_setup_service.dart';
@@ -12,12 +13,14 @@ import '../../../data/repositories/government_office_repository.dart';
 import '../../../data/repositories/team_repository.dart';
 import '../../navigation/app_drawer.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
+import '../../widgets/draft_status_banner.dart';
 import 'gov_office_report_generator.dart';
 import 'government_office_detail_screen.dart';
 import 'file_tracker_tab_view.dart';
@@ -212,6 +215,47 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
     final staffAreaCtrl = TextEditingController(text: editingStaff?.area ?? '');
     final staffKeywordsCtrl = TextEditingController(text: editingStaff?.keywords.join(', ') ?? '');
 
+    final initialTabValue = modalTab;
+    final initialDepartment = selectedDepartment;
+    final draft = FormDraftBinding(
+      draftKey: editingStaff != null ? 'gov_staff_edit_${editingStaff.id}' : 'gov_office_entry_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'officeName': nameCtrl,
+        'officeAddr': addrCtrl,
+        'officeOfficer': officerCtrl,
+        'officePhone': phoneCtrl,
+        'officeArea': areaCtrl,
+        'staffName': staffNameCtrl,
+        'staffMobile': staffMobileCtrl,
+        'staffRole': staffRoleCtrl,
+        'staffArea': staffAreaCtrl,
+        'staffKeywords': staffKeywordsCtrl,
+      },
+      extraValues: () => {
+        'modalTab': modalTab,
+        'department': selectedDepartment,
+      },
+      restoreExtra: (data) {
+        if (editingStaff == null && data['modalTab'] is String) {
+          final t = data['modalTab'] as String;
+          if (t == 'Offices' || t == 'Cooperative') modalTab = t;
+        }
+        if (data['department'] is String && (data['department'] as String).isNotEmpty) {
+          selectedDepartment = data['department'] as String;
+        }
+      },
+      hasExtraChanges: () =>
+          (editingStaff == null && modalTab != initialTabValue) ||
+          selectedDepartment != initialDepartment,
+      resetExtra: () {
+        modalTab = initialTabValue;
+        selectedDepartment = initialDepartment;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -220,6 +264,9 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
       builder: (sheetCtx) {
         return StatefulBuilder(
           builder: (stCtx, setModalState) {
+            draft.onChanged = () {
+              if (modalAlive && stCtx.mounted) setModalState(() {});
+            };
             return Container(
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.of(context).size.height * 0.90,
@@ -271,6 +318,12 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          DraftStatusBanner(
+                            visible: draft.hasDraft,
+                            lang: lang,
+                            onClear: () => draft.clearDraft(),
+                          ),
+                          if (draft.hasDraft) const SizedBox(height: 12),
                           // Tab Pills
                           if (editingStaff == null) ...[
                             Container(
@@ -293,7 +346,10 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
                                       ),
                                       icon: Icons.apartment_rounded,
                                       isActive: modalTab == 'Offices',
-                                      onTap: () => setModalState(() => modalTab = 'Offices'),
+                                      onTap: () {
+                                        setModalState(() => modalTab = 'Offices');
+                                        draft.notifyChanged();
+                                      },
                                     ),
                                   ),
                                   const SizedBox(width: 4),
@@ -307,7 +363,10 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
                                       ),
                                       icon: Icons.handyman_rounded,
                                       isActive: modalTab == 'Cooperative',
-                                      onTap: () => setModalState(() => modalTab = 'Cooperative'),
+                                      onTap: () {
+                                        setModalState(() => modalTab = 'Cooperative');
+                                        draft.notifyChanged();
+                                      },
                                     ),
                                   ),
                                 ],
@@ -386,7 +445,10 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
                                 return DropdownMenuItem(value: dept, child: Text(dept));
                               }).toList(),
                               onChanged: (val) {
-                                if (val != null) setModalState(() => selectedDepartment = val);
+                                if (val != null) {
+                                  setModalState(() => selectedDepartment = val);
+                                  draft.notifyChanged();
+                                }
                               },
                             ),
                             const SizedBox(height: 14),
@@ -540,6 +602,7 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
 
                                           final repo = ref.read(governmentOfficeRepoProvider);
                                           await repo.addOffice(newOffice);
+                                          await draft.markSubmitted();
                                           await _loadData(showLoading: false);
 
                                           if (sheetCtx.mounted) Navigator.pop(sheetCtx);
@@ -848,6 +911,7 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
                                             );
                                           }
 
+                                          await draft.markSubmitted();
                                           await _loadData(showLoading: false);
 
                                           if (sheetCtx.mounted) Navigator.pop(sheetCtx);
@@ -923,7 +987,10 @@ class _GovernmentOfficeScreenState extends ConsumerState<GovernmentOfficeScreen>
           },
         );
       },
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   void _showDeleteConfirmation(GovernmentOfficeModel item) {

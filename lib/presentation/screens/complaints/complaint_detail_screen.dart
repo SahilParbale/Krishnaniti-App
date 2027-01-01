@@ -10,6 +10,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/services/cloudflare_r2_storage_transport.dart';
+import '../../../core/services/form_draft_service.dart';
+import '../../widgets/draft_status_banner.dart';
 import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/storage_cap_guard.dart';
 import '../../../core/services/translation_service.dart';
@@ -342,6 +344,8 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
               ],
             ),
             child: _StatusUpdateBottomSheet(
+              complaintId: _complaint.id,
+              tenantId: _complaint.tenantId,
               initialMode: mode,
               showStatusSelector: showStatusSelector,
               complaintTitle: _complaint.title,
@@ -361,6 +365,8 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
         builder: (ctx) => _StatusUpdateBottomSheet(
+          complaintId: _complaint.id,
+          tenantId: _complaint.tenantId,
           initialMode: mode,
           showStatusSelector: showStatusSelector,
           complaintTitle: _complaint.title,
@@ -463,6 +469,8 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
               ],
             ),
             child: _EditLogBottomSheet(
+              complaintId: _complaint.id,
+              tenantId: _complaint.tenantId,
               logIndex: index,
               initialStatus: update.status,
               initialNote: update.note,
@@ -509,6 +517,8 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
         builder: (ctx) => _EditLogBottomSheet(
+          complaintId: _complaint.id,
+          tenantId: _complaint.tenantId,
           logIndex: index,
           initialStatus: update.status,
           initialNote: update.note,
@@ -738,6 +748,23 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
       categories.insert(0, selectedCategory);
     }
 
+    final initialCategory = selectedCategory;
+    final draft = FormDraftBinding(
+      draftKey: 'complaint_edit_${_complaint.id}',
+      tenantId: _complaint.tenantId,
+      controllers: {'desc': descController},
+      extraValues: () => {'category': selectedCategory},
+      restoreExtra: (extra) {
+        if (extra['category'] is String && extra['category'].toString().isNotEmpty) {
+          selectedCategory = extra['category'].toString();
+        }
+      },
+      hasExtraChanges: () => selectedCategory != initialCategory,
+      resetExtra: () => selectedCategory = initialCategory,
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     final modalTitle = AppTranslations.pick(
       lang,
       en: 'Edit Ticket Details',
@@ -766,7 +793,11 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
         context: context,
         barrierColor: Colors.black.withValues(alpha: 0.45),
         builder: (dialogCtx) => StatefulBuilder(
-          builder: (ctx, setModalState) => Dialog(
+          builder: (ctx, setModalState) {
+            draft.onChanged = () {
+              if (modalAlive && ctx.mounted) setModalState(() {});
+            };
+            return Dialog(
             backgroundColor: Colors.transparent,
             elevation: 0,
             insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
@@ -827,6 +858,11 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        DraftStatusBanner(
+                          visible: draft.hasDraft,
+                          lang: lang,
+                          onClear: () => draft.clearDraft(),
+                        ),
                         Text(
                           descLabel,
                           style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
@@ -860,7 +896,10 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                               .map((c) => DropdownMenuItem(value: c, child: Text(AppTranslations.getComplaintType(c, lang), style: const TextStyle(fontSize: 13))))
                               .toList(),
                           onChanged: (val) {
-                            if (val != null) setModalState(() => selectedCategory = val);
+                            if (val != null) {
+                              setModalState(() => selectedCategory = val);
+                              draft.notifyChanged();
+                            }
                           },
                         ),
                       ],
@@ -895,6 +934,7 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                           ),
                           onPressed: () async {
                             final newText = descController.text.trim();
+                            await draft.markSubmitted();
                             Navigator.pop(dialogCtx);
                             if (newText.isNotEmpty) {
                               setState(() {
@@ -921,9 +961,13 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                 ],
               ),
             ),
-          ),
+          );
+          },
         ),
-      );
+      ).whenComplete(() {
+        modalAlive = false;
+        draft.dispose();
+      });
       return;
     }
 
@@ -931,7 +975,11 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => AlertDialog(
+        builder: (ctx, setModalState) {
+          draft.onChanged = () {
+            if (modalAlive && ctx.mounted) setModalState(() {});
+          };
+          return AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Text(
             modalTitle,
@@ -942,6 +990,11 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                DraftStatusBanner(
+                  visible: draft.hasDraft,
+                  lang: lang,
+                  onClear: () => draft.clearDraft(),
+                ),
                 Text(
                   descLabel,
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF475569)),
@@ -973,7 +1026,10 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                       .map((c) => DropdownMenuItem(value: c, child: Text(AppTranslations.getComplaintType(c, lang), style: const TextStyle(fontSize: 13))))
                       .toList(),
                   onChanged: (val) {
-                    if (val != null) setModalState(() => selectedCategory = val);
+                    if (val != null) {
+                      setModalState(() => selectedCategory = val);
+                      draft.notifyChanged();
+                    }
                   },
                 ),
               ],
@@ -992,6 +1048,7 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
               ),
               onPressed: () async {
                 final newText = descController.text.trim();
+                await draft.markSubmitted();
                 Navigator.pop(ctx);
                 if (newText.isNotEmpty) {
                   setState(() {
@@ -1013,9 +1070,13 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
               child: Text(saveText),
             ),
           ],
-        ),
+        );
+        },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   // 6. Delete Ticket Confirmation (Desktop Dialog matching web vs Mobile AlertDialog)
@@ -3303,6 +3364,8 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
 // STATUS UPDATE MODAL / BOTTOM SHEET (matching StatusUpdateModal.tsx)
 // -----------------------------------------------------------------------------
 class _StatusUpdateBottomSheet extends StatefulWidget {
+  final String complaintId;
+  final String? tenantId;
   final String initialMode; // 'InProgress' or 'Resolved'
   final bool showStatusSelector;
   final String complaintTitle;
@@ -3311,6 +3374,8 @@ class _StatusUpdateBottomSheet extends StatefulWidget {
   final Function(String note, String status, List<ComplaintAttachment> images) onSubmit;
 
   const _StatusUpdateBottomSheet({
+    this.complaintId = 'default',
+    this.tenantId,
     required this.initialMode,
     required this.showStatusSelector,
     required this.complaintTitle,
@@ -3326,8 +3391,90 @@ class _StatusUpdateBottomSheet extends StatefulWidget {
 class _StatusUpdateBottomSheetState extends State<_StatusUpdateBottomSheet> {
   late String _status;
   final TextEditingController _noteController = TextEditingController();
-  List<XFile> _selectedFiles = [];
+  List<XFile> _selectedFiles = const [];
   bool _isSaving = false;
+  bool _isRestoringDraft = false;
+  bool _submittedSuccessfully = false;
+  bool _lastHasAnyDraft = false;
+  final DraftDebouncer _draftDebouncer = DraftDebouncer();
+
+  String get _draftKey => 'status_update_${widget.complaintId}';
+
+  bool get _hasAnyDraft =>
+      _noteController.text.trim().isNotEmpty || _selectedFiles.isNotEmpty;
+
+  Map<String, dynamic> _serializeDraft() => {
+        'status': _status,
+        'note': _noteController.text,
+        'mediaFiles': FormDraftService.serializeXFiles(_selectedFiles),
+      };
+
+  bool _draftHasContent(Map<String, dynamic> map) {
+    final note = (map['note']?.toString() ?? '').trim();
+    final media = map['mediaFiles'];
+    final hasMedia = media is List && media.isNotEmpty;
+    return note.isNotEmpty || hasMedia;
+  }
+
+  void _onNoteChanged() {
+    if (_isRestoringDraft || !mounted) return;
+    final nowHasDraft = _hasAnyDraft;
+    if (nowHasDraft != _lastHasAnyDraft) {
+      setState(() => _lastHasAnyDraft = nowHasDraft);
+    }
+    _scheduleSaveDraft();
+  }
+
+  void _scheduleSaveDraft() {
+    if (_isRestoringDraft || _submittedSuccessfully) return;
+    final payload = _serializeDraft();
+    final hasContent = _draftHasContent(payload);
+    _draftDebouncer.schedule(() {
+      FormDraftService.saveDraft(
+        _draftKey,
+        payload,
+        tenantId: widget.tenantId,
+        hasContent: hasContent,
+      );
+    });
+  }
+
+  Future<void> _restoreDraft() async {
+    final saved = await FormDraftService.loadDraft(
+      _draftKey,
+      tenantId: widget.tenantId,
+    );
+    if (!mounted || saved == null) return;
+    _isRestoringDraft = true;
+    try {
+      setState(() {
+        if (widget.showStatusSelector) {
+          final savedStatus = saved['status']?.toString() ?? '';
+          if (savedStatus == 'InProgress' || savedStatus == 'Resolved') {
+            _status = savedStatus;
+          }
+        }
+        _noteController.text = saved['note']?.toString() ?? '';
+        _selectedFiles = FormDraftService.restoreXFiles(saved['mediaFiles']);
+        _lastHasAnyDraft = _hasAnyDraft;
+      });
+    } finally {
+      _isRestoringDraft = false;
+    }
+  }
+
+  void _handleClearDraft() {
+    _draftDebouncer.cancel();
+    _isRestoringDraft = true;
+    setState(() {
+      _noteController.clear();
+      _selectedFiles = const [];
+      _status = widget.initialMode;
+      _lastHasAnyDraft = false;
+    });
+    _isRestoringDraft = false;
+    FormDraftService.clearDraft(_draftKey, tenantId: widget.tenantId);
+  }
 
   static String _inferProgressMimeType(String fileName) {
     final lower = fileName.toLowerCase();
@@ -3384,6 +3531,9 @@ class _StatusUpdateBottomSheetState extends State<_StatusUpdateBottomSheet> {
           ));
         }
       }
+      _submittedSuccessfully = true;
+      _draftDebouncer.cancel();
+      await FormDraftService.clearDraft(_draftKey, tenantId: widget.tenantId);
       widget.onSubmit(note, _status, attachments);
     } catch (e) {
       if (mounted) {
@@ -3400,10 +3550,23 @@ class _StatusUpdateBottomSheetState extends State<_StatusUpdateBottomSheet> {
   void initState() {
     super.initState();
     _status = widget.initialMode;
+    _noteController.addListener(_onNoteChanged);
+    Future.microtask(_restoreDraft);
   }
 
   @override
   void dispose() {
+    if (!_submittedSuccessfully && !_isRestoringDraft) {
+      final payload = _serializeDraft();
+      final hasContent = _draftHasContent(payload);
+      FormDraftService.saveDraft(
+        _draftKey,
+        payload,
+        tenantId: widget.tenantId,
+        hasContent: hasContent,
+      );
+    }
+    _draftDebouncer.dispose();
     _noteController.dispose();
     super.dispose();
   }
@@ -3528,6 +3691,39 @@ class _StatusUpdateBottomSheetState extends State<_StatusUpdateBottomSheet> {
               onClose: () => Navigator.pop(context),
             ),
 
+          if (_hasAnyDraft)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+              decoration: const BoxDecoration(
+                color: Color(0xFFF8FAFC),
+                border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: const BoxDecoration(color: Color(0xFF10B981), shape: BoxShape.circle),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    lang == 'mr'
+                        ? 'मसुदा सेव्ह केला'
+                        : (lang == 'hi' ? 'ड्राफ़्ट सहेजा गया' : 'Draft autosaved'),
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF047857)),
+                  ),
+                  const Spacer(),
+                  GestureDetector(
+                    onTap: _handleClearDraft,
+                    child: Text(
+                      lang == 'mr' ? 'काढून टाका' : (lang == 'hi' ? 'हटाएं' : 'Clear draft'),
+                      style: const TextStyle(fontSize: 11, color: Color(0xFFDC2626), decoration: TextDecoration.underline),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
           // Scrollable Body
           Flexible(
             child: ListView(
@@ -3545,7 +3741,10 @@ class _StatusUpdateBottomSheetState extends State<_StatusUpdateBottomSheet> {
                       children: [
                         Expanded(
                           child: InkWell(
-                            onTap: () => setState(() => _status = 'InProgress'),
+                            onTap: () {
+                              setState(() => _status = 'InProgress');
+                              _scheduleSaveDraft();
+                            },
                             borderRadius: BorderRadius.circular(8),
                             child: Container(
                               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -3570,7 +3769,10 @@ class _StatusUpdateBottomSheetState extends State<_StatusUpdateBottomSheet> {
                         ),
                         Expanded(
                           child: InkWell(
-                            onTap: () => setState(() => _status = 'Resolved'),
+                            onTap: () {
+                              setState(() => _status = 'Resolved');
+                              _scheduleSaveDraft();
+                            },
                             borderRadius: BorderRadius.circular(8),
                             child: Container(
                               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -3634,7 +3836,11 @@ class _StatusUpdateBottomSheetState extends State<_StatusUpdateBottomSheet> {
                   allowMultiple: true,
                   initialFiles: _selectedFiles,
                   onFilesChanged: (files) {
-                    setState(() => _selectedFiles = files);
+                    setState(() {
+                      _selectedFiles = List.of(files);
+                      _lastHasAnyDraft = _hasAnyDraft;
+                    });
+                    _scheduleSaveDraft();
                   },
                 ),
 
@@ -3746,6 +3952,8 @@ class _StatusUpdateBottomSheetState extends State<_StatusUpdateBottomSheet> {
 // EDIT LOG MODAL / BOTTOM SHEET (matching EditLogModal.tsx)
 // -----------------------------------------------------------------------------
 class _EditLogBottomSheet extends StatefulWidget {
+  final String complaintId;
+  final String? tenantId;
   final int logIndex;
   final String initialStatus;
   final String initialNote;
@@ -3755,6 +3963,8 @@ class _EditLogBottomSheet extends StatefulWidget {
   final Function(String note, String status, List<ComplaintAttachment> images) onSubmit;
 
   const _EditLogBottomSheet({
+    this.complaintId = 'default',
+    this.tenantId,
     required this.logIndex,
     required this.initialStatus,
     required this.initialNote,
@@ -3773,6 +3983,7 @@ class _EditLogBottomSheetState extends State<_EditLogBottomSheet> {
   late TextEditingController _noteController;
   late List<ComplaintAttachment> _images;
   List<XFile> _newFiles = [];
+  FormDraftBinding? _editLogDraft;
 
   @override
   void initState() {
@@ -3780,10 +3991,35 @@ class _EditLogBottomSheetState extends State<_EditLogBottomSheet> {
     _status = widget.initialStatus;
     _noteController = TextEditingController(text: widget.initialNote);
     _images = List.from(widget.initialImages);
+    _editLogDraft = FormDraftBinding(
+      draftKey: 'complaint_edit_log_${widget.complaintId}_${widget.logIndex}',
+      tenantId: widget.tenantId,
+      controllers: {'note': _noteController},
+      extraValues: () => {
+        'status': _status,
+        'newFiles': FormDraftService.serializeXFiles(_newFiles),
+      },
+      restoreExtra: (extra) {
+        if (extra['status'] is String && extra['status'].toString().isNotEmpty) {
+          _status = extra['status'].toString();
+        }
+        _newFiles = FormDraftService.restoreXFiles(extra['newFiles']);
+      },
+      hasExtraChanges: () => _status != widget.initialStatus || _newFiles.isNotEmpty,
+      resetExtra: () {
+        _status = widget.initialStatus;
+        _newFiles = const [];
+      },
+      onChanged: () {
+        if (mounted) setState(() {});
+      },
+    );
+    _editLogDraft!.attachAndRestore();
   }
 
   @override
   void dispose() {
+    _editLogDraft?.dispose();
     _noteController.dispose();
     super.dispose();
   }
@@ -3883,6 +4119,11 @@ class _EditLogBottomSheetState extends State<_EditLogBottomSheet> {
               shrinkWrap: true,
               padding: const EdgeInsets.all(20),
               children: [
+                DraftStatusBanner(
+                  visible: _editLogDraft?.hasDraft ?? false,
+                  lang: lang,
+                  onClear: () => _editLogDraft?.clearDraft(),
+                ),
                 // Status Selector Tabs
                 Container(
                   padding: const EdgeInsets.all(4),
@@ -3891,7 +4132,10 @@ class _EditLogBottomSheetState extends State<_EditLogBottomSheet> {
                     children: [
                       Expanded(
                         child: InkWell(
-                          onTap: () => setState(() => _status = 'InProgress'),
+                          onTap: () {
+                            setState(() => _status = 'InProgress');
+                            _editLogDraft?.notifyChanged();
+                          },
                           borderRadius: BorderRadius.circular(8),
                           child: Container(
                             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -3914,7 +4158,10 @@ class _EditLogBottomSheetState extends State<_EditLogBottomSheet> {
                       ),
                       Expanded(
                         child: InkWell(
-                          onTap: () => setState(() => _status = 'Resolved'),
+                          onTap: () {
+                            setState(() => _status = 'Resolved');
+                            _editLogDraft?.notifyChanged();
+                          },
                           borderRadius: BorderRadius.circular(8),
                           child: Container(
                             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -4010,6 +4257,7 @@ class _EditLogBottomSheetState extends State<_EditLogBottomSheet> {
                   initialFiles: _newFiles,
                   onFilesChanged: (files) {
                     setState(() => _newFiles = files);
+                    _editLogDraft?.notifyChanged();
                   },
                 ),
 
@@ -4047,6 +4295,7 @@ class _EditLogBottomSheetState extends State<_EditLogBottomSheet> {
                                 name: f.name,
                               ));
                             }
+                            await _editLogDraft?.markSubmitted();
                             widget.onSubmit(note, _status, allAttachments);
                           },
                           style: ElevatedButton.styleFrom(
@@ -4102,6 +4351,7 @@ class _EditLogBottomSheetState extends State<_EditLogBottomSheet> {
                           name: f.name,
                         ));
                       }
+                      await _editLogDraft?.markSubmitted();
                       widget.onSubmit(note, _status, allAttachments);
                     },
                     icon: const Icon(Icons.check_rounded, size: 16),

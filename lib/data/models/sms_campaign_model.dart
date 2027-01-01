@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import '../../core/utils/server_time_service.dart';
 
 class SmsCampaignStats {
   final int queued;
@@ -72,9 +73,10 @@ class SmsCampaignModel {
       message: json['message']?.toString() ?? json['message_body']?.toString() ?? '',
       status: json['status']?.toString() ?? 'COMPLETED',
       totalRecipients: (json['total_recipients'] as num?)?.toInt() ?? 0,
-      createdAt: json['created_at'] != null
-          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
-          : DateTime.now(),
+      createdAt: IstDateTime.parseToIst(
+        json['created_at'],
+        fallback: ServerTimeService.instance.nowIst(),
+      ),
       stats: json['stats'] != null && json['stats'] is Map
           ? SmsCampaignStats.fromJson(Map<String, dynamic>.from(json['stats']))
           : const SmsCampaignStats(),
@@ -90,7 +92,7 @@ class SmsCampaignModel {
     'message': message,
     'status': status,
     'total_recipients': totalRecipients,
-    'created_at': createdAt.toIso8601String(),
+    'created_at': IstDateTime.toUtcIso(createdAt),
     'stats': stats.toJson(),
     if (targetCriteria != null) 'target_criteria': targetCriteria,
     if (dltTemplateId != null) 'dlt_template_id': dltTemplateId,

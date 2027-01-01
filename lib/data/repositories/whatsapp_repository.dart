@@ -177,7 +177,7 @@ class WhatsAppRepository {
     try {
       final client = _client;
       if (client != null) {
-        final payload = newBroadcast.toJson(tenantId: _tenantId);
+        final payload = newBroadcast.toJson(tenantId: _tenantId)..remove('sent_at');
         final res = await client.from('message_logs').insert(payload).select().single();
         return WhatsAppBroadcastModel.fromJson(res);
       }

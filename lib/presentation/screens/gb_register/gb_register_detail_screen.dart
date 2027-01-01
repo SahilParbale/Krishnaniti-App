@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -172,6 +174,43 @@ class _GbRegisterDetailScreenState extends ConsumerState<GbRegisterDetailScreen>
     ];
     final statusList = ['Raised', 'In Discussion', 'Resolved', 'Action Taken'];
 
+    final initialType = selectedMeetingType;
+    final initialStatus = selectedStatus;
+    final draft = FormDraftBinding(
+      draftKey: 'gb_register_edit_${_currentEntry.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'subject': subjectCtrl,
+        'desc': descCtrl,
+        'dept': deptCtrl,
+        'area': areaCtrl,
+        'dateCtrl': dateCtrl,
+        'ben': benCtrl,
+        'resp': respCtrl,
+      },
+      extraValues: () => {
+        'meetingType': selectedMeetingType,
+        'status': selectedStatus,
+      },
+      restoreExtra: (extra) {
+        if (extra['meetingType'] is String && extra['meetingType'].toString().isNotEmpty) {
+          selectedMeetingType = extra['meetingType'].toString();
+        }
+        if (extra['status'] is String && extra['status'].toString().isNotEmpty) {
+          selectedStatus = extra['status'].toString();
+        }
+      },
+      hasExtraChanges: () =>
+          selectedMeetingType != initialType ||
+          selectedStatus != initialStatus,
+      resetExtra: () {
+        selectedMeetingType = initialType;
+        selectedStatus = initialStatus;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -179,6 +218,9 @@ class _GbRegisterDetailScreenState extends ConsumerState<GbRegisterDetailScreen>
       builder: (sheetCtx) {
         return StatefulBuilder(
           builder: (stCtx, setModalState) {
+            draft.onChanged = () {
+              if (modalAlive && stCtx.mounted) setModalState(() {});
+            };
             Future<void> pickDate() async {
               DateTime initial;
               try {
@@ -224,6 +266,11 @@ class _GbRegisterDetailScreenState extends ConsumerState<GbRegisterDetailScreen>
                       shrinkWrap: true,
                       padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
                       children: [
+                        DraftStatusBanner(
+                          visible: draft.hasDraft,
+                          lang: lang,
+                          onClear: () => draft.clearDraft(),
+                        ),
                         // 1. Meeting Date & Meeting Type (Side-by-Side)
                         Row(
                           children: [
@@ -263,7 +310,10 @@ class _GbRegisterDetailScreenState extends ConsumerState<GbRegisterDetailScreen>
                                             ))
                                         .toList(),
                                     onChanged: (val) {
-                                      if (val != null) setModalState(() => selectedMeetingType = val);
+                                      if (val != null) {
+                                        setModalState(() => selectedMeetingType = val);
+                                        draft.notifyChanged();
+                                      }
                                     },
                                   ),
                                 ],
@@ -387,7 +437,10 @@ class _GbRegisterDetailScreenState extends ConsumerState<GbRegisterDetailScreen>
                                             ))
                                         .toList(),
                                     onChanged: (val) {
-                                      if (val != null) setModalState(() => selectedStatus = val);
+                                      if (val != null) {
+                                        setModalState(() => selectedStatus = val);
+                                        draft.notifyChanged();
+                                      }
                                     },
                                   ),
                                 ],
@@ -451,6 +504,7 @@ class _GbRegisterDetailScreenState extends ConsumerState<GbRegisterDetailScreen>
 
                               final repo = ref.read(gbRegisterRepoProvider);
                               await repo.updateEntry(updated);
+                              await draft.markSubmitted();
                               if (sheetCtx.mounted) Navigator.pop(sheetCtx);
                               if (mounted) {
                                 setState(() => _currentEntry = updated);
@@ -486,7 +540,10 @@ class _GbRegisterDetailScreenState extends ConsumerState<GbRegisterDetailScreen>
           },
         );
       },
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   @override

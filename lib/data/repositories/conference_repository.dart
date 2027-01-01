@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/constants/app_config.dart';
 import '../../core/services/realtime_sync_service.dart';
 import '../../core/services/supabase_service.dart';
+import '../../core/utils/server_time_service.dart';
 import '../models/conference_meeting_model.dart';
 import '../models/voter_model.dart';
 
@@ -76,7 +77,7 @@ class ConferenceRepository {
         'tenant_id': tenantId.trim(),
       'title': title.trim(),
       'meet_link': meetLink.trim(),
-      'scheduled_at': scheduledAt.toUtc().toIso8601String(),
+      'scheduled_at': IstDateTime.toUtcIso(scheduledAt),
       'notes': cleanNotes.isNotEmpty ? cleanNotes : null,
       'status': normalizeStatus(status),
       'invited_count': invitedCount,

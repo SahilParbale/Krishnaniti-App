@@ -3,15 +3,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/form_draft_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/opposition_model.dart';
 import '../../../data/repositories/opposition_repository.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_date_picker.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_pagination_bar.dart';
+import '../../widgets/draft_status_banner.dart';
 
 class OppositionDetailScreen extends ConsumerStatefulWidget {
   final OppositionMemberModel member;
@@ -105,13 +108,39 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
     final locCtrl = TextEditingController(text: _member.area ?? '');
     final descCtrl = TextEditingController();
     DateTime selectedDate = DateTime.now();
+    final initialDateStr = DateFormat('yyyy-MM-dd').format(selectedDate);
+
+    final draft = FormDraftBinding(
+      draftKey: 'opp_activity_${_member.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': titleCtrl,
+        'loc': locCtrl,
+        'desc': descCtrl,
+      },
+      extraValues: () => {'date': DateFormat('yyyy-MM-dd').format(selectedDate)},
+      restoreExtra: (data) {
+        final d = DateTime.tryParse(data['date']?.toString() ?? '');
+        if (d != null) selectedDate = d;
+      },
+      hasExtraChanges: () => DateFormat('yyyy-MM-dd').format(selectedDate) != initialDateStr,
+      resetExtra: () {
+        selectedDate = DateTime.tryParse(initialDateStr) ?? DateTime.now();
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Container(
+        builder: (ctx, setModalState) {
+          draft.onChanged = () {
+            if (modalAlive && ctx.mounted) setModalState(() {});
+          };
+          return Container(
           constraints: BoxConstraints(
           maxHeight: MediaQuery.of(context).size.height * 0.85,
         ),
@@ -154,6 +183,12 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                   ),
                   children: [
                     // Date & Activity Title side-by-side
+                    DraftStatusBanner(
+                      visible: draft.hasDraft,
+                      lang: lang,
+                      onClear: () => draft.clearDraft(),
+                    ),
+                    if (draft.hasDraft) const SizedBox(height: 12),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -181,6 +216,7 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                                   );
                                   if (picked != null) {
                                     setModalState(() => selectedDate = picked);
+                                    draft.notifyChanged();
                                   }
                                 },
                                 child: Container(
@@ -332,6 +368,7 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
 
                           final repo = ref.read(oppositionRepoProvider);
                           await repo.addActivity(_member.id, newAct);
+                          await draft.markSubmitted();
                           if (ctx.mounted) {
                             Navigator.pop(ctx);
                           }
@@ -361,9 +398,13 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
               ),
             ],
           ),
-        ),
+        );
+        },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   // ===========================================================================
@@ -377,12 +418,50 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
     String severity = storyToEdit?.severity ?? 'Medium';
     DateTime selectedDate = storyToEdit != null ? (DateTime.tryParse(storyToEdit.date) ?? DateTime.now()) : DateTime.now();
 
+    final initialSeverity = severity;
+    final initialDateStr = DateFormat('yyyy-MM-dd').format(selectedDate);
+    final draft = FormDraftBinding(
+      draftKey: storyToEdit == null
+          ? 'opp_story_${_member.id}'
+          : 'opp_story_edit_${storyToEdit.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': titleCtrl,
+        'source': sourceCtrl,
+        'desc': descCtrl,
+      },
+      extraValues: () => {
+        'severity': severity,
+        'date': DateFormat('yyyy-MM-dd').format(selectedDate),
+      },
+      restoreExtra: (data) {
+        if (data['severity'] is String && (data['severity'] as String).isNotEmpty) {
+          severity = data['severity'] as String;
+        }
+        final d = DateTime.tryParse(data['date']?.toString() ?? '');
+        if (d != null) selectedDate = d;
+      },
+      hasExtraChanges: () =>
+          severity != initialSeverity ||
+          DateFormat('yyyy-MM-dd').format(selectedDate) != initialDateStr,
+      resetExtra: () {
+        severity = initialSeverity;
+        selectedDate = DateTime.tryParse(initialDateStr) ?? DateTime.now();
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Container(
+        builder: (ctx, setModalState) {
+          draft.onChanged = () {
+            if (modalAlive && ctx.mounted) setModalState(() {});
+          };
+          return Container(
           constraints: BoxConstraints(
           maxHeight: MediaQuery.of(context).size.height * 0.90,
         ),
@@ -432,6 +511,12 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                   ),
                   children: [
                     // Incident Date & Source / Evidence Reference side-by-side
+                    DraftStatusBanner(
+                      visible: draft.hasDraft,
+                      lang: lang,
+                      onClear: () => draft.clearDraft(),
+                    ),
+                    if (draft.hasDraft) const SizedBox(height: 12),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -459,6 +544,7 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                                   );
                                   if (picked != null) {
                                     setModalState(() => selectedDate = picked);
+                                    draft.notifyChanged();
                                   }
                                 },
                                 child: Container(
@@ -572,7 +658,10 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                                     AppTranslations.pick(lang, en: 'High', mr: 'उच्च', hi: 'उच्च'),
                                     const Color(0xFF1E293B),
                                     severity,
-                                    (val) => setModalState(() => severity = val),
+                                    (val) {
+                                      setModalState(() => severity = val);
+                                      draft.notifyChanged();
+                                    },
                                   ),
                                   const SizedBox(width: 6),
                                   _buildSeverityOption(
@@ -580,7 +669,10 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                                     AppTranslations.pick(lang, en: 'Med', mr: 'मध्यम', hi: 'मध्यम'),
                                     const Color(0xFF475569),
                                     severity,
-                                    (val) => setModalState(() => severity = val),
+                                    (val) {
+                                      setModalState(() => severity = val);
+                                      draft.notifyChanged();
+                                    },
                                   ),
                                   const SizedBox(width: 6),
                                   _buildSeverityOption(
@@ -588,7 +680,10 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                                     AppTranslations.pick(lang, en: 'Low', mr: 'कमी', hi: 'कम'),
                                     const Color(0xFF0284C7),
                                     severity,
-                                    (val) => setModalState(() => severity = val),
+                                    (val) {
+                                      setModalState(() => severity = val);
+                                      draft.notifyChanged();
+                                    },
                                   ),
                                 ],
                               ),
@@ -685,6 +780,7 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                           } else {
                             await repo.updateNegativeStory(_member.id, story);
                           }
+                          await draft.markSubmitted();
 
                           if (ctx.mounted) {
                             Navigator.pop(ctx);
@@ -722,9 +818,13 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
               ),
             ],
           ),
-        ),
+        );
+        },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   Widget _buildSeverityOption(String val, String label, Color color, String current, ValueChanged<String> onSelect) {
@@ -781,12 +881,49 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
     );
     final areaCtrl = TextEditingController(text: _member.area ?? '');
 
+    final initialWorkerId = selectedWorkerId;
+    final draft = FormDraftBinding(
+      draftKey: 'opp_team_member_${_member.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'name': nameCtrl,
+        'phone': phoneCtrl,
+        'role': roleCtrl,
+        'area': areaCtrl,
+      },
+      extraValues: () => {
+        'activeTab': activeTab,
+        if (selectedWorkerId != null) 'selectedWorkerId': selectedWorkerId,
+      },
+      restoreExtra: (data) {
+        if (data['activeTab'] is int) {
+          final tab = data['activeTab'] as int;
+          if (tab == 0 || tab == 1) activeTab = tab;
+        }
+        final savedWorker = data['selectedWorkerId']?.toString();
+        if (savedWorker != null && unassigned.any((w) => w.id == savedWorker)) {
+          selectedWorkerId = savedWorker;
+        }
+      },
+      hasExtraChanges: () => activeTab != 0 || selectedWorkerId != initialWorkerId,
+      resetExtra: () {
+        activeTab = 0;
+        selectedWorkerId = initialWorkerId;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Container(
+        builder: (ctx, setModalState) {
+          draft.onChanged = () {
+            if (modalAlive && ctx.mounted) setModalState(() {});
+          };
+          return Container(
           constraints: BoxConstraints(
           maxHeight: MediaQuery.of(context).size.height * 0.85,
         ),
@@ -828,6 +965,12 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                     bottom: MediaQuery.of(context).viewInsets.bottom + 24,
                   ),
                   children: [
+                    DraftStatusBanner(
+                      visible: draft.hasDraft,
+                      lang: lang,
+                      onClear: () => draft.clearDraft(),
+                    ),
+                    if (draft.hasDraft) const SizedBox(height: 12),
                     // Tabs: Link Existing vs Create New
                     Container(
                       padding: const EdgeInsets.all(4),
@@ -839,7 +982,10 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                         children: [
                           Expanded(
                             child: InkWell(
-                              onTap: () => setModalState(() => activeTab = 0),
+                              onTap: () {
+                                setModalState(() => activeTab = 0);
+                                draft.notifyChanged();
+                              },
                               child: Container(
                                 padding: const EdgeInsets.symmetric(vertical: 8),
                                 alignment: Alignment.center,
@@ -862,7 +1008,10 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                           ),
                           Expanded(
                             child: InkWell(
-                              onTap: () => setModalState(() => activeTab = 1),
+                              onTap: () {
+                                setModalState(() => activeTab = 1);
+                                draft.notifyChanged();
+                              },
                               child: Container(
                                 padding: const EdgeInsets.symmetric(vertical: 8),
                                 alignment: Alignment.center,
@@ -935,7 +1084,10 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                             );
                           }).toList(),
                           onChanged: (val) {
-                            if (val != null) setModalState(() => selectedWorkerId = val);
+                            if (val != null) {
+                              setModalState(() => selectedWorkerId = val);
+                              draft.notifyChanged();
+                            }
                           },
                         ),
                         const SizedBox(height: 24),
@@ -965,6 +1117,7 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                                 ? null
                                 : () async {
                                     await repo.linkWorkerToCandidate(selectedWorkerId!, _member.id);
+                                    await draft.markSubmitted();
                                     if (ctx.mounted) {
                                       Navigator.pop(ctx);
                                     }
@@ -1158,6 +1311,7 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
                             );
 
                             await repo.addMember(newWorker);
+                            await draft.markSubmitted();
                             if (ctx.mounted) {
                               Navigator.pop(ctx);
                             }
@@ -1187,9 +1341,13 @@ class _OppositionDetailScreenState extends ConsumerState<OppositionDetailScreen>
               ),
             ],
           ),
-        ),
+        );
+        },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   @override

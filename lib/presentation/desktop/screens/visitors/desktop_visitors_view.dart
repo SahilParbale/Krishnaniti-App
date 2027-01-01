@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/ward_setup_service.dart';
 import '../../common/desktop_overview_card.dart';
@@ -139,6 +141,46 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView>
     String selectedPurpose = item?.purpose ?? 'Complaint';
     bool saving = false;
 
+    final initialPurpose = selectedPurpose;
+    final initialInvTypeSelect = selectedInvitationType;
+    final draft = FormDraftBinding(
+      draftKey: item == null ? 'visitor_form' : 'visitor_edit_${item.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'name': nameCtrl,
+        'mobile': mobileCtrl,
+        'area': areaCtrl,
+        'reference': referenceCtrl,
+        'remarks': remarksCtrl,
+        'eventDate': eventDateCtrl,
+        'eventTime': eventTimeCtrl,
+        'eventTitle': eventTitleCtrl,
+        'customInvType': customInvitationTypeCtrl,
+      },
+      extraValues: () => {
+        'purpose': selectedPurpose,
+        'invitationType': selectedInvitationType,
+      },
+      restoreExtra: (extra) {
+        if (extra['purpose'] is String && extra['purpose'].toString().isNotEmpty) {
+          selectedPurpose = extra['purpose'].toString();
+        }
+        if (extra['invitationType'] is String &&
+            extra['invitationType'].toString().isNotEmpty) {
+          selectedInvitationType = extra['invitationType'].toString();
+        }
+      },
+      hasExtraChanges: () =>
+          selectedPurpose != initialPurpose ||
+          selectedInvitationType != initialInvTypeSelect,
+      resetExtra: () {
+        selectedPurpose = initialPurpose;
+        selectedInvitationType = initialInvTypeSelect;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
@@ -146,6 +188,9 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView>
         valueListenable: appLanguageValueNotifier,
         builder: (ctx, activeLang, _) => StatefulBuilder(
           builder: (ctx, setModalState) {
+            draft.onChanged = () {
+              if (modalAlive && ctx.mounted) setModalState(() {});
+            };
             final isInvitation = selectedPurpose.toLowerCase() == 'invitation' ||
                 selectedPurpose.toLowerCase() == 'greeting';
             final purposeItems = {
@@ -277,6 +322,7 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView>
                       }
                     }
 
+                    await draft.markSubmitted();
                     if (ctx.mounted) Navigator.pop(ctx);
                     await _loadVisitors();
 
@@ -298,6 +344,11 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    DraftStatusBanner(
+                      visible: draft.hasDraft,
+                      lang: activeLang,
+                      onClear: () => draft.clearDraft(),
+                    ),
                     // 1. Full Name
                     Text(
                       AppTranslations.pick(
@@ -410,6 +461,7 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView>
                                 onChanged: (val) {
                                   if (val != null) {
                                     setModalState(() => selectedPurpose = val);
+                                    draft.notifyChanged();
                                   }
                                 },
                               ),
@@ -521,8 +573,10 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView>
                       InvitationFieldsSection(
                         lang: activeLang,
                         selectedInvitationType: selectedInvitationType,
-                        onInvitationTypeChanged: (val) =>
-                            setModalState(() => selectedInvitationType = val),
+                        onInvitationTypeChanged: (val) {
+                          setModalState(() => selectedInvitationType = val);
+                          draft.notifyChanged();
+                        },
                         customTypeController: customInvitationTypeCtrl,
                         eventTitleController: eventTitleCtrl,
                         eventDateController: eventDateCtrl,
@@ -568,7 +622,10 @@ class _DesktopVisitorsViewState extends ConsumerState<DesktopVisitorsView>
           },
         ),
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   void _startEdit(VisitorModel visitor) {

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/form_draft_service.dart';
 import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../core/theme/app_theme.dart';
@@ -11,6 +12,7 @@ import '../../../data/models/voter_model.dart';
 import '../../../data/repositories/conference_repository.dart';
 import '../../navigation/app_drawer.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
 import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_date_picker.dart';
@@ -18,6 +20,7 @@ import '../../widgets/app_filter_pickers.dart';
 import '../../widgets/app_pdf_button.dart';
 import '../../widgets/app_load_more_footer.dart';
 import '../../widgets/app_shimmer_card.dart';
+import '../../widgets/draft_status_banner.dart';
 import 'conference_meeting_report_generator.dart';
 
 export '../../../data/models/conference_meeting_model.dart';
@@ -178,12 +181,51 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
     bool isSaving = false;
     String? formError;
 
+    final initialDateStr = selectedDate.toIso8601String().split('T')[0];
+    final initialHour = selectedTime.hour;
+    final initialMinute = selectedTime.minute;
+    final draft = FormDraftBinding(
+      draftKey: 'conference_meeting_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': titleController,
+        'notes': notesController,
+      },
+      extraValues: () => {
+        'date': selectedDate.toIso8601String().split('T')[0],
+        'hour': selectedTime.hour,
+        'minute': selectedTime.minute,
+      },
+      restoreExtra: (data) {
+        final d = DateTime.tryParse(data['date']?.toString() ?? '');
+        if (d != null) selectedDate = d;
+        final h = data['hour'];
+        final m = data['minute'];
+        if (h is int && m is int) {
+          selectedTime = TimeOfDay(hour: h, minute: m);
+        }
+      },
+      hasExtraChanges: () =>
+          selectedDate.toIso8601String().split('T')[0] != initialDateStr ||
+          selectedTime.hour != initialHour ||
+          selectedTime.minute != initialMinute,
+      resetExtra: () {
+        selectedDate = DateTime.tryParse(initialDateStr) ?? DateTime.now().add(const Duration(hours: 2));
+        selectedTime = TimeOfDay(hour: initialHour, minute: initialMinute);
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) => StatefulBuilder(
         builder: (modalCtx, setDlgState) {
+          draft.onChanged = () {
+            if (modalAlive && modalCtx.mounted) setDlgState(() {});
+          };
           final bottomInset = MediaQuery.of(modalCtx).viewInsets.bottom;
           final previewDateTime = DateTime(
             selectedDate.year,
@@ -234,6 +276,12 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
                     padding: const EdgeInsets.all(18),
                     children: [
                       if (currentStep == 'form') ...[
+                        DraftStatusBanner(
+                          visible: draft.hasDraft,
+                          lang: lang,
+                          onClear: () => draft.clearDraft(),
+                        ),
+                        if (draft.hasDraft) const SizedBox(height: 12),
                         // Step 1: Form details
                         AppFieldLabel(
                           label: AppTranslations.pick(
@@ -287,6 +335,7 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
                                       );
                                       if (picked != null) {
                                         setDlgState(() => selectedDate = picked);
+                                        draft.notifyChanged();
                                       }
                                     },
                                     child: Container(
@@ -342,6 +391,7 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
                                       );
                                       if (picked != null) {
                                         setDlgState(() => selectedTime = picked);
+                                        draft.notifyChanged();
                                       }
                                     },
                                     child: Container(
@@ -681,6 +731,7 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
                                             scheduledAt: scheduled,
                                             notes: notesController.text.trim(),
                                           );
+                                          await draft.markSubmitted();
 
                                           if (mounted) {
                                             setState(() {
@@ -755,7 +806,10 @@ class _ConferenceRoomScreenState extends ConsumerState<ConferenceRoomScreen>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   // ─────────────────────────────────────────────────────────────

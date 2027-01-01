@@ -1,5 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
@@ -147,6 +150,50 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen>
     bool isSaving = false;
     String? formError;
 
+    final initialIsCandidate = isCandidate;
+    final initialCandidacyStatus = candidacyStatus;
+    final initialSelectedCandidateId = selectedCandidateId;
+    final draft = FormDraftBinding(
+      draftKey: memberToEdit == null ? 'opposition_form' : 'opposition_edit_${memberToEdit.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'name': nameCtrl,
+        'phone': phoneCtrl,
+        'party': partyCtrl,
+        'role': roleCtrl,
+        'area': areaCtrl,
+        'strongholds': strongholdsCtrl,
+        'notes': notesCtrl,
+        'const': constCtrl,
+        'opp': oppCtrl,
+      },
+      extraValues: () => {
+        'isCandidate': isCandidate,
+        'candidacyStatus': candidacyStatus,
+        'candidateId': selectedCandidateId,
+      },
+      restoreExtra: (extra) {
+        if (extra['isCandidate'] is bool) isCandidate = extra['isCandidate'] as bool;
+        if (extra['candidacyStatus'] is String && extra['candidacyStatus'].toString().isNotEmpty) {
+          candidacyStatus = extra['candidacyStatus'].toString();
+        }
+        if (extra['candidateId'] is String) {
+          selectedCandidateId = extra['candidateId'].toString();
+        }
+      },
+      hasExtraChanges: () =>
+          isCandidate != initialIsCandidate ||
+          candidacyStatus != initialCandidacyStatus ||
+          selectedCandidateId != initialSelectedCandidateId,
+      resetExtra: () {
+        isCandidate = initialIsCandidate;
+        candidacyStatus = initialCandidacyStatus;
+        selectedCandidateId = initialSelectedCandidateId;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     Widget fieldLabel(String text, {bool isRequired = false}) {
       return AppFieldLabel(label: text, isRequired: isRequired);
     }
@@ -180,7 +227,11 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen>
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Container(
+        builder: (ctx, setModalState) {
+          draft.onChanged = () {
+            if (modalAlive && ctx.mounted) setModalState(() {});
+          };
+          return Container(
           constraints: BoxConstraints(
           maxHeight: MediaQuery.of(context).size.height * 0.90,
         ),
@@ -222,6 +273,11 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen>
                     MediaQuery.of(context).viewInsets.bottom + 24,
                   ),
                   children: [
+                    DraftStatusBanner(
+                      visible: draft.hasDraft,
+                      lang: lang,
+                      onClear: () => draft.clearDraft(),
+                    ),
                     // Record Type Switch: Worker vs Candidate
                     Container(
                       padding: const EdgeInsets.all(4),
@@ -233,7 +289,10 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen>
                         children: [
                           Expanded(
                             child: InkWell(
-                              onTap: () => setModalState(() => isCandidate = false),
+                              onTap: () {
+                                setModalState(() => isCandidate = false);
+                                draft.notifyChanged();
+                              },
                               child: Container(
                                 padding: const EdgeInsets.symmetric(vertical: 8),
                                 alignment: Alignment.center,
@@ -251,7 +310,10 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen>
                           ),
                           Expanded(
                             child: InkWell(
-                              onTap: () => setModalState(() => isCandidate = true),
+                              onTap: () {
+                                setModalState(() => isCandidate = true);
+                                draft.notifyChanged();
+                              },
                               child: Container(
                                 padding: const EdgeInsets.symmetric(vertical: 8),
                                 alignment: Alignment.center,
@@ -476,7 +538,10 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen>
                           DropdownMenuItem(value: 'Lost', child: Text(AppTranslations.pick(lang, en: 'Lost', mr: 'पराजित', hi: 'पराजित'))),
                         ],
                         onChanged: (val) {
-                          if (val != null) setModalState(() => candidacyStatus = val);
+                          if (val != null) {
+                            setModalState(() => candidacyStatus = val);
+                            draft.notifyChanged();
+                          }
                         },
                       ),
                       const SizedBox(height: 14),
@@ -637,6 +702,7 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen>
                                     await repo.updateMember(newMember);
                                   }
 
+                                  await draft.markSubmitted();
                                   if (ctx.mounted) {
                                     Navigator.pop(ctx);
                                   }
@@ -669,9 +735,13 @@ class _OppositionScreenState extends ConsumerState<OppositionScreen>
               ),
             ],
           ),
-        ),
+        );
+        },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   // ===========================================================================

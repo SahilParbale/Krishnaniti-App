@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -252,6 +254,47 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen>
     String selectedPurpose = 'Meeting';
     String selectedInvitationType = 'Marriage';
 
+    final initialPurpose = selectedPurpose;
+    final initialInvType = selectedInvitationType;
+    final draft = FormDraftBinding(
+      draftKey: 'visitor_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'name': nameCtrl,
+        'mobile': mobileCtrl,
+        'area': areaCtrl,
+        'reference': refCtrl,
+        'remarks': remarksCtrl,
+        'amount': amountCtrl,
+        'eventDate': eventDateCtrl,
+        'eventTime': eventTimeCtrl,
+        'eventTitle': eventTitleCtrl,
+        'customInvType': customInvitationTypeCtrl,
+      },
+      extraValues: () => {
+        'purpose': selectedPurpose,
+        'invitationType': selectedInvitationType,
+      },
+      restoreExtra: (extra) {
+        if (extra['purpose'] is String && extra['purpose'].toString().isNotEmpty) {
+          selectedPurpose = extra['purpose'].toString();
+        }
+        if (extra['invitationType'] is String &&
+            extra['invitationType'].toString().isNotEmpty) {
+          selectedInvitationType = extra['invitationType'].toString();
+        }
+      },
+      hasExtraChanges: () =>
+          selectedPurpose != initialPurpose ||
+          selectedInvitationType != initialInvType,
+      resetExtra: () {
+        selectedPurpose = initialPurpose;
+        selectedInvitationType = initialInvType;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     InputDecoration inputDec({String? hint, String? prefixText, Widget? prefixIcon}) {
       return InputDecoration(
         hintText: hint,
@@ -283,6 +326,9 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen>
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
+          draft.onChanged = () {
+            if (modalAlive && ctx.mounted) setModalState(() {});
+          };
           final isGreeting = selectedPurpose == 'Greeting' || selectedPurpose == 'Invitation';
           final isDonation = selectedPurpose == 'Donation' || selectedPurpose == 'Help';
 
@@ -332,6 +378,11 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        DraftStatusBanner(
+                          visible: draft.hasDraft,
+                          lang: lang,
+                          onClear: () => draft.clearDraft(),
+                        ),
                         // Name & Voter Lookup
                         fieldLabel(
                           AppTranslations.pick(
@@ -369,6 +420,7 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen>
                                     areaCtrl.text = voter.address;
                                   }
                                   setModalState(() {});
+                                  draft.notifyChanged();
                                 });
                               },
                               borderRadius: BorderRadius.circular(10),
@@ -452,7 +504,10 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen>
                                         DropdownMenuItem(value: code, child: Text(_localizedPurpose(code, lang))),
                                     ],
                                     onChanged: (val) {
-                                      if (val != null) setModalState(() => selectedPurpose = val);
+                                      if (val != null) {
+                                        setModalState(() => selectedPurpose = val);
+                                        draft.notifyChanged();
+                                      }
                                     },
                                   ),
                                 ],
@@ -544,8 +599,10 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen>
                           InvitationFieldsSection(
                             lang: lang,
                             selectedInvitationType: selectedInvitationType,
-                            onInvitationTypeChanged: (val) =>
-                                setModalState(() => selectedInvitationType = val),
+                            onInvitationTypeChanged: (val) {
+                              setModalState(() => selectedInvitationType = val);
+                              draft.notifyChanged();
+                            },
                             customTypeController: customInvitationTypeCtrl,
                             eventTitleController: eventTitleCtrl,
                             eventDateController: eventDateCtrl,
@@ -617,6 +674,7 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen>
                               );
                               if (!ok) return;
 
+                              await draft.markSubmitted();
                               Navigator.pop(ctx);
                               final resolvedInvType = isGreeting
                                   ? (selectedInvitationType == 'Other' &&
@@ -715,7 +773,10 @@ class _VisitorsScreenState extends ConsumerState<VisitorsScreen>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   void _openVoterLookup(Function(VoterModel voter) onSelected) {

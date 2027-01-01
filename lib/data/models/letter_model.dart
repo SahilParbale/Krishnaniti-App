@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../core/utils/server_time_service.dart';
 
 class LetterModel {
   final String id;
@@ -96,12 +97,11 @@ class LetterModel {
       letterUrl: letterUrl?.toString(),
       fileType: fileType,
       description: json['description']?.toString(),
-      receivedDate: json['received_date'] != null
-          ? DateTime.tryParse(json['received_date'].toString())
-          : null,
-      createdAt: json['created_at'] != null
-          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
-          : DateTime.now(),
+      receivedDate: IstDateTime.tryParseToIst(json['received_date']),
+      createdAt: IstDateTime.parseToIst(
+        json['created_at'],
+        fallback: ServerTimeService.instance.nowIst(),
+      ),
       tenantId: json['tenant_id']?.toString(),
     );
   }

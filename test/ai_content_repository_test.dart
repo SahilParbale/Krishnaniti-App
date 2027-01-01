@@ -20,7 +20,7 @@ void main() {
     expect(payload['generated_content'], 'Draft text');
     expect(payload['messages'], isA<List>());
     expect(payload['tenant_id'], 'tenant-123');
-    expect(payload['created_at'], isNotEmpty);
+    expect(payload.containsKey('created_at'), isFalse);
     expect(payload.containsKey('updated_at'), isFalse);
   });
 

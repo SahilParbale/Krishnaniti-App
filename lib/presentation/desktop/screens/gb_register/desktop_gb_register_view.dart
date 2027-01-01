@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../common/desktop_overview_card.dart';
 import '../../common/desktop_responsive.dart';
@@ -181,6 +183,48 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView>
     bool isGeneratingAI = false;
     bool isSaving = false;
 
+    final initialType = selectedType;
+    final initialStatus = selectedStatus;
+    final initialDateIso = selectedDate.toIso8601String();
+    final draft = FormDraftBinding(
+      draftKey: entry == null ? 'gb_register_form' : 'gb_register_edit_${entry.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'subject': subjectController,
+        'desc': descController,
+        'dept': deptController,
+        'area': areaController,
+        'ben': beneficiariesController,
+        'resp': responseController,
+      },
+      extraValues: () => {
+        'meetingType': selectedType,
+        'status': selectedStatus,
+        'selectedDate': selectedDate.toIso8601String(),
+      },
+      restoreExtra: (extra) {
+        if (extra['meetingType'] is String && extra['meetingType'].toString().isNotEmpty) {
+          selectedType = extra['meetingType'].toString();
+        }
+        if (extra['status'] is String && extra['status'].toString().isNotEmpty) {
+          selectedStatus = extra['status'].toString();
+        }
+        final d = DateTime.tryParse(extra['selectedDate']?.toString() ?? '');
+        if (d != null) selectedDate = d;
+      },
+      hasExtraChanges: () =>
+          selectedType != initialType ||
+          selectedStatus != initialStatus ||
+          selectedDate.toIso8601String() != initialDateIso,
+      resetExtra: () {
+        selectedType = initialType;
+        selectedStatus = initialStatus;
+        selectedDate = DateTime.tryParse(initialDateIso) ?? DateTime.now();
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
@@ -188,6 +232,9 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView>
         valueListenable: appLanguageValueNotifier,
         builder: (ctx, lang, _) => StatefulBuilder(
           builder: (ctx, setModalState) {
+            draft.onChanged = () {
+              if (modalAlive && ctx.mounted) setModalState(() {});
+            };
             return DesktopModalDialog(
               title: entry == null
                   ? AppTranslations.t('diary.new_entry_title', lang: lang)
@@ -246,6 +293,7 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView>
                             } else {
                               await repo.updateEntry(entry.id, newEntry.toJson());
                             }
+                            await draft.markSubmitted();
                             if (ctx.mounted) Navigator.pop(ctx);
                             if (mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
@@ -279,6 +327,11 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  DraftStatusBanner(
+                    visible: draft.hasDraft,
+                    lang: lang,
+                    onClear: () => draft.clearDraft(),
+                  ),
                   // 1. Meeting Date * & Meeting Type (matching DiaryList.tsx lines 519-541)
                   Row(
                     children: [
@@ -299,7 +352,10 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView>
                                   firstDate: DateTime(2020),
                                   lastDate: DateTime(2030),
                                 );
-                                if (picked != null) setModalState(() => selectedDate = picked);
+                                if (picked != null) {
+                                  setModalState(() => selectedDate = picked);
+                                  draft.notifyChanged();
+                                }
                               },
                               borderRadius: BorderRadius.circular(10),
                               child: Container(
@@ -347,7 +403,10 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView>
                                 if (selectedType.trim().isNotEmpty) selectedType,
                               }.map((t) => DropdownMenuItem(value: t, child: Text(_localizeMeetingType(t, lang, isAmdar: isAmdar)))).toList(),
                               onChanged: (val) {
-                                if (val != null) setModalState(() => selectedType = val);
+                                if (val != null) {
+                                  setModalState(() => selectedType = val);
+                                  draft.notifyChanged();
+                                }
                               },
                             ),
                           ],
@@ -509,7 +568,10 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView>
                                 DropdownMenuItem(value: 'Action Taken', child: Text(_localizeGbStatus('Action Taken', lang))),
                               ],
                               onChanged: (val) {
-                                if (val != null) setModalState(() => selectedStatus = val);
+                                if (val != null) {
+                                  setModalState(() => selectedStatus = val);
+                                  draft.notifyChanged();
+                                }
                               },
                             ),
                           ],
@@ -538,7 +600,10 @@ class _DesktopGbRegisterViewState extends ConsumerState<DesktopGbRegisterView>
           },
         ),
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   void _showDeleteDialog(DiaryEntryModel entry) {

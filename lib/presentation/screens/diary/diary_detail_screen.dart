@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/providers/tenant_provider.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -245,13 +248,74 @@ class _DiaryDetailScreenState extends ConsumerState<DiaryDetailScreen> {
     String selectedPriority = _task.priority;
     String selectedStatus = _task.status;
 
+    final initialDateIso = selectedDate?.toIso8601String();
+    final initialHour = selectedTime?.hour;
+    final initialMinute = selectedTime?.minute;
+    final initialPriority = selectedPriority;
+    final initialStatus = selectedStatus;
     final lang = ref.read(appLanguageProvider);
+    final draft = FormDraftBinding(
+      draftKey: 'diary_task_edit_${_task.id}',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': titleCtrl,
+        'desc': descCtrl,
+        'addr': addrCtrl,
+        'office': officeCtrl,
+        'person': personCtrl,
+        'staff': staffCtrl,
+      },
+      extraValues: () => {
+        'selectedDate': selectedDate?.toIso8601String(),
+        'hour': selectedTime?.hour,
+        'minute': selectedTime?.minute,
+        'priority': selectedPriority,
+        'status': selectedStatus,
+      },
+      restoreExtra: (extra) {
+        final d = extra['selectedDate']?.toString();
+        if (d != null && d.isNotEmpty) {
+          selectedDate = DateTime.tryParse(d);
+        }
+        final h = extra['hour'];
+        final m = extra['minute'];
+        if (h is num && m is num) {
+          selectedTime = TimeOfDay(hour: h.toInt().clamp(0, 23), minute: m.toInt().clamp(0, 59));
+        }
+        if (extra['priority'] is String && extra['priority'].toString().isNotEmpty) {
+          selectedPriority = extra['priority'].toString();
+        }
+        if (extra['status'] is String && extra['status'].toString().isNotEmpty) {
+          selectedStatus = extra['status'].toString();
+        }
+      },
+      hasExtraChanges: () =>
+          selectedDate?.toIso8601String() != initialDateIso ||
+          selectedTime?.hour != initialHour ||
+          selectedTime?.minute != initialMinute ||
+          selectedPriority != initialPriority ||
+          selectedStatus != initialStatus,
+      resetExtra: () {
+        selectedDate = initialDateIso != null ? DateTime.tryParse(initialDateIso) : null;
+        selectedTime = (initialHour != null && initialMinute != null)
+            ? TimeOfDay(hour: initialHour, minute: initialMinute)
+            : null;
+        selectedPriority = initialPriority;
+        selectedStatus = initialStatus;
+      },
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
+          draft.onChanged = () {
+            if (modalAlive && ctx.mounted) setModalState(() {});
+          };
           return Container(
             constraints: BoxConstraints(
               maxHeight: MediaQuery.of(context).size.height * 0.90,
@@ -299,6 +363,11 @@ class _DiaryDetailScreenState extends ConsumerState<DiaryDetailScreen> {
                       MediaQuery.of(ctx).viewInsets.bottom + 12,
                     ),
                     children: [
+                      DraftStatusBanner(
+                        visible: draft.hasDraft,
+                        lang: lang,
+                        onClear: () => draft.clearDraft(),
+                      ),
                       // Title
                       AppFieldLabel(
                         label: AppTranslations.pick(
@@ -343,7 +412,10 @@ class _DiaryDetailScreenState extends ConsumerState<DiaryDetailScreen> {
                                     DropdownMenuItem(value: 'High', child: Text(AppTranslations.getPriority('High', lang))),
                                   ],
                                   onChanged: (val) {
-                                    if (val != null) setModalState(() => selectedPriority = val);
+                                    if (val != null) {
+                                      setModalState(() => selectedPriority = val);
+                                      draft.notifyChanged();
+                                    }
                                   },
                                 ),
                               ],
@@ -368,7 +440,10 @@ class _DiaryDetailScreenState extends ConsumerState<DiaryDetailScreen> {
                                     DropdownMenuItem(value: 'Completed', child: Text(AppTranslations.getStatus('Completed', lang))),
                                   ],
                                   onChanged: (val) {
-                                    if (val != null) setModalState(() => selectedStatus = val);
+                                    if (val != null) {
+                                      setModalState(() => selectedStatus = val);
+                                      draft.notifyChanged();
+                                    }
                                   },
                                 ),
                               ],
@@ -403,6 +478,7 @@ class _DiaryDetailScreenState extends ConsumerState<DiaryDetailScreen> {
                                     );
                                     if (picked != null) {
                                       setModalState(() => selectedDate = picked);
+                                      draft.notifyChanged();
                                     }
                                   },
                                   child: Container(
@@ -457,6 +533,7 @@ class _DiaryDetailScreenState extends ConsumerState<DiaryDetailScreen> {
                                     );
                                     if (picked != null) {
                                       setModalState(() => selectedTime = picked);
+                                      draft.notifyChanged();
                                     }
                                   },
                                   child: Container(
@@ -657,6 +734,7 @@ class _DiaryDetailScreenState extends ConsumerState<DiaryDetailScreen> {
                               ],
                             );
                             if (!ok) return;
+                            await draft.markSubmitted();
                             Navigator.pop(ctx);
                             setState(() => _isUpdating = true);
                             try {
@@ -756,7 +834,10 @@ class _DiaryDetailScreenState extends ConsumerState<DiaryDetailScreen> {
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   @override

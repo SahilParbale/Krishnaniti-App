@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:nagarsevak_mobile/core/services/form_draft_service.dart';
+import 'package:nagarsevak_mobile/presentation/widgets/draft_status_banner.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -196,6 +198,26 @@ class _WardMapScreenState extends ConsumerState<WardMapScreen> {
     final descCtrl = TextEditingController();
     String cat = 'Amenity';
 
+    final draft = FormDraftBinding(
+      draftKey: 'ward_map_point_form',
+      tenantId: ref.read(tenantProvider).tenant?.id,
+      controllers: {
+        'title': titleCtrl,
+        'addr': addrCtrl,
+        'desc': descCtrl,
+      },
+      extraValues: () => {'cat': cat},
+      restoreExtra: (extra) {
+        if (extra['cat'] is String && extra['cat'].toString().isNotEmpty) {
+          cat = extra['cat'].toString();
+        }
+      },
+      hasExtraChanges: () => cat != 'Amenity',
+      resetExtra: () => cat = 'Amenity',
+    );
+    draft.attachAndRestore();
+    var modalAlive = true;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -203,6 +225,9 @@ class _WardMapScreenState extends ConsumerState<WardMapScreen> {
       builder: (sheetCtx) {
         return StatefulBuilder(
           builder: (stCtx, setModalState) {
+            draft.onChanged = () {
+              if (modalAlive && stCtx.mounted) setModalState(() {});
+            };
             return Container(
               constraints: BoxConstraints(
           maxHeight: MediaQuery.of(context).size.height * 0.85,
@@ -244,6 +269,11 @@ class _WardMapScreenState extends ConsumerState<WardMapScreen> {
                 shrinkWrap: true,
                       padding: const EdgeInsets.all(16),
                       children: [
+                        DraftStatusBanner(
+                          visible: draft.hasDraft,
+                          lang: lang,
+                          onClear: () => draft.clearDraft(),
+                        ),
                         // Location Title & Category Side-by-side
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -299,7 +329,10 @@ class _WardMapScreenState extends ConsumerState<WardMapScreen> {
                                       DropdownMenuItem(value: 'Office', child: Text(AppTranslations.pick(lang, en: 'Office', mr: 'कार्यालय', hi: 'कार्यालय'))),
                                     ],
                                     onChanged: (val) {
-                                      if (val != null) setModalState(() => cat = val);
+                                      if (val != null) {
+                                        setModalState(() => cat = val);
+                                        draft.notifyChanged();
+                                      }
                                     },
                                   ),
                                 ],
@@ -393,6 +426,7 @@ class _WardMapScreenState extends ConsumerState<WardMapScreen> {
                                 ],
                               );
                               if (!ok) return;
+                              await draft.markSubmitted();
                               final newPoint = WardMapPointModel(
                                 id: 'pt-${DateTime.now().millisecondsSinceEpoch}',
                                 title: titleCtrl.text.trim(),
@@ -440,7 +474,10 @@ class _WardMapScreenState extends ConsumerState<WardMapScreen> {
           },
         );
       },
-    );
+    ).whenComplete(() {
+      modalAlive = false;
+      draft.dispose();
+    });
   }
 
   @override

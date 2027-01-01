@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/constants/app_config.dart';
 import '../../core/services/supabase_service.dart';
+import '../../core/utils/server_time_service.dart';
 import '../../core/services/delta_sync_cache.dart';
 import '../models/diary_task_model.dart';
 
@@ -97,8 +98,9 @@ class DiaryTasksRepository {
   }
 
   Future<void> updateTask(String id, Map<String, dynamic> updates) async {
+    final serverNow = await ServerTimeService.instance.getServerNowUtcIso();
     final payload = Map<String, dynamic>.from(updates)
-      ..['updated_at'] = DateTime.now().toIso8601String();
+      ..['updated_at'] = serverNow;
     var query = _client.from('tasks').update(payload).eq('id', id);
 
     if (_tenantId != null && _tenantId!.isNotEmpty) {
