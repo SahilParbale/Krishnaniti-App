@@ -195,8 +195,7 @@ class ComplaintsRepository {
     return id;
   }
 
-  static const String _complaintsSelectWithVoter =
-      '*, voter:voters(name_english, name_marathi, mobile)';
+  static const String _complaintsBaseSelect = '*';
 
   /// Hydrates `assignedStaffName`, `assignedStaffMobile`, `addedByStaffName`,
   /// and missing `voter` (`citizenName`, `citizenNameMarathi`, `citizenMobile`)
@@ -304,26 +303,14 @@ class ComplaintsRepository {
     int limit = 100,
   }) async {
     try {
-      dynamic response;
-      try {
-        var query = _client.from('complaints').select(_complaintsSelectWithVoter);
-        if (_tenantId != null) {
-          query = query.eq('tenant_id', _tenantId!);
-        }
-        if (statusFilter != null && statusFilter != 'All' && statusFilter.isNotEmpty) {
-          query = query.eq('status', statusFilter);
-        }
-        response = await query.order('created_at', ascending: false).limit(limit);
-      } catch (_) {
-        var fallbackQuery = _client.from('complaints').select('*');
-        if (_tenantId != null) {
-          fallbackQuery = fallbackQuery.eq('tenant_id', _tenantId!);
-        }
-        if (statusFilter != null && statusFilter != 'All' && statusFilter.isNotEmpty) {
-          fallbackQuery = fallbackQuery.eq('status', statusFilter);
-        }
-        response = await fallbackQuery.order('created_at', ascending: false).limit(limit);
+      var query = _client.from('complaints').select(_complaintsBaseSelect);
+      if (_tenantId != null) {
+        query = query.eq('tenant_id', _tenantId!);
       }
+      if (statusFilter != null && statusFilter != 'All' && statusFilter.isNotEmpty) {
+        query = query.eq('status', statusFilter);
+      }
+      final response = await query.order('created_at', ascending: false).limit(limit);
 
       final list = (response as List<dynamic>)
           .map((item) => ComplaintModel.fromJson(item as Map<String, dynamic>))
@@ -404,20 +391,11 @@ class ComplaintsRepository {
       final actualId = _getActualId(id);
 
       if (table == 'complaints') {
-        Map<String, dynamic>? res;
-        try {
-          var query = _client.from('complaints').select(_complaintsSelectWithVoter).eq('id', actualId);
-          if (_tenantId != null) {
-            query = query.eq('tenant_id', _tenantId!);
-          }
-          res = await query.maybeSingle();
-        } catch (_) {
-          var fallbackQuery = _client.from('complaints').select('*').eq('id', actualId);
-          if (_tenantId != null) {
-            fallbackQuery = fallbackQuery.eq('tenant_id', _tenantId!);
-          }
-          res = await fallbackQuery.maybeSingle();
+        var query = _client.from('complaints').select(_complaintsBaseSelect).eq('id', actualId);
+        if (_tenantId != null) {
+          query = query.eq('tenant_id', _tenantId!);
         }
+        final res = await query.maybeSingle();
         if (res != null) {
           final hydrated = await _hydrateComplaints([ComplaintModel.fromJson(res)]);
           return hydrated.first;
