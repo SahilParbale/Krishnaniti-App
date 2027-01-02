@@ -130,6 +130,8 @@ jobs:
           keyAlias=$ANDROID_KEY_ALIAS
           storeFile=release-keystore.jks
           EOF
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret is not configured; Android release will fall back to an ephemeral debug signature, which prevents in-place APK upgrades across CI builds."
           fi
 
       - name: Build versioned APK & AAB

@@ -102,6 +102,19 @@ class AppUpdateService {
   static const MethodChannel _androidUpdaterChannel =
       MethodChannel('in.krishnaniti.app/updater');
 
+  /// Checks whether this Android device allows Krishnaniti to install in-place
+  /// app updates directly without needing a browser download.
+  Future<bool> canInstallAndroidUpdates() async {
+    if (kIsWeb || !Platform.isAndroid) return false;
+    try {
+      return await _androidUpdaterChannel
+              .invokeMethod<bool>('canInstallPackages') ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static String get currentVersion => AppConfig.appVersion;
   static String get _edgeFunctionUrl =>
       '${AppConfig.supabaseUrl.replaceAll(RegExp(r'/+$'), '')}/functions/v1/check-app-update';
@@ -479,21 +492,19 @@ class AppUpdateService {
       );
     }
 
-    final signedUrl = await resolveSignedDownloadUrl(
-      asset,
-      client: client,
-      accessTokenOverride: accessTokenOverride,
-    );
-
-    if (signedUrl == null || signedUrl.isEmpty) {
-      return const AppUpdateInstallResult(
-        success: false,
-        message:
-            'Could not start the update right now. Please sign in and try again.',
-      );
-    }
-
     if (Platform.isIOS) {
+      final signedUrl = await resolveSignedDownloadUrl(
+        asset,
+        client: client,
+        accessTokenOverride: accessTokenOverride,
+      );
+      if (signedUrl == null || signedUrl.isEmpty) {
+        return const AppUpdateInstallResult(
+          success: false,
+          message:
+              'Could not start the update right now. Please sign in and try again.',
+        );
+      }
       final opened = await openUrlExternally(signedUrl);
       return AppUpdateInstallResult(
         success: opened,
@@ -514,52 +525,73 @@ class AppUpdateService {
         await updateDir.create(recursive: true);
       }
 
-      // Clean out older cached update files to avoid wasting device storage
+      final safeName = asset.name.replaceAll(RegExp(r'[<>:"/\\|?*]'), '_');
+      final file = File('${updateDir.path}${Platform.pathSeparator}$safeName');
+
+      // Clean out older cached update packages while keeping the exact current
+      // version file if already downloaded (e.g. while enabling Android permission).
       try {
         await for (final entity in updateDir.list()) {
-          if (entity is File) {
+          if (entity is File && entity.path != file.path) {
             await entity.delete();
           }
         }
       } catch (_) {}
 
-      final safeName = asset.name.replaceAll(RegExp(r'[<>:"/\\|?*]'), '_');
-      final file = File('${updateDir.path}${Platform.pathSeparator}$safeName');
+      final alreadyDownloaded = await file.exists() &&
+          asset.sizeBytes > 0 &&
+          (await file.length()) == asset.sizeBytes;
 
-      final request = http.Request('GET', Uri.parse(signedUrl));
-      final streamed =
-          await effectiveClient.send(request).timeout(const Duration(minutes: 5));
-
-      if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
-        return const AppUpdateInstallResult(
-          success: false,
-          message: 'Update download failed. Please check your connection and try again.',
+      if (!alreadyDownloaded) {
+        final signedUrl = await resolveSignedDownloadUrl(
+          asset,
+          client: effectiveClient,
+          accessTokenOverride: accessTokenOverride,
         );
-      }
 
-      final totalBytes = streamed.contentLength ?? asset.sizeBytes;
-      var receivedBytes = 0;
-      final sink = file.openWrite();
-      try {
-        await for (final chunk in streamed.stream) {
-          sink.add(chunk);
-          receivedBytes += chunk.length;
-          if (totalBytes > 0 && onProgress != null) {
-            onProgress((receivedBytes / totalBytes).clamp(0.0, 1.0));
-          }
+        if (signedUrl == null || signedUrl.isEmpty) {
+          return const AppUpdateInstallResult(
+            success: false,
+            message:
+                'Could not start the update right now. Please sign in and try again.',
+          );
         }
-      } finally {
-        await sink.flush();
-        await sink.close();
-      }
 
-      final downloadedLength = await file.length();
-      if (downloadedLength == 0 ||
-          (asset.sizeBytes > 0 && downloadedLength != asset.sizeBytes)) {
-        return const AppUpdateInstallResult(
-          success: false,
-          message: 'The update package was incomplete. Please try again.',
-        );
+        final request = http.Request('GET', Uri.parse(signedUrl));
+        final streamed =
+            await effectiveClient.send(request).timeout(const Duration(minutes: 5));
+
+        if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
+          return const AppUpdateInstallResult(
+            success: false,
+            message: 'Update download failed. Please check your connection and try again.',
+          );
+        }
+
+        final totalBytes = streamed.contentLength ?? asset.sizeBytes;
+        var receivedBytes = 0;
+        final sink = file.openWrite();
+        try {
+          await for (final chunk in streamed.stream) {
+            sink.add(chunk);
+            receivedBytes += chunk.length;
+            if (totalBytes > 0 && onProgress != null) {
+              onProgress((receivedBytes / totalBytes).clamp(0.0, 1.0));
+            }
+          }
+        } finally {
+          await sink.flush();
+          await sink.close();
+        }
+
+        final downloadedLength = await file.length();
+        if (downloadedLength == 0 ||
+            (asset.sizeBytes > 0 && downloadedLength != asset.sizeBytes)) {
+          return const AppUpdateInstallResult(
+            success: false,
+            message: 'The update package was incomplete. Please try again.',
+          );
+        }
       }
 
       if (onProgress != null) onProgress(1.0);

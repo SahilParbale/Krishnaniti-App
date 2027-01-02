@@ -23,15 +23,46 @@ class AppUpdateCard extends ConsumerStatefulWidget {
   ConsumerState<AppUpdateCard> createState() => _AppUpdateCardState();
 }
 
-class _AppUpdateCardState extends ConsumerState<AppUpdateCard> {
+class _AppUpdateCardState extends ConsumerState<AppUpdateCard>
+    with WidgetsBindingObserver {
   AppUpdateService get _service => widget.service ?? AppUpdateService.instance;
 
   bool _isChecking = false;
   bool _isDownloading = false;
+  bool _awaitingInstallPermission = false;
   double _downloadProgress = 0.0;
   AppUpdateInfo? _info;
   String? _statusMessage;
   bool _statusIsError = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        _awaitingInstallPermission &&
+        !_isDownloading) {
+      _resumeInstallAfterPermission();
+    }
+  }
+
+  Future<void> _resumeInstallAfterPermission() async {
+    _awaitingInstallPermission = false;
+    final canInstall = await _service.canInstallAndroidUpdates();
+    if (!mounted || !canInstall || _info == null) return;
+    final lang = ref.read(appLanguageProvider);
+    await _startUpdate(lang);
+  }
 
   Future<void> _checkForUpdates(String lang) async {
     if (_isChecking || _isDownloading) return;
@@ -102,6 +133,7 @@ class _AppUpdateCardState extends ConsumerState<AppUpdateCard> {
     if (!mounted) return;
     setState(() {
       _isDownloading = false;
+      _awaitingInstallPermission = result.needsInstallPermission;
       _statusIsError = !result.success && !result.needsInstallPermission;
       _statusMessage = result.message;
     });
