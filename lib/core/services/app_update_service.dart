@@ -590,7 +590,7 @@ class AppUpdateService {
           launchedInstaller: true,
           localFilePath: file.path,
           message:
-              'Tap "Update" to upgrade your existing Krishnaniti app in place. All your records and login stay safe.',
+              'Tap "Update" to upgrade your existing Krishnaniti app in place, then tap "Open" to restart. All your records and login stay safe.',
         );
       }
 
@@ -600,6 +600,7 @@ class AppUpdateService {
           await Process.start(
             file.path,
             const [
+              '/SP-',
               '/VERYSILENT',
               '/SUPPRESSMSGBOXES',
               '/CLOSEAPPLICATIONS',

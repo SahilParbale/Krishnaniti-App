@@ -42,7 +42,7 @@ class KrishnanitiLogo extends StatelessWidget {
           width: size,
           height: size,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => Center(
+          errorBuilder: (_, _, _) => Center(
             child: Text(
               'K',
               style: TextStyle(
