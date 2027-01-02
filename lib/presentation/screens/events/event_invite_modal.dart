@@ -4,10 +4,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/baileys_bot_service.dart';
+import '../../../core/services/supabase_service.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../data/models/event_model.dart';
 import '../../../data/repositories/events_repository.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/tenant_provider.dart';
 import '../../widgets/app_modal_sheet.dart';
 
 class EventInviteModal extends ConsumerStatefulWidget {
@@ -134,54 +137,121 @@ class _EventInviteModalState extends ConsumerState<EventInviteModal> {
     setState(() => _isSending = true);
 
     final event = widget.event;
-    final rawTitle =
-        lang == 'mr' && event.titleMr.isNotEmpty ? event.titleMr : event.title;
-    final rawLoc =
-        lang == 'mr' && event.locationMr.isNotEmpty ? event.locationMr : event.location;
-    final eventTitle =
-        DynamicTranslationService.getCachedTranslation(rawTitle, lang) ?? rawTitle;
-    final eventLoc =
-        DynamicTranslationService.getCachedTranslation(rawLoc, lang) ?? rawLoc;
-    final eventDate = event.formattedDateFor(lang);
-    final eventTime = AppTranslations.formatDigits(event.eventTime, lang);
+    final selectedVoters = _selectedMobiles
+        .map(
+          (mob) => _allVoters.firstWhere(
+            (v) => v.mobile == mob,
+            orElse: () => ConstituentInviteContact(
+              id: mob,
+              name: mob,
+              nameMr: mob,
+              mobile: mob,
+              area: '',
+              address: '',
+              age: 0,
+              gender: '',
+            ),
+          ),
+        )
+        .toList();
 
-    final message = lang == 'mr'
-        ? '*निमंत्रण: $eventTitle*\n\nप्रिय नागरिक,\nआपणास या सामुदायिक कार्यक्रमासाठी सस्नेह निमंत्रित करण्यात येत आहे:\n\n*कार्यक्रम:* $eventTitle\n*तारीख:* $eventDate\n*वेळ:* $eventTime\n*ठिकाण:* $eventLoc\n\nकृपया सहकुटुंब उपस्थित राहावे ही विनंती.\n\n— *नगरसेवक अमित चौगुले*\n(प्रभाग क्र. १२, पुणे महानगरपालिका)'
-        : (lang == 'hi'
-            ? '*निमंत्रण: $eventTitle*\n\nप्रिय नागरिक,\nआपको इस सामुदायिक कार्यक्रम में सादर आमंत्रित किया जाता है:\n\n*कार्यक्रम:* $eventTitle\n*दिनांक:* $eventDate\n*समय:* $eventTime\n*स्थान:* $eventLoc\n\nकृपया सपरिवार पधारें।\n\n— *नगरसेवक अमित चौगुले*\n(वार्ड क्र. १२, पुणे महानगरपालिका)'
-            : '*Invitation: $eventTitle*\n\nDear Resident,\nYou are cordially invited to attend the community program:\n\n*Event:* $eventTitle\n*Date:* $eventDate\n*Time:* $eventTime\n*Venue:* $eventLoc\n\nPlease join us with your family.\n\n— *Nagarsevak Amit Chougale*\n(Ward No. 12, Pune Municipal Corporation)');
+    final tenant = ref.read(tenantProvider).tenant;
+    final tenantId = tenant?.id ?? SupabaseService.instance.activeTenantId;
+    final activeTier = ref.read(activeTierProvider);
 
-    final encoded = Uri.encodeComponent(message);
-    // If 1 voter selected, send directly to their number. If multiple, open generic WhatsApp share
-    final uri = _selectedMobiles.length == 1
-        ? Uri.parse('https://wa.me/91${AppTranslations.normalizeAsciiDigits(_selectedMobiles.first)}?text=$encoded')
-        : Uri.parse('https://wa.me/?text=$encoded');
+    bool sentViaBot = false;
+    if (tenantId != null && tenantId.isNotEmpty) {
+      final botRes = await BaileysBotService.instance.sendEventInvites(
+        tenantId: tenantId,
+        eventId: event.id,
+        mobiles: selectedVoters
+            .map((v) => {
+                  'mobile': v.mobile,
+                  'name': v.nameMr.isNotEmpty ? v.nameMr : v.name,
+                })
+            .toList(),
+      );
+      if (botRes.success) {
+        sentViaBot = true;
+      } else if (!botRes.botOffline && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              botRes.error ??
+                  AppTranslations.pick(
+                    lang,
+                    en: 'Bot could not send invites. Falling back to WhatsApp share...',
+                    mr: 'बॉटद्वारे निमंत्रण पाठवता आले नाही. WhatsApp शेअर वापरत आहे...',
+                    hi: 'बॉट द्वारा निमंत्रण नहीं भेजा जा सका। WhatsApp शेयर का उपयोग किया जा रहा है...',
+                  ),
+            ),
+          ),
+        );
+      }
+    }
 
     try {
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } else {
-        Clipboard.setData(ClipboardData(text: message));
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                AppTranslations.pick(
-                  lang,
-                  en: 'Invitation text copied to clipboard!',
-                  mr: 'निमंत्रण मजकूर क्लिपबोर्डवर कॉपी केला!',
-                  hi: 'निमंत्रण संदेश क्लिपबोर्ड पर कॉपी किया गया!',
+      if (!sentViaBot) {
+        final rawTitle =
+            lang == 'mr' && event.titleMr.isNotEmpty ? event.titleMr : event.title;
+        final rawLoc = lang == 'mr' && event.locationMr.isNotEmpty
+            ? event.locationMr
+            : event.location;
+        final eventTitle =
+            DynamicTranslationService.getCachedTranslation(rawTitle, lang) ??
+                rawTitle;
+        final eventLoc =
+            DynamicTranslationService.getCachedTranslation(rawLoc, lang) ?? rawLoc;
+        final eventDate = event.formattedDateFor(lang);
+        final eventTime = AppTranslations.formatDigits(event.eventTime, lang);
+        final officeSig = tenant?.resolvedRepresentativeName(
+              lang,
+              activeTier: activeTier,
+            ) ??
+            AppTranslations.pick(
+              lang,
+              en: 'Public Representative Office',
+              mr: 'जनसंपर्क कार्यालय',
+              hi: 'जनसंपर्क कार्यालय',
+            );
+
+        final message = lang == 'mr'
+            ? '*निमंत्रण: $eventTitle*\n\nप्रिय नागरिक,\nआपणास या सामुदायिक कार्यक्रमासाठी सस्नेह निमंत्रित करण्यात येत आहे:\n\n*कार्यक्रम:* $eventTitle\n*तारीख:* $eventDate\n*वेळ:* $eventTime\n*ठिकाण:* $eventLoc\n\nकृपया सहकुटुंब उपस्थित राहावे ही विनंती.\n\n— *$officeSig*'
+            : (lang == 'hi'
+                ? '*निमंत्रण: $eventTitle*\n\nप्रिय नागरिक,\nआपको इस सामुदायिक कार्यक्रम में सादर आमंत्रित किया जाता है:\n\n*कार्यक्रम:* $eventTitle\n*दिनांक:* $eventDate\n*समय:* $eventTime\n*स्थान:* $eventLoc\n\nकृपया सपरिवार पधारें।\n\n— *$officeSig*'
+                : '*Invitation: $eventTitle*\n\nDear Resident,\nYou are cordially invited to attend the community program:\n\n*Event:* $eventTitle\n*Date:* $eventDate\n*Time:* $eventTime\n*Venue:* $eventLoc\n\nPlease join us with your family.\n\n— *$officeSig*');
+
+        final encoded = Uri.encodeComponent(message);
+        final uri = _selectedMobiles.length == 1
+            ? Uri.parse(
+                'https://wa.me/${BaileysBotService.normalizeWhatsAppNumber(_selectedMobiles.first)}?text=$encoded',
+              )
+            : Uri.parse('https://wa.me/?text=$encoded');
+
+        if (await canLaunchUrl(uri)) {
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+        } else {
+          Clipboard.setData(ClipboardData(text: message));
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  AppTranslations.pick(
+                    lang,
+                    en: 'Invitation text copied to clipboard!',
+                    mr: 'निमंत्रण मजकूर क्लिपबोर्डवर कॉपी केला!',
+                    hi: 'निमंत्रण संदेश क्लिपबोर्ड पर कॉपी किया गया!',
+                  ),
                 ),
               ),
-            ),
-          );
+            );
+          }
         }
       }
 
       // Add RSVP automatically
       final repo = ref.read(eventsRepoProvider);
-      for (final mob in _selectedMobiles) {
-        final voter = _allVoters.firstWhere((v) => v.mobile == mob);
+      for (final voter in selectedVoters) {
         await repo.addRsvp(
           event.id,
           EventRsvpModel(
@@ -191,7 +261,7 @@ class _EventInviteModalState extends ConsumerState<EventInviteModal> {
             mobile: voter.mobile,
             address: voter.address,
             status: RsvpStatus.going,
-            responseSource: 'WhatsApp Broadcast',
+            responseSource: sentViaBot ? 'WhatsApp Bot' : 'WhatsApp Broadcast',
             respondedAt: DateTime.now(),
           ),
         );
@@ -199,16 +269,24 @@ class _EventInviteModalState extends ConsumerState<EventInviteModal> {
 
       if (mounted) {
         Navigator.pop(context);
-        final cntStr = AppTranslations.formatDigits(_selectedMobiles.length, lang);
+        final cntStr =
+            AppTranslations.formatDigits(_selectedMobiles.length, lang);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              AppTranslations.pick(
-                lang,
-                en: 'WhatsApp invitations sent to $cntStr residents!',
-                mr: '$cntStr नागरिकांना WhatsApp निमंत्रण पाठवले!',
-                hi: '$cntStr नागरिकों को WhatsApp निमंत्रण भेजा गया!',
-              ),
+              sentViaBot
+                  ? AppTranslations.pick(
+                      lang,
+                      en: 'Invitations queued via WhatsApp Bot for $cntStr residents!',
+                      mr: '$cntStr नागरिकांना WhatsApp बॉटद्वारे निमंत्रण पाठवले जात आहे!',
+                      hi: '$cntStr नागरिकों को WhatsApp बॉट द्वारा निमंत्रण भेजे जा रहे हैं!',
+                    )
+                  : AppTranslations.pick(
+                      lang,
+                      en: 'WhatsApp invitations sent to $cntStr residents!',
+                      mr: '$cntStr नागरिकांना WhatsApp निमंत्रण पाठवले!',
+                      hi: '$cntStr नागरिकों को WhatsApp निमंत्रण भेजा गया!',
+                    ),
             ),
             backgroundColor: const Color(0xFF0284C7),
           ),

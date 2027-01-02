@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -6,6 +7,7 @@ import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/constants/app_config.dart';
+import '../../core/services/baileys_bot_service.dart';
 import '../../core/services/cloudflare_r2_storage_transport.dart';
 import '../../core/services/media_storage_service.dart';
 import '../../core/services/realtime_sync_service.dart';
@@ -467,7 +469,12 @@ class ComplaintsRepository {
     }
   }
 
-  Future<void> assignStaff(String complaintId, String staffId) async {
+  Future<void> assignStaff(
+    String complaintId,
+    String staffId, {
+    String? staffMobile,
+    String? staffName,
+  }) async {
     final table = _getTableForId(complaintId);
     final actualId = _getActualId(complaintId);
     final serverNow = table != 'complaints'
@@ -486,6 +493,22 @@ class ComplaintsRepository {
 
     await query;
     RealtimeSyncService.instance.notifyLocalMutation([table]);
+
+    // Trigger Baileys staff WhatsApp notification (works from Desktop & Mobile
+    // whenever the tenant's Baileys bot session is linked on Desktop).
+    final tenantId = _tenantId;
+    if (tenantId != null && tenantId.isNotEmpty) {
+      unawaited(
+        BaileysBotService.instance.notifyStaffAssignment(
+          tenantId: tenantId,
+          complaintId: actualId,
+          table: table,
+          staffId: staffId,
+          staffMobile: staffMobile,
+          staffName: staffName,
+        ),
+      );
+    }
   }
 
   Future<void> addProgressLog({

@@ -7,6 +7,7 @@ import '../../../../core/utils/server_time_service.dart';
 import '../../../../core/services/form_draft_service.dart';
 import '../../../../core/services/realtime_sync_service.dart';
 import '../../../../core/services/translation_service.dart';
+import '../../../providers/baileys_bot_provider.dart';
 import '../../../providers/language_provider.dart';
 import '../../../providers/tenant_provider.dart';
 import '../../common/desktop_modal_dialog.dart';
@@ -50,7 +51,6 @@ class _DesktopWhatsappViewState extends ConsumerState<DesktopWhatsappView>
   final _messageController = TextEditingController();
   bool _isLoading = false;
   bool _isSending = false;
-  final bool _isBotConnected = true;
 
   List<VoterModel> _voters = [];
   int _displayedLimit = 20;
@@ -167,6 +167,23 @@ class _DesktopWhatsappViewState extends ConsumerState<DesktopWhatsappView>
     if (!ok) return;
     if (!mounted) return;
 
+    if (!ref.read(baileysBotProvider).isConnected) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppTranslations.pick(
+              lang,
+              en: 'WhatsApp Bot is offline. Connect QR code in Settings → WhatsApp Bot first.',
+              mr: 'WhatsApp बॉट ऑफलाइन आहे. कृपया आधी Settings → WhatsApp Bot मधून QR कोड स्कॅन करून कनेक्ट करा.',
+              hi: 'WhatsApp बॉट ऑफ़लाइन है। कृपया पहले Settings → WhatsApp Bot में QR कोड स्कैन कर कनेक्ट करें।',
+            ),
+          ),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
+      return;
+    }
+
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
@@ -205,21 +222,22 @@ class _DesktopWhatsappViewState extends ConsumerState<DesktopWhatsappView>
                   try {
                     final repo = ref.read(whatsAppRepoProvider);
                     final selectedVoters = _voters.where((v) => _selectedVoterIds.contains(v.id)).toList();
-                    await repo.sendBulkWhatsApp(
+                    final result = await repo.sendBulkWhatsApp(
                       title: 'WhatsApp Broadcast ${AppTranslations.formatDateTime(ServerTimeService.instance.nowIst(), 'en')}',
                       recipients: selectedVoters,
                       message: _messageController.text,
                     );
                     if (mounted) {
                       final activeLang = ref.read(desktopLanguageProvider);
+                      final sentCnt = AppTranslations.formatDigits(result.sentCount, activeLang);
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text(
                             AppTranslations.pick(
                               activeLang,
-                              en: 'WhatsApp broadcast sent successfully!',
-                              mr: 'WhatsApp प्रसारण यशस्वीरित्या पाठवले गेले!',
-                              hi: 'WhatsApp प्रसारण सफलतापूर्वक भेजा गया!',
+                              en: 'WhatsApp broadcast sent to $sentCnt recipients!',
+                              mr: '$sentCnt मतदारांना WhatsApp संदेश यशस्वीरित्या पाठवला गेला!',
+                              hi: '$sentCnt प्राप्तकर्ताओं को WhatsApp प्रसारण सफलतापूर्वक भेजा गया!',
                             ),
                           ),
                           backgroundColor: AppColors.brand600,
@@ -303,6 +321,7 @@ class _DesktopWhatsappViewState extends ConsumerState<DesktopWhatsappView>
   @override
   Widget build(BuildContext context) {
     final lang = ref.watch(desktopLanguageProvider);
+    final isBotConnected = ref.watch(baileysBotProvider).isConnected;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -374,9 +393,9 @@ class _DesktopWhatsappViewState extends ConsumerState<DesktopWhatsappView>
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                           decoration: BoxDecoration(
-                            color: _isBotConnected ? AppColors.brand50 : const Color(0xFFFEF2F2),
+                            color: isBotConnected ? AppColors.brand50 : const Color(0xFFFEF2F2),
                             borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: _isBotConnected ? AppColors.brand200 : const Color(0xFFFECACA)),
+                            border: Border.all(color: isBotConnected ? AppColors.brand200 : const Color(0xFFFECACA)),
                           ),
                           child: Row(
                             children: [
@@ -385,18 +404,18 @@ class _DesktopWhatsappViewState extends ConsumerState<DesktopWhatsappView>
                                 height: 8,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: _isBotConnected ? AppColors.brand600 : Colors.red,
+                                  color: isBotConnected ? AppColors.brand600 : Colors.red,
                                 ),
                               ),
                               const SizedBox(width: 6),
                               Text(
-                                _isBotConnected
+                                isBotConnected
                                     ? AppTranslations.pick(lang, en: 'Bot Active', mr: 'बॉट सक्रिय', hi: 'बॉट सक्रिय')
                                     : AppTranslations.pick(lang, en: 'Bot Inactive', mr: 'बॉट निष्क्रिय', hi: 'बॉट निष्क्रिय'),
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
-                                  color: _isBotConnected ? AppColors.brand600 : Colors.red,
+                                  color: isBotConnected ? AppColors.brand600 : Colors.red,
                                 ),
                               ),
                             ],

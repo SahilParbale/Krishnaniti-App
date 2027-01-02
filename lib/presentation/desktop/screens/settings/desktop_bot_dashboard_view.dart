@@ -1,26 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
-import 'package:socket_io_client/socket_io_client.dart' as io_client;
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../providers/baileys_bot_provider.dart';
 import '../../../providers/language_provider.dart';
-import '../../../providers/tenant_provider.dart';
-
-const String _kBotSocketUrl = 'https://nagarsevak-managment-1.onrender.com';
 
 class DesktopBotDashboardView extends ConsumerStatefulWidget {
   const DesktopBotDashboardView({super.key});
 
   @override
-  ConsumerState<DesktopBotDashboardView> createState() => _DesktopBotDashboardViewState();
+  ConsumerState<DesktopBotDashboardView> createState() =>
+      _DesktopBotDashboardViewState();
 }
 
-class _DesktopBotDashboardViewState extends ConsumerState<DesktopBotDashboardView>
+class _DesktopBotDashboardViewState
+    extends ConsumerState<DesktopBotDashboardView>
     with SingleTickerProviderStateMixin {
-  io_client.Socket? _socket;
-  String _status = 'disconnected';
-  String _qrCode = '';
   late AnimationController _spinController;
 
   @override
@@ -31,120 +27,39 @@ class _DesktopBotDashboardViewState extends ConsumerState<DesktopBotDashboardVie
       duration: const Duration(seconds: 2),
     )..repeat();
 
-    _initSocket();
+    // Only Desktop initiates/restarts the Baileys WhatsApp QR session.
+    Future.microtask(
+      () => ref.read(baileysBotProvider.notifier).startDesktopSession(),
+    );
   }
 
-  void _initSocket() {
-    final tenantState = ref.read(tenantProvider);
-    final tenantId = tenantState.tenant?.id ?? 'ward-12';
-
-    try {
-      _socket = io_client.io(
-        _kBotSocketUrl,
-        io_client.OptionBuilder()
-            .setTransports(['websocket', 'polling'])
-            .disableAutoConnect()
-            .build(),
-      );
-
-      _socket?.connect();
-
-      _socket?.onConnect((_) {
-        debugPrint('[Desktop WhatsApp Bot] Connected to Socket.IO server');
-        _socket?.emit('join_tenant', {'tenantId': tenantId});
-        _socket?.emit('start_session', {'tenantId': tenantId});
-      });
-
-      _socket?.onDisconnect((_) {
-        debugPrint('[Desktop WhatsApp Bot] Disconnected from Socket.IO server');
-        if (mounted) {
-          setState(() {
-            _status = 'disconnected';
-          });
-        }
-      });
-
-      _socket?.on('status', (newStatus) {
-        debugPrint('[Desktop WhatsApp Bot] Status: $newStatus');
-        if (mounted) {
-          final s = newStatus?.toString() ?? 'disconnected';
-          setState(() {
-            _status = s;
-          });
-
-          // Auto-start session if backend reports disconnected
-          if (s == 'disconnected') {
-            _socket?.emit('start_session', {'tenantId': tenantId});
-          }
-        }
-      });
-
-      _socket?.on('qr', (qr) {
-        debugPrint('[Desktop WhatsApp Bot] QR received');
-        if (mounted) {
-          setState(() {
-            _qrCode = qr?.toString() ?? '';
-            _status = 'scanning';
-          });
-        }
-      });
-
-      _socket?.on('logged_out', (_) {
-        debugPrint('[Desktop WhatsApp Bot] Bot logged out explicitly');
-        if (mounted) {
-          setState(() {
-            _status = 'disconnected';
-            _qrCode = '';
-          });
-          _socket?.emit('start_session', {'tenantId': tenantId});
-        }
-      });
-    } catch (e) {
-      debugPrint('[Desktop WhatsApp Bot] Socket initialization failed: $e');
-      if (mounted) {
-        setState(() {
-          _status = 'failed';
-        });
-      }
-    }
-  }
-
-  void _handleLogout() {
-    final tenantState = ref.read(tenantProvider);
-    final tenantId = tenantState.tenant?.id ?? 'ward-12';
+  Future<void> _handleLogout() async {
     final lang = ref.read(desktopLanguageProvider);
-    if (_socket != null) {
-      _socket?.emit('logout_session', {'tenantId': tenantId});
-      setState(() {
-        _status = 'disconnected';
-        _qrCode = '';
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppTranslations.pick(
-              lang,
-              en: 'WhatsApp bot session reset requested.',
-              mr: 'WhatsApp बॉट सत्र रीसेट करण्याची विनंती केली आहे.',
-              hi: 'WhatsApp बॉट सत्र रीसेट का अनुरोध किया गया है।',
-            ),
+    await ref.read(baileysBotProvider.notifier).logoutDesktopSession();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          AppTranslations.pick(
+            lang,
+            en: 'WhatsApp bot session reset requested.',
+            mr: 'WhatsApp बॉट सत्र रीसेट करण्याची विनंती केली आहे.',
+            hi: 'WhatsApp बॉट सत्र रीसेट का अनुरोध किया गया है।',
           ),
-          backgroundColor: AppColors.brandPrimary,
         ),
-      );
-    }
+        backgroundColor: AppColors.brandPrimary,
+      ),
+    );
   }
 
   @override
   void dispose() {
     _spinController.dispose();
-    _socket?.disconnect();
-    _socket?.dispose();
     super.dispose();
   }
 
-  Color _getStatusTextColor() {
-    switch (_status) {
+  Color _getStatusTextColor(String status) {
+    switch (status) {
       case 'connected':
         return const Color(0xFF0284C7);
       case 'scanning':
@@ -158,8 +73,8 @@ class _DesktopBotDashboardViewState extends ConsumerState<DesktopBotDashboardVie
     }
   }
 
-  Color _getStatusBgColor() {
-    switch (_status) {
+  Color _getStatusBgColor(String status) {
+    switch (status) {
       case 'connected':
         return const Color(0xFFF0F9FF);
       case 'scanning':
@@ -173,8 +88,8 @@ class _DesktopBotDashboardViewState extends ConsumerState<DesktopBotDashboardVie
     }
   }
 
-  Color _getStatusBorderColor() {
-    switch (_status) {
+  Color _getStatusBorderColor(String status) {
+    switch (status) {
       case 'connected':
         return const Color(0xFFBAE6FD);
       case 'scanning':
@@ -188,8 +103,8 @@ class _DesktopBotDashboardViewState extends ConsumerState<DesktopBotDashboardVie
     }
   }
 
-  String _getStatusText(String lang) {
-    switch (_status) {
+  String _getStatusText(String status, String lang) {
+    switch (status) {
       case 'connected':
         return AppTranslations.pick(
           lang,
@@ -233,13 +148,14 @@ class _DesktopBotDashboardViewState extends ConsumerState<DesktopBotDashboardVie
           hi: 'कनेक्शन विफल - पुनः प्रयास आवश्यक',
         );
       default:
-        return _status;
+        return status;
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final lang = ref.watch(desktopLanguageProvider);
+    final botState = ref.watch(baileysBotProvider);
 
     return Container(
       padding: const EdgeInsets.all(24),
@@ -258,7 +174,6 @@ class _DesktopBotDashboardViewState extends ConsumerState<DesktopBotDashboardVie
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Section Title
           Row(
             children: [
               Container(
@@ -296,11 +211,14 @@ class _DesktopBotDashboardViewState extends ConsumerState<DesktopBotDashboardVie
                     Text(
                       AppTranslations.pick(
                         lang,
-                        en: 'Connect official WhatsApp session from desktop to automate broadcasts and citizen replies',
-                        mr: 'डेस्कटॉपवरून अधिकृत WhatsApp सत्र लिंक करा आणि स्वयंचलित प्रतिसाद व्यवस्थापित करा',
-                        hi: 'ब्रॉडकास्ट और नागरिकों के उत्तर स्वचालित करने के लिए डेस्कटॉप से आधिकारिक WhatsApp सत्र कनेक्ट करें',
+                        en: 'Connect your official WhatsApp session from Desktop; connected broadcasts, surveys, invites & alerts automatically work on Mobile too.',
+                        mr: 'डेस्कटॉपवरून अधिकृत WhatsApp सत्र कनेक्ट करा; कनेक्ट झाल्यानंतर मोबाईलवरूनही सर्व प्रसारण, निमंत्रणे व सूचना आपोआप कार्यरत राहतील.',
+                        hi: 'डेस्कटॉप से आधिकारिक WhatsApp सत्र कनेक्ट करें; कनेक्ट होने पर मोबाइल से भी सभी प्रसारण, निमंत्रण व अलर्ट स्वतः काम करेंगे।',
                       ),
-                      style: const TextStyle(fontSize: 12.5, color: AppColors.slate500),
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.slate500,
+                      ),
                     ),
                   ],
                 ),
@@ -308,13 +226,12 @@ class _DesktopBotDashboardViewState extends ConsumerState<DesktopBotDashboardVie
             ],
           ),
           const SizedBox(height: 24),
-
-          // 2-Card Layout (Left: Status & Instructions, Right: QR / Active Session)
           LayoutBuilder(
             builder: (context, constraints) {
               final isWide = constraints.maxWidth >= 780;
-              final leftCard = _buildStatusCard(lang);
-              final rightCard = _buildQrCard(lang);
+              final leftCard = _buildStatusCard(botState.status, lang);
+              final rightCard =
+                  _buildQrCard(botState.status, botState.qrCode, lang);
 
               if (isWide) {
                 return Row(
@@ -325,15 +242,14 @@ class _DesktopBotDashboardViewState extends ConsumerState<DesktopBotDashboardVie
                     Expanded(child: rightCard),
                   ],
                 );
-              } else {
-                return Column(
-                  children: [
-                    leftCard,
-                    const SizedBox(height: 20),
-                    rightCard,
-                  ],
-                );
               }
+              return Column(
+                children: [
+                  leftCard,
+                  const SizedBox(height: 20),
+                  rightCard,
+                ],
+              );
             },
           ),
         ],
@@ -341,7 +257,7 @@ class _DesktopBotDashboardViewState extends ConsumerState<DesktopBotDashboardVie
     );
   }
 
-  Widget _buildStatusCard(String lang) {
+  Widget _buildStatusCard(String status, String lang) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -366,34 +282,44 @@ class _DesktopBotDashboardViewState extends ConsumerState<DesktopBotDashboardVie
             ),
           ),
           const SizedBox(height: 14),
-
-          // Status Badge Row
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              color: _getStatusBgColor(),
+              color: _getStatusBgColor(status),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: _getStatusBorderColor()),
+              border: Border.all(color: _getStatusBorderColor(status)),
             ),
             child: Row(
               children: [
-                if (_status == 'connected')
-                  const Icon(Icons.check_circle_rounded, color: Color(0xFF0284C7), size: 22)
-                else if (_status == 'scanning')
+                if (status == 'connected')
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    color: Color(0xFF0284C7),
+                    size: 22,
+                  )
+                else if (status == 'scanning')
                   RotationTransition(
                     turns: _spinController,
-                    child: const Icon(Icons.sync_rounded, color: Color(0xFF0284C7), size: 22),
+                    child: const Icon(
+                      Icons.sync_rounded,
+                      color: Color(0xFF0284C7),
+                      size: 22,
+                    ),
                   )
                 else
-                  const Icon(Icons.power_settings_new_rounded, color: Color(0xFF64748B), size: 22),
+                  const Icon(
+                    Icons.power_settings_new_rounded,
+                    color: Color(0xFF64748B),
+                    size: 22,
+                  ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    _getStatusText(lang),
+                    _getStatusText(status, lang),
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: _getStatusTextColor(),
+                      color: _getStatusTextColor(status),
                     ),
                   ),
                 ),
@@ -403,25 +329,38 @@ class _DesktopBotDashboardViewState extends ConsumerState<DesktopBotDashboardVie
                     backgroundColor: const Color(0xFFEF4444),
                     foregroundColor: Colors.white,
                     elevation: 0,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
                   onPressed: _handleLogout,
                   icon: const Icon(Icons.logout_rounded, size: 15),
                   label: Text(
-                    _status == 'connected'
-                        ? AppTranslations.pick(lang, en: 'Logout', mr: 'लॉगआउट', hi: 'लॉगआउट')
-                        : AppTranslations.pick(lang, en: 'Reset Bot', mr: 'रीसेट करा', hi: 'बॉट रीसेट करें'),
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    status == 'connected'
+                        ? AppTranslations.pick(
+                            lang,
+                            en: 'Logout',
+                            mr: 'लॉगआउट',
+                            hi: 'लॉगआउट',
+                          )
+                        : AppTranslations.pick(
+                            lang,
+                            en: 'Reset Bot',
+                            mr: 'रीसेट करा',
+                            hi: 'बॉट रीसेट करें',
+                          ),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-
           const SizedBox(height: 22),
-
-          // Instructions Section
           Text(
             AppTranslations.pick(
               lang,
@@ -505,7 +444,11 @@ class _DesktopBotDashboardViewState extends ConsumerState<DesktopBotDashboardVie
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(fontSize: 12.5, color: AppColors.slate600, height: 1.3),
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: AppColors.slate600,
+                height: 1.3,
+              ),
             ),
           ),
         ],
@@ -513,7 +456,7 @@ class _DesktopBotDashboardViewState extends ConsumerState<DesktopBotDashboardVie
     );
   }
 
-  Widget _buildQrCard(String lang) {
+  Widget _buildQrCard(String status, String qrCode, String lang) {
     return Container(
       constraints: const BoxConstraints(minHeight: 280),
       padding: const EdgeInsets.all(24),
@@ -523,12 +466,12 @@ class _DesktopBotDashboardViewState extends ConsumerState<DesktopBotDashboardVie
         border: Border.all(color: AppColors.slate200),
       ),
       alignment: Alignment.center,
-      child: _buildQrContent(lang),
+      child: _buildQrContent(status, qrCode, lang),
     );
   }
 
-  Widget _buildQrContent(String lang) {
-    if (_status == 'connected') {
+  Widget _buildQrContent(String status, String qrCode, String lang) {
+    if (status == 'connected') {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -539,7 +482,11 @@ class _DesktopBotDashboardViewState extends ConsumerState<DesktopBotDashboardVie
               color: Color(0xFFE0F2FE),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.check_circle_rounded, color: Color(0xFF0284C7), size: 44),
+            child: const Icon(
+              Icons.check_circle_rounded,
+              color: Color(0xFF0284C7),
+              size: 44,
+            ),
           ),
           const SizedBox(height: 16),
           Text(
@@ -559,9 +506,9 @@ class _DesktopBotDashboardViewState extends ConsumerState<DesktopBotDashboardVie
           Text(
             AppTranslations.pick(
               lang,
-              en: 'The bot is active and responding to messages.',
-              mr: 'बॉट सक्रिय आहे आणि नागरिकांच्या संदेशांना प्रतिसाद देत आहे.',
-              hi: 'बॉट सक्रिय है और नागरिकों के संदेशों का उत्तर दे रहा है।',
+              en: 'The bot is active on Desktop and ready for Mobile & Desktop actions.',
+              mr: 'बॉट डेस्कटॉपवर सक्रिय आहे आणि मोबाईल व डेस्कटॉप दोन्हीसाठी सज्ज आहे.',
+              hi: 'बॉट डेस्कटॉप पर सक्रिय है और मोबाइल व डेस्कटॉप दोनों के लिए तैयार है।',
             ),
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 12.5, color: AppColors.slate500),
@@ -573,7 +520,9 @@ class _DesktopBotDashboardViewState extends ConsumerState<DesktopBotDashboardVie
               foregroundColor: Colors.white,
               elevation: 0,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
             onPressed: _handleLogout,
             icon: const Icon(Icons.power_settings_new_rounded, size: 16),
@@ -591,7 +540,7 @@ class _DesktopBotDashboardViewState extends ConsumerState<DesktopBotDashboardVie
       );
     }
 
-    if (_status == 'scanning' && _qrCode.isNotEmpty) {
+    if (status == 'scanning' && qrCode.isNotEmpty) {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -610,7 +559,7 @@ class _DesktopBotDashboardViewState extends ConsumerState<DesktopBotDashboardVie
               ],
             ),
             child: QrImageView(
-              data: _qrCode,
+              data: qrCode,
               version: QrVersions.auto,
               size: 210.0,
               backgroundColor: Colors.white,
@@ -632,13 +581,16 @@ class _DesktopBotDashboardViewState extends ConsumerState<DesktopBotDashboardVie
               mr: 'हा QR कोड तुमच्या WhatsApp ने स्कॅन करा',
               hi: 'इस QR कोड को अपने WhatsApp से स्कैन करें',
             ),
-            style: const TextStyle(fontSize: 13, color: AppColors.slate600, fontWeight: FontWeight.w500),
+            style: const TextStyle(
+              fontSize: 13,
+              color: AppColors.slate600,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ],
       );
     }
 
-    // Default: Waiting / connecting
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [

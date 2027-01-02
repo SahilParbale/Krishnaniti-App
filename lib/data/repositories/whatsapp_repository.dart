@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../core/services/baileys_bot_service.dart';
+import '../../core/services/realtime_sync_service.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/delta_sync_cache.dart';
 import '../../core/utils/server_time_service.dart';
@@ -157,35 +159,52 @@ class WhatsAppRepository {
     String? category,
     String? targetCriteria,
   }) async {
-    final validRecipients = recipients.where((v) => v.mobile != null && v.mobile!.isNotEmpty).toList();
+    final validRecipients =
+        recipients.where((v) => v.mobile != null && v.mobile!.isNotEmpty).toList();
     final count = validRecipients.length;
+    final tenantId = _tenantId;
+    if (tenantId == null || tenantId.isEmpty) {
+      throw const BaileysBotOfflineException(
+        'Tenant session missing. Please sign in again.',
+      );
+    }
+
+    final result = await BaileysBotService.instance.sendBulkMessage(
+      tenantId: tenantId,
+      rawNumbers: validRecipients.map((v) => v.mobile!).toList(),
+      message: message,
+    );
+
+    if (!result.success) {
+      if (result.botOffline) {
+        throw BaileysBotOfflineException(
+          result.error ??
+              'WhatsApp Bot is offline. Connect it from Desktop Settings first.',
+        );
+      }
+      throw Exception(result.error ?? 'Failed to send WhatsApp broadcast.');
+    }
+
+    // bot/index.js persists the real campaign log to `message_logs`; notify local cache.
+    RealtimeSyncService.instance.notifyLocalMutation(const ['message_logs']);
 
     final nowIst = ServerTimeService.instance.nowIst();
-    final newBroadcast = WhatsAppBroadcastModel(
+    return WhatsAppBroadcastModel(
       id: 'wa-${nowIst.millisecondsSinceEpoch % 10000}',
-      title: title.isNotEmpty ? title : 'WhatsApp Broadcast ${nowIst.hour}:${nowIst.minute.toString().padLeft(2, '0')}',
+      title: title.isNotEmpty
+          ? title
+          : 'WhatsApp Broadcast ${nowIst.hour}:${nowIst.minute.toString().padLeft(2, '0')}',
       message: message,
       sentAt: nowIst,
       channel: 'whatsapp',
       recipients: count,
-      sentCount: count,
-      deliveredCount: (count * 0.985).round(),
-      failedCount: (count * 0.015).round(),
+      sentCount: result.sent,
+      deliveredCount: result.sent,
+      failedCount: result.failed,
       status: 'COMPLETED',
       targetCriteria: targetCriteria ?? '$count निवडलेले मतदार',
       category: category ?? 'सामान्य जनसंवाद',
     );
-
-    try {
-      final client = _client;
-      if (client != null) {
-        final payload = newBroadcast.toJson(tenantId: _tenantId)..remove('sent_at');
-        final res = await client.from('message_logs').insert(payload).select().single();
-        return WhatsAppBroadcastModel.fromJson(res);
-      }
-    } catch (_) {}
-
-    return newBroadcast;
   }
 
   List<WhatsAppTemplateModel> getTemplates() {

@@ -11,11 +11,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../data/models/survey_model.dart';
 import '../../../../data/repositories/surveys_repository.dart';
+import '../../../../data/repositories/voters_repository.dart';
 import '../../../screens/surveys/survey_report_generator.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_load_more_footer.dart';
 import '../../../widgets/app_required_fields_dialog.dart';
 import '../../../widgets/draft_status_banner.dart';
+import '../../../widgets/survey_whatsapp_share_modal.dart';
 
 class DesktopSurveysView extends ConsumerStatefulWidget {
   const DesktopSurveysView({super.key});
@@ -1316,21 +1318,11 @@ class _DesktopSurveysViewState extends ConsumerState<DesktopSurveysView>
                     children: [
                       ElevatedButton.icon(
                         onPressed: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: AppTranslatedText(
-                                item.title,
-                                targetLanguage: lang,
-                                builder: (ctx, translatedTitle) => Text(
-                                  AppTranslations.pick(
-                                    lang,
-                                    en: 'Survey link generated for $translatedTitle',
-                                    mr: '$translatedTitle साठी सर्व्हे लिंक तयार केली आहे',
-                                    hi: '$translatedTitle के लिए सर्वेक्षण लिंक तैयार की गई है',
-                                  ),
-                                ),
-                              ),
-                            ),
+                          SurveyWhatsAppShareModal.showSheet(
+                            context,
+                            survey: item,
+                            votersRepo: ref.read(votersRepoProvider),
+                            useDesktopLanguage: true,
                           );
                         },
                         icon: const Icon(Icons.send_rounded, size: 12, color: Colors.white),

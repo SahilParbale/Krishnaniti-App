@@ -287,7 +287,12 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
     });
 
     try {
-      await ref.read(complaintsRepoProvider).assignStaff(_complaint.id, staff.id);
+      await ref.read(complaintsRepoProvider).assignStaff(
+            _complaint.id,
+            staff.id,
+            staffMobile: staff.mobile,
+            staffName: staff.name,
+          );
     } catch (_) {}
 
     if (mounted) {

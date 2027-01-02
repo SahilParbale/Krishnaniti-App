@@ -26,6 +26,7 @@ import '../../widgets/app_storage_image.dart';
 import '../../widgets/app_required_fields_dialog.dart';
 import '../../widgets/app_update_card.dart';
 import '../../widgets/draft_status_banner.dart';
+import '../../widgets/mobile_bot_status_card.dart';
 import '../../widgets/tenant_branding_images_card.dart';
 import '../../desktop/screens/settings/desktop_ward_setup_section.dart';
 import 'bar_customization_screen.dart';
@@ -1908,7 +1909,12 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
 
           const SizedBox(height: 18),
 
-          // 6b. App Updates (Optional non-blocking GitHub Release updater)
+          // 6b. WhatsApp Bot live status (Desktop-linked, read-only on Mobile)
+          const MobileBotStatusCard(),
+
+          const SizedBox(height: 18),
+
+          // 6c. App Updates (Optional non-blocking GitHub Release updater)
           const AppUpdateCard(compact: true),
 
           const SizedBox(height: 18),
@@ -3022,6 +3028,11 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen>
 
           // Storage & Cache for staff
           _buildStorageAndCacheCard(lang, isStacked),
+
+          const SizedBox(height: 20),
+
+          // WhatsApp Bot live status (Desktop-linked, read-only on Mobile)
+          const MobileBotStatusCard(),
 
           const SizedBox(height: 20),
 

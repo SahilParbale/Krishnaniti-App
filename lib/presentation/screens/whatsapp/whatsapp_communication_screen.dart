@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_translations.dart';
+import '../../../core/services/baileys_bot_service.dart';
 import '../../../core/services/form_draft_service.dart';
 import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/services/translation_service.dart';
@@ -10,6 +11,7 @@ import '../../../data/models/voter_model.dart';
 import '../../../data/repositories/whatsapp_repository.dart';
 import 'whatsapp_history_report_generator.dart';
 import '../../navigation/app_drawer.dart';
+import '../../providers/baileys_bot_provider.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/tenant_provider.dart';
 import '../../widgets/app_pdf_button.dart';
@@ -336,9 +338,9 @@ class _WhatsAppCommunicationScreenState
                       Text(
                         AppTranslations.pick(
                           lang,
-                          en: 'Official WhatsApp (wa.me)',
-                          mr: 'अधिकृत व्हॉट्सॲप (wa.me)',
-                          hi: 'आधिकारिक व्हाट्सएप (wa.me)',
+                          en: 'WhatsApp Bot (Baileys)',
+                          mr: 'WhatsApp बॉट (Baileys)',
+                          hi: 'WhatsApp बॉट (Baileys)',
                         ),
                         style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
                       ),
@@ -411,10 +413,28 @@ class _WhatsAppCommunicationScreenState
   }
 
   Future<void> _executeSendWhatsApp() async {
-    setState(() => _isSending = true);
     final lang = ref.read(appLanguageProvider);
-    final repo = ref.read(whatsAppRepoProvider);
     final messenger = ScaffoldMessenger.of(context);
+
+    if (!ref.read(baileysBotProvider).isConnected) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            AppTranslations.pick(
+              lang,
+              en: 'WhatsApp Bot is offline. Connect QR code in Desktop Settings first.',
+              mr: 'WhatsApp बॉट ऑफलाइन आहे. कृपया आधी डेस्कटॉप Settings मधून QR कोड स्कॅन करा.',
+              hi: 'WhatsApp बॉट ऑफ़लाइन है। कृपया पहले डेस्कटॉप Settings से QR कोड स्कैन करें।',
+            ),
+          ),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isSending = true);
+    final repo = ref.read(whatsAppRepoProvider);
 
     try {
       final selectedVotersList = _voters.where((v) => _selectedVoterIds.contains(v.id)).toList();
@@ -444,19 +464,19 @@ class _WhatsAppCommunicationScreenState
           _isAllVisibleSelected = false;
           _messageController.clear();
           _selectedTemplate = null;
-          _broadcastHistory.insert(0, broadcast);
         });
         await _draft.markSubmitted();
+        await _loadHistory();
 
-        final recStr = AppTranslations.formatDigits(broadcast.recipients, lang);
+        final recStr = AppTranslations.formatDigits(broadcast.sentCount, lang);
         messenger.showSnackBar(
           SnackBar(
             content: Text(
               AppTranslations.pick(
                 lang,
-                en: 'WhatsApp message queued for $recStr voters.',
-                mr: '$recStr मतदारांसाठी व्हॉट्सॲप संदेश रांगेत जोडला आहे.',
-                hi: '$recStr मतदाताओं के लिए व्हाट्सएप संदेश कतार में जोड़ा गया।',
+                en: 'WhatsApp message sent to $recStr voters via Bot.',
+                mr: '$recStr मतदारांना बॉटद्वारे व्हॉट्सॲप संदेश पाठवला गेला.',
+                hi: 'बॉट द्वारा $recStr मतदाताओं को व्हाट्सएप संदेश भेजा गया।',
               ),
             ),
             backgroundColor: _kWaDark,
@@ -465,6 +485,23 @@ class _WhatsAppCommunicationScreenState
         );
 
         _tabController.animateTo(1);
+      }
+    } on BaileysBotOfflineException {
+      if (mounted) {
+        setState(() => _isSending = false);
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              AppTranslations.pick(
+                lang,
+                en: 'WhatsApp Bot is offline. Connect QR code in Desktop Settings first.',
+                mr: 'WhatsApp बॉट ऑफलाइन आहे. कृपया आधी डेस्कटॉप Settings मधून QR कोड स्कॅन करा.',
+                hi: 'WhatsApp बॉट ऑफ़लाइन है। कृपया पहले डेस्कटॉप Settings से QR कोड स्कैन करें।',
+              ),
+            ),
+            backgroundColor: const Color(0xFFDC2626),
+          ),
+        );
       }
     } catch (_) {
       if (mounted) {
@@ -839,6 +876,7 @@ class _WhatsAppCommunicationScreenState
   // ─────────────────────────────────────────────────────────────
   Widget _buildSendTab(String lang) {
     final templates = ref.read(whatsAppRepoProvider).getTemplates();
+    final isBotConnected = ref.watch(baileysBotProvider).isConnected;
     final charCountStr = AppTranslations.formatDigits(_messageController.text.length, lang);
     final totalVotersStr = AppTranslations.formatDigits(_voters.length, lang);
     final selectedCountStr = AppTranslations.formatDigits(_selectedVoterIds.length, lang);
@@ -851,6 +889,63 @@ class _WhatsAppCommunicationScreenState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // 0. Live Desktop-linked Baileys Bot Status Banner (Read-only on Mobile)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: isBotConnected ? const Color(0xFFF0FDF4) : const Color(0xFFFEF2F2),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: isBotConnected ? const Color(0xFFBBF7D0) : const Color(0xFFFECACA),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: isBotConnected ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      isBotConnected
+                          ? AppTranslations.pick(
+                              lang,
+                              en: 'Bot Active (Connected via Desktop)',
+                              mr: 'बॉट सक्रिय (डेस्कटॉपद्वारे कनेक्टेड)',
+                              hi: 'बॉट सक्रिय (डेस्कटॉप से कनेक्टेड)',
+                            )
+                          : AppTranslations.pick(
+                              lang,
+                              en: 'Bot Offline — Connect WhatsApp QR on Desktop Settings',
+                              mr: 'बॉट ऑफलाइन — डेस्कटॉप Settings मध्ये QR कोड कनेक्ट करा',
+                              hi: 'बॉट ऑफ़लाइन — डेस्कटॉप Settings में QR कोड कनेक्ट करें',
+                            ),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: isBotConnected ? const Color(0xFF166534) : const Color(0xFF991B1B),
+                      ),
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () => ref.read(baileysBotProvider.notifier).refreshConnection(),
+                    child: Icon(
+                      Icons.refresh_rounded,
+                      size: 16,
+                      color: isBotConnected ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
             // 1. Quick Templates Strip
             Row(
               children: [
