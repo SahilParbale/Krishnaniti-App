@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/constants/app_config.dart';
 import '../../core/localization/app_translations.dart';
+import '../../core/services/baileys_bot_service.dart';
 import '../../core/services/delta_sync_cache.dart';
 import '../../core/services/realtime_sync_service.dart';
 import '../../core/services/supabase_service.dart';
@@ -73,7 +74,6 @@ class AuthRepository {
     '9167219955': 'nehalbakhai93@gmail.com',
     '8767152299': 'aghuge229@gmail.com',
     '6577577754': 'pranjall@gmail.com',
-    '8446588526': 'sahilparbale777@gmail.com',
   };
 
   Future<UserModel> signIn({
@@ -289,6 +289,7 @@ class AuthRepository {
     _activePortalRole = null;
     AppTranslations.setAmdarMode(false);
     RealtimeSyncService.instance.stop();
+    BaileysBotService.instance.disconnect();
     SupabaseService.instance.resetSession();
     await DeltaSyncCache.clearAll();
     try {

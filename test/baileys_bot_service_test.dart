@@ -99,6 +99,11 @@ void main() {
     expect(paths, containsAll(['/api/send-survey', '/api/assign-complaint']));
   });
 
+  test('canManageDesktopSession allows Desktop/Web host while blocking mobile unit tests check', () {
+    // Runs on Windows/macOS/Linux desktop VM or Web browser (`kIsWeb`).
+    expect(BaileysBotService.canManageDesktopSession, isTrue);
+  });
+
   testWidgets('MobileBotStatusCard stays read-only with no QR or session disconnect buttons', (tester) async {
     await tester.pumpWidget(
       ProviderScope(

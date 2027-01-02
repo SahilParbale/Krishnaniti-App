@@ -143,7 +143,7 @@ class WhatsAppRepository {
       if (_tenantId != null && _tenantId!.isNotEmpty) {
         query = query.eq('tenant_id', _tenantId!);
       }
-      final response = await query.order('created_at', ascending: false).limit(100);
+      final response = await query.order('sent_at', ascending: false).limit(100);
       return (response as List<dynamic>)
           .map((item) => WhatsAppBroadcastModel.fromJson(item as Map<String, dynamic>))
           .toList();

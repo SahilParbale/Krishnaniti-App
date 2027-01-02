@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../../../core/localization/app_translations.dart';
+import '../../../../core/services/baileys_bot_service.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../providers/auth_provider.dart';
 import '../../../providers/baileys_bot_provider.dart';
 import '../../../providers/language_provider.dart';
+import '../../../providers/tenant_provider.dart';
 
 class DesktopBotDashboardView extends ConsumerStatefulWidget {
   const DesktopBotDashboardView({super.key});
@@ -18,6 +21,29 @@ class _DesktopBotDashboardViewState
     extends ConsumerState<DesktopBotDashboardView>
     with SingleTickerProviderStateMixin {
   late AnimationController _spinController;
+  String? _startedTenantId;
+
+  String? _readyTenantId(TenantState tenantState, String? userId) {
+    if (userId == null ||
+        tenantState.isLoading ||
+        tenantState.lastFetchedUserId != userId) {
+      return null;
+    }
+    final id = tenantState.tenant?.id.trim();
+    if (id == null || id.isEmpty) return null;
+    return id;
+  }
+
+  void _syncDashboardSessionForTenant(String? tenantId) {
+    if (tenantId == null || tenantId.isEmpty || _startedTenantId == tenantId) {
+      return;
+    }
+    _startedTenantId = tenantId;
+    Future.microtask(() {
+      if (!mounted) return;
+      ref.read(baileysBotProvider.notifier).startDesktopSession(tenantId);
+    });
+  }
 
   @override
   void initState() {
@@ -27,15 +53,34 @@ class _DesktopBotDashboardViewState
       duration: const Duration(seconds: 2),
     )..repeat();
 
-    // Only Desktop initiates/restarts the Baileys WhatsApp QR session.
-    Future.microtask(
-      () => ref.read(baileysBotProvider.notifier).startDesktopSession(),
+    BaileysBotService.instance.setDashboardActive(true);
+    final initialTenant = _readyTenantId(
+      ref.read(tenantProvider),
+      ref.read(currentUserProvider)?.id,
     );
+    _syncDashboardSessionForTenant(initialTenant);
+  }
+
+  Future<void> _handleCleanRetry() async {
+    final readyTenant = _readyTenantId(
+      ref.read(tenantProvider),
+      ref.read(currentUserProvider)?.id,
+    );
+    if (readyTenant == null) return;
+    await ref
+        .read(baileysBotProvider.notifier)
+        .resetAndStartDesktopSession(readyTenant);
   }
 
   Future<void> _handleLogout() async {
     final lang = ref.read(desktopLanguageProvider);
-    await ref.read(baileysBotProvider.notifier).logoutDesktopSession();
+    final readyTenant = _readyTenantId(
+      ref.read(tenantProvider),
+      ref.read(currentUserProvider)?.id,
+    );
+    await ref
+        .read(baileysBotProvider.notifier)
+        .logoutDesktopSession(readyTenant);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -54,6 +99,7 @@ class _DesktopBotDashboardViewState
 
   @override
   void dispose() {
+    BaileysBotService.instance.setDashboardActive(false);
     _spinController.dispose();
     super.dispose();
   }
@@ -61,8 +107,8 @@ class _DesktopBotDashboardViewState
   Color _getStatusTextColor(String status) {
     switch (status) {
       case 'connected':
-        return const Color(0xFF0284C7);
       case 'scanning':
+      case 'connecting':
         return const Color(0xFF0284C7);
       case 'authenticated':
         return const Color(0xFF2563EB);
@@ -133,6 +179,13 @@ class _DesktopBotDashboardViewState
           mr: 'बॉट डिस्कनेक्ट / ऑफलाइन आहे',
           hi: 'बॉट डिस्कनेक्ट / ऑफ़लाइन है',
         );
+      case 'connecting':
+        return AppTranslations.pick(
+          lang,
+          en: 'Connecting to WhatsApp Bot...',
+          mr: 'WhatsApp बॉटशी कनेक्ट होत आहे...',
+          hi: 'WhatsApp बॉट से कनेक्ट हो रहा है...',
+        );
       case 'connected_to_server':
         return AppTranslations.pick(
           lang,
@@ -155,7 +208,28 @@ class _DesktopBotDashboardViewState
   @override
   Widget build(BuildContext context) {
     final lang = ref.watch(desktopLanguageProvider);
+    final currentUser = ref.watch(currentUserProvider);
+    final tenantState = ref.watch(tenantProvider);
     final botState = ref.watch(baileysBotProvider);
+
+    ref.listen<TenantState>(tenantProvider, (_, next) {
+      final resolved = _readyTenantId(next, ref.read(currentUserProvider)?.id);
+      if (resolved != null && resolved != _startedTenantId) {
+        _syncDashboardSessionForTenant(resolved);
+      }
+    });
+
+    final readyTenantId = _readyTenantId(tenantState, currentUser?.id);
+    if (readyTenantId != null && readyTenantId != _startedTenantId) {
+      _syncDashboardSessionForTenant(readyTenantId);
+    }
+
+    final isTenantMismatch =
+        readyTenantId == null || botState.tenantId != readyTenantId;
+    final effectiveStatus = isTenantMismatch || botState.isLoading
+        ? 'connecting'
+        : botState.status;
+    final effectiveQr = isTenantMismatch ? '' : botState.qrCode;
 
     return Container(
       padding: const EdgeInsets.all(24),
@@ -229,9 +303,8 @@ class _DesktopBotDashboardViewState
           LayoutBuilder(
             builder: (context, constraints) {
               final isWide = constraints.maxWidth >= 780;
-              final leftCard = _buildStatusCard(botState.status, lang);
-              final rightCard =
-                  _buildQrCard(botState.status, botState.qrCode, lang);
+              final leftCard = _buildStatusCard(effectiveStatus, lang);
+              final rightCard = _buildQrCard(effectiveStatus, effectiveQr, lang);
 
               if (isWide) {
                 return Row(
@@ -297,7 +370,7 @@ class _DesktopBotDashboardViewState
                     color: Color(0xFF0284C7),
                     size: 22,
                   )
-                else if (status == 'scanning')
+                else if (status == 'scanning' || status == 'connecting')
                   RotationTransition(
                     turns: _spinController,
                     child: const Icon(
@@ -585,6 +658,76 @@ class _DesktopBotDashboardViewState
               fontSize: 13,
               color: AppColors.slate600,
               fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (status == 'failed') {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 64,
+            height: 64,
+            decoration: const BoxDecoration(
+              color: Color(0xFFFEF2F2),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.error_outline_rounded,
+              color: Color(0xFFDC2626),
+              size: 36,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            AppTranslations.pick(
+              lang,
+              en: 'Could not generate WhatsApp QR',
+              mr: 'WhatsApp QR कोड तयार होऊ शकला नाही',
+              hi: 'WhatsApp QR कोड जेनरेट नहीं हो सका',
+            ),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: AppColors.slate900,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            AppTranslations.pick(
+              lang,
+              en: 'WhatsApp rejected the cached server session. Restart the bot server (Render) or click Reset & Retry.',
+              mr: 'WhatsApp ने जुने सत्र नाकारले आहे. कृपया बॉट सर्व्हर रीस्टार्ट करा किंवा Reset & Retry क्लिक करा.',
+              hi: 'WhatsApp ने पुराना सर्वर सत्र अस्वीकार कर दिया है। बॉट सर्वर रीस्टार्ट करें या Reset & Retry पर क्लिक करें।',
+            ),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 12.5, color: AppColors.slate500),
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0284C7),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            onPressed: _handleCleanRetry,
+            icon: const Icon(Icons.refresh_rounded, size: 16),
+            label: Text(
+              AppTranslations.pick(
+                lang,
+                en: 'Retry Connection',
+                mr: 'पुन्हा प्रयत्न करा',
+                hi: 'पुनः प्रयास करें',
+              ),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
             ),
           ),
         ],
