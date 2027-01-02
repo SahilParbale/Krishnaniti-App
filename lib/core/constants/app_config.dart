@@ -4,11 +4,11 @@ class AppConfig {
   static const String appName = 'Krishnaniti';
   static const String appVersion = String.fromEnvironment(
     'APP_VERSION',
-    defaultValue: '1.0.5',
+    defaultValue: '1.0.15',
   );
   static const String appBuildNumber = String.fromEnvironment(
     'APP_BUILD_NUMBER',
-    defaultValue: '5',
+    defaultValue: '15',
   );
   static const String githubReleaseRepo = 'SahilParbale/Krishnaniti-App';
   static const String githubReleasesPageUrl =
