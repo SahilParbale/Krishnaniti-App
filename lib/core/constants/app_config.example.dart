@@ -35,6 +35,6 @@ class AppConfig {
   // Baileys WhatsApp Bot & Communication Server
   static const String botBaseUrl = String.fromEnvironment(
     'BOT_URL',
-    defaultValue: 'https://nagarsevak-managment-1.onrender.com',
+    defaultValue: 'https://nagarsevak-managment-f6qf.onrender.com',
   );
 }
